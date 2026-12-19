@@ -16,7 +16,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.EnumSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 import java.util.TreeMap;
@@ -32,8 +36,14 @@ final class SecretResolvers {
     private final Map<String, SecretResolver> byScheme = new TreeMap<>();
 
     SecretResolvers(Function<String, String> environment, ClassLoader plugins) {
+        this(environment, plugins, OsKeychain.system());
+    }
+
+    SecretResolvers(Function<String, String> environment, ClassLoader plugins, OsKeychain keychain) {
         add(new Env(environment));
         add(new FileSecret());
+        add(new KeychainSecret(keychain));
+        add(new OpenBaoSecret(environment));
         try {
             for (SecretResolver r : ServiceLoader.load(SecretResolver.class, plugins)) {
                 add(r);
@@ -52,6 +62,18 @@ final class SecretResolvers {
         if (previous != null) {
             throw new DefinitionException("Two secret resolvers for scheme '" + r.scheme() + "': "
                     + previous.getClass().getName() + " and " + r.getClass().getName());
+        }
+    }
+
+    /** Refuses a secret file that the group or other users can read (decision C10). */
+    static void checkSecretFile(Path file) {
+        FileSecret.checkPermissions(file);
+    }
+
+    /** Tells every resolver that the definition's references are resolved ({@link SecretResolver#done()}). */
+    void done() {
+        for (SecretResolver r : byScheme.values()) {
+            r.done();
         }
     }
 
@@ -83,9 +105,13 @@ final class SecretResolvers {
     /**
      * {@code ${file:PATH}}: the content of a file, such as a Docker or Kubernetes secret mounted at
      * {@code /run/secrets/...}. Relative paths resolve against the definition directory. Trailing line breaks
-     * are removed, since secret files usually end with one.
+     * are removed, since secret files usually end with one. Where the file system has POSIX permissions, a file
+     * that its group or other users can read is refused, as {@code ssh} refuses such a private key (decision C10).
      */
     private static final class FileSecret implements SecretResolver {
+        private static final Set<PosixFilePermission> SHARED = EnumSet.of(
+                PosixFilePermission.GROUP_READ, PosixFilePermission.OTHERS_READ);
+
         @Override
         public String scheme() {
             return "file";
@@ -100,12 +126,41 @@ final class SecretResolvers {
             if (!Files.isRegularFile(file)) {
                 return null;
             }
+            checkPermissions(file);
             try {
                 return Files.readString(file, StandardCharsets.UTF_8).replaceAll("[\\r\\n]+\\z", "");
             } catch (IOException e) {
                 // The message names the file, never its content.
                 throw new DefinitionException("Cannot read secret file " + file, e);
             }
+        }
+
+        /** Refuses a file that the group or other users can read. Skipped where there are no POSIX permissions. */
+        static void checkPermissions(Path file) {
+            Set<PosixFilePermission> perms;
+            try {
+                perms = Files.getPosixFilePermissions(file);
+            } catch (UnsupportedOperationException | IOException | SecurityException e) {
+                return; // Windows, or a file system without POSIX permissions: nothing to check
+            }
+            if (perms.stream().anyMatch(SHARED::contains)) {
+                throw new DefinitionException("Secret file " + file + " can be read by other users (permissions "
+                        + PosixFilePermissions.toString(perms) + "); restrict it to the account that runs the "
+                        + "server, for example: chmod 600 " + file);
+            }
+        }
+    }
+
+    /** {@code ${keychain:NAME}}: an entry in the operating system's credential store (spec 5.3.1). */
+    private record KeychainSecret(OsKeychain keychain) implements SecretResolver {
+        @Override
+        public String scheme() {
+            return "keychain";
+        }
+
+        @Override
+        public String resolve(String name, Path definitionDir) {
+            return keychain.read(name);
         }
     }
 }
