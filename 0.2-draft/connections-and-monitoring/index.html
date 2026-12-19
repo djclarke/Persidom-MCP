@@ -969,6 +969,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#a-secrets-server-openbao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A secrets server: OpenBao
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#checking-a-definitions-secrets" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1161,6 +1172,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#a-secrets-server-openbao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A secrets server: OpenBao
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#checking-a-definitions-secrets" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1345,6 +1367,10 @@ into the new definition's <code>drivers/</code> folder, so the commands after it
 <td>An entry in your computer's keychain: macOS Keychain, Windows Credential Manager or Linux Secret Service (<a href="#your-computers-keychain">below</a>)</td>
 </tr>
 <tr>
+<td><code>${openbao:MOUNT/PATH#FIELD}</code></td>
+<td>A field of a secret in OpenBao, or HashiCorp Vault (<a href="#a-secrets-server-openbao">below</a>)</td>
+</tr>
+<tr>
 <td><code>${definition.dir}</code></td>
 <td>The definition folder</td>
 </tr>
@@ -1398,6 +1424,62 @@ stops the server with the command that stores it, unless the reference has a def
 (<code>${keychain:sales-db:-...}</code>).</p>
 <p>A server or container with no desktop session usually has no unlocked keyring. Use <code>${file:...}</code> or
 <code>${env:...}</code> there.</p>
+<h3 id="a-secrets-server-openbao">A secrets server: OpenBao<a class="headerlink" href="#a-secrets-server-openbao" title="Permanent link">&para;</a></h3>
+<p>Where there is no cloud secret manager, such as a Docker Compose deployment or a few VMs, the server can read its
+database login from <a href="https://openbao.org">OpenBao</a>, an open-source secrets server (MPL-2.0, under the Linux
+Foundation) that keeps HashiCorp Vault's HTTP API. The <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/adventureworks/http/README.md#the-wallet">AdventureWorks HTTP sample</a>
+runs one in Compose.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">connection</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">user</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${openbao:secret/sales/db#username}</span>
+<span class="w">  </span><span class="nt">password</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${openbao:secret/sales/db#password}</span>
+</code></pre></div>
+<p>The reference is <code>MOUNT/PATH#FIELD</code> in a KV version 2 secrets engine mounted at <code>MOUNT</code> (the first part of the
+path). <code>#FIELD</code> can be left out when the secret has one field. A missing secret or field uses the reference's
+default, if it has one. Each secret is read once, so <code>user</code> and <code>password</code> from one secret cost one request.</p>
+<p>Where OpenBao is and how the server logs in come from the environment, with OpenBao's own names, so the
+definition is the same in every deployment:</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BAO_ADDR</code></td>
+<td>The server's URL, such as <code>https://bao.example.com:8200</code>. Required. <code>http://</code> works, with a warning in the log, for a private network such as Compose's</td>
+</tr>
+<tr>
+<td><code>BAO_TOKEN_FILE</code> or <code>BAO_TOKEN</code></td>
+<td>A token. Prefer the file</td>
+</tr>
+<tr>
+<td><code>BAO_ROLE_ID</code> (or <code>BAO_ROLE_ID_FILE</code>) and <code>BAO_SECRET_ID_FILE</code> (or <code>BAO_SECRET_ID</code>)</td>
+<td>An AppRole login, used when no token is set. <code>BAO_APPROLE_MOUNT</code> names its mount if it isn't <code>approle</code></td>
+</tr>
+<tr>
+<td><code>BAO_NAMESPACE</code></td>
+<td>A namespace, sent as <code>X-Vault-Namespace</code></td>
+</tr>
+<tr>
+<td><code>BAO_CACERT</code></td>
+<td>A PEM file of the CA that signed OpenBao's certificate, for a private CA</td>
+</tr>
+</tbody>
+</table>
+<p>The token, role ID and secret ID files follow the same rule as <code>${file:...}</code>: the server stops if others can read
+them. After an AppRole login, the server revokes its token once every reference is resolved, so no live token stays
+in its memory. A missing login, a refused request (<code>HTTP 403</code>) or an unreachable server stops the server with a
+message that names the reference and OpenBao's own error text, never a value or a token. Give the server's role a
+policy that can read only its own secret, such as:</p>
+<div class="highlight"><pre><span></span><code><span class="err">path</span><span class="w"> </span><span class="s2">"secret/data/sales/db"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="na">capabilities</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"read"</span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><strong>HashiCorp Vault</strong> has the same API, so the same reference reads from it, and <code>VAULT_ADDR</code>, <code>VAULT_TOKEN</code> and the
+other <code>VAULT_*</code> names work as fallbacks. It is not part of the tests (roadmap C15). Azure Key Vault, AWS, GCP and
+OCI have their own APIs and are planned as their own schemes (roadmap C3 to C6).</p>
 <h3 id="checking-a-definitions-secrets">Checking a definition's secrets<a class="headerlink" href="#checking-a-definitions-secrets" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>secret<span class="w"> </span>check<span class="w"> </span>my-definition
 </code></pre></div>
@@ -1426,7 +1508,7 @@ content:</p>
   container's user on the host (<code>chown</code>) and <code>chmod 600</code> it.</li>
 </ul>
 <p>Where the file system has no POSIX permissions, such as on Windows, the check is skipped. Cloud secret managers
-and an OpenBao wallet are planned (see the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#credentials-spec-server-definition-53">roadmap</a>).</p>
+are planned (see the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#credentials-spec-server-definition-53">roadmap</a>).</p>
 <p>Use an account with only the grants the server needs: read-only for a read-only server, and only the tables and
 actions its write operations change otherwise. Any caller can read whatever this account can read.</p>
 <h2 id="connection-pool">Connection pool<a class="headerlink" href="#connection-pool" title="Permanent link">&para;</a></h2>
@@ -1599,7 +1681,8 @@ Prometheus and Grafana with a dashboard that has a pool sizing row, and a script
 <ul>
 <li>An external connection pool or JNDI <code>DataSource</code> (<code>connection.dataSource</code>).</li>
 <li>Traces per tool call.</li>
-<li>Cloud secret managers and the OpenBao wallet (roadmap C3 to C7).</li>
+<li>Cloud secret managers (roadmap C3 to C6), and short-lived database logins from OpenBao's database secrets engine
+  (C13).</li>
 </ul>
 
 
