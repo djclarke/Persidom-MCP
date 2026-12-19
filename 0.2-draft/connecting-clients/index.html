@@ -1365,8 +1365,9 @@ stays on that page, where the user changes its settings later. See
 <a href="../packaging/#install-it-in-claude-desktop-as-an-extension">Install it in Claude Desktop as an extension</a>.</p>
 <p><strong>Config file.</strong> Without a bundle, add the server to the <code>mcpServers</code> section of <code>claude_desktop_config.json</code>,
 with <code>java</code> as the command and the bundled JAR as its argument, as in <a href="../packaging/#bundled-jar">Bundled JAR</a>.
-This needs Java 21 or later and leaves the password in the config file unless the descriptor reads it from a
-<code>${file:...}</code> secret (<a href="../connections-and-monitoring/#credentials">Credentials</a>).</p>
+This needs Java 21 or later and leaves the password in the config file unless the descriptor reads it from your
+computer's keychain with <code>${keychain:...}</code> or from a <code>${file:...}</code> secret
+(<a href="../connections-and-monitoring/#credentials">Credentials</a>).</p>
 <p>Claude Desktop may start more than one copy of a stdio server, for example for Cowork. A client/server database
 such as PostgreSQL needs nothing for this; an embedded H2 file needs <code>;AUTO_SERVER=TRUE</code>
 (<a href="../getting-started/#connect-an-mcp-client">Getting started</a>).</p>
@@ -1476,7 +1477,7 @@ rights through the identity provider, not through separate servers.</p>
 </tr>
 <tr>
 <td>Client config</td>
-<td>In the client's config as an environment variable, or in a file the descriptor reads with <code>${file:...}</code></td>
+<td>In your computer's keychain (<code>${keychain:...}</code>, stored with <code>persidom secret set</code>), in a file the descriptor reads with <code>${file:...}</code>, or in the client's config as an environment variable</td>
 </tr>
 <tr>
 <td>Hosted server</td>

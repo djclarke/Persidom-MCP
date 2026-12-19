@@ -958,6 +958,28 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#your-computers-keychain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Your computer's keychain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#checking-a-definitions-secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checking a definition's secrets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#secret-file-permissions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1126,6 +1148,28 @@
   
     <nav class="md-nav" aria-label="Credentials">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#your-computers-keychain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Your computer's keychain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#checking-a-definitions-secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checking a definition's secrets
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#secret-file-permissions" class="md-nav__link">
@@ -1297,6 +1341,10 @@ into the new definition's <code>drivers/</code> folder, so the commands after it
 <td>A file's content, such as a Docker or Kubernetes secret. Use an absolute path (<code>~</code> isn't expanded)</td>
 </tr>
 <tr>
+<td><code>${keychain:NAME}</code></td>
+<td>An entry in your computer's keychain: macOS Keychain, Windows Credential Manager or Linux Secret Service (<a href="#your-computers-keychain">below</a>)</td>
+</tr>
+<tr>
 <td><code>${definition.dir}</code></td>
 <td>The definition folder</td>
 </tr>
@@ -1304,8 +1352,58 @@ into the new definition's <code>drivers/</code> folder, so the commands after it
 </table>
 <p>A literal password fails validation. References are substituted into parsed values, so an environment value can't
 change the YAML's structure.</p>
-<p>On a desktop, prefer <code>${file:...}</code> with a file only you can read over putting the password in the MCP client's
-<code>env</code> block, which stores it in plain text.</p>
+<p>On a desktop, keep the password in your computer's keychain with <code>${keychain:...}</code>, or in a file only you can read
+with <code>${file:...}</code>, rather than in the MCP client's <code>env</code> block, which stores it in plain text.</p>
+<h3 id="your-computers-keychain">Your computer's keychain<a class="headerlink" href="#your-computers-keychain" title="Permanent link">&para;</a></h3>
+<p>Store the password once, then refer to it by name:</p>
+<div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>keychain:sales-db
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="nt">connection</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">password</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${keychain:sales-db}</span>
+</code></pre></div>
+<p><code>secret set</code> asks for the value twice without showing it, or reads it from standard input when that isn't a
+terminal (<code>printf '%s' "$PW" | ... secret set keychain:sales-db</code>). It replaces an existing entry. The name is up to
+128 letters, digits, <code>.</code>, <code>_</code> or <code>-</code>. Every entry is stored under the service <code>persidom-mcp</code>, so you can find,
+change or delete it with your system's own tools:</p>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Where it is</th>
+<th>The tool the server uses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>macOS</td>
+<td>Login keychain, <em>Keychain Access</em>: name <code>persidom-mcp</code>, account <code>sales-db</code></td>
+<td><code>/usr/bin/security</code>, part of macOS</td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><em>Credential Manager</em>, Windows Credentials: <code>persidom-mcp/sales-db</code></td>
+<td>PowerShell, part of Windows</td>
+</tr>
+<tr>
+<td>Linux</td>
+<td>Your desktop keyring through Secret Service (GNOME Keyring, KWallet, KeePassXC): attributes <code>service persidom-mcp</code>, <code>account sales-db</code></td>
+<td><code>secret-tool</code>, from the <code>libsecret-tools</code> package (Debian, Ubuntu) or <code>libsecret</code> (Fedora, Arch)</td>
+</tr>
+</tbody>
+</table>
+<p>The server adds no keychain library: it asks the system's own tool, and the value travels only on that tool's
+standard input and output, never on a command line. On macOS the entry is written by <code>security</code>, which can read it
+back without a prompt, so a server your MCP client starts in the background never waits on a dialog. A missing entry
+stops the server with the command that stores it, unless the reference has a default
+(<code>${keychain:sales-db:-...}</code>).</p>
+<p>A server or container with no desktop session usually has no unlocked keyring. Use <code>${file:...}</code> or
+<code>${env:...}</code> there.</p>
+<h3 id="checking-a-definitions-secrets">Checking a definition's secrets<a class="headerlink" href="#checking-a-definitions-secrets" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>secret<span class="w"> </span>check<span class="w"> </span>my-definition
+</code></pre></div>
+<p>lists every <code>${...}</code> reference in <code>persidom.yaml</code> with <code>found</code>, <code>not set, default used</code> or <code>missing</code> and the reason,
+never a value, and exits with 1 when a reference without a default is missing. Run it after <code>secret set</code>, or in a
+startup script.</p>
 <h3 id="secret-file-permissions">Secret file permissions<a class="headerlink" href="#secret-file-permissions" title="Permanent link">&para;</a></h3>
 <p>On Linux and macOS, the server checks each <code>${file:...}</code> secret as it reads it. If the file's group or other users
 can read it, the server refuses to start, the way <code>ssh</code> refuses a private key that others can read. <code>--validate</code> and
@@ -1327,8 +1425,8 @@ content:</p>
 <li><strong>Docker Compose</strong> (without swarm): the secret is the host file, with its owner and mode. Give the file to the
   container's user on the host (<code>chown</code>) and <code>chmod 600</code> it.</li>
 </ul>
-<p>Where the file system has no POSIX permissions, such as on Windows, the check is skipped. OS keychains and cloud secret managers are planned as plugins (see the
-<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md">roadmap</a>).</p>
+<p>Where the file system has no POSIX permissions, such as on Windows, the check is skipped. Cloud secret managers
+and an OpenBao wallet are planned (see the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#credentials-spec-server-definition-53">roadmap</a>).</p>
 <p>Use an account with only the grants the server needs: read-only for a read-only server, and only the tables and
 actions its write operations change otherwise. Any caller can read whatever this account can read.</p>
 <h2 id="connection-pool">Connection pool<a class="headerlink" href="#connection-pool" title="Permanent link">&para;</a></h2>
@@ -1501,7 +1599,7 @@ Prometheus and Grafana with a dashboard that has a pool sizing row, and a script
 <ul>
 <li>An external connection pool or JNDI <code>DataSource</code> (<code>connection.dataSource</code>).</li>
 <li>Traces per tool call.</li>
-<li>Keychain and cloud secret manager plugins.</li>
+<li>Cloud secret managers and the OpenBao wallet (roadmap C3 to C7).</li>
 </ul>
 
 
