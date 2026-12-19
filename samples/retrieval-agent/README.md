@@ -1,9 +1,9 @@
 # Retrieval agent with a local model
 
-https://github.com/user-attachments/assets/124ea822-2bc5-4653-b917-e7138858e47e
+https://github.com/user-attachments/assets/62152f39-aa83-43ff-b37d-a5ac88a2e486
 
-_Walkthrough, 7:51: the value proposition, how the retrieval loop works, and the four example questions with their
-results._
+_Walkthrough, 9:17: the value proposition, how the retrieval loop works, the four example questions with their
+results, and how agents add and rename customers._
 
 An agent that answers questions about an order database in plain language, with everything running on your
 own machine: a local model in [Ollama](https://ollama.com), a small Java host application that runs the agent
