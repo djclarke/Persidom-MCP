@@ -313,6 +313,10 @@ Persidom MCP server, so nothing leaves the machine here either.
    with its arguments and result. The eight read tools run without asking. `create_customer` and
    `update_customer` change the database, so Theia shows each call and waits for you to allow it.
 
+Checked in the Theia IDE 1.77.0 with `qwen3:8b` (2026-12-19): late orders, Ontario open orders and suppliers gave
+the answers in [The example questions](#the-example-questions), and renaming Lakeshore Robotics to Lakeshore Robotics Inc. worked,
+with Theia asking before the change.
+
 Why the agent carries the server's instructions: the Theia IDE does not pass an MCP server's instructions to the
 model (as of 1.77), so `setup.sh` copies them from the descriptor into the agent's prompt. The definition stays
 the one place they are written. These settings set the reasoning level to `minimal` (`ai-features.reasoning.defaults`). For Ollama, Theia passes graded effort only to gpt-oss models: for Qwen3 any level but `off` turns thinking fully on. Set the level to `off`, or choose *Off* in the chat's model selector, to hide the thinking text and answer faster.
