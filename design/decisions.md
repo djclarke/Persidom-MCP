@@ -367,6 +367,20 @@ confirming tools annotated as destructive; server-side elicitation is later work
 On a lock conflict the tool tells the agent to re-read with a refresh that bypasses the cache, then decide with the
 user whether the change is a duplicate, still applies, or conflicts; never a blind retry.
 
+### V. NOT NULL columns are required
+
+*Decided 2026-12-19 (issue #153, PR #154).* An attribute whose column is mapped `nullable="false"` is one every row
+has. `init` writes that for `NOT NULL` columns, and `edit required <Entity>.<attr>` writes it for a column the
+database allows to be empty, once no row is missing the value. Such an attribute is listed under `required` in
+`describe_entity`'s JSON Schema. On a create write, a `set` attribute on such a column is required unless the write's
+`copy:` fills it (a value read from a related row, such as a line's price from its product) or the write says
+`required: false` (for a value the database fills itself, such as with a trigger). An update stays partial, but can't
+clear it. To require a value for one write tool only, while existing rows may be empty, the write says
+`required: true`.
+
+Why: agents should learn from the schema what the database or the business requires, rather than from a failed
+insert, with the best default and an explicit option for the corner cases.
+
 ### S14. Locking for tables without a version column
 
 *Decided 2026-12-10.* Prefer EclipseLink changed-attributes (field) locking over `locking: none`. The preference order
