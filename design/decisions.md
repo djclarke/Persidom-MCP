@@ -19,6 +19,9 @@ Why: it is the reference implementation, tracks the spec (stdio, streamable HTTP
 MCP (e.g. a Spring Boot starter) and the Quarkus MCP server extension are possible later adapters, not the base.
 LangChain4j is mainly client-side and is not used.
 
+*Added 2026-12-20.* The Spring Boot starter is now planned ([decision I](#i-spring-boot-starter-on-an-embedding-api)).
+It serves Persidom's own MCP endpoint, so the runtime still uses only the SDK core.
+
 ### Q2. Java and build
 
 *Decided 2026-11-23.* Java 21 and Maven.
@@ -69,6 +72,9 @@ AdventureWorks) use PostgreSQL, keeping to free database servers.
 
 *Decided 2026-11-23.* Generated dynamic entities only (codeless). Persistence units with static entities, and an
 embeddable library, are deferred.
+
+*Updated 2026-12-20.* The embeddable library is now planned as the embedding API (roadmap I1,
+[decision I](#i-spring-boot-starter-on-an-embedding-api)). Static entities stay deferred.
 
 ### Q7. Override format
 
@@ -559,6 +565,28 @@ of [S19](open-questions.md#s19-where-the-skill-puts-a-definition).
 Why: the answers are design decisions about what agents may see and change. Kept next to the change they caused, they
 travel with the definition, survive the conversation that produced them, and give reviewers and auditors the reason
 for each tool and write without a separate log.
+
+### I. Spring Boot starter on an embedding API
+
+*Decided 2026-12-20 (Doug).* Persidom MCP gets a Spring Boot starter, `persidom-spring-boot-starter`, so a Spring
+Boot application can serve a definition from inside itself (roadmap
+[I1 to I4](roadmap.md#spring-boot-and-other-hosts), milestone 0.3.0).
+
+- The starter lives in its own repository and is licensed Apache-2.0, like Spring. Its releases follow Spring Boot's.
+  It follows Spring Boot's naming rule for third-party starters (`<project>-spring-boot-starter`); it is not
+  contributed to Spring Boot, which takes no third-party starters, but may later be offered to the
+  `spring-ai-community` organization.
+- It is built on a host-neutral embedding API in this repository (I1), which stays EPL-2.0 OR BSD-3-Clause with no
+  Spring code. The standalone server is rebuilt on the same API.
+- Inside an application, Persidom shares only the application's `DataSource`. It keeps its own EclipseLink session of
+  dynamic entities, separate from the application's JPA setup (Hibernate by default in Spring Boot).
+- The application's security decides who the caller is; Persidom still decides what each scope may do.
+- Spring AI applications that only call a Persidom server need nothing new: they use the MCP client (I3, docs only).
+
+Why: Spring is the largest Java audience, and a starter lets those teams add an MCP surface to an application they
+already run, on its connection pool and security. A separate Apache-2.0 repository keeps Spring out of the runtime
+and its licence, and keeps the Eclipse-first, agent-neutral standalone server as it is. Not chosen: a module in this
+repository (Spring dependencies and cadence in the core build), and moving the standalone server onto Spring Boot.
 
 ## Releases
 
