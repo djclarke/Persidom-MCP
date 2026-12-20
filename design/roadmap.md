@@ -31,7 +31,10 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
   ~~the rest of [S7](#samples-see-samplesreadmemd) ([#68](https://github.com/djclarke/Persidom-MCP/issues/68))~~ (done),
   ~~[S8](#samples-see-samplesreadmemd) ([#119](https://github.com/djclarke/Persidom-MCP/issues/119))~~ (done),
   and the credential stores: ~~[C1 and C11](#credentials-spec-server-definition-53) ([#162](https://github.com/djclarke/Persidom-MCP/issues/162), OS keychain)~~ (done) and
-  ~~[C7 and C12](#credentials-spec-server-definition-53) ([#163](https://github.com/djclarke/Persidom-MCP/issues/163), OpenBao wallet in Compose)~~ (done).
+  ~~[C7 and C12](#credentials-spec-server-definition-53) ([#163](https://github.com/djclarke/Persidom-MCP/issues/163), OpenBao wallet in Compose)~~ (done),
+  and security events: ~~[X1](#security-events-and-attack-detection) ([#172](https://github.com/djclarke/Persidom-MCP/issues/172)) and
+  [X2](#security-events-and-attack-detection) ([#173](https://github.com/djclarke/Persidom-MCP/issues/173))~~ (done:
+  [Security events](../docs/audit.md#security-events)).
 
 ## Two ways to use Persidom MCP
 
@@ -272,14 +275,15 @@ infrastructure, and has nothing to retry or queue when a SIEM is down. Detection
 [Sigma](https://sigmahq.io) rules, which most SIEMs import. Open points are in
 [open question S27](open-questions.md#s27-security-events-for-a-siem).
 
-Today a refused request never reaches the audit stream: a missing or invalid token (`401`), a missing read scope, and a
-write tool called without the write claim (`403`) are only written to the server log at INFO, with no request id and
-no source address. Audit lines (A1) cover only calls that reached a tool.
+Built for 0.2.0 (2026-12-20, X1 and X2, [decision S27](decisions.md#s27-security-events-for-a-siem), spec
+[5.5.2](server-definition.md#552-security-events-built-2026-12-20-roadmap-x1-and-x2)): every refused request is now a
+security event line on the audit stream and counted in `persidom.auth.refusals`. Before, a `401` or `403` was only
+written to the server log at INFO, with no request id and no source address.
 
 | # | | Item | Milestone | Notes |
 |---|:-:|---|---|---|
-| X1 | ⏳ | Security event lines: `"event":"auth_failure"` for every `401` and `"event":"access_denied"` for every `403`, on the audit stream, with `requestId`, `reason` (`missing_token`, `malformed_token`, `bad_signature`, `expired`, `not_yet_valid`, `wrong_issuer`, `wrong_audience`, `unknown_key`, `missing_read_scope`, `write_not_allowed`), source address, user agent, method and path, the tool when known, and the definition fingerprint | Later | The token is never logged. On a `401` the subject and client are not trusted, so they are left out (or kept as `unverifiedSubject`, an open point). On a `403` the token is valid, so the line carries `caller`, `client` and, with A4, the acting agent. The source address is the connection's, or the first `X-Forwarded-For` hop only from configured trusted proxies. On by default with the audit lines (`logging.audit`). Later reasons: tenant mismatch (K4) and row filters (security model). |
-| X2 | ⏳ | Refusal metrics: `persidom.auth.refusals` by `reason`, and a Grafana panel and alert rule in the AdventureWorks HTTP `monitoring` profile (M8) | With X1 | The cheapest alarm: a spike of `bad_signature` or `missing_token` from nowhere. Reason is the only label (no subject or address labels, which would explode the series). |
+| X1 | ✅ | ~~Security event lines: `"event":"auth_failure"` for every `401` and `"event":"access_denied"` for every `403`, on the audit stream, with `requestId`, `reason` (`missing_token`, `malformed_token`, `bad_signature`, `expired`, `not_yet_valid`, `wrong_issuer`, `wrong_audience`, `unknown_key`, `missing_read_scope`, `write_not_allowed`), source address, user agent, method and path, the tool when known, and the definition fingerprint ([#172](https://github.com/djclarke/Persidom-MCP/issues/172))~~ | Next | **Done** (2026-12-20): also `keys_unavailable` (the identity provider's keys could not be reached) and `origin_not_allowed`; `unknown_key` means a key id or algorithm the issuer does not publish. Source from `X-Forwarded-For` only through `transport.http.trustedProxies`. On a `401` nothing from the token is written; `unverifiedSubject` stays open in S27. With A4 a `403` will also carry the acting agent. The token is never logged. On a `401` the subject and client are not trusted, so they are left out (or kept as `unverifiedSubject`, an open point). On a `403` the token is valid, so the line carries `caller`, `client` and, with A4, the acting agent. The source address is the connection's, or the first `X-Forwarded-For` hop only from configured trusted proxies. On by default with the audit lines (`logging.audit`). Later reasons: tenant mismatch (K4) and row filters (security model). |
+| X2 | ✅ | ~~Refusal metrics: `persidom.auth.refusals` by `reason`, and a Grafana panel and alert rule in the AdventureWorks HTTP `monitoring` profile (M8) ([#173](https://github.com/djclarke/Persidom-MCP/issues/173))~~ | Next | **Done** (2026-12-20): every reason is exported as 0 from the start; the sample's alert is a Prometheus rule, shown in Grafana. The cheapest alarm: a spike of `bad_signature` or `missing_token` from nowhere. Reason is the only label (no subject or address labels, which would explode the series). |
 | X3 | ⏳ | Flood control: per source address, the first refusals in a window are written in full, then one summary line per window (`"event":"auth_failure_summary"`, count, reasons, first and last time) | With X1 | So a brute-force run cannot fill the disk or the SIEM's ingest budget, and the summary is itself the signal. |
 | X4 | ⏳ | OCSF option: `logging.audit.format: ocsf` writes audit and security lines as [OCSF](https://schema.ocsf.io) events (Authentication, class 3002, for `401`s; API Activity, class 6003, for tool calls and `403`s) | Later | Lets SIEMs that read OCSF (Amazon Security Lake, Splunk, OpenSearch, and others) take the lines with no custom parser. MongoDB and Redpanda already offer OCSF audit logs. The default stays the current shape. |
 | X5 | ⏳ | OpenTelemetry log export: audit and security lines as OTLP log records over HTTP, with the same exporter settings as metrics (M2) | Later | Off by default, and left out of the JAR with `monitoring.metrics: none` (M13). An OpenTelemetry Collector then forwards to any SIEM. No SIEM-specific exporters in the server. Syslog (RFC 5424 over TLS) only on request. |

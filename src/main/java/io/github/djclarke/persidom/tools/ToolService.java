@@ -404,6 +404,21 @@ public final class ToolService {
         return this;
     }
 
+    /** Whether audit lines are written ({@code logging.audit}, on by default). */
+    public boolean auditing() {
+        return audit;
+    }
+
+    /**
+     * Writes an audit record that is not a tool call, such as a security event for a refused HTTP request
+     * (spec 5.5.2). Nothing is written when audit lines are off.
+     */
+    public void audit(Map<String, Object> record) {
+        if (audit) {
+            auditLog.write(record);
+        }
+    }
+
     /** The definition's fingerprint, as audit records carry it. */
     public String fingerprint() {
         return fingerprint;

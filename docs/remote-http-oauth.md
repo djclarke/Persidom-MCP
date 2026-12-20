@@ -35,6 +35,7 @@ transport:
     port: 8080                                       # default 8080
     path: /mcp                                       # default /mcp
     allowedOrigins: []                               # browser origins allowed to call it. Default: none
+    # trustedProxies: [10.0.0.0/8]                   # your load balancer's addresses (below). Default: none
     auth:
       issuer: https://login.example.com/realms/acme  # required. Signing keys are found through discovery
       # jwksUri: http://keycloak:8080/realms/acme/protocol/openid-connect/certs   # when the server reaches the
@@ -52,6 +53,20 @@ transport:
   password.
 - `--transport http` and `--port` on the command line override the descriptor.
 - TLS is terminated by your ingress or load balancer.
+
+### Behind a load balancer
+
+Behind an ingress or load balancer, every request reaches the server from the balancer's address. To have
+[security events](audit.md#security-events) name the real client, list the balancer's addresses or ranges in
+`trustedProxies`:
+
+```yaml
+    trustedProxies: [10.0.0.0/8, 192.168.1.20]       # addresses, CIDR ranges, or ranges such as 10.0.0.1-10.0.0.9
+```
+
+The server then believes `X-Forwarded-For` only on requests from those addresses, and takes the nearest address in it
+that isn't one of them. A client can write anything into that header, so without `trustedProxies` the server ignores
+it. Make sure your balancer sets or appends `X-Forwarded-For`.
 
 Run it with the usual command. `--validate` shows the URL, the bind address and the OAuth settings:
 
@@ -74,7 +89,9 @@ they reach.
 - **Narrowing only.** The token can only narrow access. The definition's `tools.writes`, `--writes none`, and the
   database account's grants still apply.
 
-Every [audit line](audit.md) carries the token's subject and client id, never the token.
+Every [audit line](audit.md) carries the token's subject and client id, never the token. Every refused request
+(`401` or `403`) is a [security event](audit.md#security-events) on the same stream, with the reason and the source
+address, for your SIEM.
 
 ## Health checks
 
@@ -109,8 +126,6 @@ the other ways to connect, such as Claude Code with a token in a header.
 ## Not built yet
 
 - TLS served from a keystore, maximum concurrent calls, and per-caller rate limits.
-- Security events for refused requests (`401` and `403`) in the audit stream, for collection by a SIEM. Today they
-  go to the server log only.
 - Dynamic client registration in the sample realm, so clients register themselves.
 - Opaque tokens (introspection). Only JWT access tokens are supported.
 - Notifications from server to client over HTTP.

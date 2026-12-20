@@ -1361,6 +1361,8 @@ transport:
     port: 8080                                       # default 8080
     path: /mcp                                       # default /mcp
     allowedOrigins: []                               # default: none
+    trustedProxies: []                               # default: none; ingress addresses or CIDR ranges whose
+                                                     #   X-Forwarded-For names the source of security events (5.5.2)
     auth:
       issuer: https://login.example.com/realms/acme  # required; JWKS found through discovery
       # jwksUri: http://keycloak:8080/realms/acme/protocol/openid-connect/certs   # default: from discovery
@@ -1374,7 +1376,7 @@ transport:
 - Validating JWTs needs no secret: the issuer's keys are public. The only secret stays the database password.
 - `--transport http` and `--port` override the descriptor (3.2). Starting with `type: http` and no `auth` is allowed only on a loopback address (the default host then is `127.0.0.1`), for local testing with MCP Inspector, and logs a warning; startup fails if `host` is anything else. With `auth`, the default host is `0.0.0.0`.
 - An `issuer` that resolves to an empty value (`${env:ISSUER:-}`) means no `auth`, so one definition can carry the settings and switch OAuth on per environment.
-- *Built:* `allowedOrigins`, `maxBodyBytes` (default 1 MiB). *Not yet:* TLS from a keystore, max concurrent calls and per-caller rate limits.
+- *Built:* `allowedOrigins`, `maxBodyBytes` (default 1 MiB), `trustedProxies` (5.5.2). *Not yet:* TLS from a keystore, max concurrent calls and per-caller rate limits.
 
 #### 5.4.5 Minimal OAuth setup
 
@@ -1397,6 +1399,7 @@ transport:
 - **Masking.** Every argument value is masked as `"***"` unless the attribute it belongs to may be logged: one marked `values` with `edit audit`, a key attribute, or a to-one relationship (whose value is the related row's key), and none of them marked `confidential` (a confidential key masks the key too). Entity names, attribute paths, filter operators, `select`, `orderBy`, page sizes and lock versions are kept, so the record shows what was asked without the data used to ask it. Report and query parameters, and paging cursors (which carry the last row's values), are always masked. Generated SQL is not logged, because it would carry the same values.
 - **Definition fingerprint.** `sha256:` and the SHA-256 of every file in the definition directory (relative path and bytes, in path order), leaving out `drivers/`, hidden files and JARs. It is in every audit record and change record, so an auditor can tie a call to the exact model, tools and write operations served.
 - **Sink.** Audit records go to stderr, which a container platform or the MCP client's log collects; change records go to the database (2.10). Other sinks (a file, OpenTelemetry) are open ([open question 12](open-questions.md#q12-audit-sink)).
+- **Security events** (*built 2026-12-20*): every refused HTTP request (`401`, `403`) is an audit line too (5.5.2).
 - Metrics: OpenTelemetry, off by default (5.5.1). Tracing is later work.
 
 #### 5.5.1 Performance monitoring (*built 2026-12-10*)
@@ -1423,6 +1426,27 @@ monitoring:                         # optional; off by default
 `--validate` and the startup line say where metrics go.
 
 **No monitoring** (*built 2026-12-16*, roadmap M13, [S23](decisions.md#s23-no-monitoring-by-default)). `init` writes `monitoring.metrics: none`, so every definition starts with no monitoring, and metrics are turned on through configuration. With `none` the server loads no OpenTelemetry class: `Telemetry.NONE` records nothing, no `SessionProfiler` is set, and no slow-query line is logged. Only `OpenTelemetryMetrics` and `QueryProfiler` use OpenTelemetry, and they load only when metrics are asked for. `package` (3.5) reads the descriptor's raw `monitoring.metrics`: when it is unset or `none`, the packaged server JAR leaves out `io/opentelemetry/**`, `io/prometheus/**` and their `META-INF` service, Maven and native-image entries, and `package.json` records `"monitoring": false`; a value of `prometheus`, `otlp` or an `${env:...}` reference keeps them. A server without the libraries that is asked for metrics stops at startup with a message to package again; `--validate` says `metrics:  off (packaged without the OpenTelemetry libraries)`. Audit lines, `/health` and pool admission are not monitoring and are unchanged.
+
+#### 5.5.2 Security events (*built 2026-12-20*, roadmap X1 and X2)
+
+Every request the HTTP server refuses before a tool runs is written as a security event on the audit stream, next to the `tool_call` lines, and counted in a metric ([S27](decisions.md#s27-security-events-for-a-siem)). The deployment's log pipeline, or an OpenTelemetry Collector, takes the lines to its SIEM; the server pushes to no SIEM itself, so it needs no queue or retry when a SIEM is down.
+
+- **Events.** `"event":"auth_failure"` for every `401` and `"event":"access_denied"` for every `403`, one line each, with `time`, `requestId` (assigned), `status`, `reason`, `source`, `userAgent` (cut to 200 characters), `method`, `path` (never the query string), `tool` when the server read it, and `definition`.
+- **Reasons**, a fixed vocabulary (`Refusal`), so a rule can match on them. `401`: `missing_token` (no `Authorization: Bearer` header; every new MCP client sends one such request to find the sign-in, so one per sign-in is normal), `malformed_token` (not a JWT, unsigned, encrypted, an unexpected `typ`, or no `exp`), `bad_signature` (a published key id whose signature does not match), `unknown_key` (a key id or algorithm the issuer does not publish), `expired`, `not_yet_valid`, `wrong_issuer`, `wrong_audience`, and `keys_unavailable` (the server could not reach the issuer's keys, so it could not check the token). `403`: `missing_read_scope`, `write_not_allowed` (with `tool`), and `origin_not_allowed` (a browser origin not in `allowedOrigins`, checked before the token). Nimbus reports token failures as messages, not codes, so `TokenValidator` maps its messages and a test pins each one: a Nimbus upgrade that rewords one fails the build instead of mislabelling events. Later reasons: a tenant mismatch (K4), row filters, request limits (H10/X7).
+- **The token is never written.** On a `401` the token's claims are not trusted, so no subject or client is written either (an `unverifiedSubject` option is still open in [S27](open-questions.md#s27-security-events-for-a-siem)). On a `403` the token was valid, so the line carries `caller` and `client`, as a `tool_call` line does.
+- **Source address.** The connection's address, unless that address is one of `transport.http.trustedProxies` (addresses, CIDR ranges such as `10.0.0.0/8`, or address ranges, matched with Eclipse Jetty's `InetAddressSet`). Then `X-Forwarded-For` is read from the right and the first hop that is not a trusted proxy is the source, because a client can put any value at the left of the header. Header values are only matched as literal addresses, never looked up in DNS. With no trusted proxies (the default) the header is ignored.
+- **On with the audit lines.** `logging.audit: false` turns security events off with them; the server then logs each refusal at `INFO` on its own log instead, so it is not lost.
+- **Metric.** Counter `persidom.auth.refusals` (Prometheus `persidom_auth_refusals_total`), with `reason` as its only label: a subject or source label would make a series per attacker. Every reason is exported as 0 from the start, so the first refusal shows in a rate. Recorded whether or not audit lines are on.
+- **Not yet:** flood control, so a brute-force run writes one summary line per source and window instead of a line per refusal (X3); OCSF (X4); OTLP log export (X5); detection rules and a sample SIEM (X6).
+
+```json
+{"time":"2026-12-20T05:41:07.112Z","event":"auth_failure","requestId":"b3f1...","status":401,
+ "reason":"bad_signature","source":"203.0.113.9","userAgent":"curl/8.7.1","method":"POST","path":"/mcp",
+ "definition":"sha256:c8a1..."}
+{"time":"2026-12-20T05:41:09.530Z","event":"access_denied","requestId":"0e2c...","status":403,
+ "reason":"write_not_allowed","source":"203.0.113.9","userAgent":"claude-code/2.1","method":"POST","path":"/mcp",
+ "caller":"8f6c...","client":"mcp-demo","tool":"update_order","definition":"sha256:c8a1..."}
+```
 
 ### 5.6 Scaling and availability
 
