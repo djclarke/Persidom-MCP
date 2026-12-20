@@ -140,16 +140,13 @@ user asks, since the public registry is for servers people install).
 
 ### S27. Security events for a SIEM
 
-*Proposed (2026-12-18):* refused requests become security event lines on the audit stream (roadmap X1 to X8), and a
-deployment's own log pipeline or an OpenTelemetry Collector delivers them to its SIEM. The server does not push to
-any SIEM itself. Reasons: every SIEM already collects container logs and OpenTelemetry, so this is vendor-neutral with
-no new infrastructure; the server stays stateless, with no queue or retry when a SIEM is down; and a pipeline delivers
-within seconds, which is near real time for attack detection. This settles the security part of
-[Q12](#q12-audit-sink): the same sink as the audit lines. Open points:
+*Partly decided 2026-12-20:* refused requests are security event lines on the audit stream, delivered by the
+deployment's log pipeline or an OpenTelemetry Collector, and counted in a metric ([decision S27](decisions.md#s27-security-events-for-a-siem),
+built as roadmap X1 and X2). Still open:
 
-- **Subject on a `401`.** A rejected token's claims are not trusted. Proposed: leave them out by default; an option
-  adds `unverifiedSubject` and `unverifiedIssuer`, marked as such, because "a forged token claiming to be the admin"
-  is useful to an analyst.
+- **Subject on a `401`.** A rejected token's claims are not trusted, so they are left out (built that way). Open:
+  an option that adds `unverifiedSubject` and `unverifiedIssuer`, marked as such, because "a forged token claiming
+  to be the admin" is useful to an analyst.
 - **Format.** Proposed: the current JSON shape by default, OCSF as an option (X4). OCSF by default would suit SIEMs
   better but changes the audit line everyone reads today.
 - **Push channel.** Proposed: OTLP logs only (X5); syslog only on request. A direct integration with one vendor

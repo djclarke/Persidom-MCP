@@ -25,6 +25,7 @@ import java.util.Set;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.KeySourceException;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.proc.BadJOSEException;
@@ -35,6 +36,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 
+import io.github.djclarke.persidom.audit.Refusal;
 import io.github.djclarke.persidom.tools.Json;
 
 /**
@@ -82,19 +84,49 @@ public final class TokenValidator {
     /** Validates a token and returns its caller. The message of the exception is safe to return to the client. */
     public Caller validate(String token) throws InvalidTokenException {
         if (token == null || token.isBlank()) {
-            throw new InvalidTokenException("No access token");
+            throw new InvalidTokenException(Refusal.MISSING_TOKEN, "No access token");
         }
         DefaultJWTProcessor<SecurityContext> p = processor();
         try {
             JWTClaimsSet claims = p.process(token, null);
             return Caller.of(claims);
         } catch (ParseException e) {
-            throw new InvalidTokenException("The access token is not a JWT");
+            throw new InvalidTokenException(Refusal.MALFORMED_TOKEN, "The access token is not a JWT");
         } catch (BadJOSEException e) {
-            throw new InvalidTokenException("The access token is not valid: " + e.getMessage());
+            throw new InvalidTokenException(reason(e), "The access token is not valid: " + e.getMessage());
+        } catch (KeySourceException e) {
+            throw new InvalidTokenException(Refusal.KEYS_UNAVAILABLE, "The server cannot reach its identity "
+                    + "provider's keys", e);
         } catch (JOSEException e) {
-            throw new InvalidTokenException("The access token could not be verified", e);
+            throw new InvalidTokenException(Refusal.MALFORMED_TOKEN, "The access token could not be verified", e);
         }
+    }
+
+    /**
+     * The reason for a token Nimbus rejected, from its message: Nimbus has no codes for them. HttpTransportTest pins
+     * each message, so a Nimbus upgrade that rewords one fails a test rather than mislabelling security events.
+     */
+    static Refusal reason(BadJOSEException e) {
+        String m = e.getMessage() == null ? "" : e.getMessage();
+        if (m.contains("Expired JWT")) {
+            return Refusal.EXPIRED;
+        }
+        if (m.contains("before use time")) {
+            return Refusal.NOT_YET_VALID;
+        }
+        if (m.contains("JWT iss claim") || m.contains("missing required claims") && m.contains("iss")) {
+            return Refusal.WRONG_ISSUER;
+        }
+        if (m.contains("aud claim")) {
+            return Refusal.WRONG_AUDIENCE;
+        }
+        if (m.contains("Invalid signature")) {
+            return Refusal.BAD_SIGNATURE;
+        }
+        if (m.contains("no matching key")) {
+            return Refusal.UNKNOWN_KEY;
+        }
+        return Refusal.MALFORMED_TOKEN; // unsigned or encrypted, an unexpected typ, or no exp
     }
 
     private DefaultJWTProcessor<SecurityContext> processor() throws InvalidTokenException {
@@ -108,7 +140,8 @@ public final class TokenValidator {
                 try {
                     processor = processor(JWKSourceBuilder.create(URI.create(uri).toURL()).retrying(true).build());
                 } catch (IOException | IllegalArgumentException e) {
-                    throw new InvalidTokenException("The server cannot reach its identity provider's keys", e);
+                    throw new InvalidTokenException(Refusal.KEYS_UNAVAILABLE,
+                            "The server cannot reach its identity provider's keys", e);
                 }
             }
             return processor;
@@ -152,7 +185,8 @@ public final class TokenValidator {
                 break;
             }
         }
-        throw new InvalidTokenException("The server cannot reach its identity provider's metadata at " + issuer);
+        throw new InvalidTokenException(Refusal.KEYS_UNAVAILABLE,
+                "The server cannot reach its identity provider's metadata at " + issuer);
     }
 
     /** RFC 8414: the well-known path goes between the host and the issuer's path. */

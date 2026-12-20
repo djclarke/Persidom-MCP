@@ -268,6 +268,7 @@ monitoring:
 | `db.client.connection.pending_requests` | Calls waiting for a connection |
 | `db.client.connection.wait_time` | How long calls waited |
 | `db.client.connection.timeouts` | Calls refused with `BUSY`, whether the line was full or the wait ran out |
+| `persidom.auth.refusals` | HTTP requests refused with `401` or `403`, by `reason` ([security events](audit.md#security-events)). Every reason starts at 0 |
 | `eclipselink.query.duration` | Time of each query EclipseLink runs, by entity and kind (`read`, `report`, `write`) |
 | `eclipselink.query.slow` | Queries slower than `slowQueryMillis` |
 

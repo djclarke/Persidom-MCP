@@ -6,6 +6,7 @@ Every server keeps two kinds of evidence of what agents did:
 |---|---|---|---|
 | **Audit line** | One JSON line per tool call, reads included: who, which tool, outcome, timing, and arguments with values masked | stderr | Yes |
 | **Change record** | One row per successful write: who, which tool, which row, versions, and the attributes changed | A table in the same database, in the write's transaction | No |
+| **Security event** | One JSON line per request the HTTP server refuses (`401`, `403`): why, from where, and who, when known | stderr, with the audit lines | Yes |
 
 Together with [row history](history-and-as-of.md), these let an auditor answer who changed what, when, through which
 tool, and what it was before. The precise rules are in [server definition 5.5](../design/server-definition.md#55-health-logging-and-monitoring)
@@ -36,12 +37,65 @@ and [2.10](../design/server-definition.md#210-change-history-and-change-records)
 | `change` | For a successful write: action, entity, key, versions before and after, and attribute names |
 | `definition` | The definition's fingerprint |
 
-Failed calls and calls to unknown tools are logged too. Requests the server refuses before any tool runs (a missing or
-invalid token, or a missing scope, over HTTP) are not audit lines yet; they go to the server log. The token itself is never logged. To turn audit lines off,
-set `logging.audit: false` in the descriptor.
+Failed calls and calls to unknown tools are logged too. Requests the server refuses before any tool runs, over HTTP,
+are [security events](#security-events). The token itself is never logged. To turn audit lines off, and security
+events with them, set `logging.audit: false` in the descriptor.
 
 Lines go to stderr, because stdout carries MCP messages on stdio. A container platform, or the MCP client's own log,
 collects them. Other sinks are an [open question](../design/open-questions.md#q12-audit-sink).
+
+## Security events
+
+Over HTTP, every request the server refuses before a tool runs is one line on the same stream, so whatever collects
+your audit lines also sees attacks: token guessing, tokens meant for another service, or a signed-in caller probing
+for write tools.
+
+```json
+{"time":"2026-12-20T05:41:07.112Z","event":"auth_failure","requestId":"b3f1c0de-5d2e-4c1a-9a57-2f0b8e8a6d11",
+ "status":401,"reason":"bad_signature","source":"203.0.113.9","userAgent":"curl/8.7.1","method":"POST",
+ "path":"/mcp","definition":"sha256:c8a153f2b33365264ef10b27686167d332f96899bed63246edeb001eb871a7b0"}
+{"time":"2026-12-20T05:41:09.530Z","event":"access_denied","requestId":"0e2c4f8a-1b7d-4e55-8c0e-7d5a3b9f2c40",
+ "status":403,"reason":"write_not_allowed","source":"203.0.113.9","userAgent":"claude-code/2.1","method":"POST",
+ "path":"/mcp","caller":"analyst","client":"mcp-demo","tool":"update_order",
+ "definition":"sha256:c8a153f2b33365264ef10b27686167d332f96899bed63246edeb001eb871a7b0"}
+```
+
+| Field | Meaning |
+|---|---|
+| `event` | `auth_failure` for a `401` (the caller is not known), `access_denied` for a `403` (the caller is known, or a browser page was refused) |
+| `status`, `reason` | The HTTP status and why (below) |
+| `source` | The address the request came from ([behind a proxy](remote-http-oauth.md#behind-a-load-balancer)) |
+| `userAgent`, `method`, `path` | From the request. The query string is never written |
+| `caller`, `client` | Only on a `403`, from the valid token. On a `401` nothing from the token is trusted, so nothing is written |
+| `tool` | For `write_not_allowed`, the write tool that was called |
+| `requestId`, `definition` | As on an audit line |
+
+| Reason | Status | Means |
+|---|---|---|
+| `missing_token` | 401 | No `Authorization: Bearer` header. Every new client sends one such request to find out where to sign in, so a few are normal; a stream of them is not |
+| `malformed_token` | 401 | Not a JWT, unsigned, encrypted, an unexpected type, or no expiry |
+| `bad_signature` | 401 | Names one of the identity provider's keys, but the signature doesn't match: a forged or altered token |
+| `unknown_key` | 401 | Signed with a key or algorithm the identity provider doesn't publish |
+| `expired`, `not_yet_valid` | 401 | Outside its validity time (60 seconds of clock skew are allowed) |
+| `wrong_issuer` | 401 | Issued by another identity provider |
+| `wrong_audience` | 401 | Issued for another service. A token stolen from elsewhere looks like this |
+| `keys_unavailable` | 401 | The server couldn't reach the identity provider's keys, so it couldn't check any token. Look at the identity provider, not the caller |
+| `missing_read_scope` | 403 | A valid token without `readScope` |
+| `write_not_allowed` | 403 | A valid token called a write tool without the write scope or role |
+| `origin_not_allowed` | 403 | A browser page from an origin not in `allowedOrigins` |
+
+The token itself is never written, in any line. Each refusal is also counted in the metric `persidom.auth.refusals`,
+by reason ([Metrics](connections-and-monitoring.md#metrics-with-opentelemetry)), which is the quickest thing to alert
+on.
+
+**Getting them to a SIEM.** The server doesn't send events to any particular security product. Your platform's log
+collector, or an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/), reads stderr and forwards the
+lines to Splunk, Microsoft Sentinel, Elastic, OpenSearch, Wazuh or any other SIEM, usually within seconds. Match on
+`event` being `auth_failure` or `access_denied`.
+
+**Not yet.** Every refusal is its own line, so a brute-force run writes as many lines as it sends requests. Summary
+lines per source, OCSF format, OpenTelemetry log export, ready-made detection rules and request limits are on the
+[roadmap](../design/roadmap.md#security-events-and-attack-detection) (X3 to X7). Ask for the one you need.
 
 ## What an audit line may show
 

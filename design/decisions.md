@@ -284,6 +284,24 @@ but a second stack, and JMeter's releases are slow); Grafana k6 (AGPL-3.0, JavaS
 load testing project, TPTP, was archived years ago. Virtual users share a few Keycloak users per workload profile, with tokens refreshed
 before they expire, rather than one Keycloak user each (Doug, 2026-12-18: shared is fine for load testing).
 
+### S27. Security events for a SIEM
+
+*Decided 2026-12-20 (Doug's go-ahead to build X1 and X2 for 0.2.0, [#172](https://github.com/djclarke/Persidom-MCP/issues/172),
+[#173](https://github.com/djclarke/Persidom-MCP/issues/173)), spec 5.5.2.* Every request the HTTP server refuses
+before a tool runs (`401`, `403`) is one security event line on the audit stream (`auth_failure` or
+`access_denied`) with a fixed `reason`, and is counted in `persidom.auth.refusals` by reason. A deployment's own log
+pipeline or an OpenTelemetry Collector delivers the lines to its SIEM; the server pushes to no SIEM itself. The token
+is never written, and on a `401` neither is any claim from it. `X-Forwarded-For` counts only from
+`transport.http.trustedProxies`. This settles the security part of [Q12](#q12-audit-sink): the same sink as the audit
+lines.
+
+Why: every SIEM already collects container logs and OpenTelemetry, so this is vendor-neutral with no new
+infrastructure or library (the proxy ranges use Eclipse Jetty's `InetAddressSet`); the server stays stateless, with
+no queue or retry when a SIEM is down; and a pipeline delivers within seconds, which is near real time for attack
+detection. The metric has `reason` as its only label, so an attacker cannot create a series per address. Still open
+in [S27](open-questions.md#s27-security-events-for-a-siem): an `unverifiedSubject` option, OCSF, OTLP log export and
+the sample SIEM.
+
 ### Q13a. Multi-caller database identity
 
 *Decided for now, 2026-11-23.* One shared database account; any authenticated user can read whatever that account can
