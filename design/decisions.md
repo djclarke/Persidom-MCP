@@ -570,7 +570,7 @@ for each tool and write without a separate log.
 
 *Decided 2026-12-20 (Doug).* Persidom MCP gets a Spring Boot starter, `persidom-spring-boot-starter`, so a Spring
 Boot application can serve a definition from inside itself (roadmap
-[I1 to I4](roadmap.md#spring-boot-and-other-hosts), milestone 0.3.0).
+[I1 to I4](roadmap.md#spring-boot-and-other-hosts), milestone 0.2.0).
 
 - The starter lives in its own repository and is licensed Apache-2.0, like Spring. Its releases follow Spring Boot's.
   It follows Spring Boot's naming rule for third-party starters (`<project>-spring-boot-starter`); it is not

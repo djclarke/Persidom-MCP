@@ -1,6 +1,6 @@
 # Roadmap: tracked future work
 
-Items agreed for later milestones, so they are not lost. Each one links to the spec section that describes it. When an item is scheduled (milestone *Next*), open a GitHub issue for it, link the issue in its row, and put the issue in a release milestone ([0.1.0](https://github.com/djclarke/Persidom-MCP/milestone/1), [0.2.0](https://github.com/djclarke/Persidom-MCP/milestone/2), [0.3.0](https://github.com/djclarke/Persidom-MCP/milestone/3)). *Later* and *On request* items stay here, with no issue, until they are scheduled. Pull requests that implement an item reference its issue (see [CONTRIBUTING.md](../CONTRIBUTING.md#roadmap-items-and-issues)).
+Items agreed for later milestones, so they are not lost. Each one links to the spec section that describes it. When an item is scheduled (milestone *Next*), open a GitHub issue for it, link the issue in its row, and put the issue in a release milestone ([0.1.0](https://github.com/djclarke/Persidom-MCP/milestone/1), [0.2.0](https://github.com/djclarke/Persidom-MCP/milestone/2)). *Later* and *On request* items stay here, with no issue, until they are scheduled. Pull requests that implement an item reference its issue (see [CONTRIBUTING.md](../CONTRIBUTING.md#roadmap-items-and-issues)).
 
 **Status** (second column):
 
@@ -37,8 +37,8 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
   [X2](#security-events-and-attack-detection) ([#173](https://github.com/djclarke/Persidom-MCP/issues/173))~~ (done:
   [Security events](../docs/audit.md#security-events)),
   and the JVM: ~~[P10](#packaging-spec-server-definition-35) ([#170](https://github.com/djclarke/Persidom-MCP/issues/170), JVM defaults per package form)~~ (done) and
-  ~~[P11](#packaging-spec-server-definition-35) ([#171](https://github.com/djclarke/Persidom-MCP/issues/171), "Running the JVM" page)~~ (done).
-- [0.3.0](https://github.com/djclarke/Persidom-MCP/milestone/3), Spring Boot ([below](#spring-boot-and-other-hosts)):
+  ~~[P11](#packaging-spec-server-definition-35) ([#171](https://github.com/djclarke/Persidom-MCP/issues/171), "Running the JVM" page)~~ (done),
+  and Spring Boot ([below](#spring-boot-and-other-hosts), added 2026-12-20):
   [I1](#spring-boot-and-other-hosts) ([#181](https://github.com/djclarke/Persidom-MCP/issues/181), embedding API),
   [I2](#spring-boot-and-other-hosts) ([#182](https://github.com/djclarke/Persidom-MCP/issues/182), Spring Boot starter),
   [I3](#spring-boot-and-other-hosts) ([#183](https://github.com/djclarke/Persidom-MCP/issues/183), Spring AI client docs) and
