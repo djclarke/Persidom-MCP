@@ -1576,6 +1576,7 @@ actions its write operations change otherwise. Any caller can read whatever this
 <span class="w">    </span><span class="nt">min</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">            </span><span class="c1"># opened at startup and kept. Default 1 (stdio), the same as max (http)</span>
 <span class="w">    </span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span><span class="w">            </span><span class="c1"># most connections, and most calls at the database at once. Default 4 (stdio), 10 (http)</span>
 <span class="w">    </span><span class="nt">waitSeconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span><span class="w">   </span><span class="c1"># how long a call waits for a free connection. 0 fails at once. Default 30 (stdio), 10 (http)</span>
+<span class="w">    </span><span class="nt">queue</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">16</span><span class="w">         </span><span class="c1"># most calls waiting for a connection; past it a call is BUSY at once. Default 4 × max</span>
 </code></pre></div>
 <ul>
 <li>stdio serves one agent, so the defaults favour patience. HTTP serves everyone, so they favour a quick answer.</li>
@@ -1584,6 +1585,11 @@ actions its write operations change otherwise. Any caller can read whatever this
   wait in line to connect. In the first <a href="../load-testing/">load test</a>, <code>min</code> 2 stopped the AdventureWorks sample at
   about 135 calls per second, and <code>min</code> 10 served 490 at the same call times. Set <code>min</code> lower only for a server
   that is rarely busy and a database short of sessions.</li>
+<li>At most <code>queue</code> calls wait for a connection. A call that finds that many already waiting gets <code>BUSY</code> at once
+  instead of waiting. Each waiting call holds one of the HTTP server's threads, so without a limit an overloaded
+  server would hold calls for seconds, starve its health checks and never answer <code>BUSY</code>. Four waiting calls per
+  connection add only a few milliseconds while the pool keeps up, and absorb a burst. The HTTP server sizes its
+  threads to <code>max</code> + <code>queue</code> with room to spare, so health checks and refusals always find one.</li>
 <li><code>list_entities</code> and <code>describe_entity</code> need no connection.</li>
 <li>The query timeout (<code>limits.queryTimeoutSeconds</code>) starts once the call has its connection.</li>
 <li><strong>Size the pool to the database, not to the number of users.</strong> Total connections are instances × <code>max</code>. For
@@ -1594,17 +1600,29 @@ actions its write operations change otherwise. Any caller can read whatever this
   optimistic locking makes a retry safe.</li>
 </ul>
 <h3 id="busy">BUSY<a class="headerlink" href="#busy" title="Permanent link">&para;</a></h3>
-<p>When every connection stays in use for <code>waitSeconds</code>, the call fails with <code>BUSY</code> before anything runs:</p>
+<p>A call fails with <code>BUSY</code> before anything runs when no connection comes free in time:</p>
+<ul>
+<li><strong>The line is full</strong> (<code>reason: queue_full</code>): every connection is in use and <code>queue</code> calls are already waiting.
+  The call is refused at once. This is what an overloaded server answers.</li>
+<li><strong>The wait ran out</strong> (<code>reason: wait_timeout</code>): the call waited <code>waitSeconds</code> and every connection stayed in use,
+  for example behind slow reports.</li>
+</ul>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"code"</span><span class="p">:</span><span class="w"> </span><span class="s2">"BUSY"</span><span class="p">,</span>
-<span class="w">    </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The server is busy: all 4 database connections stayed in use for 30s. Nothing was read or changed. Wait a few seconds and retry the same call once; if it is still busy, tell the user"</span><span class="p">,</span>
-<span class="w">    </span><span class="nt">"details"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"retryAfterSeconds"</span><span class="p">:</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="nt">"poolMax"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The server is busy: all 10 database connections are in use and 40 calls are already waiting for one. Nothing was read or changed. Wait a few seconds and retry the same call once; if it is still busy, tell the user"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"details"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"retryAfterSeconds"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="nt">"poolMax"</span><span class="p">:</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="nt">"reason"</span><span class="p">:</span><span class="w"> </span><span class="s2">"queue_full"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
 </code></pre></div>
 <p>Nothing was read or changed. The agent is told to wait a few seconds, retry once, and then tell the user, so an
 overloaded server isn't hammered with retries. Without this, a burst of calls would hang instead of failing.</p>
+<p>Under overload, a prompt <code>BUSY</code> for the calls past the limit keeps the calls it does run fast. In the
+<a href="../load-testing/">load test</a> in the cloud, with about 30% more calls than the server could run, calls took a p95 of
+1.8 seconds with 840 in flight and no <code>BUSY</code> before this limit existed. With it, 11% got <code>BUSY</code> at once, the rest
+took a p95 of 57 ms, and the server ran as many calls per second as before. Raise <code>max</code> (if the database has the
+sessions) or add instances when <code>BUSY</code> shows up in normal use; raise <code>queue</code> only to ride out short bursts.</p>
 <h2 id="health-and-logs">Health and logs<a class="headerlink" href="#health-and-logs" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Over HTTP, <code>GET /health/live</code> and <code>GET /health/ready</code> report the process and the database connection, with the
-  pool's <code>max</code>, <code>inUse</code> and <code>waiting</code> (<a href="../remote-http-oauth/#health-checks">Remote HTTP</a>). On stdio, <code>--validate</code>
+  pool's <code>max</code>, <code>inUse</code>, <code>waiting</code> and <code>queue</code> (<a href="../remote-http-oauth/#health-checks">Remote HTTP</a>). They answer at
+  once even under overload: readiness never waits for a connection. On stdio, <code>--validate</code>
   does the same job.</li>
 <li>Logs and <a href="../audit/">audit lines</a> are JSON lines on stderr. <code>logging.level</code> sets the level.</li>
 </ul>
@@ -1661,7 +1679,7 @@ starts with no monitoring, and you turn metrics on through configuration when yo
 </tr>
 <tr>
 <td><code>db.client.connection.timeouts</code></td>
-<td>Calls refused with <code>BUSY</code></td>
+<td>Calls refused with <code>BUSY</code>, whether the line was full or the wait ran out</td>
 </tr>
 <tr>
 <td><code>persidom.auth.refusals</code></td>

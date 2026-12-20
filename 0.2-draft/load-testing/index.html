@@ -1363,12 +1363,16 @@ with the rate, because more writes land on each order during an agent's think ti
 <td>Call time seen by the agent, from sending the request to the end of the answer</td>
 </tr>
 <tr>
+<td>p95 ms without BUSY</td>
+<td>The p95 of the calls the server ran, leaving out the <code>BUSY</code> refusals, which answer at once and would hide how long the others took</td>
+</tr>
+<tr>
 <td>CONFLICT</td>
 <td>Writes refused because the order changed since it was read</td>
 </tr>
 <tr>
 <td>BUSY</td>
-<td>Calls refused because no database connection came free in time: see <a href="../connections-and-monitoring/#busy">BUSY</a> and <a href="../connections-and-monitoring/#sizing-the-pool">sizing the pool</a></td>
+<td>Calls refused because no database connection came free: the line of waiting calls was full, or the wait ran out. Past the server's limit most calls past it get <code>BUSY</code>, and the p95 of the rest stays low. See <a href="../connections-and-monitoring/#busy">BUSY</a> and <a href="../connections-and-monitoring/#sizing-the-pool">sizing the pool</a></td>
 </tr>
 <tr>
 <td>Other errors</td>

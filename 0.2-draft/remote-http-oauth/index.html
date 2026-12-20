@@ -1341,7 +1341,9 @@ address, for your SIEM.</p>
 </tbody>
 </table>
 <p>When every connection is busy with tool calls, readiness still answers <code>200</code>, with <code>"busy": true</code>, so a load
-balancer doesn't drop a busy instance and push its load onto the others. See
+balancer doesn't drop a busy instance and push its load onto the others. It answers at once: it never waits for a
+connection or queues behind tool calls, so a probe with a one-second timeout works even when the server is
+overloaded and refusing calls with <code>BUSY</code>. See
 <a href="../connections-and-monitoring/">Connections, pool and monitoring</a>.</p>
 <h2 id="setting-up-keycloak">Setting up Keycloak<a class="headerlink" href="#setting-up-keycloak" title="Permanent link">&para;</a></h2>
 <p>The AdventureWorks sample's realm, in <code>samples/adventureworks/http/keycloak</code>, is a working template:</p>
