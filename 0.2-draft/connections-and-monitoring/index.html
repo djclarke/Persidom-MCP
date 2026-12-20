@@ -1636,6 +1636,10 @@ starts with no monitoring, and you turn metrics on through configuration when yo
 <td>Calls refused with <code>BUSY</code></td>
 </tr>
 <tr>
+<td><code>persidom.auth.refusals</code></td>
+<td>HTTP requests refused with <code>401</code> or <code>403</code>, by <code>reason</code> (<a href="../audit/#security-events">security events</a>). Every reason starts at 0</td>
+</tr>
+<tr>
 <td><code>eclipselink.query.duration</code></td>
 <td>Time of each query EclipseLink runs, by entity and kind (<code>read</code>, <code>report</code>, <code>write</code>)</td>
 </tr>

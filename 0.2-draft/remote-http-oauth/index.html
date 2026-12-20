@@ -928,6 +928,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#behind-a-load-balancer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behind a load balancer
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1103,6 +1120,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#behind-a-load-balancer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behind a load balancer
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1211,6 +1245,7 @@ one <code>docker compose up</code> starts the server, PostgreSQL and Keycloak wi
 <span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8080</span><span class="w">                                       </span><span class="c1"># default 8080</span>
 <span class="w">    </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/mcp</span><span class="w">                                       </span><span class="c1"># default /mcp</span>
 <span class="w">    </span><span class="nt">allowedOrigins</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span><span class="w">                               </span><span class="c1"># browser origins allowed to call it. Default: none</span>
+<span class="w">    </span><span class="c1"># trustedProxies: [10.0.0.0/8]                   # your load balancer's addresses (below). Default: none</span>
 <span class="w">    </span><span class="nt">auth</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">issuer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://login.example.com/realms/acme</span><span class="w">  </span><span class="c1"># required. Signing keys are found through discovery</span>
 <span class="w">      </span><span class="c1"># jwksUri: http://keycloak:8080/realms/acme/protocol/openid-connect/certs   # when the server reaches the</span>
@@ -1229,6 +1264,15 @@ one <code>docker compose up</code> starts the server, PostgreSQL and Keycloak wi
 <li><code>--transport http</code> and <code>--port</code> on the command line override the descriptor.</li>
 <li>TLS is terminated by your ingress or load balancer.</li>
 </ul>
+<h3 id="behind-a-load-balancer">Behind a load balancer<a class="headerlink" href="#behind-a-load-balancer" title="Permanent link">&para;</a></h3>
+<p>Behind an ingress or load balancer, every request reaches the server from the balancer's address. To have
+<a href="../audit/#security-events">security events</a> name the real client, list the balancer's addresses or ranges in
+<code>trustedProxies</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="w">    </span><span class="nt">trustedProxies</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">10.0.0.0/8</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">192.168.1.20</span><span class="p p-Indicator">]</span><span class="w">       </span><span class="c1"># addresses, CIDR ranges, or ranges such as 10.0.0.1-10.0.0.9</span>
+</code></pre></div>
+<p>The server then believes <code>X-Forwarded-For</code> only on requests from those addresses, and takes the nearest address in it
+that isn't one of them. A client can write anything into that header, so without <code>trustedProxies</code> the server ignores
+it. Make sure your balancer sets or appends <code>X-Forwarded-For</code>.</p>
 <p>Run it with the usual command. <code>--validate</code> shows the URL, the bind address and the OAuth settings:</p>
 <div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>--definition<span class="w"> </span>defs/sales<span class="w"> </span>--transport<span class="w"> </span>http
 </code></pre></div>
@@ -1246,7 +1290,9 @@ they reach.</p>
 <li><strong>Narrowing only.</strong> The token can only narrow access. The definition's <code>tools.writes</code>, <code>--writes none</code>, and the
   database account's grants still apply.</li>
 </ul>
-<p>Every <a href="../audit/">audit line</a> carries the token's subject and client id, never the token.</p>
+<p>Every <a href="../audit/">audit line</a> carries the token's subject and client id, never the token. Every refused request
+(<code>401</code> or <code>403</code>) is a <a href="../audit/#security-events">security event</a> on the same stream, with the reason and the source
+address, for your SIEM.</p>
 <h2 id="health-checks">Health checks<a class="headerlink" href="#health-checks" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1287,8 +1333,6 @@ the other ways to connect, such as Claude Code with a token in a header.</p>
 <h2 id="not-built-yet">Not built yet<a class="headerlink" href="#not-built-yet" title="Permanent link">&para;</a></h2>
 <ul>
 <li>TLS served from a keystore, maximum concurrent calls, and per-caller rate limits.</li>
-<li>Security events for refused requests (<code>401</code> and <code>403</code>) in the audit stream, for collection by a SIEM. Today they
-  go to the server log only.</li>
 <li>Dynamic client registration in the sample realm, so clients register themselves.</li>
 <li>Opaque tokens (introspection). Only JWT access tokens are supported.</li>
 <li>Notifications from server to client over HTTP.</li>

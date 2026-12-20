@@ -777,6 +777,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#security-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security events
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-an-audit-line-may-show" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1073,6 +1084,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#security-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security events
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-an-audit-line-may-show" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1160,6 +1182,12 @@
 <td>A table in the same database, in the write's transaction</td>
 <td>No</td>
 </tr>
+<tr>
+<td><strong>Security event</strong></td>
+<td>One JSON line per request the HTTP server refuses (<code>401</code>, <code>403</code>): why, from where, and who, when known</td>
+<td>stderr, with the audit lines</td>
+<td>Yes</td>
+</tr>
 </tbody>
 </table>
 <p>Together with <a href="../history-and-as-of/">row history</a>, these let an auditor answer who changed what, when, through which
@@ -1226,11 +1254,137 @@ and <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-de
 </tr>
 </tbody>
 </table>
-<p>Failed calls and calls to unknown tools are logged too. Requests the server refuses before any tool runs (a missing or
-invalid token, or a missing scope, over HTTP) are not audit lines yet; they go to the server log. The token itself is never logged. To turn audit lines off,
-set <code>logging.audit: false</code> in the descriptor.</p>
+<p>Failed calls and calls to unknown tools are logged too. Requests the server refuses before any tool runs, over HTTP,
+are <a href="#security-events">security events</a>. The token itself is never logged. To turn audit lines off, and security
+events with them, set <code>logging.audit: false</code> in the descriptor.</p>
 <p>Lines go to stderr, because stdout carries MCP messages on stdio. A container platform, or the MCP client's own log,
 collects them. Other sinks are an <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/open-questions.md#q12-audit-sink">open question</a>.</p>
+<h2 id="security-events">Security events<a class="headerlink" href="#security-events" title="Permanent link">&para;</a></h2>
+<p>Over HTTP, every request the server refuses before a tool runs is one line on the same stream, so whatever collects
+your audit lines also sees attacks: token guessing, tokens meant for another service, or a signed-in caller probing
+for write tools.</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"time"</span><span class="p">:</span><span class="s2">"2026-12-20T05:41:07.112Z"</span><span class="p">,</span><span class="nt">"event"</span><span class="p">:</span><span class="s2">"auth_failure"</span><span class="p">,</span><span class="nt">"requestId"</span><span class="p">:</span><span class="s2">"b3f1c0de-5d2e-4c1a-9a57-2f0b8e8a6d11"</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"status"</span><span class="p">:</span><span class="mi">401</span><span class="p">,</span><span class="nt">"reason"</span><span class="p">:</span><span class="s2">"bad_signature"</span><span class="p">,</span><span class="nt">"source"</span><span class="p">:</span><span class="s2">"203.0.113.9"</span><span class="p">,</span><span class="nt">"userAgent"</span><span class="p">:</span><span class="s2">"curl/8.7.1"</span><span class="p">,</span><span class="nt">"method"</span><span class="p">:</span><span class="s2">"POST"</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"path"</span><span class="p">:</span><span class="s2">"/mcp"</span><span class="p">,</span><span class="nt">"definition"</span><span class="p">:</span><span class="s2">"sha256:c8a153f2b33365264ef10b27686167d332f96899bed63246edeb001eb871a7b0"</span><span class="p">}</span>
+<span class="p">{</span><span class="nt">"time"</span><span class="p">:</span><span class="s2">"2026-12-20T05:41:09.530Z"</span><span class="p">,</span><span class="nt">"event"</span><span class="p">:</span><span class="s2">"access_denied"</span><span class="p">,</span><span class="nt">"requestId"</span><span class="p">:</span><span class="s2">"0e2c4f8a-1b7d-4e55-8c0e-7d5a3b9f2c40"</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"status"</span><span class="p">:</span><span class="mi">403</span><span class="p">,</span><span class="nt">"reason"</span><span class="p">:</span><span class="s2">"write_not_allowed"</span><span class="p">,</span><span class="nt">"source"</span><span class="p">:</span><span class="s2">"203.0.113.9"</span><span class="p">,</span><span class="nt">"userAgent"</span><span class="p">:</span><span class="s2">"claude-code/2.1"</span><span class="p">,</span><span class="nt">"method"</span><span class="p">:</span><span class="s2">"POST"</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"path"</span><span class="p">:</span><span class="s2">"/mcp"</span><span class="p">,</span><span class="nt">"caller"</span><span class="p">:</span><span class="s2">"analyst"</span><span class="p">,</span><span class="nt">"client"</span><span class="p">:</span><span class="s2">"mcp-demo"</span><span class="p">,</span><span class="nt">"tool"</span><span class="p">:</span><span class="s2">"update_order"</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"definition"</span><span class="p">:</span><span class="s2">"sha256:c8a153f2b33365264ef10b27686167d332f96899bed63246edeb001eb871a7b0"</span><span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>event</code></td>
+<td><code>auth_failure</code> for a <code>401</code> (the caller is not known), <code>access_denied</code> for a <code>403</code> (the caller is known, or a browser page was refused)</td>
+</tr>
+<tr>
+<td><code>status</code>, <code>reason</code></td>
+<td>The HTTP status and why (below)</td>
+</tr>
+<tr>
+<td><code>source</code></td>
+<td>The address the request came from (<a href="../remote-http-oauth/#behind-a-load-balancer">behind a proxy</a>)</td>
+</tr>
+<tr>
+<td><code>userAgent</code>, <code>method</code>, <code>path</code></td>
+<td>From the request. The query string is never written</td>
+</tr>
+<tr>
+<td><code>caller</code>, <code>client</code></td>
+<td>Only on a <code>403</code>, from the valid token. On a <code>401</code> nothing from the token is trusted, so nothing is written</td>
+</tr>
+<tr>
+<td><code>tool</code></td>
+<td>For <code>write_not_allowed</code>, the write tool that was called</td>
+</tr>
+<tr>
+<td><code>requestId</code>, <code>definition</code></td>
+<td>As on an audit line</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Reason</th>
+<th>Status</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>missing_token</code></td>
+<td>401</td>
+<td>No <code>Authorization: Bearer</code> header. Every new client sends one such request to find out where to sign in, so a few are normal; a stream of them is not</td>
+</tr>
+<tr>
+<td><code>malformed_token</code></td>
+<td>401</td>
+<td>Not a JWT, unsigned, encrypted, an unexpected type, or no expiry</td>
+</tr>
+<tr>
+<td><code>bad_signature</code></td>
+<td>401</td>
+<td>Names one of the identity provider's keys, but the signature doesn't match: a forged or altered token</td>
+</tr>
+<tr>
+<td><code>unknown_key</code></td>
+<td>401</td>
+<td>Signed with a key or algorithm the identity provider doesn't publish</td>
+</tr>
+<tr>
+<td><code>expired</code>, <code>not_yet_valid</code></td>
+<td>401</td>
+<td>Outside its validity time (60 seconds of clock skew are allowed)</td>
+</tr>
+<tr>
+<td><code>wrong_issuer</code></td>
+<td>401</td>
+<td>Issued by another identity provider</td>
+</tr>
+<tr>
+<td><code>wrong_audience</code></td>
+<td>401</td>
+<td>Issued for another service. A token stolen from elsewhere looks like this</td>
+</tr>
+<tr>
+<td><code>keys_unavailable</code></td>
+<td>401</td>
+<td>The server couldn't reach the identity provider's keys, so it couldn't check any token. Look at the identity provider, not the caller</td>
+</tr>
+<tr>
+<td><code>missing_read_scope</code></td>
+<td>403</td>
+<td>A valid token without <code>readScope</code></td>
+</tr>
+<tr>
+<td><code>write_not_allowed</code></td>
+<td>403</td>
+<td>A valid token called a write tool without the write scope or role</td>
+</tr>
+<tr>
+<td><code>origin_not_allowed</code></td>
+<td>403</td>
+<td>A browser page from an origin not in <code>allowedOrigins</code></td>
+</tr>
+</tbody>
+</table>
+<p>The token itself is never written, in any line. Each refusal is also counted in the metric <code>persidom.auth.refusals</code>,
+by reason (<a href="../connections-and-monitoring/#metrics-with-opentelemetry">Metrics</a>), which is the quickest thing to alert
+on.</p>
+<p><strong>Getting them to a SIEM.</strong> The server doesn't send events to any particular security product. Your platform's log
+collector, or an <a href="https://opentelemetry.io/docs/collector/">OpenTelemetry Collector</a>, reads stderr and forwards the
+lines to Splunk, Microsoft Sentinel, Elastic, OpenSearch, Wazuh or any other SIEM, usually within seconds. Match on
+<code>event</code> being <code>auth_failure</code> or <code>access_denied</code>.</p>
+<p><strong>Not yet.</strong> Every refusal is its own line, so a brute-force run writes as many lines as it sends requests. Summary
+lines per source, OCSF format, OpenTelemetry log export, ready-made detection rules and request limits are on the
+<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#security-events-and-attack-detection">roadmap</a> (X3 to X7). Ask for the one you need.</p>
 <h2 id="what-an-audit-line-may-show">What an audit line may show<a class="headerlink" href="#what-an-audit-line-may-show" title="Permanent link">&para;</a></h2>
 <p>By default, every argument value is masked as <code>"***"</code>. Entity names, attribute paths, filter operators, <code>select</code>,
 <code>orderBy</code>, page sizes and lock versions are kept, so the line shows what was asked without the data used to ask it.
