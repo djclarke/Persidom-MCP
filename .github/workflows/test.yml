@@ -36,7 +36,14 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
+      # Each job keeps its own Maven cache. With one shared key (setup-java's cache: maven), whichever job saved
+      # first won, and the EclipseLink 6.0 job's cache has no EclipseLink 5.0.x, so this job fetched it from Maven
+      # Central on every run and failed when Central answered 429 Too Many Requests.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-verify-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-verify-${{ runner.os }}-
       - name: mvn verify
         run: mvn -B -ntp verify
       - name: Build the load harness (its unit tests only; load tests run on demand, docs/load-testing.md)
@@ -60,7 +67,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-eclipselink-6-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-eclipselink-6-${{ runner.os }}-
       - name: mvn verify on EclipseLink 6.0
         run: mvn -B -ntp -Peclipselink-6 verify
       - name: Keep the test reports when tests fail
