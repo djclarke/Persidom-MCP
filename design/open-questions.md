@@ -43,6 +43,26 @@ project ([Q18](decisions.md#q18-repo-relationship)).
 
 ## Proposed, awaiting confirmation
 
+### S30. A public Maven repository
+
+*Proposed 2026-12-20 (roadmap I4, [#184](https://github.com/djclarke/Persidom-MCP/issues/184)).* Spring users add a
+starter by its Maven coordinates, so the starter and the runtime it depends on need a public Maven repository, which
+[decision B](decisions.md#b-releases-start-as-github-drafts) left out for now. Proposed: Maven Central under the
+`io.github.djclarke` namespace (verified through the GitHub account), signed and staged by the release workflow and
+published by a committer, as releases are. The alternative, GitHub Packages, needs a token even to read a public
+package, which every Spring user would have to set up. Open: whether every pre-release goes to Central or only
+finals and release candidates.
+
+### S31. Spring Boot starter transport
+
+*Proposed 2026-12-20 (roadmap I2, [#182](https://github.com/djclarke/Persidom-MCP/issues/182)).* Proposed: the starter
+registers Persidom's own stateless MCP servlet (the MCP Java SDK's `HttpServletStatelessServerTransport`, which the
+standalone server already uses) in the application's servlet container, behind Spring Security. The alternative is to
+register Persidom's tools with Spring AI's MCP server starter (`spring-ai-starter-mcp-server-webmvc`). That would make
+them look like any Spring AI tool, but adds a second MCP stack, a dependency on Spring AI's release train, and a second
+path for `BUSY` admission, audit and security events to keep in step.
+
+
 Each has a proposed answer, and some are already built that way. Each needs a yes, or a different answer, to become a
 decision.
 

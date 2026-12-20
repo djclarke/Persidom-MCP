@@ -1,6 +1,6 @@
 # Roadmap: tracked future work
 
-Items agreed for later milestones, so they are not lost. Each one links to the spec section that describes it. When an item is scheduled (milestone *Next*), open a GitHub issue for it, link the issue in its row, and put the issue in a release milestone ([0.1.0](https://github.com/djclarke/Persidom-MCP/milestone/1), [0.2.0](https://github.com/djclarke/Persidom-MCP/milestone/2)). *Later* and *On request* items stay here, with no issue, until they are scheduled. Pull requests that implement an item reference its issue (see [CONTRIBUTING.md](../CONTRIBUTING.md#roadmap-items-and-issues)).
+Items agreed for later milestones, so they are not lost. Each one links to the spec section that describes it. When an item is scheduled (milestone *Next*), open a GitHub issue for it, link the issue in its row, and put the issue in a release milestone ([0.1.0](https://github.com/djclarke/Persidom-MCP/milestone/1), [0.2.0](https://github.com/djclarke/Persidom-MCP/milestone/2), [0.3.0](https://github.com/djclarke/Persidom-MCP/milestone/3)). *Later* and *On request* items stay here, with no issue, until they are scheduled. Pull requests that implement an item reference its issue (see [CONTRIBUTING.md](../CONTRIBUTING.md#roadmap-items-and-issues)).
 
 **Status** (second column):
 
@@ -38,6 +38,11 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
   [Security events](../docs/audit.md#security-events)),
   and the JVM: ~~[P10](#packaging-spec-server-definition-35) ([#170](https://github.com/djclarke/Persidom-MCP/issues/170), JVM defaults per package form)~~ (done) and
   ~~[P11](#packaging-spec-server-definition-35) ([#171](https://github.com/djclarke/Persidom-MCP/issues/171), "Running the JVM" page)~~ (done).
+- [0.3.0](https://github.com/djclarke/Persidom-MCP/milestone/3), Spring Boot ([below](#spring-boot-and-other-hosts)):
+  [I1](#spring-boot-and-other-hosts) ([#181](https://github.com/djclarke/Persidom-MCP/issues/181), embedding API),
+  [I2](#spring-boot-and-other-hosts) ([#182](https://github.com/djclarke/Persidom-MCP/issues/182), Spring Boot starter),
+  [I3](#spring-boot-and-other-hosts) ([#183](https://github.com/djclarke/Persidom-MCP/issues/183), Spring AI client docs) and
+  [I4](#spring-boot-and-other-hosts) ([#184](https://github.com/djclarke/Persidom-MCP/issues/184), Maven Central).
 
 ## Two ways to use Persidom MCP
 
@@ -238,7 +243,7 @@ For HTTP deployments, where one pool and one database account serve every caller
 | M1 | ✅ | ~~`connection.pool` `min`, `max`, `waitSeconds` with defaults per transport; admission of at most `max` calls; `BUSY` error; pool numbers in `/health/ready`, `--validate` and the startup line; `waitMs` in audit records~~ | **Done** (2026-12-10) | `ConnectionPoolTest`. Also fixed the pool sizes, which were never applied before (EclipseLink ran 32 connections). |
 | M2 | ✅ | ~~OpenTelemetry metrics: tool call duration and errors per tool, pool gauges, wait time, `BUSY` count; Prometheus endpoint on its own port, or OTLP over HTTP~~ | **Done** (2026-12-10) | [S15](decisions.md#s15-performance-monitoring). `MetricsTest`, including a fake OTLP collector. Off by default. |
 | M3 | ✅ | ~~EclipseLink `SessionProfiler` adapter: database time per entity and query kind, slow queries logged and counted without SQL~~ | **Done** (2026-12-10) | `QueryProfiler`. |
-| M4 | ⏳ | External `DataSource` (HikariCP or JNDI) for idle timeout, max lifetime and test on borrow | Later | Admission stays in front of it. |
+| M4 | 🔜 | External `DataSource` (HikariCP or JNDI) for idle timeout, max lifetime and test on borrow | Next, with I1 | Admission stays in front of it. Built as part of [I1](#spring-boot-and-other-hosts) ([#181](https://github.com/djclarke/Persidom-MCP/issues/181)), where the host hands Persidom its `DataSource`. |
 | M5 | ✅ | ~~Load test: many concurrent agents against the AdventureWorks HTTP sample on PostgreSQL, to check the defaults; add Prometheus to its Compose file~~ ([#76](https://github.com/djclarke/Persidom-MCP/issues/76)) | Next | **Done** (2026-12-19), the first run of the load harness (W1, W2); later runs follow [Load testing](#load-testing). Results in the [sample's README](../samples/adventureworks/http/README.md#load-test), with heap after GC, allocation per call and GC pauses for P10. It found that the HTTP pool default `min` 2 stops scaling at about 135 calls per second, because EclipseLink opens connections above `min` under the pool's lock: over HTTP `min` now defaults to `max` ([Q13](decisions.md#q13-connection-pooling)), and the same server answered about 750 calls per second at a p95 under 30 ms, and about 900 at its limit, on 4 CPUs it shared with PostgreSQL, Keycloak and the harness. It also found M14. Prometheus done 2026-12-16, with M8. |
 | M6 | ⏳ | OTLP traces per tool call, with the audit `requestId` | Later | |
 | M7 | ✅ | ~~Pool sizing signals: idle connections and `pool.min` (`db.client.connection.count` state `idle`, `db.client.connection.idle.min`), the peak in use between exports (`persidom.connection.peak_used`), and connections opened and closed (`eclipselink.connection.opens`, `.closes`, from EclipseLink's profiler); sizing rules in the guide~~ | **Done** (2026-12-16) | `MetricsTest`. EclipseLink keeps at most `pool.min` connections open between calls, so steady opens under load mean `min` is too low. Idle timeout and maximum lifetime still need M4. Guide: [sizing the pool](../docs/connections-and-monitoring.md#sizing-the-pool). |
@@ -357,6 +362,26 @@ requests decide which comes first. Oracle features are validated in CI on Oracle
 | O0 | ⏳ | Oracle CI through [Oracle Test Pilot](https://testpilot.oracle.com/) | Before O1 | Oracle's free program for open-source GitHub projects: existing GitHub Actions tests run against Oracle Base Database Service 19c, 21c and 26ai (including 26ai RAC) and Autonomous AI Database 19c and 26ai, on runners Oracle provides. Projects are nominated, then reviewed and onboarded; Hibernate ORM, Micronaut Data, Quarkus and Django use it. Steps: an Oracle test profile (the driver fetched in CI, never shipped, 3.3) that runs the type contract, kinds, multitenancy and write tests on Oracle Database 23ai Free locally, then nominate the repository and run the same profile through Test Pilot on every supported version. It validates portable features on Oracle first, and each O item adds its own tests there. |
 | O6 | ⏳ | Oracle-specific types (`XMLType`, spatial `SDO_GEOMETRY`) | On request | The type contract (4.2) is fixed, so each would need a decided JSON shape. |
 | O7 | ⏳ | Oracle RAC failover: Oracle UCP as an external `DataSource` (instead of EclipseLink's internal pool) with FAN and Fast Connection Failover, and Application Continuity (or Transparent Application Continuity) to replay in-flight work on a surviving instance | On request | Must keep the `BUSY` admission gate (M1) in front of UCP and size it from UCP's limits, and must show that a replayed write cannot apply twice or slip past optimistic locking: each write is one local transaction, so replay either completes it once or returns an error, and the `CONFLICT` guidance (4.9) still holds. Builds on M4 (external `DataSource`) and the portable reconnect settings (M11). Tested on 26ai RAC through O0. UCP and the driver are fetched, never shipped (3.3). Proposed 2026-12-16. |
+
+## Spring Boot and other hosts
+
+Doug (2026-12-20, [decision I](decisions.md#i-spring-boot-starter-on-an-embedding-api)): Persidom gets a Spring Boot
+starter, in its own Apache-2.0 repository, built on a host-neutral embedding API in this repository. Spring AI
+applications can already use a Persidom server as an MCP client, since Spring AI 2.1 is built on the same MCP Java SDK
+(2.2.0); I3 documents that.
+
+| # | | Item | Milestone | Notes |
+|---|:-:|---|---|---|
+| I1 | 🔜 | Embedding API: start a definition inside another Java host and get its stateless MCP endpoint as a plain Jakarta Servlet, its health checks and a close; the host supplies the `DataSource` (M4) and the caller (subject, scopes, tenant) ([#181](https://github.com/djclarke/Persidom-MCP/issues/181)) | Next | Proposed 2026-12-20. The runtime JAR stays free of Spring, and the standalone Jetty server is rebuilt on this API. Persidom keeps its own EclipseLink session of dynamic entities and shares only the host's `DataSource`, never its persistence unit. Reopens the "embeddable library" deferred in [Q6](decisions.md#q6-model-source). No new library. |
+| I2 | 🔜 | `persidom-spring-boot-starter`: Spring Boot 4 auto-configuration that serves a definition at `/mcp` in the application's servlet container, on its `DataSource`, with Spring Security's validated JWT scopes mapped to Persidom's read and write scopes and Actuator health indicators ([#182](https://github.com/djclarke/Persidom-MCP/issues/182)) | Next, after I1 and I4 | Own repository (proposed `djclarke/persidom-spring-boot`), Apache-2.0, released on Spring Boot's cadence. Docs and sample on Eclipse Jetty (`spring-boot-starter-jetty`); Tomcat also works. Tested beside a Spring Data JPA application on Hibernate. Registers Persidom's own servlet rather than Spring AI's MCP server ([S31](open-questions.md#s31-spring-boot-starter-transport)). New dependencies, starter only, all Apache-2.0: Spring Boot autoconfigure, and optionally Spring Security OAuth2 resource server and Actuator. |
+| I3 | 🔜 | User guide: Spring AI as an MCP client of a Persidom server, over stdio and over streamable HTTP with a bearer token ([#183](https://github.com/djclarke/Persidom-MCP/issues/183)) | Next | A section in [connecting clients](../docs/connecting-clients.md), next to LangChain4j. Docs only. |
+| I4 | 🔜 | Publish the runtime JAR (and the starter, from its repository) to Maven Central under `io.github.djclarke`, from the release workflow ([#184](https://github.com/djclarke/Persidom-MCP/issues/184)) | Next | Needed because Spring users add a starter by its coordinates. Amends [decision B](decisions.md#b-releases-start-as-github-drafts) ("no Maven Central for now"); open as [S30](open-questions.md#s30-a-public-maven-repository). Build-time plugins only, Apache-2.0. |
+| I5 | ⏳ | Sample: a Spring Boot agent on Spring AI's MCP client and a local model, beside the LangChain4j retrieval agent | Later | Same questions and data as [S7](#samples-see-samplesreadmemd). |
+| I6 | ⏳ | Offer the starter to the `spring-ai-community` GitHub organization | Later, after I2 | It stays ours; listing there helps Spring users find it. |
+| I7 | ⏳ | Adapters for other hosts on the I1 API: Jakarta EE (Eclipse GlassFish) and Quarkus | On request | [Q1](decisions.md#q1-mcp-library) already names the Quarkus MCP extension as a possible adapter. |
+
+Not planned: moving the standalone server onto Spring Boot (Eclipse Jetty stays its server), and generating Spring
+Data code from a definition (Persidom stays codeless).
 
 ## EclipseLink versions
 
