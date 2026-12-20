@@ -132,6 +132,20 @@ else
   say "(see the server's stderr: JSON lines with \"event\":\"tool_call\")"
 fi
 
+step "9. Refused requests are security events: a forged token, then the analyst's 403 from step 5"
+head=${ANALYST%.*}; sig=${ANALYST##*.}
+if [[ ${sig:0:1} == A ]]; then forged="$head.B${sig:1}"; else forged="$head.A${sig:1}"; fi
+r=$(mcp "$forged" tools/list)
+echo "HTTP $(status "$r") ${red}$(body "$r" | jq -r .error_description)${reset}"
+if command -v docker > /dev/null && docker compose ps mcp > /dev/null 2>&1; then
+  docker compose logs mcp 2>/dev/null | grep -E '"event":"(auth_failure|access_denied)"' | tail -3 \
+    | sed 's/^[^|]*| //' || true
+else
+  say "(see the server's stderr: JSON lines with \"event\":\"auth_failure\" or \"access_denied\")"
+fi
+say "No token is ever written. A log collector takes these lines to your SIEM; persidom_auth_refusals_total counts them."
+pause
+
 step "Connect your own MCP client"
 cat <<HELP
 Tokens last an hour. In this shell:

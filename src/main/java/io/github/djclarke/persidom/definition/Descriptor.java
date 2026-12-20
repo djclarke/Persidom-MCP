@@ -164,7 +164,7 @@ public record Descriptor(
     public record Transport(String type, Http http) {
         public Transport {
             type = type == null ? "stdio" : type;
-            http = http == null ? new Http(null, null, null, null, null, null, null) : http;
+            http = http == null ? new Http(null, null, null, null, null, null, null, null) : http;
         }
 
         public Transport(String type) {
@@ -184,10 +184,15 @@ public record Descriptor(
      * @param allowedOrigins browser origins allowed to call (the Origin header); default none
      * @param maxBodyBytes   largest request body; default 1 MiB
      * @param auth           OAuth resource server settings; without them the server only binds to loopback
+     * @param trustedProxies addresses or CIDR ranges of the ingress or load balancer in front of the server; only
+     *                       from these is {@code X-Forwarded-For} believed, for the source address of security
+     *                       events. Default none
      */
     public record Http(String publicUrl, String host, Integer port, String path, List<String> allowedOrigins,
-                       Integer maxBodyBytes, Auth auth) {
+                       Integer maxBodyBytes, Auth auth, List<String> trustedProxies) {
         public Http {
+            trustedProxies = trustedProxies == null ? List.of()
+                    : trustedProxies.stream().filter(o -> o != null && !o.isBlank()).map(String::trim).toList();
             port = port == null ? 8080 : port;
             path = path == null || path.isBlank() ? "/mcp" : (path.startsWith("/") ? path : "/" + path);
             allowedOrigins = allowedOrigins == null ? List.of()

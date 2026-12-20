@@ -39,7 +39,7 @@ docker compose ps                # db, keycloak and openbao "healthy", mcp "runn
 ```
 
 `docker compose logs -f mcp` shows the server, including an audit line per tool call with the caller's token
-subject and client. `docker compose down` stops everything. The data resets with
+subject and client, and a security event line for every refused request. `docker compose down` stops everything. The data resets with
 `docker compose up -d --force-recreate db`.
 
 ## What the demo shows
@@ -59,6 +59,9 @@ subject and client. `docker compose down` stops everything. The data resets with
    order past the cache. Each server instance reads writable entities from the database every time, so several
    instances behind a load balancer cannot serve each other stale orders.
 8. **Audit.** Each call is logged with the token's subject and client id, never the token.
+9. **Security events.** A forged token gets `401`, and it and the analyst's `403` from step 5 are written as
+   [security events](../../../docs/audit.md#security-events) (`auth_failure`, `access_denied`) with a reason
+   such as `bad_signature` or `write_not_allowed`, ready for a SIEM to collect.
 
 ## The wallet
 
@@ -157,6 +160,12 @@ rules in [sizing the pool](../../../docs/connections-and-monitoring.md#sizing-th
 or get `BUSY`, shrink it when the peak stays well under it at the busiest time. The dashboard is
 [`monitoring/grafana/dashboards/persidom-mcp.json`](monitoring/grafana/dashboards/persidom-mcp.json): import
 it into your own Grafana as it is.
+
+The **Security** row counts requests refused with `401` or `403`, by reason
+([security events](../../../docs/audit.md#security-events)). Prometheus also loads the alert rules in
+[`monitoring/alerts.yaml`](monitoring/alerts.yaml): a forged or foreign token, a burst of refusals, a signed-in
+caller probing for write tools, and an unreachable identity provider. With no Alertmanager in the sample, they show as
+firing at <http://localhost:9090/alerts> and in Grafana's alert list; step 9 of `./demo.sh` fires the first one.
 
 To push to an OpenTelemetry collector instead of being scraped, set `monitoring.metrics: otlp` and the standard
 `OTEL_EXPORTER_OTLP_*` variables (see the guide).

@@ -91,7 +91,7 @@ class HttpTransportTest {
 
     static McpHttpServer start(ModelRuntime model, String writeClaim, String writeScope) {
         McpHttpServer.Settings settings = new McpHttpServer.Settings("127.0.0.1", 0, "/mcp", RESOURCE,
-                List.of("http://localhost:6274"), 1 << 20, validator, null, writeScope, writeClaim);
+                List.of("http://localhost:6274"), 1 << 20, validator, null, writeScope, writeClaim, List.of());
         return McpHttpServer.start(model, new ToolService(model), settings);
     }
 
@@ -303,7 +303,7 @@ class HttpTransportTest {
     void withoutAuthTheServerOnlyBindsToLoopback() {
         Descriptor d = model.definition().descriptor();
         Descriptor open = new Descriptor(d.apiVersion(), d.server(), d.connection(), d.model(), d.tools(), d.limits(),
-                new Descriptor.Transport("http", new Descriptor.Http(null, "0.0.0.0", null, null, null, null, null)),
+                new Descriptor.Transport("http", new Descriptor.Http(null, "0.0.0.0", null, null, null, null, null, null)),
                 d.logging());
         DefinitionException e = assertThrows(DefinitionException.class, () -> McpHttpServer.Settings.of(open, null));
         assertTrue(e.getMessage().contains("loopback"), e.getMessage());
