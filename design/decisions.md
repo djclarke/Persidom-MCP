@@ -581,6 +581,21 @@ public").* Releases are GitHub Releases on this repository, built by a manually 
 Why: it rehearses the real process, on the real repository, with nothing to move later; a private releases
 repository would need a token for every download and a move at the first public release.
 
+### F. Pre-releases don't move users off a final release
+
+*Decided 2026-12-20 by Doug, after publishing `0.2.0-alpha.1` moved the docs site's `latest` and opened a PR to pin
+the plugin to it.* External users stay on the last final release (`0.1.0`) until the next final release (`0.2.0`)
+is published. Once a final release exists, publishing a pre-release (a version with a suffix, such as `-alpha.N`,
+`-beta.N` or `-rc.N`):
+
+- publishes its docs as a version on the site, but leaves `latest`, the site's default, on the final release;
+- opens no pin PR, so the plugin's marketplace entry and the skill's `runtime-version` on `main` keep naming the final
+  release.
+
+GitHub already keeps a pre-release from becoming the repository's "Latest". A pre-release can still be pinned on
+purpose by running the `pin-release` workflow by hand. Before the first final release, pre-releases moved both, as
+they were the only releases.
+
 ### K. Skills ship without a clone
 
 *Decided 2026-12-18 with roadmap P9 ([#77](https://github.com/djclarke/Persidom-MCP/issues/77)), within

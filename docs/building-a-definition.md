@@ -56,8 +56,9 @@ The skill reaches you through two channels that carry the same `SKILL.md` files:
 
   The skill from a release downloads the runtime JAR of that same release. Releases after `0.1.0-alpha.2` carry
   this download; the `0.1.0-alpha.2` skills zip still expects a clone, or a runtime JAR you name.
-  Releases are pre-releases for now, so check the [Releases](https://github.com/djclarke/Persidom-MCP/releases) page
-  for the newest version rather than relying on `latest`.
+  The [latest release](https://github.com/djclarke/Persidom-MCP/releases/latest) is the newest final release.
+  Pre-releases (versions such as `0.2.0-alpha.1`) are listed on the
+  [Releases](https://github.com/djclarke/Persidom-MCP/releases) page for anyone who wants to try them early.
 
 - **Claude Code plugin.** This repository is also a Claude Code plugin marketplace. In Claude Code:
 
@@ -69,8 +70,9 @@ The skill reaches you through two channels that carry the same `SKILL.md` files:
   From a shell, the same is `claude plugin marketplace add djclarke/Persidom-MCP` and
   `claude plugin install persidom-mcp@persidom`: the plugin `persidom-mcp` from the marketplace `persidom`. The skill
   is then `/persidom-mcp:configure-server-from-schema`, and Claude Code also starts it when you ask for a server for
-  your database. The plugin is versioned with the releases: the marketplace pins it to the latest published release's
-  tag and version, so you get that release's skill, which downloads the runtime of the same release.
+  your database. The plugin is versioned with the releases: the marketplace pins it to the latest final release's
+  tag and version, so you get that release's skill, which downloads the runtime of the same release. Pre-releases
+  don't move the plugin; this site's default version also stays on the latest final release.
   `/plugin update persidom-mcp@persidom` (or `claude plugin update`) moves you to a newer release once it is
   published. Until the first release after `0.1.0-alpha.2`, which is the first to carry the plugin, the marketplace
   serves the plugin from `main`.
