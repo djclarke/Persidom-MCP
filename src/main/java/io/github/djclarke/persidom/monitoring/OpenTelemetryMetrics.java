@@ -32,6 +32,7 @@ import io.opentelemetry.sdk.resources.Resource;
 
 import org.eclipse.persistence.sessions.SessionProfiler;
 
+import io.github.djclarke.persidom.audit.Refusal;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.Descriptor;
 import io.github.djclarke.persidom.model.ConnectionGate;
@@ -59,11 +60,13 @@ final class OpenTelemetryMetrics extends Telemetry {
     static final AttributeKey<String> POOL = AttributeKey.stringKey("db.client.connection.pool.name");
     static final AttributeKey<String> STATE = AttributeKey.stringKey("db.client.connection.state");
     static final AttributeKey<String> SERVICE = AttributeKey.stringKey("service.name");
+    static final AttributeKey<String> REASON = AttributeKey.stringKey("reason");
 
     private final AutoCloseable provider;
     private final DoubleHistogram toolDuration;
     private final DoubleHistogram waitTime;
     private final LongCounter timeouts;
+    private final LongCounter refusals;
     private final Attributes pool;
     private final QueryProfiler profiler;
 
@@ -80,6 +83,12 @@ final class OpenTelemetryMetrics extends Telemetry {
                 .setDescription("Tool calls refused with BUSY: no database connection came free in time").build();
         // Exported as 0 from the start, so the first refusals count in a rate or increase.
         timeouts.add(0, pool);
+        // Reason is the only label: a subject or source address label would make a series per attacker.
+        this.refusals = meter.counterBuilder("persidom.auth.refusals").setUnit("{request}")
+                .setDescription("HTTP requests refused before any tool ran (401 and 403), by reason").build();
+        for (Refusal r : Refusal.values()) {
+            refusals.add(0, Attributes.of(REASON, r.code()));
+        }
         Attributes used = pool.toBuilder().put(STATE, "used").build();
         Attributes idle = pool.toBuilder().put(STATE, "idle").build();
         meter.upDownCounterBuilder("db.client.connection.count").setUnit("{connection}")
@@ -199,6 +208,11 @@ final class OpenTelemetryMetrics extends Telemetry {
     @Override
     public void connectionTimeout() {
         timeouts.add(1, pool);
+    }
+
+    @Override
+    public void authRefusal(String reason) {
+        refusals.add(1, Attributes.of(REASON, reason));
     }
 
     @Override

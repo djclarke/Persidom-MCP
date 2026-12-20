@@ -44,6 +44,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.github.djclarke.persidom.McpServerFactory;
+import io.github.djclarke.persidom.audit.Refusal;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.Descriptor;
 import io.github.djclarke.persidom.model.ConnectionGate;
@@ -63,7 +64,8 @@ import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransp
  *
  * <p>Every authenticated caller reads. Write tools need the write scope (or the configured claim) on the
  * caller's token: without it they are not listed, and a call to one is refused with {@code 403} before the
- * database is touched. Without {@code auth}, the server binds to loopback only, for local testing.
+ * database is touched. Without {@code auth}, the server binds to loopback only, for local testing. Every refused
+ * request is a security event on the audit stream and counts in {@code persidom.auth.refusals} (5.5.2).
  */
 public final class McpHttpServer implements AutoCloseable {
 
@@ -83,7 +85,12 @@ public final class McpHttpServer implements AutoCloseable {
      */
     public record Settings(String host, int port, String path, String publicUrl, List<String> allowedOrigins,
                            int maxBodyBytes, TokenValidator validator, String readScope, String writeScope,
-                           String writeClaim) {
+                           String writeClaim, List<String> trustedProxies) {
+
+        public Settings {
+            trustedProxies = trustedProxies == null ? List.of() : List.copyOf(trustedProxies);
+            SecurityEvents.trustedProxies(trustedProxies); // fails early on a bad entry
+        }
 
         /** From the descriptor, with an optional port override ({@code --port}). */
         public static Settings of(Descriptor descriptor, Integer portOverride) {
@@ -106,12 +113,12 @@ public final class McpHttpServer implements AutoCloseable {
             }
             return new Settings(host, port, http.path(), publicUrl, http.allowedOrigins(), http.maxBodyBytes(),
                     validator, auth == null ? null : auth.readScope(), writeScope,
-                    auth == null ? null : auth.writeClaim());
+                    auth == null ? null : auth.writeClaim(), http.trustedProxies());
         }
 
         public Settings withValidator(TokenValidator v, String writeScope, String writeClaim) {
             return new Settings(host, port, path, publicUrl, allowedOrigins, maxBodyBytes, v, readScope, writeScope,
-                    writeClaim);
+                    writeClaim, trustedProxies);
         }
 
         public boolean auth() {
@@ -157,7 +164,10 @@ public final class McpHttpServer implements AutoCloseable {
         jetty.setStopAtShutdown(false);
 
         ServletContextHandler context = new ServletContextHandler("/");
-        context.addServlet(new ServletHolder("mcp", new Endpoint(settings, transport, writeTools)), settings.path());
+        SecurityEvents events = new SecurityEvents(tools, model.telemetry(),
+                SecurityEvents.trustedProxies(settings.trustedProxies()));
+        context.addServlet(new ServletHolder("mcp", new Endpoint(settings, transport, writeTools, events)),
+                settings.path());
         ServletHolder metadata = new ServletHolder("metadata", new MetadataServlet(settings,
                 model.definition().descriptor().server()));
         context.addServlet(metadata, METADATA_PATH);
@@ -221,11 +231,14 @@ public final class McpHttpServer implements AutoCloseable {
         private final transient Settings settings;
         private final transient HttpServletStatelessServerTransport transport;
         private final transient Set<String> writeTools;
+        private final transient SecurityEvents events;
 
-        Endpoint(Settings settings, HttpServletStatelessServerTransport transport, Set<String> writeTools) {
+        Endpoint(Settings settings, HttpServletStatelessServerTransport transport, Set<String> writeTools,
+                 SecurityEvents events) {
             this.settings = settings;
             this.transport = transport;
             this.writeTools = writeTools;
+            this.events = events;
         }
 
         @Override
@@ -238,6 +251,7 @@ public final class McpHttpServer implements AutoCloseable {
             // DNS rebinding protection (MCP transport security): a browser always sends Origin.
             String origin = req.getHeader("Origin");
             if (origin != null && !settings.allowedOrigins().contains(origin)) {
+                events.refused(req, Refusal.ORIGIN_NOT_ALLOWED, null, null, "origin " + origin);
                 error(res, 403, "origin_not_allowed", "Origin " + origin + " is not allowed");
                 return;
             }
@@ -245,6 +259,7 @@ public final class McpHttpServer implements AutoCloseable {
             if (settings.auth()) {
                 String header = req.getHeader("Authorization");
                 if (header == null || !header.regionMatches(true, 0, "Bearer ", 0, 7)) {
+                    events.refused(req, Refusal.MISSING_TOKEN, null, null, "no bearer token");
                     res.setHeader("WWW-Authenticate", "Bearer resource_metadata=\"" + settings.metadataUrl() + "\"");
                     error(res, 401, "invalid_token", "This server needs an OAuth access token");
                     return;
@@ -252,13 +267,14 @@ public final class McpHttpServer implements AutoCloseable {
                 try {
                     caller = settings.validator().validate(header.substring(7).trim());
                 } catch (InvalidTokenException e) {
-                    LOG.info("Refused a token: {}", e.getMessage());
+                    events.refused(req, e.reason(), null, null, e.getMessage());
                     res.setHeader("WWW-Authenticate", "Bearer error=\"invalid_token\", error_description=\""
                             + quote(e.getMessage()) + "\", resource_metadata=\"" + settings.metadataUrl() + "\"");
                     error(res, 401, "invalid_token", e.getMessage());
                     return;
                 }
                 if (settings.readScope() != null && !caller.has("scope", settings.readScope())) {
+                    events.refused(req, Refusal.MISSING_READ_SCOPE, caller, null, "no " + settings.readScope());
                     insufficientScope(res, settings.readScope(), "This server needs the scope " + settings.readScope());
                     return;
                 }
@@ -269,8 +285,8 @@ public final class McpHttpServer implements AutoCloseable {
                 byte[] body = req.getInputStream().readNBytes(settings.maxBodyBytes() + 1);
                 String tool = calledTool(body);
                 if (tool != null && writeTools.contains(tool)) {
-                    LOG.info("Refused write tool {} for caller {} without {}", tool, caller.subject(),
-                            settings.writeScope());
+                    events.refused(req, Refusal.WRITE_NOT_ALLOWED, caller, tool, "write tool " + tool
+                            + " without " + settings.writeScope());
                     insufficientScope(res, settings.writeScope(), "Changing data needs " + settings.writeScope()
                             + " in the access token's " + settings.writeClaim() + " claim");
                     return;

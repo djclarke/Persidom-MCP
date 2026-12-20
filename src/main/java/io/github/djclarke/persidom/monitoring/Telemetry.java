@@ -109,6 +109,14 @@ public class Telemetry implements AutoCloseable {
     public void connectionTimeout() {
     }
 
+    /**
+     * The HTTP server refused a request before any tool ran (roadmap X2).
+     *
+     * @param reason a {@link io.github.djclarke.persidom.audit.Refusal} code, such as {@code bad_signature}
+     */
+    public void authRefusal(String reason) {
+    }
+
     @Override
     public void close() {
     }
