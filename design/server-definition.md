@@ -579,6 +579,7 @@ persidom-mcp-server.jar package
   --validate-against <url>       optional: also run the full startup validation (6) against this database
   --author <name>                author a desktop client shows (default: the current user)
   --no-build                     image: write the build context only, without docker build
+  --jvm-options "<options>"      mcpb and image: JVM options in place of the form's defaults (3.5.7)
 ```
 
 Example: a data owner packages `order-desk` for colleagues on Apple silicon Macs and Windows.
@@ -645,7 +646,7 @@ order-desk-0.1.0-macos-aarch64.mcpb     # a zip
 ├── drivers/             # only for drivers given with --drivers or kept outside the definition
 ├── package.json         # package metadata: form, definition name, version and fingerprint, server JAR
 │                        #   SHA-256, driver JARs, monitoring (libraries included), Java runtime vendor, version, target, archive and
-│                        #   checksum, the write tools, build time
+│                        #   checksum, JVM options and their source (3.5.7), the write tools, build time
 └── NOTICE.md            # what the package holds and under which licenses (Temurin: GPLv2 + CE)
 ```
 
@@ -654,6 +655,22 @@ order-desk-0.1.0-macos-aarch64.mcpb     # a zip
 - The container image uses the same `server/` and `definition/` layout under `/opt/persidom`, on an `eclipse-temurin` base image for the target, with `transport` set to `http` (5.4). *As built:* `package` writes a build context (`<out>/<name>-<version>-image/` with a `Dockerfile`) and runs `docker build --platform` per Linux target when Docker is on the `PATH`, tagging `<name>:<version>` (one target) or `<name>:<version>-<target>`. The definition must have `transport.http.auth`, since without OAuth the server binds to loopback only, which nothing outside the container reaches. The image runs as a system user `mcp`.
 - *As built:* the bundled JAR is the server JAR with the package under `persidom-package/`. Started without `--definition`, it unpacks that folder once into `~/.persidom/packages/<name>-<version>-<hash>` (the temporary folder when the home folder is not writable) and runs from there, since JDBC drivers load from files. The hash covers `package.json`, so a rebuilt package never reuses an old folder.
 - *As built:* a bundle is written as MCPB's own tools write one: files only (no folder entries), each with its Unix mode, so `runtime/bin/java` stays executable. `mcp_config.command` is `${__dirname}/runtime/bin/java` on every platform (Windows runs `java.exe`), and `compatibility.platforms` names the target's platform.
+
+#### 3.5.7 JVM options
+
+*Built (2026-12-20), roadmap P10.* The forms that launch the server set JVM options, sized from the first load test (roadmap M5: live heap after GC 66 to 112 MB up to 750 calls per second with `pool.max` 10, longest pause 22 ms; up to 623 MB with thousands of calls queued, M14):
+
+| Form | Defaults | Where |
+|---|---|---|
+| Desktop bundle | `-Xmx256m -XX:+UseSerialGC` | `mcp_config.args`, ahead of `-jar` |
+| Container image | `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` | `ENV JDK_JAVA_OPTIONS` in the `Dockerfile`, so `docker run -e JDK_JAVA_OPTIONS=...` replaces them |
+| Bundled JAR | none | the machine's `java` runs it, and `package` has no launcher to set them in |
+
+- `--jvm-options "<options>"` replaces the defaults of every bundle and image it builds; `""` means the JVM's own defaults. Options are split on white space; each must start with `-`, and options that change what runs (`-jar`, `-cp`, `-classpath`, `--class-path`, `-m`, `--module`, `-p`, `--module-path`, `-version`, `-help`) and quotes or backslashes are refused. With `--as jar` alone it is refused, with a pointer to `JDK_JAVA_OPTIONS`.
+- `package.json` records `"jvm": {"options": [...], "source": "default" | "--jvm-options"}` for a bundle and an image.
+- No form turns on heap dumps (`-XX:+HeapDumpOnOutOfMemoryError`): a dump holds row data and the resolved database password.
+- The garbage collector is named only for the bundle. In an image the JVM picks G1 or Serial from the container's limits (G1 with 2 or more CPUs and 1,792 MB or more), which suits both a large and a small container.
+- User guide: [Running the JVM](../docs/running-the-jvm.md) (roadmap P11).
 
 ### 3.6 Generating into a git repository
 
@@ -1169,7 +1186,7 @@ What a host needs to run one deployment.
 | JDBC driver | H2 is bundled; any other driver JAR goes in the definition's `drivers/` folder or a directory given by `--drivers` (3.3). |
 | Database access | Network route from the host to the database; the shared account (requirements 5.0) with read grants on the mapped tables only. |
 | Secrets | Database credentials supplied as environment variables (2.1). |
-| Resources | Starting point: 1 vCPU, 512 MB heap for a small schema; size the heap to `maxPageSize` x row size x concurrent calls. EclipseLink's shared cache is off for report queries (FR-21); entity cache size is configurable. |
+| Resources | Starting point: 1 vCPU and a 512 MB container (the image's heap is 75% of it, 3.5.7); size the live heap as about 70 MB + `pool.max` × 4 × `maxResultBytes` + the `reference` cache, and the maximum heap at two to three times that ([Running the JVM](../docs/running-the-jvm.md)). EclipseLink's shared cache is off for report queries (FR-21); entity cache size is configurable. |
 | Disk | None beyond logs; the server keeps no local state. |
 
 ### 5.2 Hosting options

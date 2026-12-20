@@ -67,6 +67,10 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>A definition whose {@code monitoring.metrics} is {@code none} (or unset) can never send metrics, so its package
  * leaves the OpenTelemetry and Prometheus libraries out of the server JAR (docs 3.5, 5.5.1). One that names
  * {@code prometheus}, {@code otlp} or an {@code ${env:...}} reference keeps them.
+ *
+ * <p>The forms that launch the server set JVM options (docs 3.5.7): a desktop bundle caps the heap and uses the Serial
+ * collector, and an image sizes the heap from the container's memory and exits on running out of it. Both come from
+ * the first load test's measurements; {@code --jvm-options} replaces them.
  */
 public final class PackageCommand {
 
@@ -75,6 +79,20 @@ public final class PackageCommand {
     static final String HOME = "/opt/persidom";
     private static final Pattern VERSION = Pattern.compile("\\d+\\.\\d+\\.\\d+([-+][0-9A-Za-z.+-]+)?");
     private static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
+
+    /**
+     * Desktop bundle: one person and a pool of 4 calls. The load test kept 66 to 112 MB live after GC at up to 750
+     * calls per second over HTTP, so 256 MB has room to spare, and the Serial collector has the smallest footprint.
+     */
+    static final List<String> MCPB_JVM_OPTIONS = List.of("-Xmx256m", "-XX:+UseSerialGC");
+    /**
+     * Image: the container runs only the server, so the heap may take most of its memory (the JVM's default is 25%),
+     * and an orchestrator restarts a server that ran out of memory, which is better than one that limps on.
+     */
+    static final List<String> IMAGE_JVM_OPTIONS = List.of("-XX:MaxRAMPercentage=75", "-XX:+ExitOnOutOfMemoryError");
+    /** Options that would change what the JVM runs instead of how it runs it. */
+    private static final List<String> LAUNCH_OPTIONS = List.of("-jar", "-cp", "-classpath", "--class-path", "-m",
+            "--module", "-p", "--module-path", "-version", "--version", "-help", "--help", "-?");
 
     private final Function<String, String> environment;
     private final PrintStream out;
@@ -90,6 +108,7 @@ public final class PackageCommand {
         out.println("Usage: java -jar persidom-mcp-server.jar package --definition <dir> --as jar|mcpb|image");
         out.println("           [--target <os>-<arch>[,...]] [--runtime <target>=<dir>] [--drivers <dir|jar>]");
         out.println("           [--out <dir>] [--author <name>] [--validate-against <jdbc-url>] [--no-build]");
+        out.println("           [--jvm-options \"<options>\"]");
         out.println("  --definition <dir>        definition to package, checked without its database first");
         out.println("  --as <form>               jar: one JAR, needs Java " + JavaRuntimes.FEATURE_VERSION
                 + "+ on the machine; mcpb: desktop bundle with a Java runtime;");
@@ -104,6 +123,33 @@ public final class PackageCommand {
         out.println("  --validate-against <url>  also run the full startup check against this database; the account");
         out.println("                            and password come from the definition's environment variables");
         out.println("  --no-build                image: write the build context only, without running docker build");
+        out.println("  --jvm-options \"<opts>\"    mcpb and image: JVM options in place of the defaults (mcpb: "
+                + String.join(" ", MCPB_JVM_OPTIONS) + ";");
+        out.println("                            image: " + String.join(" ", IMAGE_JVM_OPTIONS)
+                + "). \"\" runs on the JVM's own defaults");
+    }
+
+    /** Splits and checks {@code --jvm-options}: JVM options only, nothing that changes what runs. */
+    static List<String> jvmOptions(String value) {
+        List<String> options = new ArrayList<>();
+        for (String o : value.strip().split("\\s+")) {
+            if (o.isEmpty()) {
+                continue;
+            }
+            if (!o.startsWith("-")) {
+                throw new IllegalArgumentException("--jvm-options takes JVM options, each starting with '-', found '"
+                        + o + "'");
+            }
+            if (LAUNCH_OPTIONS.contains(o)) {
+                throw new IllegalArgumentException("--jvm-options cannot take " + o + ": the package decides what "
+                        + "the JVM runs");
+            }
+            if (o.contains("\"") || o.contains("\\") || o.contains("`")) {
+                throw new IllegalArgumentException("--jvm-options cannot hold quotes or backslashes, found '" + o + "'");
+            }
+            options.add(o);
+        }
+        return options;
     }
 
     public int run(String[] args) {
@@ -117,6 +163,7 @@ public final class PackageCommand {
         String validateAgainst = null;
         Path serverJar = null;
         boolean build = true;
+        List<String> jvmOptions = null;
         try {
             for (int i = 0; i < args.length; i++) {
                 String a = args[i];
@@ -161,6 +208,7 @@ public final class PackageCommand {
                     case "--out" -> outDir = Path.of(v);
                     case "--author" -> author = v;
                     case "--validate-against" -> validateAgainst = v;
+                    case "--jvm-options" -> jvmOptions = jvmOptions(v);
                     case "--server-jar" -> serverJar = Path.of(v); // the server to package; default: this JAR
                     default -> throw new IllegalArgumentException("Unknown option " + a);
                 }
@@ -172,6 +220,10 @@ public final class PackageCommand {
                 throw new IllegalArgumentException("--as " + (forms.contains("mcpb") ? "mcpb" : "image")
                         + " needs --target: name the platforms the people installing it use (" + Target.ids()
                         + "). package never guesses them from this machine");
+            }
+            if (jvmOptions != null && !forms.contains("mcpb") && !forms.contains("image")) {
+                throw new IllegalArgumentException("--jvm-options sets the options of a bundle or an image; the jar "
+                        + "form runs on the machine's java, so put them on its command line or in JDK_JAVA_OPTIONS");
             }
             for (Target t : runtimes.keySet()) {
                 if (!targets.contains(t)) {
@@ -199,7 +251,7 @@ public final class PackageCommand {
 
         try {
             Packager p = new Packager(definitionDir, drivers, outDir, author,
-                    serverJar != null ? serverJar : runningJar());
+                    serverJar != null ? serverJar : runningJar(), jvmOptions);
             try {
                 p.check(validateAgainst);
                 for (String form : forms) {
@@ -314,8 +366,11 @@ public final class PackageCommand {
         private final List<ToolInfo> tools = new ArrayList<>();
         private final List<String> writeTools = new ArrayList<>();
         private final List<String> driverJars = new ArrayList<>();
+        private final List<String> jvmOptions;
 
-        Packager(Path dir, Path driversOverride, Path outDir, String author, Path serverJar) throws IOException {
+        Packager(Path dir, Path driversOverride, Path outDir, String author, Path serverJar, List<String> jvmOptions)
+                throws IOException {
+            this.jvmOptions = jvmOptions;
             this.definition = DefinitionLoader.offline().load(dir);
             this.definitionDir = definition.directory();
             Descriptor.Server server = definition.descriptor().server();
@@ -354,6 +409,20 @@ public final class PackageCommand {
                 withoutMonitoring(serverJar, this.serverJar);
             }
             this.serverJarSha = JavaRuntimes.sha256(this.serverJar);
+        }
+
+        /** The JVM options a form launches the server with: {@code --jvm-options}, or the form's defaults. */
+        List<String> jvm(String form) {
+            if (jvmOptions != null) {
+                return jvmOptions;
+            }
+            return form.equals("mcpb") ? MCPB_JVM_OPTIONS : form.equals("image") ? IMAGE_JVM_OPTIONS : List.of();
+        }
+
+        private String jvmDescription(String form) {
+            List<String> o = jvm(form);
+            return (o.isEmpty() ? "the JVM's own defaults" : String.join(" ", o))
+                    + (jvmOptions == null ? " (defaults; --jvm-options changes them)" : " (--jvm-options)");
         }
 
         /** Deletes the server JAR made for this package, if any. */
@@ -520,12 +589,14 @@ public final class PackageCommand {
             }
             out.println("Wrote " + target0 + " (" + size(target0) + ", Java " + runtime.version() + " from "
                     + runtime.vendor() + ")");
+            out.println("  jvm:      " + jvmDescription("mcpb"));
         }
 
         private Map<String, Object> manifest(Target target) {
             Descriptor.Server server = definition.descriptor().server();
             String java = "runtime/bin/java" + (target.windows() ? ".exe" : "");
-            List<String> args = new ArrayList<>(List.of("-jar", "${__dirname}/server/" + SERVER_JAR,
+            List<String> args = new ArrayList<>(jvm("mcpb"));
+            args.addAll(List.of("-jar", "${__dirname}/server/" + SERVER_JAR,
                     "--definition", "${__dirname}/definition", "--transport", "stdio"));
             if (driversDir != null && !driversInside) {
                 args.addAll(List.of("--drivers", "${__dirname}/drivers"));
@@ -629,6 +700,7 @@ public final class PackageCommand {
             Files.writeString(context.resolve("NOTICE.md"), notice(null));
             Files.writeString(context.resolve("Dockerfile"), dockerfile(http));
             out.println("Wrote " + context + " (image build context)");
+            out.println("  jvm:      " + jvmDescription("image") + "; JDK_JAVA_OPTIONS at docker run replaces them");
 
             List<String> tags = new ArrayList<>();
             for (Target t : targets) {
@@ -686,6 +758,13 @@ public final class PackageCommand {
             }
             s.append("COPY package.json NOTICE.md ").append(HOME).append("/\n");
             s.append("USER mcp\n");
+            List<String> jvm = jvm("image");
+            if (!jvm.isEmpty()) {
+                // As JDK_JAVA_OPTIONS, not on the command line, so `docker run -e JDK_JAVA_OPTIONS=...` replaces them.
+                s.append("# JVM options (docs 3.5.7). To change them at run time, set JDK_JAVA_OPTIONS, which replaces ")
+                        .append("them all.\n");
+                s.append("ENV JDK_JAVA_OPTIONS=\"").append(String.join(" ", jvm).replace("$", "\\$")).append("\"\n");
+            }
             s.append("EXPOSE ").append(http.port());
             if ("prometheus".equals(mon.metrics())) {
                 s.append(' ').append(mon.prometheusPort());
@@ -722,6 +801,9 @@ public final class PackageCommand {
                 m.put("runtime", r);
             } else if (form.equals("image")) {
                 m.put("runtime", ordered("baseImage", IMAGE_BASE));
+            }
+            if (!form.equals("jar")) {
+                m.put("jvm", ordered("options", jvm(form), "source", jvmOptions == null ? "default" : "--jvm-options"));
             }
             m.put("writes", writeTools);
             m.put("built", Instant.now().truncatedTo(ChronoUnit.SECONDS).toString());
