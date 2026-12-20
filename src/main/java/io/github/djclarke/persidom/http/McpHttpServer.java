@@ -40,6 +40,7 @@ import org.eclipse.jetty.ee11.servlet.ServletContextHandler;
 import org.eclipse.jetty.ee11.servlet.ServletHolder;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
+import org.eclipse.jetty.util.thread.QueuedThreadPool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -149,7 +150,7 @@ public final class McpHttpServer implements AutoCloseable {
                 ctx -> mayWrite(settings, (Caller) ctx.get(CALLER)),
                 ctx -> ctx.get(CALLER) instanceof Caller c ? c.context() : CallContext.LOCAL);
 
-        Server jetty = new Server();
+        Server jetty = new Server(threadPool(model.connections().settings()));
         ServerConnector connector = new ServerConnector(jetty);
         connector.setHost(settings.host());
         connector.setPort(settings.port());
@@ -172,6 +173,21 @@ public final class McpHttpServer implements AutoCloseable {
                     + ": " + e.getMessage(), e);
         }
         return new McpHttpServer(settings, model, mcp, jetty);
+    }
+
+    /** Threads Jetty keeps beyond the tool calls the pool admission lets in: health checks, refusals, tools/list. */
+    static final int SPARE_THREADS = 50;
+
+    /**
+     * Jetty's request threads: enough for every call the pool admission lets hold one (the calls using a
+     * connection and the calls waiting for one), plus spare threads, so health checks and quick refusals always
+     * find a thread (roadmap M14). At least Jetty's own default of 200.
+     */
+    static QueuedThreadPool threadPool(Descriptor.Pool pool) {
+        int max = Math.max(200, pool.max() + pool.queue() + SPARE_THREADS);
+        QueuedThreadPool threads = new QueuedThreadPool(max);
+        threads.setName("persidom-http");
+        return threads;
     }
 
     /** The port actually bound (useful with port 0). */
@@ -433,18 +449,13 @@ public final class McpHttpServer implements AutoCloseable {
 
         /**
          * Ready when a pooled connection validates. When every connection is busy with tool calls the server is
-         * still ready (the calls prove the database answers); it says so, and callers get BUSY meanwhile.
+         * still ready (the calls prove the database answers); it says so at once, without waiting for a connection
+         * or joining the calls' line, so an orchestrator's probe gets its answer however loaded the server is.
          */
         private void ready(HttpServletResponse res) throws IOException {
             ConnectionGate gate = model.connections();
             Map<String, Object> body = new LinkedHashMap<>();
-            ConnectionGate.Permit permit;
-            try {
-                permit = gate.acquire(2000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                permit = null;
-            }
+            ConnectionGate.Permit permit = gate.probe();
             boolean up;
             if (permit == null) {
                 up = true;
@@ -458,7 +469,8 @@ public final class McpHttpServer implements AutoCloseable {
                 }
                 body.put("status", up ? "UP" : "DOWN");
             }
-            body.put("pool", Map.of("max", gate.settings().max(), "inUse", gate.inUse(), "waiting", gate.waiting()));
+            body.put("pool", Map.of("max", gate.settings().max(), "inUse", gate.inUse(), "waiting", gate.waiting(),
+                    "queue", gate.settings().queue()));
             res.setStatus(up ? 200 : 503);
             res.setContentType("application/json");
             res.getWriter().write(Json.write(body));

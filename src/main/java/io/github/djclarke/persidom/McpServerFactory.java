@@ -124,6 +124,11 @@ public final class McpServerFactory {
         }
 
         return McpServer.sync(transport)
+                // Run each call on the HTTP server's own request thread, not on Reactor's bounded elastic scheduler
+                // with the request thread waiting for it: that scheduler queues calls where the pool admission
+                // cannot see them, so an overloaded server queued them for seconds instead of answering BUSY
+                // (roadmap M14). The pool admission bounds how many request threads tool calls can hold.
+                .immediateExecution(true)
                 .serverInfo(new McpSchema.Implementation(info.name(), info.title(), versionOf(info)))
                 .instructions(instructions(model, tools) + (writeTools.isEmpty() ? ""
                         : "\nWrite tools are listed only for callers whose access allows changes."))

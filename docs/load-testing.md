@@ -99,8 +99,9 @@ The summary has one row per step, then one row per tool for the whole run.
 | Calls/s | Tool calls answered per second |
 | In flight, mean (max) | Calls sent and not yet answered, sampled every 20 ms |
 | p50, p95, p99 ms | Call time seen by the agent, from sending the request to the end of the answer |
+| p95 ms without BUSY | The p95 of the calls the server ran, leaving out the `BUSY` refusals, which answer at once and would hide how long the others took |
 | CONFLICT | Writes refused because the order changed since it was read |
-| BUSY | Calls refused because no database connection came free in time: see [BUSY](connections-and-monitoring.md#busy) and [sizing the pool](connections-and-monitoring.md#sizing-the-pool) |
+| BUSY | Calls refused because no database connection came free: the line of waiting calls was full, or the wait ran out. Past the server's limit most calls past it get `BUSY`, and the p95 of the rest stays low. See [BUSY](connections-and-monitoring.md#busy) and [sizing the pool](connections-and-monitoring.md#sizing-the-pool) |
 | Other errors | Anything else that did not answer `ok`: should be 0 |
 | GC pauses, Pause ms | The server's collections in the step, their total and longest pause |
 | Heap after GC | The heap still in use after each collection: the live data plus what the collector left for later |

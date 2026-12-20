@@ -657,28 +657,35 @@ public final class ToolService {
 
     /**
      * Waits for one of the pool's connections (spec 5.6), so the call never queues inside EclipseLink's pool,
-     * which waits without limit. Refuses the call with {@code BUSY} when none comes free in time.
+     * which waits without limit. Refuses the call with {@code BUSY} when none comes free in time, or at once when
+     * {@code pool.queue} calls are already waiting.
      */
     private ConnectionGate.Permit admit(Call call) {
         ConnectionGate gate = model.connections();
-        ConnectionGate.Permit permit;
+        ConnectionGate.Admission admission;
         try {
-            permit = gate.acquire();
+            admission = gate.admit();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            permit = null;
+            admission = new ConnectionGate.Admission(null, ConnectionGate.Refusal.TIMEOUT);
         }
         Descriptor.Pool pool = gate.settings();
-        if (permit == null) {
+        if (!admission.admitted()) {
+            boolean full = admission.refusal() == ConnectionGate.Refusal.QUEUE_FULL;
             model.telemetry().connectionTimeout();
-            call.waitedMillis = pool.waitSeconds() * 1000L;
+            call.waitedMillis = full ? 0 : pool.waitSeconds() * 1000L;
             Map<String, Object> details = new LinkedHashMap<>();
-            details.put("retryAfterSeconds", Math.max(1, pool.waitSeconds() / 2));
+            details.put("retryAfterSeconds", full ? 2 : Math.max(1, pool.waitSeconds() / 2));
             details.put("poolMax", pool.max());
-            throw new ToolException(ToolException.Code.BUSY, "The server is busy: all " + pool.max()
-                    + " database connections stayed in use for " + pool.waitSeconds() + "s. Nothing was read or "
+            details.put("reason", full ? "queue_full" : "wait_timeout");
+            String why = full
+                    ? "all " + pool.max() + " database connections are in use and " + pool.queue()
+                            + " calls are already waiting for one"
+                    : "all " + pool.max() + " database connections stayed in use for " + pool.waitSeconds() + "s";
+            throw new ToolException(ToolException.Code.BUSY, "The server is busy: " + why + ". Nothing was read or "
                     + "changed. Wait a few seconds and retry the same call once; if it is still busy, tell the user", details);
         }
+        ConnectionGate.Permit permit = admission.permit();
         call.waitedMillis = permit.waitedMillis();
         model.telemetry().connectionWait(permit.waitedMillis());
         return permit;

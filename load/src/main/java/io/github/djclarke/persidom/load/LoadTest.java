@@ -110,9 +110,10 @@ public final class LoadTest implements AgentLoadGenerator.Requests {
                 step("rate " + rate, rate, options.stepSeconds);
                 Recorder.Step s = recorder.stop(rate + " sessions/s", rate, agents.size());
                 steps.add(s);
-                System.out.printf("  %s: %d calls, %.1f calls/s, p95 %.0f ms, %.1f in flight, errors %d, BUSY %d%n",
-                        s.name(), s.all().count(), s.callsPerSecond(), s.all().percentileMillis(95),
-                        s.meanInFlight(), s.all().errors(), s.all().outcome("BUSY"));
+                System.out.printf("  %s: %d calls, %.1f calls/s, p95 %.0f ms (%.0f ms without BUSY), %.1f in flight, "
+                        + "errors %d, BUSY %d%n", s.name(), s.all().count(), s.callsPerSecond(),
+                        s.all().percentileMillis(95), s.served().percentileMillis(95), s.meanInFlight(),
+                        s.all().errors(), s.all().outcome("BUSY"));
             }
             Thread.sleep(2000);   // let the server's log catch up with the last step
             GcLog gc = options.gcLog == null ? null : GcLog.read(Path.of(options.gcLog));

@@ -245,6 +245,16 @@ connections a server may hold are already reserved by `max` when the database is
 only idle sessions. stdio keeps `min` 1, because one agent rarely runs calls in parallel. A configured `min` still
 wins.
 
+*Extended 2026-12-20* (roadmap M14, [#174](https://github.com/djclarke/Persidom-MCP/issues/174)): at most
+`pool.queue` calls wait for a connection, by default 4 per connection (16 on stdio, 40 over HTTP); past that a call
+gets `BUSY` at once with `reason: queue_full`. Over HTTP the tool call runs on Jetty's request thread, and readiness
+never waits for a connection. Why: both load runs (M5) showed an overloaded server queueing calls for seconds, in the
+MCP SDK's bounded elastic scheduler and then in Jetty's job queue, where the admission could not see them, so no call
+got `BUSY` and `/health/ready` stopped answering. Four waiting calls per connection add a few milliseconds when the
+pool keeps up and absorb bursts; beyond that, waiting only makes every call slower without serving more. The refusal
+is the existing tool-level `BUSY`, not an HTTP `503` from Jetty's `QoSHandler`: an agent reads `BUSY` and its
+instruction, while a `503` reaches it as a transport failure. No new library.
+
 ### S15. Performance monitoring
 
 *Decided 2026-12-10 (Doug chose OpenTelemetry); built 2026-12-10.* Metrics through the OpenTelemetry Java API and SDK,
