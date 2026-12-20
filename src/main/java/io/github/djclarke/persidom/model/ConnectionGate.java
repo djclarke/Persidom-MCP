@@ -31,6 +31,10 @@ import io.github.djclarke.persidom.definition.Descriptor;
  * <p>Each tool call uses at most one pooled connection at a time: one EntityManager per call, whose reads borrow
  * a connection per query and whose write transaction holds one until it commits. So one permit per call keeps
  * the pool from running dry. Permits are handed out first come, first served.
+ *
+ * <p>At most {@code pool.queue} calls wait for a connection. A call that finds the line full is refused at once
+ * instead of waiting: a waiting call holds a server thread, so an unbounded line would let an overloaded HTTP
+ * server queue calls for seconds, starve its health checks and never answer {@code BUSY} (roadmap M14).
  */
 public final class ConnectionGate {
 
@@ -38,20 +42,39 @@ public final class ConnectionGate {
     private final Semaphore permits;
     private final AtomicLong admitted = new AtomicLong();
     private final AtomicLong refused = new AtomicLong();
+    private final AtomicLong refusedQueueFull = new AtomicLong();
+    private final AtomicInteger waiters = new AtomicInteger();
     private final AtomicLong waitedMillis = new AtomicLong();
     private volatile int peakInUse;
     private final AtomicInteger peakSinceTaken = new AtomicInteger();
     private volatile IntSupplier idle = () -> -1;
+    private final int queue;
 
     /** @param settings resolved pool settings ({@link Descriptor.Pool#resolve}) */
     public ConnectionGate(Descriptor.Pool settings) {
         this.settings = settings;
         this.permits = new Semaphore(settings.max(), true);
+        this.queue = settings.queue() != null ? settings.queue() : Integer.MAX_VALUE;
     }
 
     /** The pool settings in force. */
     public Descriptor.Pool settings() {
         return settings;
+    }
+
+    /** Why a call got no connection. */
+    public enum Refusal {
+        /** No connection came free within the wait. */
+        TIMEOUT,
+        /** {@code pool.queue} calls were already waiting, so the call was refused without waiting. */
+        QUEUE_FULL
+    }
+
+    /** A call's admission: a permit, or why there is none. */
+    public record Admission(Permit permit, Refusal refusal) {
+        public boolean admitted() {
+            return permit != null;
+        }
     }
 
     /**
@@ -60,17 +83,41 @@ public final class ConnectionGate {
      * @return a permit to close when the call is done, or null when none came free in time
      */
     public Permit acquire() throws InterruptedException {
-        return acquire(TimeUnit.SECONDS.toMillis(settings.waitSeconds()));
+        return admit().permit();
     }
 
     /** Waits up to {@code waitMillis} for a connection; null when none came free in time. */
     public Permit acquire(long waitMillis) throws InterruptedException {
+        return admit(waitMillis).permit();
+    }
+
+    /** Waits up to {@code pool.waitSeconds} for a connection, in a line of at most {@code pool.queue} calls. */
+    public Admission admit() throws InterruptedException {
+        return admit(TimeUnit.SECONDS.toMillis(settings.waitSeconds()));
+    }
+
+    /** Waits up to {@code waitMillis} for a connection, in a line of at most {@code pool.queue} calls. */
+    public Admission admit(long waitMillis) throws InterruptedException {
         long start = System.nanoTime();
-        boolean got = waitMillis <= 0 ? permits.tryAcquire() : permits.tryAcquire(waitMillis, TimeUnit.MILLISECONDS);
+        // A free connection goes to the longest waiting call first: a fair semaphore's timed try honours the line.
+        boolean got = permits.tryAcquire(0, TimeUnit.MILLISECONDS);
+        if (!got && waitMillis > 0) {
+            if (waiters.incrementAndGet() > queue) {
+                waiters.decrementAndGet();
+                refused.incrementAndGet();
+                refusedQueueFull.incrementAndGet();
+                return new Admission(null, Refusal.QUEUE_FULL);
+            }
+            try {
+                got = permits.tryAcquire(waitMillis, TimeUnit.MILLISECONDS);
+            } finally {
+                waiters.decrementAndGet();
+            }
+        }
         long waited = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
         if (!got) {
             refused.incrementAndGet();
-            return null;
+            return new Admission(null, Refusal.TIMEOUT);
         }
         admitted.incrementAndGet();
         waitedMillis.addAndGet(waited);
@@ -81,7 +128,17 @@ public final class ConnectionGate {
                 peakInUse = Math.max(peakInUse, inUse);
             }
         }
-        return new Permit(waited);
+        return new Admission(new Permit(waited), null);
+    }
+
+    /**
+     * A free connection now, without waiting and without counting a refusal: for health checks, which must answer
+     * at once however busy the pool is.
+     *
+     * @return a permit to close, or null when every connection is in use
+     */
+    public Permit probe() {
+        return permits.tryAcquire() ? new Permit(0) : null;
     }
 
     /** Calls holding a connection now. */
@@ -91,7 +148,7 @@ public final class ConnectionGate {
 
     /** Calls waiting for a connection now. */
     public int waiting() {
-        return permits.getQueueLength();
+        return waiters.get();
     }
 
     /**
@@ -119,6 +176,7 @@ public final class ConnectionGate {
         m.put("min", settings.min());
         m.put("max", settings.max());
         m.put("waitSeconds", settings.waitSeconds());
+        m.put("queue", settings.queue());
         m.put("inUse", inUse());
         m.put("waiting", waiting());
         int idleNow = idle();
@@ -128,6 +186,7 @@ public final class ConnectionGate {
         m.put("peakInUse", peakInUse);
         m.put("admitted", admitted.get());
         m.put("refused", refused.get());
+        m.put("refusedQueueFull", refusedQueueFull.get());
         m.put("waitedMillis", waitedMillis.get());
         return m;
     }

@@ -263,7 +263,8 @@ What it found:
 - **About 750 calls per second with a p95 under 30 ms,** and a limit near 900, where the 4 shared CPUs were busy.
   Past it, calls queued: p95 rose to 2.2 seconds.
 - **No `BUSY` even past the limit.** The extra calls queued inside the HTTP server before they reached the pool's
-  admission, so they waited instead of getting a prompt `BUSY`. Roadmap M14 proposes admission ahead of that queue.
+  admission, so they waited instead of getting a prompt `BUSY`. Fixed by roadmap M14: see
+  [Overload after M14](#overload-after-m14-2026-12-20).
 - **`CONFLICT` only where it should be.** 80 order entry agents shared 20 orders and wrote one session after they read,
   2 to 25 seconds later depending on the rate, so most writes found the order changed. Each `CONFLICT` was followed by the forced refresh it named, and no
   call failed in the server.
@@ -273,7 +274,7 @@ What it found:
   as the load rose, and as the orders grew lines that `find_entity` returns. A heap per call in flight could not be
   told apart from that growth at these loads: calls are short, so even 750 calls per second held only 6 in flight.
   Below the limit a 256 MB heap would hold the live data with room to spare; a server that can be pushed past its
-  limit needs about twice that, until M14 bounds the queue.
+  limit needed about twice that, until M14 bounded the queue.
 
 ### Baseline on a Mac (2026-12-19)
 
@@ -317,6 +318,49 @@ per second (2,500 calls per second, p95 75 ms) and fell behind at 768, with the 
 connection and the rest queued ahead of it, so again no `BUSY` (roadmap M14). Other Java tests started on the Mac
 during this run and left almost no idle CPU at 768, so 768 is not this Mac's true limit; measure the maximum on a
 machine that runs nothing else.
+
+### Overload after M14 (2026-12-20)
+
+Roadmap M14 bounds the calls that wait for a connection (`pool.queue`, 4 per connection by default) and answers the rest
+with `BUSY` at once, runs each call on the HTTP server's own thread, and keeps `/health/ready` from waiting for a
+connection ([BUSY](../../../docs/connections-and-monitoring.md#busy)). To show it, the same harness ran against the
+server before and after the change in a cloud session with 4 CPUs, shared by PostgreSQL 16, the server and the
+harness. To leave the CPUs to the server, it ran without OAuth (`--no-auth`, no Keycloak), with 800 agents and 4
+sender threads, 30 s steps. A probe asked `/health/ready` every half second with a 5 s timeout.
+
+Before (`main` at 0.2.0-SNAPSHOT):
+
+| Sessions/s | Calls/s | In flight, mean (max) | p50 ms | p95 ms | p99 ms | p95 ms without BUSY | CONFLICT | BUSY | Other errors | GC pauses | Pause ms, total (max) | Heap after GC, mean (max) MB | Allocated per call KB |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 128 | 464.8 | 1.9 (12) | 3 | 13 | 32 | 13 | 678 | 0 | 0 | 41 | 189 (17.9) | 116 (137) | 152 |
+| 256 | 938.3 | 6.8 (61) | 3 | 32 | 62 | 32 | 1357 | 0 | 0 | 52 | 272 (16.1) | 113 (147) | 216 |
+| 384 | 1222.1 | 840.2 (1957) | 498 | 1797 | 2377 | 1797 | 1965 | 0 | 0 | 88 | 575 (13.4) | 197 (330) | 339 |
+| 512 | 1130.1 | 2531.2 (3200) | 2971 | 3775 | 4705 | 3775 | 2859 | 0 | 0 | 139 | 1014 (21.1) | 375 (535) | 457 |
+
+After:
+
+| Sessions/s | Calls/s | In flight, mean (max) | p50 ms | p95 ms | p99 ms | p95 ms without BUSY | CONFLICT | BUSY | Other errors | GC pauses | Pause ms, total (max) | Heap after GC, mean (max) MB | Allocated per call KB |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 128 | 466.7 | 1.5 (9) | 2 | 10 | 26 | 10 | 676 | 0 | 0 | 48 | 189 (12.9) | 113 (132) | 155 |
+| 256 | 919.0 | 4.0 (28) | 3 | 14 | 29 | 14 | 1361 | 0 | 0 | 81 | 332 (9.6) | 112 (137) | 219 |
+| 384 | 1356.2 | 34.0 (65) | 27 | 56 | 75 | 57 | 1815 | 5210 | 0 | 65 | 315 (16.5) | 118 (150) | 267 |
+| 512 | 1818.1 | 45.6 (109) | 10 | 70 | 98 | 78 | 1645 | 26079 | 0 | 65 | 398 (17.5) | 135 (231) | 217 |
+
+What changed:
+
+- **Below the limit, nothing.** Up to 256 sessions per second (about 930 calls per second) no call got `BUSY` and the
+  times stayed the same.
+- **Past the limit, `BUSY` instead of a queue.** The server runs about 1,200 calls per second on these CPUs. At 384
+  sessions per second, before the change every call waited, 840 calls were in flight and the p95 was 1.8 seconds;
+  after it, 11% of the calls got `BUSY` at once, the calls it ran kept a p95 of 57 ms, and it ran as many of them
+  per second (about 1,200). At 512, with 1.8 times the calls it can run, before: 2,500 in flight and a p95 of 3.8
+  seconds; after: 42% `BUSY` and a p95 of 78 ms for the rest. It ran about 7% fewer calls per second than before
+  (1,050 against 1,130), because refusing a call still costs CPU, and the harness shared the same 4 CPUs.
+- **Readiness kept answering.** Before, 6 of 245 probes timed out after 5 s and 17 took over a second; after, the
+  slowest of 326 probes took 77 ms.
+- **The heap stopped growing with the queue.** The heap after GC stayed under 240 MB, against 535 MB before.
+
+Repeat it on the Mac with `./load-test.sh --in-network` to see the same on Compose with OAuth.
 
 ## Connect an MCP client
 

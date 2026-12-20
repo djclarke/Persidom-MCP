@@ -185,6 +185,7 @@ connection:
     min: 1            # opened at startup and kept. Default 1 (stdio), the same as max (http)
     max: 4            # most connections, and most calls at the database at once. Default 4 (stdio), 10 (http)
     waitSeconds: 30   # how long a call waits for a free connection. 0 fails at once. Default 30 (stdio), 10 (http)
+    queue: 16         # most calls waiting for a connection; past it a call is BUSY at once. Default 4 × max
 ```
 
 - stdio serves one agent, so the defaults favour patience. HTTP serves everyone, so they favour a quick answer.
@@ -193,6 +194,11 @@ connection:
   wait in line to connect. In the first [load test](load-testing.md), `min` 2 stopped the AdventureWorks sample at
   about 135 calls per second, and `min` 10 served 490 at the same call times. Set `min` lower only for a server
   that is rarely busy and a database short of sessions.
+- At most `queue` calls wait for a connection. A call that finds that many already waiting gets `BUSY` at once
+  instead of waiting. Each waiting call holds one of the HTTP server's threads, so without a limit an overloaded
+  server would hold calls for seconds, starve its health checks and never answer `BUSY`. Four waiting calls per
+  connection add only a few milliseconds while the pool keeps up, and absorb a burst. The HTTP server sizes its
+  threads to `max` + `queue` with room to spare, so health checks and refusals always find one.
 - `list_entities` and `describe_entity` need no connection.
 - The query timeout (`limits.queryTimeoutSeconds`) starts once the call has its connection.
 - **Size the pool to the database, not to the number of users.** Total connections are instances × `max`. For
@@ -204,21 +210,33 @@ connection:
 
 ### BUSY
 
-When every connection stays in use for `waitSeconds`, the call fails with `BUSY` before anything runs:
+A call fails with `BUSY` before anything runs when no connection comes free in time:
+
+- **The line is full** (`reason: queue_full`): every connection is in use and `queue` calls are already waiting.
+  The call is refused at once. This is what an overloaded server answers.
+- **The wait ran out** (`reason: wait_timeout`): the call waited `waitSeconds` and every connection stayed in use,
+  for example behind slow reports.
 
 ```json
 { "error": { "code": "BUSY",
-    "message": "The server is busy: all 4 database connections stayed in use for 30s. Nothing was read or changed. Wait a few seconds and retry the same call once; if it is still busy, tell the user",
-    "details": { "retryAfterSeconds": 15, "poolMax": 4 } } }
+    "message": "The server is busy: all 10 database connections are in use and 40 calls are already waiting for one. Nothing was read or changed. Wait a few seconds and retry the same call once; if it is still busy, tell the user",
+    "details": { "retryAfterSeconds": 2, "poolMax": 10, "reason": "queue_full" } } }
 ```
 
 Nothing was read or changed. The agent is told to wait a few seconds, retry once, and then tell the user, so an
 overloaded server isn't hammered with retries. Without this, a burst of calls would hang instead of failing.
 
+Under overload, a prompt `BUSY` for the calls past the limit keeps the calls it does run fast. In the
+[load test](load-testing.md) in the cloud, with about 30% more calls than the server could run, calls took a p95 of
+1.8 seconds with 840 in flight and no `BUSY` before this limit existed. With it, 11% got `BUSY` at once, the rest
+took a p95 of 57 ms, and the server ran as many calls per second as before. Raise `max` (if the database has the
+sessions) or add instances when `BUSY` shows up in normal use; raise `queue` only to ride out short bursts.
+
 ## Health and logs
 
 - Over HTTP, `GET /health/live` and `GET /health/ready` report the process and the database connection, with the
-  pool's `max`, `inUse` and `waiting` ([Remote HTTP](remote-http-oauth.md#health-checks)). On stdio, `--validate`
+  pool's `max`, `inUse`, `waiting` and `queue` ([Remote HTTP](remote-http-oauth.md#health-checks)). They answer at
+  once even under overload: readiness never waits for a connection. On stdio, `--validate`
   does the same job.
 - Logs and [audit lines](audit.md) are JSON lines on stderr. `logging.level` sets the level.
 
@@ -249,7 +267,7 @@ monitoring:
 | `eclipselink.connection.opens`, `eclipselink.connection.closes` | Connections opened and closed since startup, counted by EclipseLink |
 | `db.client.connection.pending_requests` | Calls waiting for a connection |
 | `db.client.connection.wait_time` | How long calls waited |
-| `db.client.connection.timeouts` | Calls refused with `BUSY` |
+| `db.client.connection.timeouts` | Calls refused with `BUSY`, whether the line was full or the wait ran out |
 | `persidom.auth.refusals` | HTTP requests refused with `401` or `403`, by `reason` ([security events](audit.md#security-events)). Every reason starts at 0 |
 | `eclipselink.query.duration` | Time of each query EclipseLink runs, by entity and kind (`read`, `report`, `write`) |
 | `eclipselink.query.slow` | Queries slower than `slowQueryMillis` |

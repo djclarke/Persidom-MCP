@@ -101,7 +101,9 @@ address, for your SIEM.
 | `GET /health/ready` | The definition is loaded and a database connection works. The body includes the pool's state |
 
 When every connection is busy with tool calls, readiness still answers `200`, with `"busy": true`, so a load
-balancer doesn't drop a busy instance and push its load onto the others. See
+balancer doesn't drop a busy instance and push its load onto the others. It answers at once: it never waits for a
+connection or queues behind tool calls, so a probe with a one-second timeout works even when the server is
+overloaded and refusing calls with `BUSY`. See
 [Connections, pool and monitoring](connections-and-monitoring.md).
 
 ## Setting up Keycloak

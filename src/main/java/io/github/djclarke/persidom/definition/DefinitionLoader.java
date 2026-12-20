@@ -243,6 +243,7 @@ public final class DefinitionLoader {
                 "connection.pool.min must not be more than connection.pool.max");
         require(pool.waitSeconds() == null || (pool.waitSeconds() >= 0 && pool.waitSeconds() <= 300),
                 "connection.pool.waitSeconds must be between 0 and 300");
+        require(pool.queue() == null || pool.queue() >= 0, "connection.pool.queue must not be negative");
         Descriptor.Monitoring mon = d.monitoring();
         require(List.of("none", "prometheus", "otlp").contains(mon.metrics()),
                 "monitoring.metrics must be none, prometheus or otlp, found '" + mon.metrics() + "'");

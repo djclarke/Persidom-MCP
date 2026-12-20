@@ -22,6 +22,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -52,6 +53,7 @@ import io.github.djclarke.persidom.http.Caller;
 import io.github.djclarke.persidom.http.InvalidTokenException;
 import io.github.djclarke.persidom.http.McpHttpServer;
 import io.github.djclarke.persidom.http.TokenValidator;
+import io.github.djclarke.persidom.model.ConnectionGate;
 import io.github.djclarke.persidom.model.ModelRuntime;
 import io.github.djclarke.persidom.tools.Json;
 import io.github.djclarke.persidom.tools.ToolService;
@@ -271,6 +273,31 @@ class HttpTransportTest {
         Map<?, ?> pool = (Map<?, ?>) Json.read(ready.body()).get("pool");
         assertEquals(0, ((Number) pool.get("inUse")).intValue(), "the readiness check gives its connection back");
         assertTrue(((Number) pool.get("max")).intValue() >= 1);
+    }
+
+    @Test
+    void readinessAnswersAtOnceWhenEveryConnectionIsInUse() throws Exception {
+        // Overload (roadmap M14): every connection busy with calls. The probe neither waits for a connection nor
+        // joins the calls' line, so an orchestrator never reads a loaded server as a dead one.
+        ConnectionGate gate = model.connections();
+        List<ConnectionGate.Permit> held = new ArrayList<>();
+        try {
+            for (int i = 0; i < gate.settings().max(); i++) {
+                held.add(gate.acquire(0));
+            }
+            long start = System.nanoTime();
+            HttpResponse<String> ready = http.send(HttpRequest.newBuilder(uri("/health/ready")).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            long ms = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+            assertEquals(200, ready.statusCode());
+            Map<String, Object> body = Json.read(ready.body());
+            assertEquals("UP", body.get("status"));
+            assertEquals(Boolean.TRUE, body.get("busy"));
+            assertTrue(ms < 1000, "answered in " + ms + " ms");
+            assertEquals(0L, gate.snapshot().get("refused"), "a probe is not a refused call");
+        } finally {
+            held.forEach(ConnectionGate.Permit::close);
+        }
     }
 
     @Test

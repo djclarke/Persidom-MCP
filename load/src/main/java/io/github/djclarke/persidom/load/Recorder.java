@@ -30,6 +30,8 @@ final class Recorder implements AutoCloseable {
 
     private final Map<String, Times> tools = new ConcurrentHashMap<>();
     private final Times all = new Times();
+    /** The calls the server ran: all but BUSY, which is refused before it runs and would hide their times. */
+    private final Times served = new Times();
     private final AtomicInteger inFlight = new AtomicInteger();
     private final ScheduledExecutorService sampler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "in-flight-sampler");
@@ -56,6 +58,9 @@ final class Recorder implements AutoCloseable {
         if (recording) {
             tools.computeIfAbsent(tool, t -> new Times()).add(nanos, outcome);
             all.add(nanos, outcome);
+            if (!"BUSY".equals(outcome)) {
+                served.add(nanos, outcome);
+            }
         }
     }
 
@@ -63,6 +68,7 @@ final class Recorder implements AutoCloseable {
     synchronized void start() {
         tools.clear();
         all.clear();
+        served.clear();
         samples = 0;
         sampleSum = 0;
         sampleMax = 0;
@@ -77,7 +83,7 @@ final class Recorder implements AutoCloseable {
         end = Instant.now();
         Map<String, Times> byTool = new TreeMap<>();
         tools.forEach((tool, times) -> byTool.put(tool, times.copy()));
-        return new Step(name, sessionsPerSecond, agents, start, end, all.copy(), byTool,
+        return new Step(name, sessionsPerSecond, agents, start, end, all.copy(), served.copy(), byTool,
                 samples == 0 ? 0 : (double) sampleSum / samples, sampleMax);
     }
 
@@ -97,7 +103,7 @@ final class Recorder implements AutoCloseable {
 
     /** One step: a session rate held for a while. */
     record Step(String name, double sessionsPerSecond, int agents, Instant start, Instant end, Times all,
-                Map<String, Times> tools, double meanInFlight, int maxInFlight) {
+                Times served, Map<String, Times> tools, double meanInFlight, int maxInFlight) {
 
         double seconds() {
             return (end.toEpochMilli() - start.toEpochMilli()) / 1000.0;

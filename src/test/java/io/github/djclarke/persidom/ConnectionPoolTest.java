@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -54,13 +55,15 @@ class ConnectionPoolTest {
     @Test
     void defaultsDependOnTheTransport() {
         Descriptor.Pool unset = new Descriptor.Pool(null, null, null);
-        assertEquals(new Descriptor.Pool(1, 4, 30), unset.resolve("stdio"));
-        assertEquals(new Descriptor.Pool(10, 10, 10), unset.resolve("http"));
+        assertEquals(new Descriptor.Pool(1, 4, 30, 16), unset.resolve("stdio"));
+        assertEquals(new Descriptor.Pool(10, 10, 10, 40), unset.resolve("http"));
         // Configured values win; a default min never exceeds a configured max, and over HTTP it follows max.
-        assertEquals(new Descriptor.Pool(1, 1, 10), new Descriptor.Pool(null, 1, null).resolve("http"));
-        assertEquals(new Descriptor.Pool(20, 20, 10), new Descriptor.Pool(null, 20, null).resolve("http"));
-        assertEquals(new Descriptor.Pool(2, 10, 10), new Descriptor.Pool(2, null, null).resolve("http"));
-        assertEquals(new Descriptor.Pool(3, 20, 0), new Descriptor.Pool(3, 20, 0).resolve("stdio"));
+        // The line of waiting calls defaults to four per connection.
+        assertEquals(new Descriptor.Pool(1, 1, 10, 4), new Descriptor.Pool(null, 1, null).resolve("http"));
+        assertEquals(new Descriptor.Pool(20, 20, 10, 80), new Descriptor.Pool(null, 20, null).resolve("http"));
+        assertEquals(new Descriptor.Pool(2, 10, 10, 40), new Descriptor.Pool(2, null, null).resolve("http"));
+        assertEquals(new Descriptor.Pool(3, 20, 0, 80), new Descriptor.Pool(3, 20, 0).resolve("stdio"));
+        assertEquals(new Descriptor.Pool(10, 10, 10, 0), new Descriptor.Pool(null, null, null, 0).resolve("http"));
     }
 
     @Test
@@ -69,6 +72,7 @@ class ConnectionPoolTest {
         assertInvalid("max: 0", "max must be at least 1");
         assertInvalid("min: -1", "min must not be negative");
         assertInvalid("waitSeconds: 301", "waitSeconds must be between 0 and 300");
+        assertInvalid("queue: -1", "queue must not be negative");
     }
 
     private void assertInvalid(String pool, String message) throws IOException {
@@ -92,7 +96,7 @@ class ConnectionPoolTest {
     void theRuntimeUsesTheTransportsDefaults() {
         ServerDefinition d = withPool(new Descriptor.Pool(null, null, null));
         try (ModelRuntime m = ModelRuntime.start(d, null, "http")) {
-            assertEquals(new Descriptor.Pool(10, 10, 10), m.connections().settings());
+            assertEquals(new Descriptor.Pool(10, 10, 10, 40), m.connections().settings());
             var pool = org.eclipse.persistence.jpa.JpaHelper.getServerSession(m.entityManagerFactory())
                     .getDefaultConnectionPool();
             assertEquals(10, pool.getMaxNumberOfConnections());
@@ -113,6 +117,7 @@ class ConnectionPoolTest {
                 assertEquals(ToolException.Code.BUSY, e.code());
                 assertTrue(e.getMessage().contains("retry"), e.getMessage());
                 assertEquals(1, e.details().get("poolMax"));
+                assertEquals("wait_timeout", e.details().get("reason"));
                 assertEquals("BUSY", records.get(records.size() - 1).get("outcome"));
                 // Describing the model needs no connection, so it still works.
                 assertNotNull(tools.call("describe_entity", Map.of("entity", "Customer")));
@@ -149,6 +154,52 @@ class ConnectionPoolTest {
             var pool = org.eclipse.persistence.jpa.JpaHelper.getServerSession(m.entityManagerFactory())
                     .getDefaultConnectionPool();
             assertTrue(pool.getTotalNumberOfConnections() <= 2, "EclipseLink never opened more than max");
+        }
+    }
+
+    @Test
+    void aCallFindingTheLineFullIsBusyAtOnce() throws Exception {
+        // One connection, and at most one call waiting for it: a third call does not wait out the 30 seconds.
+        try (ModelRuntime m = ModelRuntime.start(withPool(new Descriptor.Pool(1, 1, 30, 1)))) {
+            ToolService tools = new ToolService(m);
+            ConnectionGate gate = m.connections();
+            ConnectionGate.Permit held = gate.acquire(0);
+            assertNotNull(held);
+            ExecutorService waiter = Executors.newSingleThreadExecutor();
+            try {
+                Future<Map<String, Object>> waiting = waiter.submit(
+                        () -> tools.call("query_entities", Map.of("entity", "Customer")));
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+                while (gate.waiting() < 1 && System.nanoTime() < deadline) {
+                    Thread.sleep(5);
+                }
+                assertEquals(1, gate.waiting());
+
+                long start = System.nanoTime();
+                ToolException e = assertThrows(ToolException.class,
+                        () -> tools.call("query_entities", Map.of("entity", "Customer")));
+                long ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+                assertEquals(ToolException.Code.BUSY, e.code());
+                assertEquals("queue_full", e.details().get("reason"));
+                assertTrue(e.getMessage().contains("already waiting"), e.getMessage());
+                assertTrue(ms < 5000, "refused at once, not after the wait: " + ms + " ms");
+                assertEquals(1L, gate.snapshot().get("refusedQueueFull"));
+
+                // A health check neither waits nor counts as a refusal.
+                assertNull(gate.probe());
+                assertEquals(1L, gate.snapshot().get("refused"));
+
+                held.close();
+                assertNotNull(waiting.get(10, TimeUnit.SECONDS).get("items"), "the waiting call still runs");
+            } finally {
+                held.close();
+                waiter.shutdownNow();
+            }
+            assertEquals(0, gate.inUse());
+            assertEquals(0, gate.waiting());
+            ConnectionGate.Permit free = gate.probe();
+            assertNotNull(free);
+            free.close();
         }
     }
 

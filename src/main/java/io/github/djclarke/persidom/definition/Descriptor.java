@@ -89,16 +89,22 @@ public record Descriptor(
      * @param waitSeconds how long a tool call waits for a free connection before it fails with {@code BUSY};
      *                    0 fails at once; default 30 (stdio), 10 (HTTP)
      */
-    public record Pool(Integer min, Integer max, Integer waitSeconds) {
+    public record Pool(Integer min, Integer max, Integer waitSeconds, Integer queue) {
 
         public static final int STDIO_MIN = 1;
         public static final int STDIO_MAX = 4;
         public static final int STDIO_WAIT_SECONDS = 30;
         public static final int HTTP_MAX = 10;
         public static final int HTTP_WAIT_SECONDS = 10;
+        /** By default up to this many calls per connection may wait for one; past that a call is BUSY at once. */
+        public static final int QUEUE_PER_CONNECTION = 4;
 
         public Pool(Integer min, Integer max) {
-            this(min, max, null);
+            this(min, max, null, null);
+        }
+
+        public Pool(Integer min, Integer max, Integer waitSeconds) {
+            this(min, max, waitSeconds, null);
         }
 
         /** The settings in force for a transport ({@code stdio} or {@code http}): every value set. */
@@ -110,7 +116,10 @@ public record Descriptor(
             // (first load test, roadmap M5). A default min never exceeds a configured max.
             int mn = min != null ? min : http ? mx : Math.min(mx, STDIO_MIN);
             int wait = waitSeconds != null ? waitSeconds : http ? HTTP_WAIT_SECONDS : STDIO_WAIT_SECONDS;
-            return new Pool(mn, mx, wait);
+            // A bounded line of waiting calls: past it a call is refused at once rather than holding a thread for
+            // waitSeconds, so overload gives BUSY instead of a queue that grows without limit (roadmap M14).
+            int q = queue != null ? queue : mx * QUEUE_PER_CONNECTION;
+            return new Pool(mn, mx, wait, q);
         }
     }
 

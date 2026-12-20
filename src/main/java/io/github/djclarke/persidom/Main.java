@@ -371,7 +371,8 @@ public final class Main {
     /** The connection pool settings in force, for startup output. */
     private static String pool(ModelRuntime model) {
         var p = model.connections().settings();
-        return "min " + p.min() + ", max " + p.max() + ", wait " + p.waitSeconds() + "s for a free connection";
+        return "min " + p.min() + ", max " + p.max() + ", wait " + p.waitSeconds() + "s for a free connection, "
+                + p.queue() + " calls may wait";
     }
 
 }

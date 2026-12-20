@@ -51,12 +51,13 @@ final class Report {
         }
         md.append('\n');
 
-        md.append("| Sessions/s | Calls/s | In flight, mean (max) | p50 ms | p95 ms | p99 ms | CONFLICT | BUSY | Other errors |");
+        md.append("| Sessions/s | Calls/s | In flight, mean (max) | p50 ms | p95 ms | p99 ms | p95 ms without BUSY | CONFLICT"
+                + " | BUSY | Other errors |");
         if (gc != null) {
             md.append(" GC pauses | Pause ms, total (max) | Heap after GC, mean (max) MB | Allocated per call KB |");
         }
         md.append('\n');
-        md.append("|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+        md.append("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
         if (gc != null) {
             md.append("---:|---:|---:|---:|");
         }
@@ -66,9 +67,10 @@ final class Report {
         long calls = 0;
         for (Recorder.Step s : steps) {
             Recorder.Times t = s.all();
-            md.append(String.format(Locale.ROOT, "| %s | %.1f | %.1f (%d) | %.0f | %.0f | %.0f | %d | %d | %d |",
+            md.append(String.format(Locale.ROOT, "| %s | %.1f | %.1f (%d) | %.0f | %.0f | %.0f | %.0f | %d | %d | %d |",
                     num(s.sessionsPerSecond()), s.callsPerSecond(), s.meanInFlight(), s.maxInFlight(),
-                    t.percentileMillis(50), t.percentileMillis(95), t.percentileMillis(99), t.outcome("CONFLICT"),
+                    t.percentileMillis(50), t.percentileMillis(95), t.percentileMillis(99),
+                    s.served().percentileMillis(95), t.outcome("CONFLICT"),
                     t.outcome("BUSY"), t.errors() - t.outcome("BUSY")));
             if (gc != null) {
                 GcLog.Window w = gc.window(s.start(), s.end());
