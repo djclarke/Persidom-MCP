@@ -1445,8 +1445,9 @@ mkdir<span class="w"> </span>-p<span class="w"> </span>.agents/skills<span class
 </code></pre></div>
 <p>The skill from a release downloads the runtime JAR of that same release. Releases after <code>0.1.0-alpha.2</code> carry
   this download; the <code>0.1.0-alpha.2</code> skills zip still expects a clone, or a runtime JAR you name.
-  Releases are pre-releases for now, so check the <a href="https://github.com/djclarke/Persidom-MCP/releases">Releases</a> page
-  for the newest version rather than relying on <code>latest</code>.</p>
+  The <a href="https://github.com/djclarke/Persidom-MCP/releases/latest">latest release</a> is the newest final release.
+  Pre-releases (versions such as <code>0.2.0-alpha.1</code>) are listed on the
+  <a href="https://github.com/djclarke/Persidom-MCP/releases">Releases</a> page for anyone who wants to try them early.</p>
 <ul>
 <li><strong>Claude Code plugin.</strong> This repository is also a Claude Code plugin marketplace. In Claude Code:</li>
 </ul>
@@ -1456,8 +1457,9 @@ mkdir<span class="w"> </span>-p<span class="w"> </span>.agents/skills<span class
 <p>From a shell, the same is <code>claude plugin marketplace add djclarke/Persidom-MCP</code> and
   <code>claude plugin install persidom-mcp@persidom</code>: the plugin <code>persidom-mcp</code> from the marketplace <code>persidom</code>. The skill
   is then <code>/persidom-mcp:configure-server-from-schema</code>, and Claude Code also starts it when you ask for a server for
-  your database. The plugin is versioned with the releases: the marketplace pins it to the latest published release's
-  tag and version, so you get that release's skill, which downloads the runtime of the same release.
+  your database. The plugin is versioned with the releases: the marketplace pins it to the latest final release's
+  tag and version, so you get that release's skill, which downloads the runtime of the same release. Pre-releases
+  don't move the plugin; this site's default version also stays on the latest final release.
   <code>/plugin update persidom-mcp@persidom</code> (or <code>claude plugin update</code>) moves you to a newer release once it is
   published. Until the first release after <code>0.1.0-alpha.2</code>, which is the first to carry the plugin, the marketplace
   serves the plugin from <code>main</code>.</p>
