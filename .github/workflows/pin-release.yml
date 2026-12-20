@@ -13,6 +13,8 @@
 # After a release is PUBLISHED, opens a PR that points main at it (etc/release/pin-release.sh, RELEASING.md step 3):
 # the Claude Code plugin's marketplace entry is pinned to the release tag and version, and the skill's
 # runtime-version names the release. Runs on publishing, or by hand for a version that is already published.
+# A pre-release (a version with a suffix, such as 0.2.0-alpha.1) is not pinned on publishing once a final release
+# exists, so users stay on the last final release (decision F); run the workflow by hand to pin one anyway.
 # If GitHub Actions may not create pull requests in this repository, the branch is still pushed and the run summary
 # links to where to open the PR.
 name: pin-release
@@ -51,14 +53,29 @@ jobs:
           echo "VERSION=$v" >> "$GITHUB_ENV"
           echo "BRANCH=release/pin-v$v" >> "$GITHUB_ENV"
 
+      - name: Keep users on the last final release
+        if: github.event_name == 'release'
+        run: |
+          case "$VERSION" in
+            *-*)
+              if final=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2> /dev/null); then
+                echo "SKIP=true" >> "$GITHUB_ENV"
+                echo "$VERSION is a pre-release and $final is published, so main stays on $final. To pin $VERSION anyway, run this workflow by hand." >> "$GITHUB_STEP_SUMMARY"
+              fi
+              ;;
+          esac
+
       - uses: actions/checkout@v4
+        if: env.SKIP != 'true'
         with:
           ref: main
 
       - name: Pin the plugin and the skills
+        if: env.SKIP != 'true'
         run: PERSIDOM_REPOSITORY="$GITHUB_REPOSITORY" sh etc/release/pin-release.sh "$VERSION"
 
       - name: Push a branch and open the PR
+        if: env.SKIP != 'true'
         run: |
           if git diff --quiet; then
             echo "main already points at $VERSION; nothing to do." >> "$GITHUB_STEP_SUMMARY"

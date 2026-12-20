@@ -95,7 +95,8 @@ When the rehearsal passes:
 1. Under **Releases**, open the draft, check the target commit, the pre-release box and the notes, and choose
    **Publish release**.
 2. Publishing creates the tag `v<version>` on the draft's target commit. The tag starts the docs workflow, which
-   publishes the docs at that version and moves `latest` to it. Check **Actions → docs**; if it did not run, run
+   publishes the docs at that version and moves `latest` to it. A pre-release leaves `latest` on the last final
+   release, once there is one ([decision F](design/decisions.md#f-pre-releases-dont-move-users-off-a-final-release)). Check **Actions → docs**; if it did not run, run
    **docs** by hand on the tag (**Run workflow**, "Use workflow from" the tag).
 3. The release, its files and its tag are now public and permanent: don't delete or move them. Downloads need no
    sign-in: `https://github.com/djclarke/Persidom-MCP/releases/download/v<version>/<file>`.
@@ -108,7 +109,9 @@ When the rehearsal passes:
    to the tag `v<version>` with that version, and sets the skill's `runtime-version` to it, the runtime release the
    skill downloads ([decision K](design/decisions.md#k-skills-ship-without-a-clone)). If the workflow could not open
    the PR (Actions may not be allowed to create PRs), its summary links to the pushed branch; or run the script
-   yourself and open the PR. It refuses a version with no tag: a draft's files can't be downloaded.
+   yourself and open the PR. It refuses a version with no tag: a draft's files can't be downloaded. Once a final
+   release exists, publishing a pre-release opens no PR, so plugin and skill users stay on that final release (decision
+   F); to pin a pre-release anyway, run **pin-release** by hand with its version.
 6. After a final release (no suffix), start the next docs draft as described in
    [CONTRIBUTING.md](CONTRIBUTING.md#the-published-site), and move `main` to the next snapshot if it isn't already.
 

@@ -13,7 +13,8 @@
 # Publishes the documentation site (mkdocs.yml) to GitHub Pages, one folder per version on the gh-pages branch,
 # with mike:
 #   - a push to main publishes the live draft, DRAFT_VERSION below;
-#   - a tag v<version> (v0.1.0-alpha.1, v1.0.0), created by publishing a release (RELEASING.md), publishes that version and moves the "latest" alias to it;
+#   - a tag v<version> (v0.1.0-alpha.1, v1.0.0), created by publishing a release (RELEASING.md), publishes that version and moves the "latest" alias to it,
+#     except that a pre-release leaves "latest" on a published final release;
 #   - a pull request only builds the site, with broken links failing the build.
 # The site opens on "latest" once a release exists, and on the draft until then.
 # After a release, set DRAFT_VERSION to the next version's draft (1.0 -> 1.1-draft).
@@ -96,10 +97,21 @@ jobs:
         if: github.ref_type == 'tag'
         env:
           DOCS_REF: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          mike deploy --push --update-aliases "$version" latest
-          mike set-default --push latest
+          # A pre-release (0.2.0-alpha.1) doesn't take "latest" from a published final release (decision F).
+          case "$version" in
+            *-*) final=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2> /dev/null || true) ;;
+            *) final="" ;;
+          esac
+          if [ -n "$final" ]; then
+            echo "$version is a pre-release; latest stays on $final." >> "$GITHUB_STEP_SUMMARY"
+            mike deploy --push "$version"
+          else
+            mike deploy --push --update-aliases "$version" latest
+            mike set-default --push latest
+          fi
       - name: Republish a release's docs
         if: github.ref_type == 'branch' && inputs.release != ''
         env:
