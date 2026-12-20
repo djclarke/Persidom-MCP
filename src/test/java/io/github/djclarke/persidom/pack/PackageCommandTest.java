@@ -232,7 +232,9 @@ class PackageCommandTest {
             assertEquals("${__dirname}/runtime/bin/java", m.at("/server/mcp_config/command").asString());
             List<String> args = new ArrayList<>();
             m.at("/server/mcp_config/args").forEach(a -> args.add(a.asString()));
-            assertEquals(List.of("-jar", "${__dirname}/server/persidom-mcp-server.jar", "--definition",
+            // P10: a capped heap and the Serial collector, ahead of -jar.
+            assertEquals(List.of("-Xmx256m", "-XX:+UseSerialGC",
+                    "-jar", "${__dirname}/server/persidom-mcp-server.jar", "--definition",
                     "${__dirname}/definition", "--transport", "stdio", "--drivers", "${__dirname}/drivers",
                     "--allow-changes", "${user_config.allow_changes}"), args);
             assertEquals("${user_config.ord" + "er_desk_db_password}",
@@ -265,6 +267,8 @@ class PackageCommandTest {
 
             JsonNode meta = JSON.readTree(zip.getInputStream(zip.getEntry("package.json")));
             assertEquals("mcpb", meta.path("form").asString());
+            assertEquals("default", meta.at("/jvm/source").asString());
+            assertEquals("-Xmx256m", meta.at("/jvm/options/0").asString());
             assertEquals("macos-aarch64", meta.at("/runtime/target").asString());
             assertEquals("Eclipse Adoptium", meta.at("/runtime/vendor").asString());
             assertEquals("jdk-21.0.9+10", meta.at("/runtime/version").asString());
@@ -347,6 +351,14 @@ class PackageCommandTest {
         assertTrue(dockerfile.contains("\"--transport\", \"http\""), dockerfile);
         assertTrue(dockerfile.contains("\"--drivers\", \"/opt/persidom/drivers\""), dockerfile);
         assertTrue(dockerfile.contains("#   AW_DB_PASSWORD, secret"), dockerfile);
+        // P10: as JDK_JAVA_OPTIONS, so docker run -e JDK_JAVA_OPTIONS=... replaces them; no heap dump.
+        assertTrue(dockerfile.contains(
+                "ENV JDK_JAVA_OPTIONS=\"-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError\"\n"), dockerfile);
+        assertFalse(dockerfile.contains("HeapDump"), dockerfile);
+        assertTrue(dockerfile.indexOf("ENV JDK_JAVA_OPTIONS") < dockerfile.indexOf("ENTRYPOINT"), dockerfile);
+        JsonNode meta = JSON.readTree(Files.readString(context.resolve("package.json")));
+        assertEquals("-XX:MaxRAMPercentage=75", meta.at("/jvm/options/0").asString());
+        assertEquals("default", meta.at("/jvm/source").asString());
         assertTrue(Files.isRegularFile(context.resolve("server/persidom-mcp-server.jar")));
         // monitoring.metrics: ${env:AW_METRICS:-none}: each deployment chooses, so the libraries stay.
         try (ZipFile server = new ZipFile(context.resolve("server/persidom-mcp-server.jar").toFile())) {
@@ -357,6 +369,55 @@ class PackageCommandTest {
         assertTrue(Files.isRegularFile(context.resolve("definition/persidom.yaml")));
         assertTrue(Files.isRegularFile(context.resolve("drivers/hsqldb-2.7.4.jar")));
         assertTrue(log.get(0).contains("docker build --platform linux/amd64 -t adventureworks:0.1.0 "), log.get(0));
+    }
+
+    @Test
+    void jvmOptionsReplaceTheDefaults(@TempDir Path out) throws IOException {
+        List<String> log = new ArrayList<>();
+        assertEquals(0, pack(out, log, env(out.resolve("cache")), "--definition", ADVENTUREWORKS.toString(),
+                "--as", "image", "--target", "linux-x64", "--drivers", drivers.toString(), "--no-build",
+                "--jvm-options", " -Xmx1g  -XX:+UseZGC -Xlog:gc:file=$HOME/gc.log "), log.toString());
+        Path context = out.resolve("adventureworks-0.1.0-image");
+        String dockerfile = Files.readString(context.resolve("Dockerfile"));
+        assertTrue(dockerfile.contains("ENV JDK_JAVA_OPTIONS=\"-Xmx1g -XX:+UseZGC -Xlog:gc:file=\\$HOME/gc.log\"\n"),
+                dockerfile);
+        assertFalse(dockerfile.contains("MaxRAMPercentage"), dockerfile);
+        JsonNode meta = JSON.readTree(Files.readString(context.resolve("package.json")));
+        assertEquals("--jvm-options", meta.at("/jvm/source").asString());
+        assertEquals(3, meta.at("/jvm/options").size());
+        assertTrue(log.get(0).contains("jvm:      -Xmx1g -XX:+UseZGC"), log.get(0));
+
+        // "" runs on the JVM's own defaults: no ENV line at all.
+        log.clear();
+        assertEquals(0, pack(out, log, env(out.resolve("cache")), "--definition", ADVENTUREWORKS.toString(),
+                "--as", "image", "--target", "linux-x64", "--drivers", drivers.toString(), "--no-build",
+                "--jvm-options", ""), log.toString());
+        assertFalse(Files.readString(context.resolve("Dockerfile")).contains("JDK_JAVA_OPTIONS="));
+        assertTrue(log.get(0).contains("the JVM's own defaults"), log.get(0));
+
+        // Bundles put them ahead of -jar.
+        log.clear();
+        assertEquals(0, pack(out, log, env(out.resolve("cache")), "--definition", SALES_DB.toString(), "--as", "mcpb",
+                "--target", "linux-x64", "--jvm-options", "-Xmx512m"), log.toString());
+        try (ZipFile zip = new ZipFile(out.resolve("sales-db-0.1.0-linux-x64.mcpb").toFile())) {
+            JsonNode m = JSON.readTree(zip.getInputStream(zip.getEntry("manifest.json")));
+            assertEquals("-Xmx512m", m.at("/server/mcp_config/args/0").asString());
+            assertEquals("-jar", m.at("/server/mcp_config/args/1").asString());
+        }
+    }
+
+    @Test
+    void jvmOptionsAreChecked(@TempDir Path out) {
+        for (String bad : List.of("Xmx1g", "-Xmx1g -jar other.jar", "-cp x", "-Dname=\"a\"")) {
+            List<String> log = new ArrayList<>();
+            assertEquals(2, pack(out, log, env(out), "--definition", SALES_DB.toString(), "--as", "mcpb",
+                    "--target", "linux-x64", "--jvm-options", bad), bad);
+            assertTrue(log.get(0).startsWith("--jvm-options"), log.get(0));
+        }
+        List<String> log = new ArrayList<>();
+        assertEquals(2, pack(out, log, env(out), "--definition", SALES_DB.toString(), "--as", "jar",
+                "--jvm-options", "-Xmx1g"));
+        assertTrue(log.get(0).contains("JDK_JAVA_OPTIONS"), log.get(0));
     }
 
     @Test

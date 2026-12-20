@@ -267,7 +267,7 @@ What it found:
 - **`CONFLICT` only where it should be.** 80 order entry agents shared 20 orders and wrote one session after they read,
   2 to 25 seconds later depending on the rate, so most writes found the order changed. Each `CONFLICT` was followed by the forced refresh it named, and no
   call failed in the server.
-- **Heap and GC, for the JVM defaults (roadmap P10).** The heap still in use after a collection stayed near 66 MB
+- **Heap and GC, for the JVM defaults (roadmap P10, now in [Running the JVM](../../../docs/running-the-jvm.md)).** The heap still in use after a collection stayed near 66 MB
   up to 500 calls per second, 112 MB at 750, and at most 256 MB with 1,500 calls queued. The longest pause was 22 ms,
   and collection took under 1.5% of the time up to the limit and 2% past it. Each call allocated 200 to 725 KB: more
   as the load rose, and as the orders grew lines that `find_entity` returns. A heap per call in flight could not be

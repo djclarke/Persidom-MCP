@@ -73,6 +73,7 @@ java -jar persidom-mcp-server.jar package --definition <dir> --as jar|mcpb|image
   --author <name>              author a desktop client shows (default: your user name)
   --validate-against <url>     also run the full startup check against this database
   --no-build                   image: write the build context only
+  --jvm-options "<options>"    mcpb and image: JVM options in place of the defaults ("" for the JVM's own)
 ```
 
 `--as` can be repeated or given a list (`--as jar,mcpb`). Packages are named `<name>-<version>[-<target>]`.
@@ -105,7 +106,8 @@ config:
 }
 ```
 
-The bundled JAR carries no Java runtime.
+The bundled JAR carries no Java runtime, and runs on the JVM's own defaults. To cap its heap, put the options in
+`args` ahead of `-jar` or in `JDK_JAVA_OPTIONS` ([Running the JVM](running-the-jvm.md#setting-options)).
 
 ## Desktop bundle (`.mcpb`)
 
@@ -129,6 +131,9 @@ One `.mcpb` per target, each with:
   allows. The database account the colleague connects with still decides what the database lets them change, so
   give a read-only colleague a read-only account.
 - **The tool list**, so the client shows it before install. Write tools are marked *[Needs Allow changes]*.
+- **JVM options** `-Xmx256m -XX:+UseSerialGC`: a heap capped at 256 MB, which the [load test](load-testing.md) showed
+  is plenty for one person, and the collector with the smallest footprint. `--jvm-options` replaces them; they are on
+  the bundle's `java` command line, so changing them takes a new package. See [Running the JVM](running-the-jvm.md).
 
 A definition that reads a `${file:...}` secret cannot be packaged as a bundle, since a bundle asks for its
 settings instead: use `${env:...}` for the password.
@@ -172,6 +177,11 @@ The image runs the server over streamable HTTP with OAuth on Eclipse Jetty
 `eclipse-temurin:21-jre` base image. The definition must have `transport.http.auth`: without OAuth the server only
 listens on loopback, which nothing outside the container can reach.
 
+The image sets `JDK_JAVA_OPTIONS` to `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError`: the heap may take three
+quarters of the container's memory, since nothing else runs there, and a server that runs out of memory stops so the
+orchestrator starts a fresh one. Give the container 512 MB or more. `--jvm-options` sets other options in the image,
+and `docker run -e JDK_JAVA_OPTIONS=...` replaces them at run time. See [Running the JVM](running-the-jvm.md).
+
 `package` writes a build context folder (`target/packages/<name>-<version>-image/`, with its `Dockerfile`) and runs
 `docker build` for each target when Docker is on the `PATH`. With one target the image is tagged
 `<name>:<version>`; with two, `<name>:<version>-linux-x64` and `<name>:<version>-linux-aarch64`. With `--no-build`,
@@ -190,7 +200,7 @@ Every form holds the same pieces:
 | `drivers/` | JDBC drivers given with `--drivers` or kept outside the definition |
 | `runtime/` | The Java runtime for the target (desktop bundle only) |
 | `manifest.json` | The MCP Bundle manifest (desktop bundle only) |
-| `package.json` | What was packaged: the definition's name, version and fingerprint, the server JAR's SHA-256, the drivers, whether the monitoring libraries are included, the Java runtime's vendor, version, archive and SHA-256, the writes, and the build time |
+| `package.json` | What was packaged: the definition's name, version and fingerprint, the server JAR's SHA-256, the drivers, whether the monitoring libraries are included, the Java runtime's vendor, version, archive and SHA-256, the JVM options (bundle and image) and whether they are the defaults, the writes, and the build time |
 | `NOTICE.md` | Notices for what the package holds |
 
 In the bundled JAR they sit under `persidom-package/`; in an image under `/opt/persidom`.

@@ -108,7 +108,7 @@ The summary has one row per step, then one row per tool for the whole run.
 
 Below the table, **heap per call in flight** is the slope of heap after GC against calls in flight across the steps:
 the memory a call holds while it runs. With allocation per call, it sizes the JVM's heap for the number of calls a
-server should carry at once ([roadmap P10](https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#packaging-spec-server-definition-35)).
+server should carry at once ([Running the JVM](running-the-jvm.md#how-much-heap)).
 It is an estimate: G1 leaves old garbage in the heap until a mixed collection, so a run with few calls in flight
 gives a noisy slope.
 

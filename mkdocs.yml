@@ -92,4 +92,5 @@ nav:
       - connecting-clients.md
       - remote-http-oauth.md
       - connections-and-monitoring.md
+      - running-the-jvm.md
       - load-testing.md
