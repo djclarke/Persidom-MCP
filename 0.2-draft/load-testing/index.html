@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://djclarke.github.io/Persidom-MCP/0.2-draft/load-testing/">
       
       
-        <link rel="prev" href="../connections-and-monitoring/">
+        <link rel="prev" href="../running-the-jvm/">
       
       
       
@@ -900,6 +900,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../running-the-jvm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running the JVM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -1362,7 +1390,7 @@ with the rate, because more writes land on each order during an agent's think ti
 </table>
 <p>Below the table, <strong>heap per call in flight</strong> is the slope of heap after GC against calls in flight across the steps:
 the memory a call holds while it runs. With allocation per call, it sizes the JVM's heap for the number of calls a
-server should carry at once (<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#packaging-spec-server-definition-35">roadmap P10</a>).
+server should carry at once (<a href="../running-the-jvm/#how-much-heap">Running the JVM</a>).
 It is an estimate: G1 leaves old garbage in the heap until a mixed collection, so a run with few calls in flight
 gives a noisy slope.</p>
 <h2 id="not-built-yet">Not built yet<a class="headerlink" href="#not-built-yet" title="Permanent link">&para;</a></h2>
@@ -1404,7 +1432,7 @@ traffic and several instances behind a load balancer are on the <a href="https:/
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../connections-and-monitoring/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Connections, pool and monitoring">
+          <a href="../running-the-jvm/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Running the JVM">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1414,7 +1442,7 @@ traffic and several instances behind a load balancer are on the <a href="https:/
                 Previous
               </span>
               <div class="md-ellipsis">
-                Connections, pool and monitoring
+                Running the JVM
               </div>
             </div>
           </a>

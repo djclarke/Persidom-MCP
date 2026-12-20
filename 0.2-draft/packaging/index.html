@@ -1057,6 +1057,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../running-the-jvm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running the JVM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../load-testing/" class="md-nav__link">
         
   
@@ -1325,6 +1353,7 @@ checked when the server starts. To check against the real database as well, add
   --author &lt;name&gt;              author a desktop client shows (default: your user name)
   --validate-against &lt;url&gt;     also run the full startup check against this database
   --no-build                   image: write the build context only
+  --jvm-options "&lt;options&gt;"    mcpb and image: JVM options in place of the defaults ("" for the JVM's own)
 </code></pre></div>
 <p><code>--as</code> can be repeated or given a list (<code>--as jar,mcpb</code>). Packages are named <code>&lt;name&gt;-&lt;version&gt;[-&lt;target&gt;]</code>.</p>
 <p><strong>You name the targets.</strong> <code>package</code> never guesses them from your machine, because the people installing a bundle
@@ -1348,7 +1377,8 @@ config:</p>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>The bundled JAR carries no Java runtime.</p>
+<p>The bundled JAR carries no Java runtime, and runs on the JVM's own defaults. To cap its heap, put the options in
+<code>args</code> ahead of <code>-jar</code> or in <code>JDK_JAVA_OPTIONS</code> (<a href="../running-the-jvm/#setting-options">Running the JVM</a>).</p>
 <h2 id="desktop-bundle-mcpb">Desktop bundle (<code>.mcpb</code>)<a class="headerlink" href="#desktop-bundle-mcpb" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>package<span class="w"> </span>--definition<span class="w"> </span>my-server<span class="w"> </span>--as<span class="w"> </span>mcpb<span class="w"> </span>--target<span class="w"> </span>macos-aarch64,windows-x64
 </code></pre></div>
@@ -1368,6 +1398,9 @@ config:</p>
   allows. The database account the colleague connects with still decides what the database lets them change, so
   give a read-only colleague a read-only account.</li>
 <li><strong>The tool list</strong>, so the client shows it before install. Write tools are marked <em>[Needs Allow changes]</em>.</li>
+<li><strong>JVM options</strong> <code>-Xmx256m -XX:+UseSerialGC</code>: a heap capped at 256 MB, which the <a href="../load-testing/">load test</a> showed
+  is plenty for one person, and the collector with the smallest footprint. <code>--jvm-options</code> replaces them; they are on
+  the bundle's <code>java</code> command line, so changing them takes a new package. See <a href="../running-the-jvm/">Running the JVM</a>.</li>
 </ul>
 <p>A definition that reads a <code>${file:...}</code> secret cannot be packaged as a bundle, since a bundle asks for its
 settings instead: use <code>${env:...}</code> for the password.</p>
@@ -1401,6 +1434,10 @@ docker<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </sp
 (<a href="../remote-http-oauth/">Remote HTTP with OAuth</a>), as the <code>mcp</code> system user, from <code>/opt/persidom</code> on the
 <code>eclipse-temurin:21-jre</code> base image. The definition must have <code>transport.http.auth</code>: without OAuth the server only
 listens on loopback, which nothing outside the container can reach.</p>
+<p>The image sets <code>JDK_JAVA_OPTIONS</code> to <code>-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError</code>: the heap may take three
+quarters of the container's memory, since nothing else runs there, and a server that runs out of memory stops so the
+orchestrator starts a fresh one. Give the container 512 MB or more. <code>--jvm-options</code> sets other options in the image,
+and <code>docker run -e JDK_JAVA_OPTIONS=...</code> replaces them at run time. See <a href="../running-the-jvm/">Running the JVM</a>.</p>
 <p><code>package</code> writes a build context folder (<code>target/packages/&lt;name&gt;-&lt;version&gt;-image/</code>, with its <code>Dockerfile</code>) and runs
 <code>docker build</code> for each target when Docker is on the <code>PATH</code>. With one target the image is tagged
 <code>&lt;name&gt;:&lt;version&gt;</code>; with two, <code>&lt;name&gt;:&lt;version&gt;-linux-x64</code> and <code>&lt;name&gt;:&lt;version&gt;-linux-aarch64</code>. With <code>--no-build</code>,
@@ -1439,7 +1476,7 @@ environment variables and mounted secrets.</p>
 </tr>
 <tr>
 <td><code>package.json</code></td>
-<td>What was packaged: the definition's name, version and fingerprint, the server JAR's SHA-256, the drivers, whether the monitoring libraries are included, the Java runtime's vendor, version, archive and SHA-256, the writes, and the build time</td>
+<td>What was packaged: the definition's name, version and fingerprint, the server JAR's SHA-256, the drivers, whether the monitoring libraries are included, the Java runtime's vendor, version, archive and SHA-256, the JVM options (bundle and image) and whether they are the defaults, the writes, and the build time</td>
 </tr>
 <tr>
 <td><code>NOTICE.md</code></td>
