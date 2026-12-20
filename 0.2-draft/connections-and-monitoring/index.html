@@ -16,6 +16,8 @@
         <link rel="prev" href="../remote-http-oauth/">
       
       
+        <link rel="next" href="../load-testing/">
+      
       
         
       
@@ -1104,6 +1106,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../load-testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Load testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1515,12 +1545,17 @@ actions its write operations change otherwise. Any caller can read whatever this
 <p>Each tool call uses one connection at a time, from the server's pool:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">connection</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">pool</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">min</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">            </span><span class="c1"># opened at startup and kept. Default 1 (stdio), 2 (http)</span>
+<span class="w">    </span><span class="nt">min</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">            </span><span class="c1"># opened at startup and kept. Default 1 (stdio), the same as max (http)</span>
 <span class="w">    </span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span><span class="w">            </span><span class="c1"># most connections, and most calls at the database at once. Default 4 (stdio), 10 (http)</span>
 <span class="w">    </span><span class="nt">waitSeconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span><span class="w">   </span><span class="c1"># how long a call waits for a free connection. 0 fails at once. Default 30 (stdio), 10 (http)</span>
 </code></pre></div>
 <ul>
 <li>stdio serves one agent, so the defaults favour patience. HTTP serves everyone, so they favour a quick answer.</li>
+<li>Over HTTP the server keeps all <code>max</code> connections open. EclipseLink opens a connection above <code>min</code> for a call and
+  closes it afterwards, and it opens it while holding the pool's lock, so under load a low <code>min</code> makes every call
+  wait in line to connect. In the first <a href="../load-testing/">load test</a>, <code>min</code> 2 stopped the AdventureWorks sample at
+  about 135 calls per second, and <code>min</code> 10 served 490 at the same call times. Set <code>min</code> lower only for a server
+  that is rarely busy and a database short of sessions.</li>
 <li><code>list_entities</code> and <code>describe_entity</code> need no connection.</li>
 <li>The query timeout (<code>limits.queryTimeoutSeconds</code>) starts once the call has its connection.</li>
 <li><strong>Size the pool to the database, not to the number of users.</strong> Total connections are instances × <code>max</code>. For
@@ -1668,7 +1703,7 @@ period that includes your busiest time, such as a day or a week:</p>
 <tr>
 <td><code>idle</code> equals <code>min</code> in quiet periods</td>
 <td>That is what <code>min</code> costs</td>
-<td>Each open connection costs the database a session and some memory. 1 or 2 is usual for a quiet server</td>
+<td>Each open connection costs the database a session and some memory. Over HTTP, <code>min</code> defaults to <code>max</code>: lower it only for a server that is rarely busy</td>
 </tr>
 </tbody>
 </table>
@@ -1676,7 +1711,8 @@ period that includes your busiest time, such as a day or a week:</p>
 connections stay open until the server stops, or until the database drops them (EclipseLink then replaces them).
 Those settings need an external pool (roadmap <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#connection-pool-and-monitoring-spec-server-definition-551-56">M4</a>).</p>
 <p>The AdventureWorks HTTP sample's <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/adventureworks/http/README.md#watch-it-run-metrics">metrics demo</a> runs
-Prometheus and Grafana with a dashboard that has a pool sizing row, and a script that drives a pool into <code>BUSY</code>.</p>
+Prometheus and Grafana with a dashboard that has a pool sizing row, and a script that drives a pool into <code>BUSY</code>.
+To see where the defaults run out under many agents at once, run the <a href="../load-testing/">load harness</a> against it.</p>
 <h2 id="not-built-yet">Not built yet<a class="headerlink" href="#not-built-yet" title="Permanent link">&para;</a></h2>
 <ul>
 <li>An external connection pool or JNDI <code>DataSource</code> (<code>connection.dataSource</code>).</li>
@@ -1734,6 +1770,22 @@ Prometheus and Grafana with a dashboard that has a pool sizing row, and a script
             </div>
           </a>
         
+        
+          
+          <a href="../load-testing/" class="md-footer__link md-footer__link--next" aria-label="Next: Load testing">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Load testing
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
         
       </nav>
     
