@@ -25,3 +25,9 @@ run the runtime from this release, and
 [Install the skill](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/building-a-definition.md#install-the-skill)
 how to use the skills zip or the Claude Code plugin. The skills in this zip download and check this release's runtime
 JAR themselves, so they need no clone.
+
+## Upgrading a definition
+
+To move an existing server definition to this release, run `java -jar persidom-mcp-server-@VERSION@.jar upgrade
+--definition <dir> --check`, read what changed in this release, then run it without `--check`;
+[Upgrading a definition](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/upgrading.md) has the steps.

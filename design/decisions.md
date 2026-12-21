@@ -566,6 +566,31 @@ Why: the answers are design decisions about what agents may see and change. Kept
 travel with the definition, survive the conversation that produced them, and give reviewers and auditors the reason
 for each tool and write without a separate log.
 
+### S21. Runtime version pin
+
+*Decided 2026-12-21, as proposed, with roadmap D7 and D8 ([#207](https://github.com/djclarke/Persidom-MCP/issues/207),
+[#208](https://github.com/djclarke/Persidom-MCP/issues/208)), which Doug pulled into 0.2.0 that day.* A definition
+names the Persidom MCP release it was built and tested with as `runtime: <version>` in `persidom.yaml`, separately
+from its format (`apiVersion`), and `init` writes it
+([server-definition 3.6.2](server-definition.md#362-which-runtime-a-definition-needs)). The open points of the
+question are settled so:
+
+- **A minimum within its major version, not an exact version.** A runtime older than the pin, or of another major
+  version, refuses the definition; a newer runtime of the same major version runs it and logs both versions; a
+  development build only warns. Before 1.0 every release is major version 0, so 0.x releases run every pinned 0.x
+  definition that is not newer than they are.
+- **The pin lives in the descriptor**, so the fingerprint covers it and any runtime that reads the definition can
+  check it, with or without the build file. The build file (D10) follows it: `repo build-file` takes the pin, and
+  `upgrade` moves both together.
+- **A missing `runtime` stays a hint**, shown by `--validate` and at startup, so every 0.1.0 definition runs
+  unchanged. Whether it becomes an error at 1.0 is left to then.
+- **Upgrading is one reviewed commit** with step `runtime`, made by `upgrade` (CLI) and the skill's upgrade step,
+  which never moves a definition to an older release.
+
+Why: a definition in its own repository needs to say which runtime it was tested with, and a runtime should refuse a
+definition that may use features it lacks rather than fail later in a tool call. A minimum keeps patch and minor
+releases free to run existing definitions, so users are not pushed to upgrade the pin for every fix.
+
 ### I. Spring Boot starter on an embedding API
 
 *Decided 2026-12-20 (Doug).* Persidom MCP gets a Spring Boot starter, `persidom-spring-boot-starter`, so a Spring

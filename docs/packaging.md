@@ -200,7 +200,7 @@ Every form holds the same pieces:
 | `drivers/` | JDBC drivers given with `--drivers` or kept outside the definition |
 | `runtime/` | The Java runtime for the target (desktop bundle only) |
 | `manifest.json` | The MCP Bundle manifest (desktop bundle only) |
-| `package.json` | What was packaged: the definition's name, version and fingerprint, the server JAR's SHA-256, the drivers, whether the monitoring libraries are included, the Java runtime's vendor, version, archive and SHA-256, the JVM options (bundle and image) and whether they are the defaults, the writes, and the build time |
+| `package.json` | What was packaged: the definition's name, version and fingerprint, the server JAR's SHA-256 and Persidom MCP release, the release the definition is pinned to (`runtime:`; `package` warns when the two differ), the drivers, whether the monitoring libraries are included, the Java runtime's vendor, version, archive and SHA-256, the JVM options (bundle and image) and whether they are the defaults, the writes, and the build time |
 | `NOTICE.md` | Notices for what the package holds |
 
 In the bundled JAR they sit under `persidom-package/`; in an image under `/opt/persidom`.
