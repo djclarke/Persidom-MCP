@@ -58,12 +58,15 @@ This is how to rehearse the whole release, including the install journey from a 
    frozen at a tag, and the last published release (the skill's `runtime-version` on `main`) in the draft docs.
 2. Under **Actions → release → Run workflow**, pick `main` and enter the version (for example `0.1.0-alpha.3`). From
    the command line: `gh workflow run release.yml --ref main -f version=0.1.0-alpha.3`.
-3. The [release workflow](.github/workflows/release.yml), on Eclipse Temurin 21:
-   1. refuses the version if its tag already exists;
-   2. runs `etc/release/build-release.sh`, which sets the version, runs `mvn clean verify` (all tests), and builds
+3. The [release workflow](.github/workflows/release.yml):
+   1. runs the whole suite on the other supported Java versions (Eclipse Temurin 25), and stops if it fails there;
+      everything after this runs on Eclipse Temurin 21;
+   2. refuses the version if its tag already exists;
+   3. runs `etc/release/build-release.sh`, which sets the version, runs `mvn clean verify` (all tests), and builds
       the files above into `target/release/`;
-   3. writes the release notes from [`etc/release/release-notes.md`](etc/release/release-notes.md);
-   4. deletes any earlier **draft** for the same tag (it refuses if a published release exists), and creates a new
+   4. writes the release notes from [`etc/release/release-notes.md`](etc/release/release-notes.md), naming the Java
+      versions it was tested on ([Tested Java versions](docs/running-the-jvm.md#tested-java-versions));
+   5. deletes any earlier **draft** for the same tag (it refuses if a published release exists), and creates a new
       draft, targeting the exact commit it built, with the files attached. The run summary lists the checksums.
 
 Running it again for the same version replaces the draft, including any notes edited by hand, so edit the notes
@@ -131,4 +134,3 @@ mvn install:install-file -Dfile=persidom-mcp-server-0.1.0-alpha.2.jar \
 
 - An SBOM, signing and build provenance (for example GitHub artifact attestations) for the release files (roadmap
   F5, [#204](https://github.com/djclarke/Persidom-MCP/issues/204), planned for 0.2.0).
-- Testing each release on the Java versions after 21 (roadmap V1).
