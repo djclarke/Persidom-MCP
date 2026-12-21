@@ -39,7 +39,7 @@
 
   <!-- Header -->
   <text x="70" y="62" class="k o">RUNTIME ARCHITECTURE</text>
-  <text x="70" y="114" class="t" font-size="50" font-weight="800" letter-spacing="-1.5">Persidom MCP: from agent to database, every call observable</text>
+  <text x="70" y="114" class="t" font-size="50" font-weight="800" letter-spacing="-1.5">Persidom MCP: secure, observable, works with any vendor</text>
   <text x="70" y="152" class="m" font-size="23">Dynamic, codeless MCP for any relational database, built on EclipseLink™</text>
 
   <!-- Identity provider -->
