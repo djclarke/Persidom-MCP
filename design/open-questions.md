@@ -43,6 +43,40 @@ project ([Q18](decisions.md#q18-repo-relationship)).
 
 ## Proposed, awaiting confirmation
 
+### S39. Caller identity in the database
+
+*Proposed 2026-12-21 (roadmap [F1 and F2](roadmap.md#enterprise-integration), [#202](https://github.com/djclarke/Persidom-MCP/issues/202)).*
+For F1 (0.2.0): `application_name` holds only the server name and request id, since PostgreSQL shows it to every
+user of `pg_stat_activity` and cuts it at 63 bytes; the subject, client id and request id go in transaction-local
+settings (`persidom.caller`, `persidom.client`, `persidom.request`) that only the session reads. Open: whether the
+subject is written by default (proposed: yes, with a setting to leave it out, since database logs may then hold
+personal data), and the setting names. Other databases get only the portable client info at first. For F2 (Later):
+whether a database role per caller comes from a claim mapping in the descriptor or a naming rule, and whether a
+caller with no mapped role is refused (proposed: refused, failing closed).
+
+### S40. A policy engine for authorization
+
+*Proposed 2026-12-21 (roadmap [F3 and F4](roadmap.md#enterprise-integration), [#203](https://github.com/djclarke/Persidom-MCP/issues/203)).*
+F3 builds per-tool and per-entity access into the server with no new library, behind an `AccessPolicy` interface.
+Which external engine, if any, comes first in F4 is open, and needs Doug's yes before it is added. All three
+candidates are Apache-2.0 and none is an Eclipse project (the Eclipse option, Jakarta Authorization through Eclipse
+Exousia, covers servlet roles only): Open Policy Agent (Rego rules, a separate service called over HTTP, so no
+library in the JAR), Cedar (in-process and fast, but its Java library ships a native library per platform, which
+matters for the bundled JRE packages) and OpenFGA (relationship-based, a separate service). Proposed: OPA first,
+called over HTTP with the JDK's client, so the runtime gains no dependency; the policy format question
+([Q9](#q9-policy-format-and-location)) is settled with F3.
+
+### S41. Supply-chain tools for releases
+
+*Proposed 2026-12-21 (roadmap [F5](roadmap.md#enterprise-integration), [#204](https://github.com/djclarke/Persidom-MCP/issues/204)).*
+Build tools only; nothing ships in the JAR. Proposed: the CycloneDX Maven plugin (Apache-2.0, OWASP) for the SBOM, and
+GitHub's artifact attestations (`actions/attest`, keyless Sigstore signing, free for public repositories, checked
+with `gh attestation verify`) for provenance. Eclipse options considered: Eclipse jbom (Apache-2.0, incubating) also
+writes CycloneDX SBOMs, including from a running JVM, but is not a Maven plugin; the Eclipse Apoapsis project's ORT
+(Apache-2.0) is a licence and vulnerability review toolkit, better suited to a later licence audit than to a release
+step. Alternatives to attestations: Sigstore `cosign` signatures (Apache-2.0) or the SLSA GitHub generator
+(Apache-2.0). Open: whether the SBOM is CycloneDX only or also SPDX (proposed: CycloneDX only).
+
 ### S34. UNAVAILABLE as its own error code
 
 *Proposed (2026-12-21, roadmap [M18](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56)):*
