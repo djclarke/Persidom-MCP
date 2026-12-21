@@ -245,7 +245,7 @@ review, and writes the server refuses. Each runs in a transaction that is rolled
 java -jar "$JAR" --definition samples/chinook/music-store --drivers target/chinook/drivers --test
 ```
 
-Add `--writes none` to run only the three read tests, as with the read-only `mcp_reader` account. This repository's
+Add `--writes none` to run only the four read tests, as with the read-only `mcp_reader` account. This repository's
 CI runs them on PostgreSQL on every pull request, with and without history.
 
 Any MCP client that starts a stdio server can use it, with the command, arguments and environment below. Claude
