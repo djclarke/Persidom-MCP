@@ -1020,6 +1020,62 @@
   
   
     <li class="md-nav__item">
+      <a href="embedding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedding a server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="spring-boot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spring Boot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="connections-and-monitoring/" class="md-nav__link">
         
   
@@ -1307,6 +1363,14 @@ to know what an agent can and cannot do with it. The precise rules for implement
 <td>Streamable HTTP on Jetty, JWT access tokens, read and write access by token, and the Keycloak sample</td>
 </tr>
 <tr>
+<td><a href="embedding/">Embedding a server</a></td>
+<td>A definition served from inside your own Java application, on its <code>DataSource</code> and for its signed-in users</td>
+</tr>
+<tr>
+<td><a href="spring-boot/">Spring Boot</a></td>
+<td>The starter: a definition served from inside a Spring Boot application, with Spring Security deciding who writes</td>
+</tr>
+<tr>
 <td><a href="connections-and-monitoring/">Connections, pool and monitoring</a></td>
 <td>JDBC drivers, credentials, the connection pool and <code>BUSY</code>, health checks, and OpenTelemetry metrics</td>
 </tr>
@@ -1324,7 +1388,7 @@ to know what an agent can and cannot do with it. The precise rules for implement
 <p>These are specified or proposed but not available. Don't rely on them yet:</p>
 <ul>
 <li><strong>Prompts and completions:</strong> <code>prompts/*.md</code> and the built-in <code>explore_data</code> prompt (<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#45-prompts">spec 4.5</a>).</li>
-<li><strong>The tenant from each caller's token</strong> (<code>tenancy.claim</code>, roadmap K4); <a href="multitenancy/">multitenancy</a> with one tenant per process is built.</li>
+<li><strong>The tenant from each caller's token</strong> (<code>tenancy.claim</code>, roadmap K4); <a href="multitenancy/">multitenancy</a> with one tenant per process is built, and so is a tenant per caller in an <a href="embedding/#tenants">embedded server</a>.</li>
 <li><strong>Packaging extras:</strong> a runtime linked with a JDK's <code>jlink</code> (<code>--jdk</code>), a subset of writes (<code>--writes Order:update</code>)
   The <code>package</code> command itself is built (<a href="packaging/">packaging</a>), and the runtime JAR is released
   (<a href="getting-started/#from-a-release">From a release</a>).</li>

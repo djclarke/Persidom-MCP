@@ -1025,6 +1025,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#spring-ai" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Spring AI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#mcp-inspector" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1092,6 +1103,62 @@
     
   
     Remote HTTP with OAuth
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../embedding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedding a server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spring-boot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spring Boot
   
 
     
@@ -1304,6 +1371,17 @@
     <span class="md-ellipsis">
       
         Your own agent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#spring-ai" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Spring AI
       
     </span>
   </a>
@@ -1538,10 +1616,59 @@ beside its own server.</p>
 agent that nobody asks: a watcher calls named queries on a schedule, without the model, and starts the agent when a
 row starts matching, such as an order becoming overdue. It shows where each part runs: the server runs the queries
 and stays stateless, the watcher remembers what it has seen, and the agent runs only when something happened.</p>
+<p><strong>A Spring AI application.</strong> See <a href="#spring-ai">Spring AI</a> below.</p>
 <p><strong>Any MCP client library.</strong> An agent in any language can start the server over stdio, or call a hosted server over
 streamable HTTP with a bearer token, using its language's MCP SDK. The server's generated instructions, sent when
 the client connects, tell the model which entities, queries, reports and writes exist.</p>
 <p>The retrieval agent over streamable HTTP is not in the sample yet (roadmap S7).</p>
+<h2 id="spring-ai">Spring AI<a class="headerlink" href="#spring-ai" title="Permanent link">&para;</a></h2>
+<p>A Spring Boot application that uses <a href="https://docs.spring.io/spring-ai/reference/mcp/mcp-client-boot-starter-docs.html">Spring AI</a>
+can call a Persidom MCP server like any other MCP server. Nothing of Persidom's goes into the application. Add Spring
+AI's client starter, then name the server in <code>application.yml</code>. These steps were run with Spring AI 2.1.1 on Spring
+Boot 4.2.1.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">&lt;dependency&gt;</span>
+<span class="w">  </span><span class="nt">&lt;groupId&gt;</span>org.springframework.ai<span class="nt">&lt;/groupId&gt;</span>
+<span class="w">  </span><span class="nt">&lt;artifactId&gt;</span>spring-ai-starter-mcp-client<span class="nt">&lt;/artifactId&gt;</span>
+<span class="nt">&lt;/dependency&gt;</span>
+</code></pre></div>
+<p>To serve a definition from <em>inside</em> a Spring Boot application instead, see <a href="../spring-boot/">Spring Boot</a>.</p>
+<p><strong>stdio.</strong> The application starts the server as a child process:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">spring.ai.mcp.client.stdio.connections</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">sales</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">java</span>
+<span class="w">    </span><span class="nt">args</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"-jar"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"/path/to/sales-1.0.0.jar"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"--writes"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"none"</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">env</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">DB_PASSWORD</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${SALES_DB_PASSWORD}</span>
+</code></pre></div>
+<p><strong>Streamable HTTP.</strong> <code>url</code> is the server's address without the path. The path is <code>endpoint</code>, <code>/mcp</code> unless you set it:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">spring.ai.mcp.client.streamable-http.connections</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">sales</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://mcp.example.com</span>
+</code></pre></div>
+<p>The bearer token goes in through a request customizer, which runs for every request, so it can return a fresh token
+each time. <code>accessTokens</code> stands for wherever your application gets them:</p>
+<div class="highlight"><pre><span></span><code><span class="nd">@Bean</span>
+<span class="n">McpSyncHttpClientRequestCustomizer</span><span class="w"> </span><span class="nf">bearerToken</span><span class="p">(</span><span class="n">AccessTokens</span><span class="w"> </span><span class="n">accessTokens</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="n">request</span><span class="p">,</span><span class="w"> </span><span class="n">method</span><span class="p">,</span><span class="w"> </span><span class="n">endpoint</span><span class="p">,</span><span class="w"> </span><span class="n">body</span><span class="p">,</span><span class="w"> </span><span class="n">context</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span>
+<span class="w">            </span><span class="n">request</span><span class="p">.</span><span class="na">header</span><span class="p">(</span><span class="s">"Authorization"</span><span class="p">,</span><span class="w"> </span><span class="s">"Bearer "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">accessTokens</span><span class="p">.</span><span class="na">current</span><span class="p">());</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>It applies to every HTTP connection of the application, so with several servers check <code>endpoint</code> before sending a
+token. For Spring Security's OAuth client, the community project described in Spring AI's
+<a href="https://docs.spring.io/spring-ai/reference/mcp/security.html">MCP security</a> page has ready-made customizers for the
+client credentials and authorization code flows. They have not been tried with Persidom MCP.</p>
+<p><strong>Give the tools to the model.</strong> Spring AI offers the tools of all connected servers as one <code>ToolCallbackProvider</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="n">ChatClient</span><span class="w"> </span><span class="n">chat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ChatClient</span><span class="p">.</span><span class="na">builder</span><span class="p">(</span><span class="n">chatModel</span><span class="p">).</span><span class="na">defaultTools</span><span class="p">(</span><span class="n">tools</span><span class="p">).</span><span class="na">build</span><span class="p">();</span><span class="w">   </span><span class="c1">// tools: the ToolCallbackProvider bean</span>
+</code></pre></div>
+<p><strong>Leave out the write tools.</strong> The server decides first: with <code>--writes none</code>, or a token without the write scope, the
+write tools aren't offered at all. Prefer that, because the model can't get around it. An application whose token may
+write, but whose model should not, can also filter on the hint that Persidom sets on every read tool:</p>
+<div class="highlight"><pre><span></span><code><span class="nd">@Bean</span>
+<span class="n">McpToolFilter</span><span class="w"> </span><span class="nf">readToolsOnly</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="n">connection</span><span class="p">,</span><span class="w"> </span><span class="n">tool</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">tool</span><span class="p">.</span><span class="na">annotations</span><span class="p">()</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">            </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">Boolean</span><span class="p">.</span><span class="na">TRUE</span><span class="p">.</span><span class="na">equals</span><span class="p">(</span><span class="n">tool</span><span class="p">.</span><span class="na">annotations</span><span class="p">().</span><span class="na">readOnlyHint</span><span class="p">());</span>
+<span class="p">}</span>
+</code></pre></div>
 <h2 id="mcp-inspector">MCP Inspector<a class="headerlink" href="#mcp-inspector" title="Permanent link">&para;</a></h2>
 <p><a href="https://github.com/modelcontextprotocol/inspector">MCP Inspector</a> (<code>npx @modelcontextprotocol/inspector</code>) lets you
 call tools by hand. Use the stdio transport with the same command as a client config, or <em>Streamable HTTP</em> with
