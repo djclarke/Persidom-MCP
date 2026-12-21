@@ -63,7 +63,7 @@
   <text x="96" y="347" class="t h">Any MCP client</text>
   <text x="96" y="376" class="m s">Agent + LLM</text>
   <rect x="96" y="406" width="328" height="56" rx="12" class="chip"/>
-  <text x="116" y="441" class="cl">Claude</text>
+  <text x="116" y="441" class="cl">Claude · ChatGPT · Codex</text>
   <rect x="96" y="474" width="328" height="56" rx="12" class="chip"/>
   <text x="116" y="509" class="cl">VS Code · Theia AI</text>
   <rect x="96" y="542" width="328" height="56" rx="12" class="chip"/>
