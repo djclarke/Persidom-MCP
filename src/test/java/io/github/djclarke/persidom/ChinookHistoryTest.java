@@ -424,4 +424,24 @@ class ChinookHistoryTest {
         }
         return to;
     }
+    @Test
+    void theHistoryScenarioTestsPassAndLeaveNoRows() {
+        // The music store's own tests and those of history-tests (SCENARIOS.md 6 and 7), as enable-history.sh puts
+        // them together, each in a transaction that is rolled back.
+        Function<String, String> env = ChinookDatabase.freshCopyWithHistory("chinookHistory" + DATABASES.incrementAndGet());
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int code = new io.github.djclarke.persidom.testing.TestCommand(env,
+                new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(out, true, StandardCharsets.UTF_8))
+                .run(new String[] {"--definition", ChinookDatabase.musicStoreWithHistory().toString(), "--test"});
+        String text = out.toString(StandardCharsets.UTF_8);
+        assertEquals(0, code, text);
+        // A playlist created and then given tracks in one test: each step gets its own history time (HistoryClock).
+        assertTrue(text.contains("PASS  write road-trip-playlist"), text);
+        assertTrue(text.contains("PASS  write when-did-the-price-change"), text);
+        assertTrue(text.contains("PASS  write the-album-before-the-change"), text);
+        assertTrue(text.contains("9 tests: 9 passed, 0 failed, 0 skipped"), text);
+        assertEquals(new BigDecimal("0.99"), ChinookDatabase.query(env, "SELECT unit_price FROM track WHERE track_id = 1"));
+        assertEquals(0L, ((Number) ChinookDatabase.query(env, "SELECT COUNT(*) FROM audit.mcp_change")).longValue());
+    }
+
 }

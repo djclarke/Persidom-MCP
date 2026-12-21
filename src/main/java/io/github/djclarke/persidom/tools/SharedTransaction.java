@@ -23,6 +23,8 @@ import java.util.function.Supplier;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
 
+import io.github.djclarke.persidom.audit.HistoryClock;
+
 /**
  * One database transaction that several tool calls share and that is always rolled back: how a definition test
  * runs (design/server-definition.md 3.7). Each call is a step that sees the earlier steps' writes. A step that fails
@@ -40,6 +42,7 @@ public final class SharedTransaction implements AutoCloseable {
     private final EntityManager view;
     private final Connection connection;
     private boolean stepActive;
+    private final HistoryClock.Steps times = new HistoryClock.Steps();
 
     public SharedTransaction(EntityManager em) {
         this.em = em;
@@ -101,7 +104,8 @@ public final class SharedTransaction implements AutoCloseable {
         }
         boolean ok = false;
         try {
-            T result = body.get();
+            // Each step gets its own time in row history, as separate calls would (HistoryClock).
+            T result = HistoryClock.step(times, body);
             ok = true;
             return result;
         } finally {

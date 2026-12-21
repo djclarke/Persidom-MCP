@@ -243,7 +243,8 @@ public final class RowHistory {
          * The database's current time, as HistoryPolicy's database time but read and converted here: H2 returns
          * {@code CURRENT_TIMESTAMP} as an {@code OffsetDateTime}, which EclipseLink 5.0 cannot convert to the
          * {@code java.sql.Timestamp} the policy needs. The query runs on the write's connection, so on PostgreSQL
-         * every row of one write call gets the transaction's time.
+         * every row of one write call gets the transaction's time. In a definition test, {@link HistoryClock} gives
+         * each step its own.
          */
         @Override
         public Object getCurrentTime(AbstractSession session) {
@@ -253,19 +254,19 @@ public final class RowHistory {
             }
             Object now = session.executeQuery((ValueReadQuery) query.clone());
             if (now instanceof Timestamp t) {
-                return t;
+                return HistoryClock.adjust(t);
             }
             if (now instanceof OffsetDateTime o) {
-                return Timestamp.from(o.toInstant());
+                return HistoryClock.adjust(Timestamp.from(o.toInstant()));
             }
             if (now instanceof Instant i) {
-                return Timestamp.from(i);
+                return HistoryClock.adjust(Timestamp.from(i));
             }
             if (now instanceof LocalDateTime l) {
-                return Timestamp.valueOf(l);
+                return HistoryClock.adjust(Timestamp.valueOf(l));
             }
             if (now instanceof java.util.Date d) {
-                return new Timestamp(d.getTime());
+                return HistoryClock.adjust(new Timestamp(d.getTime()));
             }
             throw new IllegalStateException("The database time came back as " + now);
         }
