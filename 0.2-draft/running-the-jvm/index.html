@@ -965,6 +965,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#tested-java-versions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tested Java versions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-defaults" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1112,6 +1123,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#tested-java-versions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tested Java versions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-defaults" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1209,10 +1231,45 @@
 
 
 <h1 id="running-the-jvm">Running the JVM<a class="headerlink" href="#running-the-jvm" title="Permanent link">&para;</a></h1>
-<p>Persidom MCP runs on a Java virtual machine (Java 21 or later). Most servers need no tuning: the desktop bundle and
+<p>Persidom MCP runs on a Java virtual machine (Java 21 or later, see <a href="#tested-java-versions">Tested Java versions</a>).
+Most servers need no tuning: the desktop bundle and
 the container image start with JVM options chosen from the first <a href="../load-testing/">load test</a>, and the bundled JAR
 runs on the JVM's own defaults. This page explains those defaults, how much heap a server needs, which garbage
 collector fits, and how to change the options.</p>
+<h2 id="tested-java-versions">Tested Java versions<a class="headerlink" href="#tested-java-versions" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Java version</th>
+<th>Tested</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>21 (LTS)</td>
+<td>Every change and every release</td>
+<td>The minimum, and the runtime that the desktop bundle and the container image bundle (Eclipse Temurin JRE 21)</td>
+</tr>
+<tr>
+<td>25 (LTS)</td>
+<td>Every change and every release</td>
+<td>Any server. A release isn't drafted unless it passes on 25</td>
+</tr>
+<tr>
+<td>The latest release after 25 (for example 27)</td>
+<td>Every change on <code>main</code>, advisory</td>
+<td>Trying a new Java release early. A failure there is opened as an issue but doesn't block a release</td>
+</tr>
+</tbody>
+</table>
+<p>All tests run on <a href="https://adoptium.net">Eclipse Temurin</a>. Each release's notes name the versions it was tested on.
+The runtime JAR is compiled for Java 21, so the same JAR runs on each of them: pick the Java version on the machine,
+or with <code>package --jdk</code> or <code>--runtime</code> (<a href="../packaging/">Packaging</a>), and nothing else changes. Other vendors' builds of
+the same Java versions should work as well, but aren't tested.</p>
+<p>The minimum stays Java 21 until a new major version of Persidom MCP. Choosing the bundled runtime's version
+(<code>package --java 25</code>) and moving the default to Java 25 are on the
+<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#java-versions">roadmap</a> (V2, V4).</p>
 <h2 id="the-defaults">The defaults<a class="headerlink" href="#the-defaults" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
