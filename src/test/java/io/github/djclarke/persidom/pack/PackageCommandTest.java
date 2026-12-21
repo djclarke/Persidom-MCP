@@ -88,6 +88,7 @@ class PackageCommandTest {
         Manifest mf = new Manifest();
         mf.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
         mf.getMainAttributes().put(Attributes.Name.MAIN_CLASS, "io.github.djclarke.persidom.Main");
+        mf.getMainAttributes().put(Attributes.Name.IMPLEMENTATION_VERSION, "0.2.0");
         try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(serverJar), mf)) {
             for (String entry : List.of("io/github/djclarke/persidom/Main.class", OTEL_CLASS, PROMETHEUS_CLASS,
                     OTEL_SERVICE)) {
@@ -179,6 +180,9 @@ class PackageCommandTest {
             assertEquals("order-desk", meta.at("/definition/name").asString());
             assertEquals("0.1.0", meta.at("/definition/version").asString());
             assertTrue(meta.at("/definition/fingerprint").asString().startsWith("sha256:"));
+            // The Persidom MCP release it bundles, and the definition's pin (none here, spec 3.6.2).
+            assertEquals("0.2.0", meta.at("/server/version").asString());
+            assertTrue(meta.at("/server/pinned").isNull(), meta.toString());
             assertTrue(meta.path("runtime").isMissingNode(), "the jar form carries no Java runtime");
             // No monitoring.metrics: the definition can never send metrics, so the libraries are left out.
             assertFalse(meta.path("monitoring").asBoolean(true));
@@ -187,6 +191,7 @@ class PackageCommandTest {
             assertNull(zip.getEntry(OTEL_SERVICE));
         }
         assertTrue(log.get(0).contains("metrics:  none, so the OpenTelemetry libraries are left out"), log.get(0));
+        assertTrue(log.get(0).contains("runtime:  Persidom MCP 0.2.0; the definition names no runtime"), log.get(0));
         try (var files = Files.list(out)) {
             assertTrue(files.noneMatch(f -> f.getFileName().toString().endsWith(".part")), "no work files left");
         }

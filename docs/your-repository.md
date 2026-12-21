@@ -15,6 +15,7 @@ The journey, from the user's side ([decision J](../design/decisions.md#j-the-new
 3. [Choose or create the repository](#2-choose-or-create-the-repository).
 4. [Build the server, one commit per step](#3-one-commit-per-step) ([Building a server definition](building-a-definition.md)).
 5. [Test and package it with your own build](#4-test-and-package-with-maven).
+6. Later, [move it to a newer runtime release](upgrading.md) in one reviewed commit.
 
 Below, `persidom` stands for `java -jar persidom-mcp-server.jar`; the skill finds the JAR with its
 `scripts/persidom-runtime.sh`.
@@ -140,8 +141,10 @@ persidom repo commit --definition mcp/sales --step build --include pom.xml --inc
    (each rolled back), with a JUnit report in `target/persidom-tests/`;
 4. [packages](packaging.md) the server as one runnable JAR in `target/packages/`.
 
-- **The runtime is pinned** in the `persidom-mcp.version` property: the release the definition was built with. A
-  release that fails its checksum is deleted and not used. Change the version in its own commit, with step `runtime`.
+- **The runtime is pinned** in the `persidom-mcp.version` property: the definition's `runtime:` release (see
+  [Upgrading a definition](upgrading.md)), or for a definition with none, the release that wrote the build file. A
+  release that fails its checksum is deleted and not used. Move both with `persidom upgrade`, in its own commit with
+  step `runtime`; `repo build-file --runtime` refuses a release other than the definition's.
 - **The database settings** come from the environment, as the descriptor says, so the same build runs on your
   machine and in CI with the CI system's secrets. `-DskipTests` skips the database check and the tests.
 - **Your own runtime build:** `mvn verify -Dpersidom-mcp.jar=<path to the JAR>`.
@@ -160,6 +163,4 @@ These are on the [roadmap](../design/roadmap.md#definition-repositories-spec-ser
 - Pushing the branch and opening the pull or merge request from the skill (D3). Push with `git push -u origin
   persidom/<name>` and open it on your host; ask for a merge commit or rebase merge.
 - A CI template that runs the same build, tests included, on every pull request (D4, T4).
-- The runtime release named in the descriptor itself (D7), and an `upgrade` step (D8). Today the build file holds
-  the pin.
 - Gradle, on request.

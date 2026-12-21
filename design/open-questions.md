@@ -251,22 +251,6 @@ settle, or to add golden files on request.* Open points:
 - **Write tests on a read-only account.** A rolled-back write still needs an account that may write. Proposed: such
   tests are reported as skipped, with the reason, when the account cannot write.
 
-### S21. Runtime version pin
-
-*Proposed (2026-12-16):* a definition names the runtime release it was tested with (`runtime: 1.2.0` in the
-descriptor), separately from its format (`apiVersion`); an older runtime refuses to start, a newer one of the same
-major version starts and logs both; CI and `package` use the pinned release from GitHub Releases; upgrading is a
-reviewed commit made by the skill's `upgrade` step
-([server-definition 3.6.2](server-definition.md#362-which-runtime-a-definition-needs); roadmap D7, D8). Open points:
-an exact version or a minimum (proposed: the version tested, read as a minimum within its major version); whether a
-missing `runtime` should become an error after 1.0 (proposed: stays a `--validate` hint); and where the pin lives:
-the descriptor (proposed, so the fingerprint covers it and the runtime can check it), a separate file such as
-`.persidom-version`, or a Maven `pom.xml` whose `mvn package` copies the runtime and drivers from Maven
-repositories. The private Chinook definition repository uses the `pom.xml` form today, from the local Maven repository,
-since there is no release yet (Doug, 2026-12-16). Since [decision J](decisions.md#j-the-new-user-journey) has users
-test and package from their own build (D10), the build file is the natural place to fetch the runtime; the open point
-is whether the descriptor also carries the version, so a runtime started without the build can check it.
-
 ### S22. Listing generated servers in the MCP Registry
 
 *Proposed (2026-12-17):* `package` writes the registry's `server.json` for a generated server (roadmap P13); the user

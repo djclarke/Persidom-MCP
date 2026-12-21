@@ -79,6 +79,7 @@ nav:
       - building-a-definition.md
       - testing-a-definition.md
       - your-repository.md
+      - upgrading.md
   - Using a server:
       - reading-data.md
       - queries-and-reports.md

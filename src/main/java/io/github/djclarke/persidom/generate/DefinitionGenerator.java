@@ -531,6 +531,12 @@ public final class DefinitionGenerator {
     private String descriptor() {
         String prefix = envPrefix();
         StringBuilder y = new StringBuilder("apiVersion: persidom/v1\n");
+        // The runtime release this definition is built and tested with (3.6.2); a development build has none.
+        String runtime = io.github.djclarke.persidom.definition.RuntimeVersion.current();
+        if (io.github.djclarke.persidom.definition.RuntimeVersion.isRelease(runtime)) {
+            y.append("runtime: ").append(runtime)
+                    .append("   # the Persidom MCP release this definition was tested with\n");
+        }
         y.append("server:\n  name: ").append(options.name()).append("\n  version: 0.1.0\n");
         y.append("connection:\n");
         y.append("  url: ").append(envWithDefault(prefix + "_DB_URL", options.url())).append('\n');

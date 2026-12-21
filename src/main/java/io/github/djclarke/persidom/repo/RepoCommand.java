@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
-import io.github.djclarke.persidom.Main;
 import io.github.djclarke.persidom.audit.Fingerprint;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
@@ -84,7 +83,7 @@ public final class RepoCommand {
 
     /** The runtime's release version, from the JAR's manifest; null in a development build or a test. */
     public static String runtimeVersion() {
-        return Main.class.getPackage().getImplementationVersion();
+        return io.github.djclarke.persidom.definition.RuntimeVersion.current();
     }
 
     public static void usage(PrintStream out) {

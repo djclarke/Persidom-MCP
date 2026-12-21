@@ -17,6 +17,9 @@ import java.util.Map;
 
 /**
  * The deployment descriptor, {@code persidom.yaml}. See design/server-definition.md section 2.1.
+ *
+ * <p>{@code runtime} is the Persidom MCP release the definition was built and tested with (3.6.2), or null when the
+ * definition names none; see {@link RuntimeVersion}.
  */
 public record Descriptor(
         String apiVersion,
@@ -29,7 +32,8 @@ public record Descriptor(
         Logging logging,
         Audit audit,
         Monitoring monitoring,
-        Tenancy tenancy) {
+        Tenancy tenancy,
+        String runtime) {
 
     public static final String API_VERSION = "persidom/v1";
 
@@ -41,6 +45,14 @@ public record Descriptor(
         audit = audit == null ? new Audit(null, null) : audit;
         monitoring = monitoring == null ? new Monitoring(null, null, null, null) : monitoring;
         tenancy = tenancy == null ? new Tenancy(null, null) : tenancy;
+    }
+
+    /** Without a runtime pin (3.6.2). */
+    public Descriptor(String apiVersion, Server server, Connection connection, Model model, Tools tools,
+                      Limits limits, Transport transport, Logging logging, Audit audit, Monitoring monitoring,
+                      Tenancy tenancy) {
+        this(apiVersion, server, connection, model, tools, limits, transport, logging, audit, monitoring, tenancy,
+                null);
     }
 
     public Descriptor(String apiVersion, Server server, Connection connection, Model model, Tools tools,
