@@ -1218,6 +1218,10 @@ to know what an agent can and cannot do with it. The precise rules for implement
 </tbody>
 </table>
 <h2 id="running-a-server-for-others">Running a server for others<a class="headerlink" href="#running-a-server-for-others" title="Permanent link">&para;</a></h2>
+<p><img alt="Runtime architecture: any MCP client (an agent and its LLM) calls Persidom MCP over stdio or streamable HTTP with an OAuth token; the server, built on EclipseLink, reads and writes your relational database over JDBC; it emits OpenTelemetry metrics to Prometheus or an OTLP backend, and audit lines and 401/403 security events on stderr that a log collector forwards to any SIEM" src="media/runtime-architecture.png" /></p>
+<p>At run time a server sits between any MCP client and your database, and reports to the tools you already run:
+<a href="connections-and-monitoring/#metrics-with-opentelemetry">metrics</a> to Prometheus or any OpenTelemetry backend, and
+<a href="audit/#security-events">audit lines and security events</a> to your log collector and SIEM.</p>
 <table>
 <thead>
 <tr>
