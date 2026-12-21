@@ -46,14 +46,64 @@ public final class NamedReport {
 
     private final JpqlQuery jpql;
     private final List<OutputColumn> columns;
+    private final Map<String, Object> chart;
 
     /** One result column: name and JSON Schema type. */
     public record OutputColumn(String name, Map<String, Object> schema) {
+
+        /** Whether values are numbers; an exact decimal is one, though it travels as a string. */
+        public boolean numeric() {
+            return "integer".equals(schema.get("type")) || "number".equals(schema.get("type"))
+                    || "decimal".equals(schema.get("format"));
+        }
     }
+
+    private static final List<String> CHARTS = List.of("bar", "line", "pie", "none");
 
     private NamedReport(JpqlQuery jpql, List<OutputColumn> columns) {
         this.jpql = jpql;
         this.columns = columns;
+        this.chart = chart(jpql.definition(), columns);
+    }
+
+    /** The {@code mcp.chart} hint as the results view reads it: type, x and y; null without one. */
+    private static Map<String, Object> chart(NamedQueryDefinition def, List<OutputColumn> columns) {
+        String hint = def.hints().get(NamedQueryDefinition.CHART);
+        if (hint == null || hint.isBlank()) {
+            return null;
+        }
+        String where = def.where() + "hint " + NamedQueryDefinition.CHART + " '" + hint + "': ";
+        String[] words = hint.strip().split("\\s+");
+        if (!CHARTS.contains(words[0])) {
+            throw new DefinitionException(where + "starts with a chart type, one of " + CHARTS
+                    + ", as in 'line x=month y=revenue'");
+        }
+        Map<String, Object> chart = new LinkedHashMap<>();
+        chart.put("type", words[0]);
+        for (String word : List.of(words).subList(1, words.length)) {
+            if (word.startsWith("x=") && !chart.containsKey("x")) {
+                chart.put("x", column(where, word.substring(2), columns).name());
+            } else if (word.startsWith("y=") && !chart.containsKey("y")) {
+                List<String> y = new ArrayList<>();
+                for (String name : word.substring(2).split(",")) {
+                    OutputColumn c = column(where, name, columns);
+                    if (!c.numeric()) {
+                        throw new DefinitionException(where + "y column '" + name + "' is not a number");
+                    }
+                    y.add(c.name());
+                }
+                chart.put("y", y);
+            } else {
+                throw new DefinitionException(where + "'" + word + "' is not x=<column> or y=<column>[,<column>...]");
+            }
+        }
+        return Map.copyOf(chart);
+    }
+
+    private static OutputColumn column(String where, String name, List<OutputColumn> columns) {
+        return columns.stream().filter(c -> c.name().equals(name)).findFirst().orElseThrow(() ->
+                new DefinitionException(where + "no column '" + name + "'; the report's columns are "
+                        + columns.stream().map(OutputColumn::name).toList()));
     }
 
     public static NamedReport compile(JpqlQuery q, ModelRuntime model) {
@@ -161,6 +211,11 @@ public final class NamedReport {
 
     public List<OutputColumn> columns() {
         return columns;
+    }
+
+    /** How the results view charts this report, from its {@code mcp.chart} hint; null to go by the columns. */
+    public Map<String, Object> chart() {
+        return chart;
     }
 
     /** JSON Schema for the tool input: the report's parameters plus paging. */

@@ -46,6 +46,11 @@ public record NamedQueryDefinition(String name, String entity, String jpql, Stri
     public static final String GRAPH = "mcp.graph";
     /** Hint listing the optional parameters, comma separated. */
     public static final String OPTIONAL = "mcp.optional";
+    /**
+     * Hint for a report's chart in the results view: a type, then optionally the label column and the number
+     * columns, as in {@code line x=month y=revenue,cost}.
+     */
+    public static final String CHART = "mcp.chart";
     /** Prefix of the hints that describe parameters: {@code mcp.param.<name>}. */
     public static final String PARAM = "mcp.param.";
 
@@ -130,7 +135,7 @@ public record NamedQueryDefinition(String name, String entity, String jpql, Stri
     public List<String> unknownMcpHints() {
         List<String> unknown = new ArrayList<>();
         for (String k : hints.keySet()) {
-            if (k.startsWith("mcp.") && !Set.of(TOOL, TITLE, GRAPH, OPTIONAL).contains(k) && !k.startsWith(PARAM)) {
+            if (k.startsWith("mcp.") && !Set.of(TOOL, TITLE, GRAPH, OPTIONAL, CHART).contains(k) && !k.startsWith(PARAM)) {
                 unknown.add(k);
             }
         }

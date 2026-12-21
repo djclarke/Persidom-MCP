@@ -173,6 +173,20 @@ class HttpTransportTest {
 
     // ---- tests ----------------------------------------------------------------------------------------------
 
+    /** A stateless server can't remember what a client supports, so every caller gets the MCP Apps link. */
+    @Test
+    void linksToolsToTheResultsView() throws Exception {
+        for (Object t : (List<?>) result(post(reader(), "tools/list", Map.of())).get("tools")) {
+            Map<?, ?> tool = (Map<?, ?>) t;
+            if ("query_entities".equals(tool.get("name"))) {
+                assertEquals(Map.of("ui", Map.of("resourceUri", "ui://persidom/results")), tool.get("_meta"));
+            }
+        }
+        assertTrue(post(reader(), "resources/read", Map.of("uri", "ui://persidom/results")).body()
+                .contains("text/html;profile=mcp-app"));
+        assertEquals(401, post(null, "resources/read", Map.of("uri", "ui://persidom/results")).statusCode());
+    }
+
     @Test
     void noTokenGets401WithTheMetadataLocation() throws Exception {
         HttpResponse<String> r = post(null, "tools/list", Map.of());

@@ -32,6 +32,7 @@ to know what an agent can and cannot do with it. The precise rules for implement
 |---|---|
 | [Reading data](reading-data.md) | The read tools (`list_entities`, `describe_entity`, `find_entity`, `query_entities`), filters, paging, `refresh`, resources, and the number and date formats |
 | [Named queries and reports](queries-and-reports.md) | Use-case tools with a fixed shape: `query_<name>` for nested entities, `report_<name>` for aggregates |
+| [Interactive results](interactive-results.md) | Tables and charts in clients that support MCP Apps, the `mcp.chart` hint, and how to turn them off |
 | [Entity kinds](entity-kinds.md) | Reference, external and writable entities: what the server caches and what agents may change |
 | [Multitenancy](multitenancy.md) | Data that belongs to tenants: a tenant column or a table per tenant, shared entities, and where the tenant comes from |
 | [Writes and optimistic locking](writes-and-locking.md) | Opt-in named write tools, the lock choices, and what to do on a `CONFLICT` |

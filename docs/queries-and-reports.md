@@ -109,7 +109,7 @@ With `{ "fromDate": "2026-01-01", "toDate": "2027-01-01" }`, the sample database
 ```json
 { "report": "sales_by_region",
   "columns": [ { "name": "region", "type": "string" }, { "name": "orderCount", "type": "integer" },
-               { "name": "totalValue", "type": "string" } ],
+               { "name": "totalValue", "type": "string", "format": "decimal" } ],
   "rows": [ { "region": "NORTH", "orderCount": 1, "totalValue": "12000.00" },
             { "region": "WEST", "orderCount": 3, "totalValue": "6131.00" },
             { "region": "EAST", "orderCount": 2, "totalValue": "1870.00" } ] }
@@ -118,7 +118,7 @@ With `{ "fromDate": "2026-01-01", "toDate": "2027-01-01" }`, the sample database
 - Each select item becomes a column named by its `AS` alias; give every item one. The aliases can be used in
   `ORDER BY`.
 - `COUNT` is an integer, `AVG` a number, and `SUM`, `MIN` and `MAX` keep their attribute's type, so a sum of decimals
-  is a decimal string.
+  is a decimal string. A column's `format` tells a decimal or date from other strings.
 - Paths such as `o.customer.region` are inner joins. Use `LEFT JOIN o.customer c` and select `c.region` to keep rows
   with no related entity.
 - A `<` or `&` in the JPQL goes in a CDATA section, as above, or is written `&lt;` and `&amp;`.
@@ -154,6 +154,7 @@ The query's own hints describe its tool. The runtime reads them and does not pas
 | `mcp.param.<name>` | What a parameter means, for agents |
 | `mcp.optional` | Parameters agents may leave out, comma-separated |
 | `mcp.graph` | The entity graph to load and return, when it is not named like the query |
+| `mcp.chart` | For a report: the chart to open with in clients that show [interactive results](interactive-results.md#choosing-the-chart) |
 | `mcp.tool` | The tool name without its prefix, when the one from the query name doesn't suit |
 
 The `<description>` is the tool's description. EclipseLink query hints that only tune the query, such as

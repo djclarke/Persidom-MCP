@@ -38,7 +38,7 @@ public record Descriptor(
     public static final String API_VERSION = "persidom/v1";
 
     public Descriptor {
-        tools = tools == null ? new Tools(null, null, null, null, null, null, null) : tools;
+        tools = tools == null ? new Tools(null, null, null, null, null, null, null, null) : tools;
         limits = limits == null ? new Limits(null, null, null, null, null) : limits;
         transport = transport == null ? new Transport(null) : transport;
         logging = logging == null ? new Logging(null, null) : logging;
@@ -138,6 +138,10 @@ public record Descriptor(
     public record Model(String mappings, String bindings, String schema) {
     }
 
+    /**
+     * @param views interactive views of query and report results, for clients that support MCP Apps (docs 4.4.2);
+     *              default true
+     */
     public record Tools(
             Boolean list_entities,
             Boolean describe_entity,
@@ -145,6 +149,7 @@ public record Descriptor(
             Boolean query_entities,
             Boolean reports,
             Boolean queries,
+            Boolean views,
             Map<String, List<String>> writes) {
         public Tools {
             list_entities = list_entities == null || list_entities;
@@ -153,6 +158,7 @@ public record Descriptor(
             query_entities = query_entities == null || query_entities;
             reports = reports == null || reports;
             queries = queries == null || queries;
+            views = views == null || views;
             // Read-only unless the definition names the entities that may be written, and for each one the
             // actions allowed: create, update, delete (requirements 4.10).
             Map<String, List<String>> w = new java.util.LinkedHashMap<>();
@@ -160,6 +166,11 @@ public record Descriptor(
                 writes.forEach((entity, actions) -> w.put(entity, actions == null ? List.of() : List.copyOf(actions)));
             }
             writes = java.util.Collections.unmodifiableMap(w);
+        }
+
+        public Tools(Boolean listEntities, Boolean describeEntity, Boolean findEntity, Boolean queryEntities,
+                     Boolean reports, Boolean queries, Map<String, List<String>> writes) {
+            this(listEntities, describeEntity, findEntity, queryEntities, reports, queries, null, writes);
         }
     }
 

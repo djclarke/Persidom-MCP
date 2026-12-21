@@ -165,19 +165,6 @@ scheduled).* A generated server serves skills for its own domain through the MCP
 - **Clients without the extension.** The generated `instructions` name the skill URIs, which any client can read with
   `resources/read`; `package --as skills` (Y6) is a fallback on request.
 
-### S33. Chart library for interactive results
-
-*Proposed 2026-12-21 (roadmap [B4](roadmap.md#interactive-results-mcp-apps)).* Doug (2026-12-21) leans towards Apache
-ECharts and asked that Eclipse Foundation projects always be considered first. Eclipse options considered: none fits.
-There is no Eclipse JavaScript charting library; Eclipse BIRT is a server-side Java report engine that renders static
-output, and Eclipse Sprotty and GLSP draw diagrams, not charts (Sprotty may suit a later entity relationship view).
-Proposed: **Apache ECharts** (Apache-2.0), bundled into the views at build time, never loaded from a CDN, with the
-[MCP Apps SDK](https://github.com/modelcontextprotocol/ext-apps) (`@modelcontextprotocol/ext-apps`, MIT) for the
-view-to-client bridge. Alternatives: Chart.js (MIT), Vega-Lite (BSD-3-Clause), Observable Plot (ISC), or plain SVG
-charts and our own bridge with no dependency. Open: how the views are built in this Maven repository (an npm build
-through a Maven plugin, or checked-in bundles rebuilt by a script), and whether the page size (about 1 MB with ECharts)
-needs a smaller custom ECharts build. Each library goes in `NOTICE.md` when it ships.
-
 Each has a proposed answer, and some are already built that way. Each needs a yes, or a different answer, to become a
 decision.
 

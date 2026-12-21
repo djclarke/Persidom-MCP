@@ -1,7 +1,7 @@
 # Agentic scenarios: Chinook music store
 
-Seven tasks an agent would do for a digital music store with the [music-store](music-store) server (6 and 7 with
-history turned on), each from the user's request to the result. For each one: who asks and what they ask, the tools
+Eight tasks an agent would do for a digital music store with the [music-store](music-store) server (6 and 7 with
+history turned on, 8 in a client that shows charts), each from the user's request to the result. For each one: who asks and what they ask, the tools
 the agent calls in order, what it finds, and what the scenario shows about [Persidom MCP](../../README.md).
 
 Every number below comes from running the calls against the PostgreSQL copy of Chinook this sample builds (see
@@ -9,7 +9,7 @@ Every number below comes from running the calls against the PostgreSQL copy of C
 yours.
 
 Each scenario is also a [definition test](../../docs/testing-a-definition.md), run by this repository's CI on
-PostgreSQL: scenarios 1 to 5 in [music-store/tests](music-store/tests), and 6 and 7 in
+PostgreSQL: scenarios 1 to 5 and 8's reports in [music-store/tests](music-store/tests), and 6 and 7 in
 [history-tests](history-tests), which `enable-history.sh` adds to the definition with history on. The tests assert
 the published data's numbers (U2's 49 copies, the support reps' sales) and roll back every write.
 
@@ -22,6 +22,7 @@ the published data's numbers (U2's 49 copies, the support reps' sales) and roll 
 | 5 | [Support team review](#5-sales-manager-support-team-review) | Sales manager | Reports across a self-referencing relationship |
 | 6 | [When did this price change?](#6-catalog-manager-when-did-this-price-change) | Catalog manager | Row history through `entity_history`: every version, with when it changed |
 | 7 | [What did the album look like then?](#7-catalog-manager-what-did-the-album-look-like-then) | Catalog manager | As-of reads: `find_entity` and `query_entities` with `asOf` |
+| 8 | [How are sales doing?](#8-store-owner-how-are-sales-doing) | Store owner | Interactive results: charts and a table in the conversation |
 
 ## 1. Curate a road trip playlist
 
@@ -202,6 +203,25 @@ is the only one that has gone up since."*
 - **No mixing of times.** Genre and MediaType keep no history, so they come back as their key, and a path through
   them (`genre.name`) is refused rather than answered with today's data.
 
+## 8. Store owner: how are sales doing?
+
+A short demo of [interactive results](../../docs/interactive-results.md). Use a client that supports MCP Apps, such as
+Claude Desktop, and give it these prompts in one conversation.
+
+| Step | Prompt | Tool | What to show |
+|---|---|---|---|
+| 1 | *"How have our sales changed over the years?"* | `report_sales_by_year` | A line from 449.46 USD in 2021, highest in 2022 at 481.45. Hover for each year, and switch to *Invoice count*: 83 a year, then 80 in 2025 |
+| 2 | *"Which countries do we sell to most, 2021 to 2025?"* | `report_sales_by_country` | Bars for 24 countries, the USA first with 91 invoices. Switch to **Table** |
+| 3 | *"And how is that split between our support reps?"* | `report_sales_by_support_rep` | Three bars. Choose *Pie* for the shares |
+| 4 | *"Show me all invoices with their customer and lines."* | `query_entities` | 412 invoices in pages. Click *Total* twice for the largest first (25.86), then open its 14 lines |
+| 5 | *"What did the customer in the first row buy?"* | | The agent follows the table as sorted on screen, in clients that pass on what the view shows |
+
+**What it shows.**
+
+- **No code for the charts.** The definition has only JPQL reports. An `mcp.chart` hint picks the label and the first
+  number for three of them.
+- **The same rules.** Each page and sort in step 4 is a normal tool call, with its own audit line.
+
 ## Run them yourself
 
 With the database set up and the server built (see the [README](README.md#run-it)), every step above is one
@@ -238,6 +258,10 @@ call --commit create_invoice '{"customer":1,"lines":[{"track":2987,"quantity":1}
 # 5. Support team review
 call query_org_chart '{"title":"Sales Support%"}'
 call report_sales_by_support_rep '{"fromDate":"2025-01-01T00:00:00","toDate":"2026-01-01T00:00:00"}'
+
+# 8. How are sales doing? (`call` prints the JSON; the charts need an MCP client)
+call report_sales_by_year '{}'
+call report_sales_by_country '{"fromDate":"2021-01-01T00:00:00","toDate":"2026-01-01T00:00:00"}'
 
 # 6 and 7 need history on: run db/history-postgresql.sql and enable-history.sh (README, "Turn on history")
 call() { java -jar "$JAR" call --definition target/chinook/music-store-history --drivers target/chinook/drivers "$@"; }
