@@ -17,8 +17,8 @@ A release is a **GitHub Release** on this repository, tagged `v<version>`, with 
 | `LICENSE.md`, `NOTICE.md` | The licenses and the notices for what the runtime bundles. `NOTICE.md` covers only what ships; sample notices stay in `samples/NOTICE.md`. |
 | `SHA256SUMS` | SHA-256 of every file above, in `sha256sum` format. |
 
-Nothing goes to Maven Central or GitHub Packages. Anyone who wants the runtime in a Maven build downloads the JAR and
-installs it into their local repository (see [Using a release from Maven](#using-a-release-from-maven)).
+Final releases and release candidates also go to **Maven Central**, as `io.github.djclarke:persidom-mcp-server`
+([Maven Central](#maven-central)). Alphas and betas are on GitHub Releases only, and nothing goes to GitHub Packages.
 
 The same files can be built locally, without GitHub, with `etc/release/build-release.sh <version>`; they land in
 `target/release/`.
@@ -115,15 +115,61 @@ When the rehearsal passes:
    yourself and open the PR. It refuses a version with no tag: a draft's files can't be downloaded. Once a final
    release exists, publishing a pre-release opens no PR, so plugin and skill users stay on that final release (decision
    F); to pin a pre-release anyway, run **pin-release** by hand with its version.
-6. After a final release (no suffix), start the next docs draft as described in
+6. For a final release or a release candidate, publish it on [Maven Central](#maven-central) too.
+7. After a final release (no suffix), start the next docs draft as described in
    [CONTRIBUTING.md](CONTRIBUTING.md#the-published-site), and move `main` to the next snapshot if it isn't already.
 
 A draft that is no longer wanted can be deleted under **Releases**; it leaves nothing behind.
 
+## Maven Central
+
+Only final releases and release candidates go to Maven Central, because a version there can never be changed or
+removed ([S30](design/decisions.md#s30-finals-and-release-candidates-go-to-maven-central)). Each has the runnable JAR,
+the `embedded` JAR (the runtime's classes without its libraries, for [embedding](docs/embedding.md)), the sources and
+the API documentation, all signed.
+
+Publishing the GitHub Release starts the [central workflow](.github/workflows/central.yml). It:
+
+1. stops for any version but `MAJOR.MINOR.PATCH` and `MAJOR.MINOR.PATCH-rc.N` (publishing an alpha or beta skips it);
+2. builds the tag again and stops unless the runnable JAR is byte for byte the one in the release's `SHA256SUMS`;
+3. runs `etc/release/central.sh <version>`, which signs the files and uploads them. Central checks them and holds them.
+
+Then a committer opens [Deployments](https://central.sonatype.com/publishing/deployments), checks the files, and
+chooses **Publish**, or **Drop** to discard them. It takes a while after that until Maven can download them. If the
+workflow failed, fix the cause and run it by hand (**Run workflow**) with the version.
+
+To see what would be uploaded, without an account, run the script with any GPG key (its passphrase in
+`MAVEN_GPG_PASSPHRASE`) and look at `target/central-publishing/central-bundle.zip`:
+
+```sh
+etc/release/central.sh 0.2.0-rc.1 -DskipUpload=true
+```
+
+The Spring Boot starter has its own release workflow in
+[its repository](https://github.com/djclarke/persidom-spring-boot). Publish the runtime on Maven Central first: the
+starter depends on it.
+
+### Setting it up, once
+
+1. Sign in at [central.sonatype.com](https://central.sonatype.com) with the GitHub account `djclarke`, which gives the
+   verified namespace `io.github.djclarke`. Check it under **Namespaces**.
+2. Generate a [user token](https://central.sonatype.org/publish/generate-portal-token/) there.
+3. Create a GPG key with a passphrase and publish its public half to a
+   [key server Central reads](https://central.sonatype.org/publish/requirements/gpg/). Keep a backup of the key.
+4. Add four [Actions secrets](https://docs.github.com/actions/security-guides/using-secrets-in-github-actions) to this
+   repository, and the same four to the starter's:
+
+| Secret | Value |
+|---|---|
+| `CENTRAL_USERNAME`, `CENTRAL_PASSWORD` | The two parts of the user token |
+| `CENTRAL_GPG_PRIVATE_KEY` | The output of `gpg --armor --export-secret-keys <key id>` |
+| `CENTRAL_GPG_PASSPHRASE` | The key's passphrase |
+
 ## Using a release from Maven
 
-The runtime is not in any Maven repository. A definition repository that runs it from its build (roadmap D10) puts
-the downloaded JAR into the local Maven repository once, and then pins the version as usual:
+A final release or release candidate, from 0.2.0 on, comes from Maven Central by its coordinates. An alpha, a beta or
+an older release is not in any Maven repository: put the downloaded JAR into the local one once, and then pin the
+version as usual.
 
 ```sh
 mvn install:install-file -Dfile=persidom-mcp-server-0.1.0-alpha.2.jar \

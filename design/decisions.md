@@ -718,6 +718,7 @@ public").* Releases are GitHub Releases on this repository, built by a manually 
 - `main` keeps its `-SNAPSHOT` version: the release build sets the version only in its own checkout, so there is no
   release commit, and the tag lands on an ordinary `main` commit.
 - No Maven Central or GitHub Packages for now; Maven builds install the downloaded JAR into their local repository.
+  (Amended by [S30](#s30-finals-and-release-candidates-go-to-maven-central).)
 
 Why: it rehearses the real process, on the real repository, with nothing to move later; a private releases
 repository would need a token for every download and a move at the first public release.
@@ -728,6 +729,10 @@ repository would need a token for every download and a move at the first public 
 repositories out.* Final releases and release candidates of the runtime and the Spring Boot starter are published to
 Maven Central under `io.github.djclarke`. The release workflow signs and stages them, and a committer publishes them,
 as with GitHub Releases. Alphas and betas stay on GitHub Releases only.
+
+Built 2026-12-21: publishing the GitHub Release starts the upload, which goes ahead only if the tag still builds the
+released JAR byte for byte ([RELEASING.md](../RELEASING.md#maven-central)). The build file that `repo build-file`
+writes keeps fetching the runtime from GitHub Releases, which also have the alphas and betas.
 
 Why: Spring users add a starter by its Maven coordinates and expect it on Central, with no sign-in. A version on
 Central can never be removed, so only versions meant for users go there. Not chosen: every release on Central, and

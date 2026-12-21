@@ -64,9 +64,9 @@ persidom:
   definition: classpath:mcp/orders
 ```
 
-The application now answers MCP clients at `/mcp`. The starter isn't published yet, so
-[build it first](https://github.com/djclarke/persidom-spring-boot#build). Release candidates and final releases will be
-on Maven Central.
+The application now answers MCP clients at `/mcp`. Release candidates and final releases
+of the starter, from 0.2.0 on, come from Maven Central. For any other version,
+[build it first](https://github.com/djclarke/persidom-spring-boot#build).
 
 ## What the application provides
 

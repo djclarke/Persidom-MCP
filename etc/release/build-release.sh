@@ -36,7 +36,8 @@ trap 'mv -f pom.xml.release-backup pom.xml' EXIT
 
 mvn -B -ntp -q org.codehaus.mojo:versions-maven-plugin:2.26.0:set \
     -DnewVersion="$version" -DgenerateBackupPoms=false
-mvn -B -ntp clean verify "$@"
+# The commit's date in every JAR entry, so building the same commit again gives the same JAR (etc/release/central.sh).
+mvn -B -ntp clean verify -Dproject.build.outputTimestamp="$(git log -1 --format=%cI)" "$@"
 
 rm -rf "$out"
 mkdir -p "$out"
