@@ -7,7 +7,7 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 
 | File | What it is |
 |---|---|
-| `persidom-mcp-server-@VERSION@.jar` | The runtime: one JAR with all its dependencies. Needs Java 21 or later. |
+| `persidom-mcp-server-@VERSION@.jar` | The runtime: one JAR with all its dependencies. Needs Java 21 or later; tested on @JAVA_TESTED@ (Eclipse Temurin). |
 | `persidom-mcp-skills-@VERSION@.zip` | The design-time skills in [Agent Skills](https://agentskills.io) format, one folder per skill. Unzip into your agent's skills folder, for example `.agents/skills/` or `.claude/skills/`. |
 | `LICENSE.md`, `NOTICE.md` | The licenses (EPL-2.0 OR BSD-3-Clause) and the notices for what the runtime bundles. |
 | `SHA256SUMS` | SHA-256 of every file above. |
