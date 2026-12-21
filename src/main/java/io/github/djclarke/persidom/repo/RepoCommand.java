@@ -99,8 +99,9 @@ public final class RepoCommand {
         out.println("  repo commit --definition <dir> --step <step> --subject <change>");
         out.println("           [--body <text> | --message-file <file>] [--include <path>]... [--trailer 'K: v']...");
         out.println("           [--drivers <dir>]");
-        out.println("      validate the definition against the database, then commit it (and any --include paths)");
-        out.println("      as '<step>: <change>' with the Skill-Step, Runtime and Definition-Fingerprint trailers.");
+        out.println("      validate the definition against the database and run its tests, then commit it (and any");
+        out.println("      --include paths) as '<step>: <change>' with the Skill-Step, Runtime and");
+        out.println("      Definition-Fingerprint trailers.");
         out.println("      Steps: " + String.join(", ", STEPS));
         out.println("  repo build-file --definition <dir> [--out <pom.xml>] [--runtime <version>]");
         out.println("           [--driver <group:artifact:version>]");
@@ -371,6 +372,7 @@ public final class RepoCommand {
 
         // Only a definition that passes --validate is committed (3.6): every commit is a working definition.
         validate(dir, drivers);
+        test(dir, drivers);
         String fingerprint = Fingerprint.of(dir);
 
         List<String> paths = new ArrayList<>();
@@ -440,6 +442,30 @@ public final class RepoCommand {
         } catch (DefinitionException | IllegalStateException e) {
             throw new RepoException("Not committed: the definition does not pass --validate: " + e.getMessage());
         }
+    }
+
+    /**
+     * Runs the definition's tests (3.7), if it has any: a step whose tests fail is not committed, as one that fails
+     * --validate is not. A write test the account may not run is skipped, not failed.
+     */
+    private void test(Path dir, Path drivers) {
+        if (io.github.djclarke.persidom.testing.DefinitionTest.load(dir).isEmpty()) {
+            return;
+        }
+        java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+        PrintStream capture = new PrintStream(buffer, true, StandardCharsets.UTF_8);
+        List<String> args = new ArrayList<>(List.of("--definition", dir.toString(), "--test"));
+        if (drivers != null) {
+            args.addAll(0, List.of("--drivers", drivers.toString()));
+        }
+        int code = new io.github.djclarke.persidom.testing.TestCommand(environment, capture, capture)
+                .run(args.toArray(String[]::new));
+        String output = buffer.toString(StandardCharsets.UTF_8).strip();
+        if (code != 0) {
+            throw new RepoException("Not committed: the definition's tests fail (--test):\n" + output);
+        }
+        List<String> lines = output.lines().toList();
+        out.println("Tests: " + lines.get(lines.size() - 1));
     }
 
     // ---- git helpers ----

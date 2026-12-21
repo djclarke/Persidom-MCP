@@ -110,6 +110,8 @@ The skill follows a few rules you can rely on:
 - It never edits the model XML as text. Every model change goes through `edit`, which is validated.
 - It never selects a whole database unless you ask for every table.
 - It is read-only by default, and it only previews write tools (a dry run). It never commits a change while designing.
+- Each query, report and write you accept gets a [test](testing-a-definition.md#tests-the-skill-writes) from the
+  example call it showed you, so you approve the expected result once, and it runs the tests after each step.
 
 The commands below are what the skill runs, so you can also use them by hand.
 
@@ -418,6 +420,9 @@ For a write tool, `call` is a **dry run**. It runs the operation in a transactio
 constraints and versions, prints the result with `"dryRun": true`, and rolls back. That works before writes are
 enabled, so you can preview an operation first. `--commit` really applies it, and needs `tools.writes` to allow the
 operation.
+
+Once you accept a tool, `test add` with the same tool and arguments turns that call into a test
+([Tests the skill writes](testing-a-definition.md#tests-the-skill-writes)).
 
 ## The descriptor
 

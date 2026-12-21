@@ -150,6 +150,37 @@ public final class TestRunner {
         }
     }
 
+    /**
+     * One call's JSON as an agent receives it, made in its own transaction that is rolled back, as a test step
+     * runs: writes commit as they would for an agent and are then undone.
+     *
+     * @param json      the result, or {@code {"error": {...}}} when the call failed
+     * @param errorCode the error's code when the call failed, else null
+     */
+    public record Outcome(Object json, String errorCode) {
+    }
+
+    /** Makes one call as a test step would, rolled back (for {@code test add}). */
+    public Outcome example(String call, Map<String, Object> arguments) {
+        SharedTransaction tx = new SharedTransaction(model.createExclusiveEntityManager());
+        tools.share(tx);
+        try {
+            Object result;
+            String errorCode = null;
+            try {
+                result = tx.step(() -> tools.call(call, arguments));
+            } catch (ToolException e) {
+                result = e.toError();
+                errorCode = e.code().name();
+            }
+            return new Outcome(Json.read(Json.write(result)), errorCode);
+        } finally {
+            tools.share(null);
+            tx.close();
+            model.entityManagerFactory().getCache().evictAll();
+        }
+    }
+
     private static long millis(long start) {
         return (System.nanoTime() - start) / 1_000_000;
     }

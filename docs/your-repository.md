@@ -82,8 +82,10 @@ without your sign-in asks you to create the repository yourself.
 ## 3. One commit per step
 
 Each step you accept is one commit: `init`, each `edit`, the entity kinds, queries, reports and writes. `repo commit`
-first validates the whole definition against the database, as `--validate` does, and commits only if it passes, so
-every commit in the history is a working definition.
+first validates the whole definition against the database, as `--validate` does, then runs its
+[tests](testing-a-definition.md), as `--test` does, and commits only if both pass, so every commit in the history is
+a working definition. A query, report or write is committed together with
+[the test the skill writes for it](testing-a-definition.md#tests-the-skill-writes).
 
 ```sh
 persidom repo commit --definition mcp/sales --step kinds --subject "Country and Currency are reference data" \

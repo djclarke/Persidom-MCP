@@ -174,6 +174,34 @@ class RepoCommandTest {
     }
 
     @Test
+    void commitRunsTheDefinitionsTestsAndRefusesAFailingOne() throws IOException {
+        assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"));
+        Path dir = definition();
+        Files.createDirectories(dir.resolve("tests"));
+        Path test = dir.resolve("tests/entities.yaml");
+        Files.writeString(test, """
+                description: The server lists no entities
+                steps:
+                  - call: list_entities
+                    expect: { maxCount: 0 }
+                """);
+        assertEquals(1, repo("commit", "--definition", dir.toString(), "--step", "tests", "--subject", "x"));
+        assertTrue(output().contains("Not committed: the definition's tests fail (--test)"), output());
+        assertTrue(output().contains("FAIL  read  entities"), output());
+
+        Files.writeString(test, """
+                description: The server lists its entities
+                steps:
+                  - call: list_entities
+                    expect: { minCount: 1 }
+                """);
+        assertEquals(0, repo("commit", "--definition", dir.toString(), "--step", "tests", "--subject",
+                "list_entities lists the entities"), output());
+        assertTrue(output().contains("Tests: 1 test: 1 passed, 0 failed, 0 skipped"), output());
+        assertTrue(git(app, "show", "--name-only", "--format=", "HEAD").contains("mcp/sales/tests/entities.yaml"));
+    }
+
+    @Test
     void commitRefusesAnInvalidDefinitionTheDefaultBranchAndABadMessage() throws IOException {
         assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"));
         Path dir = definition();
