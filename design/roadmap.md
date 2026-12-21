@@ -471,6 +471,37 @@ only with a new major version of the runtime.**
 | V4 | ⏳ | Default runtime moves to Java 25 LTS | Later | Same as P12, which also tries virtual threads for Jetty requests. The minimum stays 21 until a major version of the runtime. |
 | V5 | ⏳ | Use newer Java features where they help, behind the minimum: virtual threads (P12), and later scoped values or structured concurrency for per-call context, only once the minimum allows them | Later | Never by raising the minimum within a major version. |
 
+## Interactive results (MCP Apps)
+
+Doug (2026-12-21): tool results should be able to render as interactive views (tables, charts, forms) in clients
+that support the [MCP Apps extension](https://modelcontextprotocol.io/extensions/apps/overview)
+(`io.modelcontextprotocol/ui`, specification 2026-01-26). They also make strong demos. Clients that render MCP Apps
+include Claude (web and desktop), ChatGPT, VS Code (GitHub Copilot), Cursor, Goose and Eclipse Theia (1.75 and later).
+The MCP Java SDK (2.2.0) has no MCP Apps helper yet, but it carries what the extension needs: the `extensions`
+capability map and `_meta` on tools and resources.
+
+The views are generic and ship in the runtime JAR, so every generated server gets them with no per-definition HTML.
+They are driven by the `structuredContent` and output schemas the tools already return (spec
+[4.2](server-definition.md#42-common-conventions)). A tool names a view in `_meta.ui.resourceUri` only when the client
+advertises the extension. Every other client gets exactly today's text and JSON, so the server stays agent-neutral.
+Each view runs in the client's sandboxed frame with no network access (no CSP domains declared). All data comes
+through the same tool calls on the same connection, so OAuth scopes, read-only by default and audit apply unchanged.
+Where a library is needed, Eclipse projects are considered first; the chart library is open as
+[S33](open-questions.md#s33-chart-library-for-interactive-results).
+
+| # | | Item | Milestone | Notes |
+|---|:-:|---|---|---|
+| B1 | ⏳ | Negotiate the MCP Apps extension and serve the views as `ui://persidom/...` resources (`text/html;profile=mcp-app`), self-contained, with tools linking to them only for clients that support it | Later | Every tool still returns its text `content` and `structuredContent`. A setting turns the views off. |
+| B2 | ⏳ | Results table for `query_entities`, named queries and reports: sort, page and column types from the output schema | Later, after B1 | Paging and sorting call the same tool again from the view, so limits such as `maxRows` still hold. |
+| B3 | ⏳ | Record view for `find_entity`: M:1 references open the referenced record, and owned collections (an order's lines) show inline | Later, after B1 | Follows the mapping rules: no inverse collections that the definition doesn't map. |
+| B4 | ⏳ | Charts for reports (bar, line, pie), chosen from the result's shape (one label column plus numeric columns), with a switch to the table | Later, after B2 and S33 | An `mcp.chart` hint on the named query sets the type and axes for the corner cases. |
+| B5 | ⏳ | History view for `entity_history` and as-of reads: a version timeline with the changes between versions | Later, after B3 | Only for entities with history (spec [2.10](server-definition.md#210-change-history-and-change-records)). |
+| B6 | ⏳ | Write form for named writes: fields and required marks from the write's input schema, carrying the optimistic lock version. On `CONFLICT` it re-reads with a forced refresh (including owned lines), shows the user's change next to the current record, and asks whether it is a duplicate, still applies, or is a real conflict | Later, after B3 | Never retries on its own ([locking](#locking-spec-server-definition-49)). The view tells the agent what the user chose. Writes stay opt-in and need the write scope. |
+| B7 | ⏳ | Demo and user guide page: Chinook (revenue by genre chart, invoice table, track history) and AdventureWorks (create an order with lines, then a `CONFLICT` from two windows), shown on Claude Desktop and Eclipse Theia | Later, after B2 to B6 | Adds the views to each sample's `SCENARIOS.md`. |
+
+Possible later: an entity relationship view of a definition, where Eclipse Sprotty (EPL-2.0) fits better than a chart
+library.
+
 ## Other later milestones
 
 See [requirements 4.6](requirements.md#46-later-milestones): writes beyond named write operations, multi-definition hosting, composite persistence units, HTTP transport, change notifications, and the security model (section 5). See [server-definition 4.8](server-definition.md#48-loading-related-data-and-json-shapes) for MOXy rendering of named query graphs, plus opt-in per-query binding sets. XML output (the same MOXy model serialized as XML) is deferred; payloads are JSON only for now (requirements [4.2](requirements.md#42-json-binding)).
