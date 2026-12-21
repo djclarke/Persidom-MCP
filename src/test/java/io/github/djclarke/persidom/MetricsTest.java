@@ -139,9 +139,10 @@ class MetricsTest {
         InMemoryMetricReader reader = InMemoryMetricReader.create();
         try (ModelRuntime m = ModelRuntime.start(sample(null, null), null, "stdio", reader)) {
             ToolService tools = new ToolService(m);
+            // Letters, so the value can't turn up by chance in the digits of a timestamp in the metric data.
             tools.call("query_entities", Map.of("entity", "Customer", "filter",
-                    Map.of("path", "name", "op", "eq", "value", "Secret Name 4711")));
-            assertFalse(reader.collectAllMetrics().toString().contains("4711"));
+                    Map.of("path", "name", "op", "eq", "value", "Secret Name Qzxv")));
+            assertFalse(reader.collectAllMetrics().toString().contains("Qzxv"));
         }
     }
 

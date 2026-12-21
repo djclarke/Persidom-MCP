@@ -24,6 +24,7 @@ to know what an agent can and cannot do with it. The precise rules for implement
 | [Building a server definition](building-a-definition.md) | Generate a definition from a database with `init`, refine it with `edit`, choose how creates get keys, preview tools with `call`, and the design-time skill that drives the loop |
 | [Testing a definition](testing-a-definition.md) | Tests in `tests/*.yaml` that call tools and check the JSON agents get, run with `--test` (each rolled back), with JUnit XML for CI |
 | [Your own repository](your-repository.md) | Check what your machine needs (`check`), generate into your own git repository on its own branch with one commit per accepted step (`repo start`, `repo commit`, `repo create`), and test and package with Maven (`repo build-file`) |
+| [Upgrading a definition](upgrading.md) | The runtime release a definition is pinned to (`runtime:`), what an older or newer runtime does with it, and moving it to a newer release with `upgrade`, including from 0.1.0 |
 
 ## Using a server
 
