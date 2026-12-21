@@ -266,3 +266,11 @@ built as roadmap X1 and X2). Still open:
 - **Sample stack (X6).** Proposed: Grafana Loki with a Grafana alert rule, added to the sample's existing `monitoring`
   profile, plus the Sigma rules as files. The alternatives are Wazuh (a free SIEM, heavier: several containers) or
   OpenSearch with its Security Analytics plugin, which runs Sigma rules directly.
+
+### S43. Request limits a valid agent can act on
+
+Request limits are built ([decision S42](decisions.md#s42-request-limits-and-flood-control)) with `429` for every
+refusal. Open: whether a valid caller over `perCaller` should instead get a tool result, like `BUSY`, with
+`retryAfter`, so an agent that is merely too fast waits rather than seeing a transport error. Proposed: keep `429`
+until a deployment sets `perCaller` low enough for normal agents to meet it. Also open: different limits per scope or
+client (a batch service account against an interactive agent), and a lower limit on the write tools alone.

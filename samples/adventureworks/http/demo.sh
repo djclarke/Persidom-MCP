@@ -146,6 +146,24 @@ fi
 say "No token is ever written. A log collector takes these lines to your SIEM; persidom_auth_refusals_total counts them."
 pause
 
+step "10. Guessing tokens gets slowed down: after 10 failed sign-ins in a minute, 429 with Retry-After"
+codes=()
+for _ in $(seq 1 11); do
+  r=$(mcp "$forged" tools/list)
+  codes+=("$(status "$r")")
+done
+echo "HTTP ${codes[*]}"
+r=$(curl -s -o /dev/null -D - -X POST "$MCP_URL" -H "Authorization: Bearer $ANALYST" \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | tr -d '\r')
+echo "Even the analyst's valid token, from the same address: ${red}$(echo "$r" | head -1)${reset}," \
+  "$(echo "$r" | grep -i '^retry-after:')"
+say "Each 429 is a rate_limited security event (reason sign_in_limit). Past 10 lines a minute per address, the rest"
+say "of the minute becomes one refusal_summary line, so a brute-force run can't flood the log or the SIEM."
+say "The limit lets one more try through every 6 seconds; the demo goes on in a few seconds."
+sleep 7
+pause
+
 step "Connect your own MCP client"
 cat <<HELP
 Tokens last an hour. In this shell:

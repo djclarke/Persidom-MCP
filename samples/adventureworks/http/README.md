@@ -62,6 +62,11 @@ subject and client, and a security event line for every refused request. `docker
 9. **Security events.** A forged token gets `401`, and it and the analyst's `403` from step 5 are written as
    [security events](../../../docs/audit.md#security-events) (`auth_failure`, `access_denied`) with a reason
    such as `bad_signature` or `write_not_allowed`, ready for a SIEM to collect.
+10. **Request limits.** Ten more forged tokens, and the address is held back: `429` with `Retry-After`, even for the
+    analyst's valid token, until the limit lets it try again a few seconds later
+    ([request limits](../../../docs/remote-http-oauth.md#request-limits), on by default for failed sign-ins). Past
+    10 lines a minute per address, the rest become one `refusal_summary` line
+    ([flood control](../../../docs/audit.md#flood-control)).
 
 ## The wallet
 
@@ -161,11 +166,12 @@ or get `BUSY`, shrink it when the peak stays well under it at the busiest time. 
 [`monitoring/grafana/dashboards/persidom-mcp.json`](monitoring/grafana/dashboards/persidom-mcp.json): import
 it into your own Grafana as it is.
 
-The **Security** row counts requests refused with `401` or `403`, by reason
+The **Security** row counts requests refused with `401`, `403` or `429`, by reason
 ([security events](../../../docs/audit.md#security-events)). Prometheus also loads the alert rules in
 [`monitoring/alerts.yaml`](monitoring/alerts.yaml): a forged or foreign token, a burst of refusals, a signed-in
-caller probing for write tools, and an unreachable identity provider. With no Alertmanager in the sample, they show as
-firing at <http://localhost:9090/alerts> and in Grafana's alert list; step 9 of `./demo.sh` fires the first one.
+caller probing for write tools, an address held back for failed sign-ins, and an unreachable identity provider. With
+no Alertmanager in the sample, they show as firing at <http://localhost:9090/alerts> and in Grafana's alert list;
+steps 9 and 10 of `./demo.sh` fire the first, the second and the address alert.
 
 To push to an OpenTelemetry collector instead of being scraped, set `monitoring.metrics: otlp` and the standard
 `OTEL_EXPORTER_OTLP_*` variables (see the guide).

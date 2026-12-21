@@ -323,6 +323,26 @@ detection. The metric has `reason` as its only label, so an attacker cannot crea
 in [S27](open-questions.md#s27-security-events-for-a-siem): an `unverifiedSubject` option, OCSF, OTLP log export and
 the sample SIEM.
 
+### S42. Request limits and flood control
+
+*Decided 2026-12-21 (Doug put H10/X7 and X3 in 0.2.0, [#209](https://github.com/djclarke/Persidom-MCP/issues/209),
+[#211](https://github.com/djclarke/Persidom-MCP/issues/211)), spec 5.4.6 and 5.5.3.* Three request limits answer
+`429` with `Retry-After` and write a `rate_limited` security event: failed sign-ins per source address (on by default,
+`10/min`; over it, a source's requests are refused before their token is checked), all requests per source address
+(Eclipse Jetty 12.1's `DoSHandler`, health checks excepted) and requests per caller (by token subject), the last two
+off by default. Security event lines have flood control per source address: the first 10 a minute in full, then one
+`refusal_summary` line for the rest of the minute.
+
+Why: failed sign-ins are never normal traffic, so they can be limited hard by default, while a good per-source or
+per-caller value depends on the deployment (NAT, shared service accounts, a load test from one machine). The limits
+are for abuse and stay apart from overload: `BUSY` (M14) remains the tool error an agent can act on, where a `429`
+reaches it as a transport error. A missing or expired token, or keys the server could not reach, are not failed sign-ins
+(every client's first request has no token, an expired token is how a client learns to refresh, and the last is the
+server's fault). Limits count per instance, since shared
+counters would need shared state. The summary line is named for every refusal, not only `401`s, and the metric still
+counts every refusal. No new library: Jetty's `DoSHandler` for the per-source limit, and one small leaky bucket that
+also serves as its tracker, because failed sign-ins and callers are only known after the servlet has read the token.
+
 ### Q13a. Multi-caller database identity
 
 *Decided for now, 2026-11-23.* One shared database account; any authenticated user can read whatever that account can

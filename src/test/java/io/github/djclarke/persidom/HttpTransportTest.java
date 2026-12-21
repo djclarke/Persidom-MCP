@@ -59,7 +59,7 @@ import io.github.djclarke.persidom.tools.Json;
 import io.github.djclarke.persidom.tools.ToolService;
 
 /**
- * The streamable HTTP endpoint with OAuth (design/server-definition.md 5.4.6): the 401 challenge and metadata,
+ * The streamable HTTP endpoint with OAuth (design/server-definition.md 5.4.7): the 401 challenge and metadata,
  * token validation, reads for every caller, write tools hidden and refused without the write scope, the Origin
  * check, health, and a CONFLICT between two server instances writing the same row.
  */
@@ -344,7 +344,7 @@ class HttpTransportTest {
     void withoutAuthTheServerOnlyBindsToLoopback() {
         Descriptor d = model.definition().descriptor();
         Descriptor open = new Descriptor(d.apiVersion(), d.server(), d.connection(), d.model(), d.tools(), d.limits(),
-                new Descriptor.Transport("http", new Descriptor.Http(null, "0.0.0.0", null, null, null, null, null, null)),
+                new Descriptor.Transport("http", new Descriptor.Http(null, "0.0.0.0", null, null, null, null, null, null, null)),
                 d.logging());
         DefinitionException e = assertThrows(DefinitionException.class, () -> McpHttpServer.Settings.of(open, null));
         assertTrue(e.getMessage().contains("loopback"), e.getMessage());

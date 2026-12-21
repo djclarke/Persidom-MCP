@@ -1064,7 +1064,7 @@
         "x": 0,
         "y": 52,
         "w": 6,
-        "h": 8
+        "h": 4
       },
       "targets": [
         {
@@ -1110,6 +1110,65 @@
         "textMode": "value"
       },
       "description": "HTTP requests refused with 401 or 403 before any tool ran. Each one is also a security event line (auth_failure or access_denied) on the server's audit stream. A few missing_token refusals are normal: every new MCP client sends one to find where to sign in"
+    },
+    {
+      "id": 163,
+      "title": "Rate limited (429) since the server started",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(persidom_auth_refusals_total{reason=~\"sign_in_limit|source_limit|caller_limit\"}) or vector(0)",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "description": "Requests refused by a request limit: failed sign-ins, per source address or per caller (sign_in_limit, source_limit, caller_limit)."
     },
     {
       "id": 162,

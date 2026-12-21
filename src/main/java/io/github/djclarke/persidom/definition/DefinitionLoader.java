@@ -260,6 +260,13 @@ public final class DefinitionLoader {
         Descriptor.Http http = d.transport().http();
         require(http.port() >= 0 && http.port() <= 65535, "transport.http.port must be between 0 and 65535");
         require(http.maxBodyBytes() > 0, "transport.http.maxBodyBytes must be positive");
+        Descriptor.Rate.parse("transport.http.rateLimits.failedSignIns", http.rateLimits().failedSignIns());
+        Descriptor.Rate.parse("transport.http.rateLimits.perSource", http.rateLimits().perSource());
+        Descriptor.Rate.parse("transport.http.rateLimits.perCaller", http.rateLimits().perCaller());
+        Descriptor.Refusals refusals = d.logging().refusals();
+        require(refusals.linesPerSource() >= 0, "logging.refusals.linesPerSource must not be negative");
+        require(refusals.windowSeconds() >= 0 && refusals.windowSeconds() <= 86_400,
+                "logging.refusals.windowSeconds must be between 0 (off) and 86400");
         if (http.auth() != null) {
             require(http.publicUrl() != null, "transport.http.publicUrl is required with transport.http.auth: it "
                     + "is the OAuth resource and the token audience");

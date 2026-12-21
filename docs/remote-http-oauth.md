@@ -36,6 +36,10 @@ transport:
     path: /mcp                                       # default /mcp
     allowedOrigins: []                               # browser origins allowed to call it. Default: none
     # trustedProxies: [10.0.0.0/8]                   # your load balancer's addresses (below). Default: none
+    # rateLimits:                                    # request limits (below)
+    #   failedSignIns: 10/min                        # default 10/min per address
+    #   perSource: 100/s                             # default off
+    #   perCaller: 20/s                              # default off
     auth:
       issuer: https://login.example.com/realms/acme  # required. Signing keys are found through discovery
       # jwksUri: http://keycloak:8080/realms/acme/protocol/openid-connect/certs   # when the server reaches the
@@ -67,6 +71,41 @@ Behind an ingress or load balancer, every request reaches the server from the ba
 The server then believes `X-Forwarded-For` only on requests from those addresses, and takes the nearest address in it
 that isn't one of them. A client can write anything into that header, so without `trustedProxies` the server ignores
 it. Make sure your balancer sets or appends `X-Forwarded-For`.
+
+Set `trustedProxies` before you turn on request limits (below): without it, every client behind the balancer
+counts as one address. The server logs a warning when requests carry `X-Forwarded-For` and `trustedProxies` is not
+set.
+
+### Request limits
+
+Three limits slow an attacker down rather than only reporting them. A refused request gets `429 Too Many Requests`
+with a `Retry-After` header in seconds, and is written as a [security event](audit.md#security-events)
+(`"event":"rate_limited"`).
+
+```yaml
+    rateLimits:
+      failedSignIns: 10/min     # per address: tokens that fail validation. Default 10/min
+      perSource: 100/s          # per address: every request except health checks. Default off
+      perCaller: 20/s           # per caller: requests with a valid token, counted by its subject. Default off
+```
+
+- **Failed sign-ins** are limited hardest, and on by default. Once an address has presented more failing tokens
+  than the limit, its requests are refused before their token is even checked, valid or not, until the limit lets
+  it try again. A request without a token doesn't count (every new client sends one to find the sign-in), nor
+  does an expired token (that is how a client learns to refresh it), nor a failure to reach the identity provider's
+  keys.
+- **Per source** covers every request from one address, before anything else runs, with Eclipse Jetty's own
+  `DoSHandler`. `/health/*` is never limited, since an orchestrator probes from one address.
+- **Per caller** covers one signed-in caller, wherever their requests come from: a stolen token, or an agent stuck
+  in a loop.
+
+A rate is a count per second, minute or hour (`50/s`, `10/min`, `600/h`), or `off`. Bursts of up to the count are
+allowed; after that the requests flow at the steady rate. Set `perSource` and `perCaller` well above what a busy agent
+does: an MCP client sees a `429` as a transport error, not as advice it can act on. When the server itself is
+overloaded it answers with the [`BUSY`](connections-and-monitoring.md#busy) tool error instead, which an agent can wait
+on and retry. A load test from one machine needs `perSource` off or high.
+
+Limits are counted per server instance. Behind a balancer with several instances, each instance counts on its own.
 
 Run it with the usual command. `--validate` shows the URL, the bind address and the OAuth settings:
 
@@ -127,7 +166,7 @@ the other ways to connect, such as Claude Code with a token in a header.
 
 ## Not built yet
 
-- TLS served from a keystore, maximum concurrent calls, and per-caller rate limits.
+- TLS served from a keystore, and maximum concurrent calls.
 - Dynamic client registration in the sample realm, so clients register themselves.
 - Opaque tokens (introspection). Only JWT access tokens are supported.
 - Notifications from server to client over HTTP.
