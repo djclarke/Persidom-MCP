@@ -93,6 +93,8 @@ nav:
       - packaging.md
       - connecting-clients.md
       - remote-http-oauth.md
+      - embedding.md
+      - spring-boot.md
       - connections-and-monitoring.md
       - running-the-jvm.md
       - load-testing.md

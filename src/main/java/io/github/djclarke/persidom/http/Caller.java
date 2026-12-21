@@ -17,27 +17,44 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-import com.nimbusds.jwt.JWTClaimsSet;
-
 import io.github.djclarke.persidom.tools.CallContext;
 
 /**
  * The caller of an HTTP request: the claims of a validated access token, or an anonymous local caller when the
  * server runs without OAuth on loopback. The token itself is not kept.
+ *
+ * <p>A host application that embeds Persidom MCP ({@link io.github.djclarke.persidom.embed.PersidomServer}) makes
+ * one for each request it has authenticated, with {@link #ofClaims} or {@link #ofScopes}.
+ *
+ * @param subject  who is calling, recorded in the audit trail
+ * @param clientId the OAuth client they use, or null
+ * @param claims   the verified claims, which hold the caller's scopes; null for an unauthenticated local caller
+ * @param tenant   the caller's tenant, or null; only an embedding host sets it
  */
-public record Caller(String subject, String clientId, JWTClaimsSet claims) {
+public record Caller(String subject, String clientId, Map<String, Object> claims, String tenant) {
 
     /** No OAuth: a local test server (docs 5.4.4). Can do whatever the deployment allows. */
-    public static final Caller LOCAL = new Caller(null, null, null);
+    public static final Caller LOCAL = new Caller(null, null, null, null);
 
-    static Caller of(JWTClaimsSet claims) {
-        Object azp = claims.getClaim("azp");
-        Object clientId = azp != null ? azp : claims.getClaim("client_id");
-        String subject = claims.getSubject();
-        if (subject == null && claims.getClaim("preferred_username") != null) {
-            subject = claims.getClaim("preferred_username").toString();
-        }
-        return new Caller(subject, clientId == null ? null : clientId.toString(), claims);
+    /**
+     * A caller from the verified claims of its access token: the subject is {@code sub} (else
+     * {@code preferred_username}) and the client {@code azp} (else {@code client_id}).
+     */
+    public static Caller ofClaims(Map<String, Object> claims) {
+        Object clientId = claims.get("azp") != null ? claims.get("azp") : claims.get("client_id");
+        Object subject = claims.get("sub") != null ? claims.get("sub") : claims.get("preferred_username");
+        return new Caller(subject == null ? null : subject.toString(), clientId == null ? null : clientId.toString(),
+                claims, null);
+    }
+
+    /** A caller the host authenticated some other way, with the scopes it grants them. */
+    public static Caller ofScopes(String subject, Collection<String> scopes) {
+        return new Caller(subject, null, Map.of("scope", List.copyOf(scopes)), null);
+    }
+
+    /** The same caller, whose calls read and change only {@code tenant}'s rows of the multitenant entities. */
+    public Caller withTenant(String tenant) {
+        return new Caller(subject, clientId, claims, tenant);
     }
 
     public boolean authenticated() {
@@ -52,7 +69,7 @@ public record Caller(String subject, String clientId, JWTClaimsSet claims) {
         if (claims == null || value == null) {
             return false;
         }
-        Object node = claims.getClaims();
+        Object node = claims;
         for (String part : claimPath.split("\\.")) {
             if (!(node instanceof Map<?, ?> map)) {
                 return false;
@@ -79,6 +96,6 @@ public record Caller(String subject, String clientId, JWTClaimsSet claims) {
     }
 
     public CallContext context() {
-        return CallContext.of(subject, clientId);
+        return new CallContext(subject, clientId, tenant, null);
     }
 }

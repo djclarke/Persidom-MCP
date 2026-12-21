@@ -111,6 +111,8 @@ public record Descriptor(
         public static final int STDIO_WAIT_SECONDS = 30;
         public static final int HTTP_MAX = 10;
         public static final int HTTP_WAIT_SECONDS = 10;
+        /** In a host application, whose DataSource also serves the application: half of HikariCP's default of 10. */
+        public static final int HOST_MAX = 5;
         /** By default up to this many calls per connection may wait for one; past that a call is BUSY at once. */
         public static final int QUEUE_PER_CONNECTION = 4;
 
@@ -122,10 +124,11 @@ public record Descriptor(
             this(min, max, waitSeconds, null);
         }
 
-        /** The settings in force for a transport ({@code stdio} or {@code http}): every value set. */
+        /** The settings in force for a transport ({@code stdio}, {@code http} or {@code host}): every value set. */
         public Pool resolve(String transport) {
-            boolean http = "http".equals(transport);
-            int mx = max != null ? max : http ? HTTP_MAX : STDIO_MAX;
+            boolean host = "host".equals(transport); // embedded: the host's DataSource, so its pool sets min
+            boolean http = host || "http".equals(transport);
+            int mx = max != null ? max : host ? HOST_MAX : http ? HTTP_MAX : STDIO_MAX;
             // HTTP keeps every connection open: EclipseLink's pool opens a connection above min while it holds the
             // pool's lock and closes it after the call, so under load a low min serializes the calls on connecting
             // (first load test, roadmap M5). A default min never exceeds a configured max.

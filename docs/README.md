@@ -52,6 +52,8 @@ At run time a server sits between any MCP client and your database, and reports 
 | [Packaging a server for others](packaging.md) | `package`: a bundled JAR, a desktop bundle (`.mcpb`) with its own Java runtime, or a container image; install-time settings and what a package holds |
 | [Connecting agents and clients](connecting-clients.md) | stdio or streamable HTTP; which package fits Claude Desktop, Claude Code, a Claude custom connector, VS Code, Eclipse Theia or your own agent; and what works today |
 | [Remote HTTP with OAuth](remote-http-oauth.md) | Streamable HTTP on Jetty, JWT access tokens, read and write access by token, and the Keycloak sample |
+| [Embedding a server](embedding.md) | A definition served from inside your own Java application, on its `DataSource` and for its signed-in users |
+| [Spring Boot](spring-boot.md) | The starter: a definition served from inside a Spring Boot application, with Spring Security deciding who writes |
 | [Connections, pool and monitoring](connections-and-monitoring.md) | JDBC drivers, credentials, the connection pool and `BUSY`, health checks, and OpenTelemetry metrics |
 | [Running the JVM](running-the-jvm.md) | The JVM options each package form starts with, heap sizing, which garbage collector, and heap dumps |
 | [Load testing](load-testing.md) | Many agents against a server: call times as load rises, `BUSY`, and heap and GC per call |
@@ -61,7 +63,7 @@ At run time a server sits between any MCP client and your database, and reports 
 These are specified or proposed but not available. Don't rely on them yet:
 
 - **Prompts and completions:** `prompts/*.md` and the built-in `explore_data` prompt ([spec 4.5](../design/server-definition.md#45-prompts)).
-- **The tenant from each caller's token** (`tenancy.claim`, roadmap K4); [multitenancy](multitenancy.md) with one tenant per process is built.
+- **The tenant from each caller's token** (`tenancy.claim`, roadmap K4); [multitenancy](multitenancy.md) with one tenant per process is built, and so is a tenant per caller in an [embedded server](embedding.md#tenants).
 - **Packaging extras:** a runtime linked with a JDK's `jlink` (`--jdk`), a subset of writes (`--writes Order:update`)
   The `package` command itself is built ([packaging](packaging.md)), and the runtime JAR is released
   ([From a release](getting-started.md#from-a-release)).

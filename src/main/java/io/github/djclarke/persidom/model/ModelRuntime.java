@@ -23,6 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+import javax.sql.DataSource;
+
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.PersistenceException;
@@ -120,6 +122,23 @@ public final class ModelRuntime implements AutoCloseable {
     }
 
     /**
+     * Starts the model inside a host application, on the host's {@code DataSource} (5.8, roadmap M4). EclipseLink
+     * takes a connection from it for each read and each write transaction and gives it back, never opens its own,
+     * and never closes the {@code DataSource}. {@code connection.pool.max} still bounds how many calls use it at
+     * once, so agents can't take every connection the application needs.
+     *
+     * @param tenantPerCaller true when the host names each caller's tenant, instead of {@code tenancy.tenant}
+     */
+    public static ModelRuntime startInHost(ServerDefinition definition, DataSource dataSource,
+                                           boolean tenantPerCaller) {
+        Descriptor.Pool pool = definition.descriptor().connection().pool().resolve("host");
+        ModelRuntime model = startWith(definition, JdbcDrivers.load(null), pool, null, false,
+                new HostDataSource(dataSource));
+        model.tenantPerCaller = tenantPerCaller;
+        return model;
+    }
+
+    /**
      * Starts the model with no access to its database, to check a definition where the database cannot be reached,
      * such as the machine that builds a package (docs 3.5.2). EclipseLink deploys the mappings against an empty
      * in-memory H2 database instead, so the entities, relationships, locks, queries, reports and writes are checked,
@@ -142,6 +161,11 @@ public final class ModelRuntime implements AutoCloseable {
 
     private static ModelRuntime startWith(ServerDefinition definition, JdbcDrivers drivers, Descriptor.Pool pool,
                                           Object metrics, boolean offline) {
+        return startWith(definition, drivers, pool, metrics, offline, null);
+    }
+
+    private static ModelRuntime startWith(ServerDefinition definition, JdbcDrivers drivers, Descriptor.Pool pool,
+                                          Object metrics, boolean offline, DataSource hostDataSource) {
         Descriptor d = definition.descriptor();
         URLClassLoader resourceLoader = new URLClassLoader(
                 new URL[] {toUrl(definition.directory())}, ModelRuntime.class.getClassLoader());
@@ -149,10 +173,17 @@ public final class ModelRuntime implements AutoCloseable {
 
         Map<String, Object> props = new HashMap<>();
         props.put(PersistenceUnitProperties.CLASSLOADER, dcl);
-        String url = offline ? "jdbc:h2:mem:offline-" + java.util.UUID.randomUUID() : d.connection().url();
-        props.put(PersistenceUnitProperties.JDBC_URL, url);
-        props.put(PersistenceUnitProperties.JDBC_USER, offline ? "sa" : nullToEmpty(d.connection().user()));
-        props.put(PersistenceUnitProperties.JDBC_PASSWORD, offline ? "" : nullToEmpty(d.connection().password()));
+        String url;
+        if (hostDataSource != null) {
+            url = urlOf(hostDataSource, resourceLoader);
+            props.put(PersistenceUnitProperties.NON_JTA_DATASOURCE, hostDataSource);
+        } else {
+            url = offline ? "jdbc:h2:mem:offline-" + java.util.UUID.randomUUID() : d.connection().url();
+            props.put(PersistenceUnitProperties.JDBC_URL, url);
+            props.put(PersistenceUnitProperties.JDBC_USER, offline ? "sa" : nullToEmpty(d.connection().user()));
+            props.put(PersistenceUnitProperties.JDBC_PASSWORD,
+                    offline ? "" : nullToEmpty(d.connection().password()));
+        }
         // One shared read/write pool. ConnectionGate admits at most max calls, so none waits inside it.
         // CONNECTION_POOL_MIN and friends are only suffixes: the property is eclipselink.connection-pool.min.
         String prefix = PersistenceUnitProperties.CONNECTION_POOL;
@@ -243,7 +274,9 @@ public final class ModelRuntime implements AutoCloseable {
                     + "tenant's tables, and the server and edit need them");
         }
         ConnectionGate gate = new ConnectionGate(pool);
-        gate.idleConnections(() -> idleConnections(session));
+        if (hostDataSource == null) {
+            gate.idleConnections(() -> idleConnections(session)); // a host's pool is the host's to measure
+        }
         Telemetry telemetry;
         try {
             telemetry = offline ? Telemetry.NONE : metrics != null
@@ -284,6 +317,13 @@ public final class ModelRuntime implements AutoCloseable {
 
     public ServerDefinition definition() {
         return definition;
+    }
+
+    private boolean tenantPerCaller;
+
+    /** True in a host application that names each caller's tenant ({@link #startInHost}). */
+    public boolean tenantPerCaller() {
+        return tenantPerCaller;
     }
 
     private List<String> kindsApplied = List.of();
@@ -440,6 +480,17 @@ public final class ModelRuntime implements AutoCloseable {
         }
         String message = root.getMessage();
         return message == null ? root.getClass().getSimpleName() : message.strip();
+    }
+
+    /** The JDBC URL behind a host's DataSource, which also proves that it connects. */
+    private static String urlOf(DataSource dataSource, URLClassLoader resourceLoader) {
+        try (java.sql.Connection c = dataSource.getConnection()) {
+            return nullToEmpty(c.getMetaData().getURL());
+        } catch (java.sql.SQLException e) {
+            closeQuietly(resourceLoader);
+            throw new DefinitionException("The host application's DataSource gives no connection: "
+                    + rootMessage(e), e);
+        }
     }
 
     private static String nullToEmpty(String s) {

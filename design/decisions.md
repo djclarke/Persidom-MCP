@@ -648,6 +648,46 @@ already run, on its connection pool and security. A separate Apache-2.0 reposito
 and its licence, and keeps the Eclipse-first, agent-neutral standalone server as it is. Not chosen: a module in this
 repository (Spring dependencies and cadence in the core build), and moving the standalone server onto Spring Boot.
 
+*Added 2026-12-21, as built (I1).* `PersidomServer` in the runtime (package `io.github.djclarke.persidom.embed`).
+Three choices worth knowing:
+
+- The host must say who may call: `callers(...)`, or `localOnly()` in so many words. There is no default, so an
+  endpoint is never open by omission. `localOnly()` also refuses requests that came through a proxy, because a proxy on
+  the same machine makes every caller look local.
+- A definition needs no changes to be embedded. What the host replaces (the database URL and account, the OAuth issuer
+  and audience) is dropped before its references are resolved, so one definition serves both hosts. This replaces the
+  `connection.dataSource` key that the roadmap proposed. Looking up a JNDI `DataSource` from the standalone server
+  is not built; nobody has asked for it.
+- `connection.pool.max` still limits how many calls use the `DataSource` at once, with a default of 5 instead of 10,
+  because the pool also serves the application.
+
+The runtime's classes without its libraries are a second JAR with the classifier `embedded`; the main JAR stays the
+runnable one that bundles them, which would clash with an application's own copies.
+
+### S31. The starter serves Persidom's own endpoint
+
+*Decided 2026-12-21 (Doug, roadmap I2).* The Spring Boot starter registers Persidom's own stateless MCP servlet, the one
+the standalone server uses, in the application's servlet container, behind Spring Security.
+
+Why: overload (`BUSY`), audit and security events stay one code path, so a definition behaves the same wherever it
+runs. Not chosen: registering the tools with Spring AI's MCP server (`spring-ai-starter-mcp-server-webmvc`), which
+would give an application with its own Spring AI tools one endpoint instead of two, but needs a second version of that
+handling and ties releases to Spring AI's.
+
+### S38. Writes to tables the host application also writes
+
+*Decided 2026-12-21 (Doug, roadmap I8).* Persidom may write to a table that the host application also writes only when
+both use the same version column for optimistic locking. Such tables start as `external` (read-only, always read from
+the database), and never `reference`, whose shared cache would miss the application's changes. A table without a shared
+version column stays read-only.
+
+Why: a stale update from either side then fails instead of silently overwriting the other's, which is the rule every
+writable entity already follows ([Q17](#q17-and-s10-writes)). The application's own validation and business logic don't
+run on Persidom's writes, so the skill says so before it enables one. It looks for the application's `@Version` mapping
+of the column in the source, and asks the user when it can't tell. Row history covers only Persidom's own changes. Not
+chosen: never writing to such tables, which rules out most writes in an existing application; and allowing any table
+with a warning, which loses updates silently.
+
 ### S33. Charts in interactive results
 
 *Decided 2026-12-21 (Doug, roadmap [B4](roadmap.md#interactive-results-mcp-apps)).* The first views draw their own
@@ -681,6 +721,17 @@ public").* Releases are GitHub Releases on this repository, built by a manually 
 
 Why: it rehearses the real process, on the real repository, with nothing to move later; a private releases
 repository would need a token for every download and a move at the first public release.
+
+### S30. Finals and release candidates go to Maven Central
+
+*Decided 2026-12-21 (Doug, roadmap I4). Amends [decision B](#b-releases-start-as-github-drafts), which left Maven
+repositories out.* Final releases and release candidates of the runtime and the Spring Boot starter are published to
+Maven Central under `io.github.djclarke`. The release workflow signs and stages them, and a committer publishes them,
+as with GitHub Releases. Alphas and betas stay on GitHub Releases only.
+
+Why: Spring users add a starter by its Maven coordinates and expect it on Central, with no sign-in. A version on
+Central can never be removed, so only versions meant for users go there. Not chosen: every release on Central, and
+GitHub Packages, which needs a token even to read a public package.
 
 ### F. Pre-releases don't move users off a final release
 

@@ -89,7 +89,7 @@ public final class TokenValidator {
         DefaultJWTProcessor<SecurityContext> p = processor();
         try {
             JWTClaimsSet claims = p.process(token, null);
-            return Caller.of(claims);
+            return Caller.ofClaims(claims.getClaims());
         } catch (ParseException e) {
             throw new InvalidTokenException(Refusal.MALFORMED_TOKEN, "The access token is not a JWT");
         } catch (BadJOSEException e) {
