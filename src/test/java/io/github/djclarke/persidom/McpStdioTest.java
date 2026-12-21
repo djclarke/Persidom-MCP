@@ -54,6 +54,7 @@ class McpStdioTest {
     static Writer toServer;
     static BufferedReader fromServer;
     static int nextId = 1;
+    static JsonNode init;
 
     @BeforeAll
     static void start() throws IOException {
@@ -67,7 +68,7 @@ class McpStdioTest {
         toServer = new OutputStreamWriter(clientOut, StandardCharsets.UTF_8);
         fromServer = new BufferedReader(new InputStreamReader(clientIn, StandardCharsets.UTF_8));
 
-        JsonNode init = request("initialize", Map.of(
+        init = request("initialize", Map.of(
                 "protocolVersion", "2025-06-18",
                 "capabilities", Map.of(),
                 "clientInfo", Map.of("name", "test-client", "version", "1.0")));
@@ -93,6 +94,21 @@ class McpStdioTest {
                 .filter(t -> t.get("name").asString().equals("query_entities")).findFirst().orElseThrow();
         assertTrue(query.at("/annotations/readOnlyHint").asBoolean());
         assertEquals("Customer", query.at("/inputSchema/properties/entity/enum/0").asString());
+    }
+
+    /** The MCP Apps link travels as the extension defines it, and tools without a view carry no _meta. */
+    @Test
+    void linksRowToolsToTheResultsView() throws IOException {
+        JsonNode tools = request("tools/list", Map.of()).at("/result/tools");
+        for (JsonNode t : tools) {
+            boolean rows = t.get("name").asString().matches("(query|report)_.*");
+            assertEquals(rows ? "ui://persidom/results" : "", t.at("/_meta/ui/resourceUri").asString(""));
+        }
+        JsonNode view = request("resources/read", Map.of("uri", "ui://persidom/results")).at("/result/contents/0");
+        assertEquals("text/html;profile=mcp-app", view.get("mimeType").asString());
+        assertTrue(view.at("/_meta/ui/csp/connectDomains").isArray());
+        assertEquals("text/html;profile=mcp-app",
+                init.at("/result/capabilities/extensions/io.modelcontextprotocol~1ui/mimeTypes/0").asString());
     }
 
     @Test

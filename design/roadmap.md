@@ -56,7 +56,13 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
   [F3](#enterprise-integration) ([#203](https://github.com/djclarke/Persidom-MCP/issues/203), per-tool and per-entity access) and
   [F5](#enterprise-integration) ([#204](https://github.com/djclarke/Persidom-MCP/issues/204), SBOM and build provenance),
   and Java versions (added 2026-12-21):
-  [V1](#java-versions) ([#206](https://github.com/djclarke/Persidom-MCP/issues/206), CI on Java 21, 25 and the latest release).
+  [V1](#java-versions) ([#206](https://github.com/djclarke/Persidom-MCP/issues/206), CI on Java 21, 25 and the latest release),
+  and interactive results ([below](#interactive-results-mcp-apps), added 2026-12-21):
+  ~~[B1](#interactive-results-mcp-apps) ([#216](https://github.com/djclarke/Persidom-MCP/issues/216), views through MCP Apps),
+  [B2](#interactive-results-mcp-apps) ([#217](https://github.com/djclarke/Persidom-MCP/issues/217), results table) and
+  [B4](#interactive-results-mcp-apps) ([#218](https://github.com/djclarke/Persidom-MCP/issues/218), report charts)~~ (done:
+  [Interactive results](../docs/interactive-results.md)), and
+  [B7](#interactive-results-mcp-apps) ([#219](https://github.com/djclarke/Persidom-MCP/issues/219), demo).
 
 ## Two ways to use Persidom MCP
 
@@ -514,8 +520,8 @@ capability map and `_meta` on tools and resources.
 
 The views are generic and ship in the runtime JAR, so every generated server gets them with no per-definition HTML.
 They are driven by the `structuredContent` and output schemas the tools already return (spec
-[4.2](server-definition.md#42-common-conventions)). A tool names a view in `_meta.ui.resourceUri` only when the client
-advertises the extension. Every other client gets exactly today's text and JSON, so the server stays agent-neutral.
+[4.2](server-definition.md#42-common-conventions)). A tool names its view in `_meta.ui.resourceUri`,
+which clients without the extension ignore: they get exactly today's text and JSON, so the server stays agent-neutral.
 Each view runs in the client's sandboxed frame with no network access (no CSP domains declared). All data comes
 through the same tool calls on the same connection, so OAuth scopes, read-only by default and audit apply unchanged.
 Where a library is needed, Eclipse projects are considered first; the chart library is open as
@@ -523,13 +529,13 @@ Where a library is needed, Eclipse projects are considered first; the chart libr
 
 | # | | Item | Milestone | Notes |
 |---|:-:|---|---|---|
-| B1 | ⏳ | Negotiate the MCP Apps extension and serve the views as `ui://persidom/...` resources (`text/html;profile=mcp-app`), self-contained, with tools linking to them only for clients that support it | Later | Every tool still returns its text `content` and `structuredContent`. A setting turns the views off. |
-| B2 | ⏳ | Results table for `query_entities`, named queries and reports: sort, page and column types from the output schema | Later, after B1 | Paging and sorting call the same tool again from the view, so limits such as `maxRows` still hold. |
+| B1 | ✅ | ~~Declare the MCP Apps extension and serve the views as `ui://persidom/...` resources (`text/html;profile=mcp-app`), self-contained, with tools linking to them~~ | 0.2.0 ([#216](https://github.com/djclarke/Persidom-MCP/issues/216)) | **Done** (2026-12-21), spec [4.4.2](server-definition.md#442-interactive-views-mcp-apps). Every tool still returns its text `content` and `structuredContent`. `tools.views: false` turns the views off. |
+| B2 | ✅ | ~~Results table for `query_entities`, named queries and reports: sort, page and column types from the result~~ | 0.2.0 ([#217](https://github.com/djclarke/Persidom-MCP/issues/217)) | **Done** (2026-12-21). Paging, and sorting for `query_entities`, call the same tool again from the view, so limits still hold. |
 | B3 | ⏳ | Record view for `find_entity`: M:1 references open the referenced record, and owned collections (an order's lines) show inline | Later, after B1 | Follows the mapping rules: no inverse collections that the definition doesn't map. |
-| B4 | ⏳ | Charts for reports (bar, line, pie), chosen from the result's shape (one label column plus numeric columns), with a switch to the table | Later, after B2 and S33 | An `mcp.chart` hint on the named query sets the type and axes for the corner cases. |
+| B4 | ✅ | ~~Charts for reports (bar, line, pie), chosen from the result's shape (one label column plus numeric columns), with a switch to the table~~ | 0.2.0 ([#218](https://github.com/djclarke/Persidom-MCP/issues/218)) | **Done** (2026-12-21) in plain SVG with no library; [S33](open-questions.md#s33-chart-library-for-interactive-results) stays open for richer charts. An `mcp.chart` hint on the named query sets the type and columns for the corner cases. |
 | B5 | ⏳ | History view for `entity_history` and as-of reads: a version timeline with the changes between versions | Later, after B3 | Only for entities with history (spec [2.10](server-definition.md#210-change-history-and-change-records)). |
 | B6 | ⏳ | Write form for named writes: fields and required marks from the write's input schema, carrying the optimistic lock version. On `CONFLICT` it re-reads with a forced refresh (including owned lines), shows the user's change next to the current record, and asks whether it is a duplicate, still applies, or is a real conflict | Later, after B3 | Never retries on its own ([locking](#locking-spec-server-definition-49)). The view tells the agent what the user chose. Writes stay opt-in and need the write scope. |
-| B7 | ⏳ | Demo and user guide page: Chinook (revenue by genre chart, invoice table, track history) and AdventureWorks (create an order with lines, then a `CONFLICT` from two windows), shown on Claude Desktop and Eclipse Theia | Later, after B2 to B6 | Adds the views to each sample's `SCENARIOS.md`. |
+| B7 | ⏳ | Demo and user guide page: Chinook (sales charts, invoice table), then track history and AdventureWorks (create an order with lines, then a `CONFLICT` from two windows), shown on Claude Desktop and Eclipse Theia | 0.2.0 ([#219](https://github.com/djclarke/Persidom-MCP/issues/219)) for the Chinook charts and table; the rest after B3, B5 and B6 | The [user guide page](../docs/interactive-results.md) and the Chinook [demo script](../samples/chinook/SCENARIOS.md#8-store-owner-how-are-sales-doing) are written. Still to do: run it in Claude Desktop and Theia. |
 
 Possible later: an entity relationship view of a definition, where Eclipse Sprotty (EPL-2.0) fits better than a chart
 library.

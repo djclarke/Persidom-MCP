@@ -235,7 +235,7 @@ java -jar $JAR edit --definition defs/sales add-query Order salesByRegion \
   --hint "mcp.param.fromDate=Start of the range, inclusive" --hint "mcp.param.toDate=End of the range, exclusive"
 ```
 
-Paths such as `o.customer.region` are inner joins; use `LEFT JOIN o.customer c` to keep rows with no customer. Many databases keep dates in `TIMESTAMP` columns (`local-date-time` in `describe_entity`), so a date range over one takes `2025-01-01T00:00:00`; the tool's description shows agents an example. Decimals come back as strings and dates as ISO-8601, by a fixed contract with no options (spec 4.2.1). When you show results, explain that to the user rather than offering to change it.
+Paths such as `o.customer.region` are inner joins; use `LEFT JOIN o.customer c` to keep rows with no customer. Many databases keep dates in `TIMESTAMP` columns (`local-date-time` in `describe_entity`), so a date range over one takes `2025-01-01T00:00:00`; the tool's description shows agents an example. Clients that support MCP Apps open a report as a chart. When the label or number column it would pick is wrong (a first name rather than a last name), add `--hint "mcp.chart=bar x=lastName y=totalSales"` (`bar`, `line`, `pie` or `none`). Decimals come back as strings and dates as ISO-8601, by a fixed contract with no options (spec 4.2.1). When you show results, explain that to the user rather than offering to change it.
 
 `edit add-query` validates each query against the database; if it fails, nothing changes and the message names the query and the problem (an unknown path, a parameter hint for a parameter the query doesn't use, a missing `AS`). Then show the output with realistic parameters:
 

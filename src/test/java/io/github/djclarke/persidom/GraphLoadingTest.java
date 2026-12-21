@@ -153,6 +153,12 @@ class GraphLoadingTest {
         assertStartupFails("SELECT o FROM Order o", Map.of("eclipselink.read-only", "true"), null,
                 "is not allowed");
         assertStartupFails("SELECT o FROM Order o", Map.of("mcp.tile", "x"), null, "unknown hint [mcp.tile]");
+        String report = "SELECT o.status AS status, COUNT(o.id) AS orders FROM Order o GROUP BY o.status";
+        assertStartupFails(report, Map.of("mcp.chart", "area"), null, "starts with a chart type");
+        assertStartupFails(report, Map.of("mcp.chart", "bar y=total"), null, "no column 'total'");
+        assertStartupFails(report, Map.of("mcp.chart", "bar y=status"), null, "is not a number");
+        assertStartupFails(report, Map.of("mcp.chart", "bar status"), null, "is not x=<column>");
+        assertStartupFails("SELECT o FROM Order o", Map.of("mcp.chart", "bar"), null, "is for reports");
         assertStartupFails("SELECT o.status AS s FROM Order o WHERE o.total > :min",
                 Map.of("mcp.optional", "min"), null, null); // fine: dropped from WHERE
         assertStartupFails("SELECT o FROM Order o WHERE o.custmer.name = 'x'", Map.of(), null, "custmer");

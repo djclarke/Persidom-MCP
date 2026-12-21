@@ -178,6 +178,10 @@ charts and our own bridge with no dependency. Open: how the views are built in t
 through a Maven plugin, or checked-in bundles rebuilt by a script), and whether the page size (about 1 MB with ECharts)
 needs a smaller custom ECharts build. Each library goes in `NOTICE.md` when it ships.
 
+*As built (2026-12-21):* the first views use plain SVG charts (bar, line, pie) and our own bridge, about 40 KB with no
+dependency and no npm build. ECharts would replace only the drawing code, since the view already works out the labels,
+numbers and type. Still open: whether richer charts are worth the library.
+
 Each has a proposed answer, and some are already built that way. Each needs a yes, or a different answer, to become a
 decision.
 

@@ -69,6 +69,10 @@ public final class NamedQuery {
             throw new DefinitionException(def.where() + "selects " + root.getAlias() + " but is in " + def.entity()
                     + "'s mapping file; move it to " + root.getAlias() + "'s");
         }
+        if (def.hints().containsKey(NamedQueryDefinition.CHART)) {
+            throw new DefinitionException(def.where() + "hint " + NamedQueryDefinition.CHART + " is for reports, whose "
+                    + "SELECT returns values; this query returns " + root.getAlias() + " entities");
+        }
         List<String> paths = def.graph() == null ? List.of() : def.graph();
         try {
             EntityJson.Selection graph = EntityJson.Selection.parse(root, paths);

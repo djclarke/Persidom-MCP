@@ -147,6 +147,7 @@ only. Data is always reached through tools.
 | `persidom://entity/{name}` | One entity's description and JSON Schema |
 | `persidom://report/{name}` | One report's description, parameters and columns |
 | `persidom://query/{name}` | One named query's description, parameters and graph |
+| `ui://persidom/results` | The page that shows results as a table or chart ([Interactive results](interactive-results.md)) |
 
 ## What agents are told
 
