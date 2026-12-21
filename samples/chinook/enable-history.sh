@@ -14,7 +14,8 @@
 # Turns on row history and change records for the music store: copies music-store to the directory given (default
 # target/chinook/music-store-history, never over the committed one), then
 #   1. keeps row history for every entity agents change (edit history <Entity> audit.<table>_hist), and
-#   2. records one change record per write call in audit.mcp_change (the descriptor's audit block).
+#   2. records one change record per write call in audit.mcp_change (the descriptor's audit block), and
+#   3. adds the tests of history-tests (SCENARIOS.md 6 and 7) to the definition's own, for --test.
 # Each edit is validated against the database. Until the DBA has run db/history-postgresql.sql, the first edit fails,
 # changes nothing and prints the DDL it needs: that is the point where a DBA comes in.
 #
@@ -29,6 +30,7 @@ JAR=${JAR:-$(ls -t target/persidom-mcp-server-*.jar | grep -v original | head -1
 rm -rf "$OUT"
 mkdir -p "$OUT"
 cp -R "$HERE/music-store/." "$OUT/"
+cp "$HERE"/history-tests/*.yaml "$OUT/tests/"
 
 edit() {
   java -jar "$JAR" edit --definition "$OUT" ${DRIVERS:+--drivers "$DRIVERS"} "$@"

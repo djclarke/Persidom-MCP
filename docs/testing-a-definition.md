@@ -100,6 +100,11 @@ leave no rows, no [row history](history-and-as-of.md) and no [change records](au
 again and again. Later steps see the earlier steps' writes, so a test can create the order it then reads. A step that
 fails (an expected `CONFLICT`, say) is undone on its own, and the test goes on.
 
+With row history on, each step gets its own time, as separate tool calls would: the database's time, or one
+millisecond after the previous step's when the transaction's clock has not moved. So a test can change one row
+several times (create a playlist, then add tracks to it), and read the versions with `entity_history`, or read `asOf`
+the start of an earlier version.
+
 ## Read tests and write tests
 
 A test that calls one of the definition's write operations is a **write test**; every other test is a **read test**.
@@ -167,8 +172,10 @@ Assert on what stays true as rows change: the shape of a result, keys and refere
 and counts as `minCount` rather than exact totals. Exact numbers suit a fixed test database (as in the samples), rows
 the test creates itself, or entities with history read `asOf` a fixed time ([Row history](history-and-as-of.md)).
 
-The samples have tests to copy from: [`samples/chinook/music-store/tests`](../samples/chinook/music-store/tests) (a
-report, playlist writes and a `CONFLICT`, an invoice, refused writes) and
+The samples have tests to copy from: [`samples/chinook/music-store/tests`](../samples/chinook/music-store/tests) (one
+or more per [scenario](../samples/chinook/SCENARIOS.md): reports, playlist writes and a `CONFLICT`, invoices, a
+duplicate purchase and refused writes), [`samples/chinook/history-tests`](../samples/chinook/history-tests) (row
+history and `asOf` reads, added to the definition when history is turned on) and
 [`samples/order-desk/tests`](../samples/order-desk/tests) (an order and its lines, shipping, a stale version and a
 closed order).
 
@@ -179,5 +186,5 @@ These are on the [roadmap](../design/roadmap.md#definition-tests-spec-server-def
 - The design-time skill writing a test for each query, report and write you accept, and running `--test` after each
   step (T3).
 - A CI template that runs the tests on every pull request (T4).
-- Every sample scenario as a test (T5), and fixture data for tests (T6).
+- The AdventureWorks scenarios as tests (T5; the Chinook ones are done), and fixture data for tests (T6).
 - Golden files that keep a whole result, on request.

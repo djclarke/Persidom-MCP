@@ -8,6 +8,11 @@ Every number below comes from running the calls against the PostgreSQL copy of C
 [Run them yourself](#run-them-yourself)). Ids the database assigns (the new playlist and invoices) can differ on
 yours.
 
+Each scenario is also a [definition test](../../docs/testing-a-definition.md), run by this repository's CI on
+PostgreSQL: scenarios 1 to 5 in [music-store/tests](music-store/tests), and 6 and 7 in
+[history-tests](history-tests), which `enable-history.sh` adds to the definition with history on. The tests assert
+the published data's numbers (U2's 49 copies, the support reps' sales) and roll back every write.
+
 | # | Scenario | Who asks | Shows |
 |---|---|---|---|
 | 1 | [Curate a playlist](#1-curate-a-road-trip-playlist) | Store editor | Reports, filtered queries with paging, many small locked writes |

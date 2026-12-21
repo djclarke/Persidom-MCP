@@ -211,6 +211,9 @@ settle, or to add golden files on request.* Open points:
   scripts. The alternatives are Testcontainers started by the runner (needs Docker), or the user's shared development
   database with only rolled-back tests. Nothing reliably tells a production database apart, so the runner cannot
   refuse one; the docs will say not to point tests at production.
+  This repository's own CI (T5, 2026-12-21) runs the Chinook sample's tests on the PostgreSQL that GitHub's Ubuntu
+  runner already has installed, loaded by the sample's setup script, so it needs neither a service container nor
+  Docker.
 - **Write tests on a read-only account.** A rolled-back write still needs an account that may write. Proposed: such
   tests are reported as skipped, with the reason, when the account cannot write.
 

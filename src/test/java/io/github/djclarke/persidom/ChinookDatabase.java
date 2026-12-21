@@ -66,6 +66,8 @@ public final class ChinookDatabase {
 
     public static final Path GENERATED_DEFINITION = Path.of("samples/chinook/chinook-generated");
     public static final Path MUSIC_STORE_DEFINITION = Path.of("samples/chinook/music-store");
+    /** Tests for scenarios 6 and 7, which enable-history.sh adds to the music store's own. */
+    public static final Path HISTORY_TESTS = Path.of("samples/chinook/history-tests");
 
     /** H2 settings that make it read the PostgreSQL script and report lower-case names. */
     public static final String MODE = ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE";
@@ -142,7 +144,8 @@ public final class ChinookDatabase {
 
     /**
      * The music store with history, made as {@code samples/chinook/enable-history.sh} makes it (the same edits and
-     * descriptor block, without validating each one against a database), in {@code target/test-chinook}.
+     * descriptor block and the tests of {@code history-tests}, without validating each edit against a database), in
+     * {@code target/test-chinook}.
      */
     public static synchronized Path musicStoreWithHistory() {
         if (historyDefinition == null) {
@@ -163,6 +166,11 @@ public final class ChinookDatabase {
                         } else {
                             Files.copy(f, target);
                         }
+                    }
+                }
+                try (var files = Files.list(HISTORY_TESTS)) {
+                    for (Path f : files.filter(f -> f.toString().endsWith(".yaml")).toList()) {
+                        Files.copy(f, out.resolve("tests").resolve(f.getFileName().toString()));
                     }
                 }
                 Path orm = out.resolve("model");

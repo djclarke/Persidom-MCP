@@ -236,15 +236,17 @@ java -jar "$JAR" call --definition samples/chinook/music-store --drivers target/
 read tools in [What agents can do](#what-agents-can-do), and the writes, conflicts and constraint violation in
 [Write](#write); they run as dry runs unless you add `--commit`. After a `--commit`, run step 3 again to reset.
 
-The definition has [tests](../../docs/testing-a-definition.md) in [music-store/tests](music-store/tests): the
-best-selling report, a playlist built track by track, two editors and a `CONFLICT`, an invoice, and writes the
-server refuses. Each runs in a transaction that is rolled back, so they change nothing:
+The definition has [tests](../../docs/testing-a-definition.md) in [music-store/tests](music-store/tests), one or more
+for each of scenarios 1 to 5 in [SCENARIOS.md](SCENARIOS.md): the best-selling report, a playlist built track by
+track, two editors and a `CONFLICT`, an invoice, a duplicate purchase the agent cannot change, the support team
+review, and writes the server refuses. Each runs in a transaction that is rolled back, so they change nothing:
 
 ```sh
 java -jar "$JAR" --definition samples/chinook/music-store --drivers target/chinook/drivers --test
 ```
 
-Add `--writes none` to run only the two read tests, as with the read-only `mcp_reader` account.
+Add `--writes none` to run only the three read tests, as with the read-only `mcp_reader` account. This repository's
+CI runs them on PostgreSQL on every pull request, with and without history.
 
 Any MCP client that starts a stdio server can use it, with the command, arguments and environment below. Claude
 Desktop and Claude Code are shown here; [Connecting agents and clients](../../docs/connecting-clients.md) covers
@@ -378,7 +380,9 @@ PGHOST=localhost psql -d chinook -f samples/chinook/db/history-postgresql.sql
 
 **3. Run the script again.** Every edit now goes through, the descriptor gets an `audit` block for change records,
 and the script ends with `--validate`, whose new `history:` line lists the eight tables. Point Claude, or `call`, at
-`target/chinook/music-store-history` instead of `samples/chinook/music-store`.
+`target/chinook/music-store-history` instead of `samples/chinook/music-store`. The script also copies the tests of
+[history-tests](history-tests) (scenarios 6 and 7: a repriced track's versions, and reads `asOf` before the change)
+into the definition, so `--test` on `target/chinook/music-store-history` runs nine tests.
 
 #### What changes
 

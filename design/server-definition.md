@@ -859,6 +859,12 @@ steps:
     rolled back to it, so the test goes on with the earlier steps' writes; on PostgreSQL a failed statement would
     otherwise abort the whole transaction. The database must support savepoints (H2, PostgreSQL and Oracle do).
   - The shared cache is cleared after each test, so nothing a rolled-back test read stays cached.
+  - With row history (2.10), each step gets its own time (2026-12-21, T5). History uses the database's time, which
+    on PostgreSQL and H2 is the transaction's start, so in one test every step would get the same time, and a row
+    changed in two steps would start two versions at one instant, which the history table's key refuses. While a
+    step runs, the runtime uses the database's time or, when that is not later than the previous step's, one
+    millisecond after it; all the rows of one step still share one time, as in one served call. Served calls are
+    unchanged.
   - Keys from sequences and identity columns are used up by rolled-back creates, as for any rolled-back insert.
   - A write the account may not make (`PERMISSION_DENIED` on a write tool, not expected by the step) skips the test
     with the reason (S20). `skip: <reason>` on a test skips it on purpose.
