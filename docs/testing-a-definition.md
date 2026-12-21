@@ -161,6 +161,88 @@ real statements, and nothing can tell a production database apart. Test calls ar
 The [build file](your-repository.md#4-test-and-package-with-maven) that `repo build-file` writes runs `--test` in
 `mvn verify`, after `--validate`, with the report in `target/persidom-tests/`.
 
+## Tests the skill writes
+
+When you build a definition with the design-time skill, it shows you an example call for each query, report and write
+you add. Once you accept the tool, the skill turns that example into a test with `test add`, so you approve the
+expected result once, and commits it together with the tool. The command works the same by hand:
+
+```sh
+java -jar persidom-mcp-server.jar test add --definition my-server \
+  --field 'rows[0].artist' report_top_artists '{"pageSize": 3}'
+```
+
+```text
+Wrote tests/report-top-artists.yaml (passes, rolled back): Artists with the most tracks: the result has the shape agents rely on
+  It checks:
+  - at least one row, not the example's 3, which changes as rows are added and removed
+  - every row has exactly artistId, artist, trackCount: the shape agents rely on, which changes only when the definition does
+  - rows[0].artist is "Iron Maiden": pinned (--field) from the example the user accepted
+```
+
+The file starts with the same list as comments, so anyone reading the test knows why it asserts what it does:
+
+```yaml
+# Written by 'test add' from an example call that was accepted: report_top_artists {"pageSize":3}
+# It checks:
+# - at least one row, not the example's 3, which changes as rows are added and removed
+# - every row has exactly artistId, artist, trackCount: the shape agents rely on, which changes only when the definition does
+# - rows[0].artist is "Iron Maiden": pinned (--field) from the example the user accepted
+description: "Artists with the most tracks: the result has the shape agents rely on"
+steps:
+  - call: report_top_artists
+    arguments: { pageSize: 3 }
+    expect:
+      minCount: 1
+      shape:
+        rows[*]: [artistId, artist, trackCount]
+      fields:
+        rows[0].artist: Iron Maiden
+```
+
+The call runs in a transaction that is rolled back, as a test does. By default a test asserts only what stays true as
+the data changes:
+
+| Tool | The test asserts |
+|---|---|
+| A query or report | At least one item or row, and the attribute names every item or row has (`shape`) |
+| `find_entity` | The key asked for, and the item's attribute names |
+| A create or update | The values the call set and the values the operation fixes, that a key the database assigns and the new version come back, and how many `items` (such as an invoice's lines) were created |
+| A delete | That the row was deleted |
+| A write locked through another entity | That the call checked and incremented that entity's version (`locked`) |
+
+Totals, counts and other values that change as rows are added are left out. To keep one, name it with
+`--field <path>` (repeatable), and the test expects the value the example returned, which you have already seen; use
+`--count` to expect the example's exact number of results. Both suit a test database whose data does not change.
+
+**Writes and their locks.** A test never hard-codes a version: with a version lock, it first reads the row (or the
+entity it is locked through) with `find_entity` and sends the version it read, as an agent does. With
+[changed-attributes locking](writes-and-locking.md) it sends the values it read in `expected`. A locked write also
+gets a second test, `<name>-conflict.yaml`, for the stale case: the `CONFLICT` an agent gets, and the `find_entity`
+call the error tells it to make before deciding with the user what to do.
+
+- An update is made twice from the same read: the second is the `CONFLICT`, and learns the current version.
+- A create locked through another entity (a track added to a playlist), or a delete, sends the version before the one
+  in the example. Versions only grow, so that version stays stale.
+- A create with no lock has no stale case, and gets no second test; the command says so.
+
+**When it refuses.** `test add` runs each test before writing it, and writes none that fails. It also refuses an
+example that fails (show one that succeeds first), a query or report that returns nothing (it would prove little), a
+write that `tools.writes` does not enable yet, and a test file that exists already (use `--name`, or `--replace` to
+write it again from a new example, for example after you deliberately change what a tool returns).
+
+| Option | Meaning |
+|---|---|
+| `--name <test>` | The file name, `tests/<test>.yaml`; by default the tool's name with `-` for `_` |
+| `--description <text>` | What the test shows, in your words; by default from the tool's title |
+| `--field <path>` | Also expect the example's value at this path (`rows[0].artist`, `item.status`) |
+| `--count` | Expect the example's exact number of results instead of at least one |
+| `--replace` | Write the test again, over the existing file |
+
+In a [repository](your-repository.md), `repo commit` runs every test after `--validate` and refuses a step whose
+tests fail, so a model edit that changes what agents see is caught in the step that makes it. Then either change the
+edit, or write the test again with `--replace` if the change is the one you want.
+
 ## Not served, not packaged
 
 `tests/` is left out of the [definition fingerprint](audit.md#the-definition-fingerprint) and out of every
@@ -183,8 +265,6 @@ closed order).
 
 These are on the [roadmap](../design/roadmap.md#definition-tests-spec-server-definition-37):
 
-- The design-time skill writing a test for each query, report and write you accept, and running `--test` after each
-  step (T3).
 - A CI template that runs the tests on every pull request (T4).
 - The AdventureWorks scenarios as tests (T5; the Chinook ones are done), and fixture data for tests (T6).
 - Golden files that keep a whole result, on request.

@@ -24,6 +24,8 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
 - [0.2.0](https://github.com/djclarke/Persidom-MCP/milestone/2):
   ~~[T1 and T2](#definition-tests-spec-server-definition-37) ([#98](https://github.com/djclarke/Persidom-MCP/issues/98))~~
   (done: `--test`, [Testing a definition](../docs/testing-a-definition.md)),
+  ~~[T3](#definition-tests-spec-server-definition-37) ([#212](https://github.com/djclarke/Persidom-MCP/issues/212), added 2026-12-21)~~
+  (done: `test add`, [Tests the skill writes](../docs/testing-a-definition.md#tests-the-skill-writes)),
   ~~[C10](#credentials-spec-server-definition-53) ([#73](https://github.com/djclarke/Persidom-MCP/issues/73))~~ (done),
   ~~[L2](#locking-spec-server-definition-49) ([#75](https://github.com/djclarke/Persidom-MCP/issues/75))~~ (done),
   [M5](#connection-pool-and-monitoring-spec-server-definition-551-56) ([#76](https://github.com/djclarke/Persidom-MCP/issues/76)),
@@ -57,10 +59,16 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
   [F5](#enterprise-integration) ([#204](https://github.com/djclarke/Persidom-MCP/issues/204), SBOM and build provenance),
   and Java versions (added 2026-12-21):
   [V1](#java-versions) ([#206](https://github.com/djclarke/Persidom-MCP/issues/206), CI on Java 21, 25 and the latest release),
-  and definition repositories (added 2026-12-21): ~~[D7](#definition-repositories-spec-server-definition-36)
+  definition repositories (added 2026-12-21): ~~[D7](#definition-repositories-spec-server-definition-36)
   ([#207](https://github.com/djclarke/Persidom-MCP/issues/207), runtime pin) and
   [D8](#definition-repositories-spec-server-definition-36) ([#208](https://github.com/djclarke/Persidom-MCP/issues/208),
   `upgrade`)~~ (done: [Upgrading a definition](../docs/upgrading.md)),
+  and interactive results ([below](#interactive-results-mcp-apps), added 2026-12-21):
+  ~~[B1](#interactive-results-mcp-apps) ([#216](https://github.com/djclarke/Persidom-MCP/issues/216), views through MCP Apps),
+  [B2](#interactive-results-mcp-apps) ([#217](https://github.com/djclarke/Persidom-MCP/issues/217), results table) and
+  [B4](#interactive-results-mcp-apps) ([#218](https://github.com/djclarke/Persidom-MCP/issues/218), report charts)~~ (done:
+  [Interactive results](../docs/interactive-results.md)), and
+  [B7](#interactive-results-mcp-apps) ([#219](https://github.com/djclarke/Persidom-MCP/issues/219), demo),
   and request limits and flood control (added 2026-12-21):
   ~~[H10 and X7](#security-events-and-attack-detection) ([#209](https://github.com/djclarke/Persidom-MCP/issues/209), `429` with `Retry-After`) and
   [X3](#security-events-and-attack-detection) ([#211](https://github.com/djclarke/Persidom-MCP/issues/211), summary lines)~~ (done:
@@ -186,7 +194,7 @@ person wrote them ([decision N](decisions.md#n-agent-neutral-by-default)). Open 
 |---|:-:|---|---|---|
 | T1 | ✅ | ~~Test files `tests/*.yaml` in the definition: one or more steps, each calling a tool with arguments, with assertions on the JSON result (row counts, key fields, the shape of items, an expected error such as `CONFLICT`, `PRECONDITION_FAILED` or a refused write); a step can use values from an earlier step's result~~ ([#98](https://github.com/djclarke/Persidom-MCP/issues/98)) | Next | **Done** (2026-12-19): [Testing a definition](../docs/testing-a-definition.md). Format in spec 3.7: `error`, `count`/`minCount`/`maxCount`, `fields` (values, `in`, `matches`, `present`, `absent`, list counts) and `shape`, with `[0]` and `[*]` paths and `${step.path}` references. Assertions are structural; golden files are not built (S20). `tests/` is left out of the definition fingerprint and out of packages, since tests don't change what is served. |
 | T2 | ✅ | ~~`--test` runner: runs every test (or the ones named) through the same tool code as an MCP call, prints pass and fail per test, exits non-zero on a failure, and writes JUnit XML for CI with `--test-report <dir>`; each test runs in one transaction that is rolled back, so write tests can be run again and leave no rows, history or change records~~ ([#98](https://github.com/djclarke/Persidom-MCP/issues/98)) | Next, with T1 | **Done** (2026-12-19). Writes commit as for an agent inside the test's transaction, which is rolled back; each step runs under a savepoint, so an expected error does not end the test. A write the account may not make skips the test (S20), as does `skip: <reason>`. Runs against the database in the descriptor, which for tests should be a test database (S20). The build file (D10) runs it in `mvn verify` with the report in `target/persidom-tests/`; the chinook-mcp-sample repository picks that up when it next regenerates its build file on a release. |
-| T3 | ⏳ | Skill: write a test for each query, report and write the user accepts, from the example call it already showed them, so the user approves the expected result once; the skill says what the test asserts and why (stable fields, not today's totals) | With D2 | Committed in the same commit as the tool it checks (D2). The skill runs `--test` after each step, as it runs `--validate`. Also adds a `CONFLICT` test for each locked write, from the stale-version case. |
+| T3 | ✅ | ~~Skill: write a test for each query, report and write the user accepts, from the example call it already showed them, so the user approves the expected result once; the skill says what the test asserts and why (stable fields, not today's totals)~~ ([#212](https://github.com/djclarke/Persidom-MCP/issues/212)) | Next, with D2 | **Done** (2026-12-21): `test add` ([Tests the skill writes](../docs/testing-a-definition.md#tests-the-skill-writes), spec 3.7), so the logic is in the CLI and the step works by hand. It runs the accepted call rolled back and writes `tests/<name>.yaml`: shape and at least one row for reads, the values a write set, and only the values the user pins with `--field`, each with its reason. A locked write reads its version in the test and also gets `<name>-conflict.yaml` from the stale case. Committed in the same commit as the tool it checks (D2), and `repo commit` now runs the tests after `--validate` and refuses a step whose tests fail. |
 | T4 | ⏳ | The CI template (D4) runs `--test` after `--validate` on every pull request, and publishes the JUnit report | With D4 | Needs a test database in CI (S20); without one, CI runs `--validate`'s model checks only and reports the tests as skipped. |
 | T5 | 🚧 | Turn the samples' `SCENARIOS.md` into `tests/` in their definitions (Chinook first, then AdventureWorks), run in this repository's CI, as the worked example of domain tests ([#200](https://github.com/djclarke/Persidom-MCP/issues/200)) | After T2 | **Chinook done** (2026-12-21): all seven scenarios are tests, with the published data's numbers as assertions. Scenarios 1 to 5 are seven tests in `music-store/tests`; 6 and 7 (history, as-of) are two in `samples/chinook/history-tests`, which `enable-history.sh` adds. They run on H2 in `mvn verify` and on PostgreSQL in the `chinook-postgresql` CI job (the runner's own PostgreSQL, no container), with and without history. With history, each test step now gets its own time (spec 3.7). The order desk has two tests. Still to do: AdventureWorks, which waits for its database image (S4, S5). |
 | T6 | ⏳ | Fixture data for tests: a test can create the rows it reads through write tools in its own rolled-back transaction, and read entities with history `asOf` a fixed time, so assertions need not depend on rows other people change | Later | Write fixtures need the definition's write operations (a read-only definition has none) and a database account that may write; as-of reads need history (2.10). Seed scripts stay the user's own (S20). |
@@ -522,22 +530,22 @@ capability map and `_meta` on tools and resources.
 
 The views are generic and ship in the runtime JAR, so every generated server gets them with no per-definition HTML.
 They are driven by the `structuredContent` and output schemas the tools already return (spec
-[4.2](server-definition.md#42-common-conventions)). A tool names a view in `_meta.ui.resourceUri` only when the client
-advertises the extension. Every other client gets exactly today's text and JSON, so the server stays agent-neutral.
+[4.2](server-definition.md#42-common-conventions)). A tool names its view in `_meta.ui.resourceUri`,
+which clients without the extension ignore: they get exactly today's text and JSON, so the server stays agent-neutral.
 Each view runs in the client's sandboxed frame with no network access (no CSP domains declared). All data comes
 through the same tool calls on the same connection, so OAuth scopes, read-only by default and audit apply unchanged.
-Where a library is needed, Eclipse projects are considered first; the chart library is open as
-[S33](open-questions.md#s33-chart-library-for-interactive-results).
+The charts are our own SVG, with no library ([S33](decisions.md#s33-charts-in-interactive-results)). If a view needs a
+library later, Eclipse projects are considered first.
 
 | # | | Item | Milestone | Notes |
 |---|:-:|---|---|---|
-| B1 | ⏳ | Negotiate the MCP Apps extension and serve the views as `ui://persidom/...` resources (`text/html;profile=mcp-app`), self-contained, with tools linking to them only for clients that support it | Later | Every tool still returns its text `content` and `structuredContent`. A setting turns the views off. |
-| B2 | ⏳ | Results table for `query_entities`, named queries and reports: sort, page and column types from the output schema | Later, after B1 | Paging and sorting call the same tool again from the view, so limits such as `maxRows` still hold. |
+| B1 | ✅ | ~~Declare the MCP Apps extension and serve the views as `ui://persidom/...` resources (`text/html;profile=mcp-app`), self-contained, with tools linking to them~~ | 0.2.0 ([#216](https://github.com/djclarke/Persidom-MCP/issues/216)) | **Done** (2026-12-21), spec [4.4.2](server-definition.md#442-interactive-views-mcp-apps). Every tool still returns its text `content` and `structuredContent`. `tools.views: false` turns the views off. |
+| B2 | ✅ | ~~Results table for `query_entities`, named queries and reports: sort, page and column types from the result~~ | 0.2.0 ([#217](https://github.com/djclarke/Persidom-MCP/issues/217)) | **Done** (2026-12-21). Paging, and sorting for `query_entities`, call the same tool again from the view, so limits still hold. |
 | B3 | ⏳ | Record view for `find_entity`: M:1 references open the referenced record, and owned collections (an order's lines) show inline | Later, after B1 | Follows the mapping rules: no inverse collections that the definition doesn't map. |
-| B4 | ⏳ | Charts for reports (bar, line, pie), chosen from the result's shape (one label column plus numeric columns), with a switch to the table | Later, after B2 and S33 | An `mcp.chart` hint on the named query sets the type and axes for the corner cases. |
+| B4 | ✅ | ~~Charts for reports (bar, line, pie), chosen from the result's shape (one label column plus numeric columns), with a switch to the table~~ | 0.2.0 ([#218](https://github.com/djclarke/Persidom-MCP/issues/218)) | **Done** (2026-12-21) in plain SVG with no library; see [S33](decisions.md#s33-charts-in-interactive-results). An `mcp.chart` hint on the named query sets the type and columns for the corner cases. |
 | B5 | ⏳ | History view for `entity_history` and as-of reads: a version timeline with the changes between versions | Later, after B3 | Only for entities with history (spec [2.10](server-definition.md#210-change-history-and-change-records)). |
 | B6 | ⏳ | Write form for named writes: fields and required marks from the write's input schema, carrying the optimistic lock version. On `CONFLICT` it re-reads with a forced refresh (including owned lines), shows the user's change next to the current record, and asks whether it is a duplicate, still applies, or is a real conflict | Later, after B3 | Never retries on its own ([locking](#locking-spec-server-definition-49)). The view tells the agent what the user chose. Writes stay opt-in and need the write scope. |
-| B7 | ⏳ | Demo and user guide page: Chinook (revenue by genre chart, invoice table, track history) and AdventureWorks (create an order with lines, then a `CONFLICT` from two windows), shown on Claude Desktop and Eclipse Theia | Later, after B2 to B6 | Adds the views to each sample's `SCENARIOS.md`. |
+| B7 | ⏳ | Demo and user guide page: Chinook (sales charts, invoice table), then track history and AdventureWorks (create an order with lines, then a `CONFLICT` from two windows), shown on Claude Desktop and Eclipse Theia | 0.2.0 ([#219](https://github.com/djclarke/Persidom-MCP/issues/219)) for the Chinook charts and table; the rest after B3, B5 and B6 | The [user guide page](../docs/interactive-results.md) and the Chinook [demo script](../samples/chinook/SCENARIOS.md#8-store-owner-how-are-sales-doing) are written. Still to do: run it in Claude Desktop and Theia. |
 
 Possible later: an entity relationship view of a definition, where Eclipse Sprotty (EPL-2.0) fits better than a chart
 library.

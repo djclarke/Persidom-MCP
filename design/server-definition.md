@@ -79,6 +79,7 @@ tools:
   query_entities: true
   reports: true                     # one tool per file in reports/
   queries: true                     # one tool per file in queries/
+  views: true                       # interactive views of their results, for MCP Apps clients (4.4.2)
   writes:                           # entity -> allowed actions; default {} (read-only). An entity that
     Order: [create, update]         # allows update or delete must be optimistically locked (4.9);
     Customer: [create, update]      # create-only needs no lock. Exposes the writes/ operations
@@ -480,7 +481,7 @@ model/
 
 **Parameters.** Named parameters (`:lastName`) become the tool's input; their types come from EclipseLink's JPQL parser, from the attribute each is compared with. Every parameter is required unless `mcp.optional` lists it. When an optional parameter is not passed, the runtime drops each comparison that uses it from `WHERE` and `HAVING` (the nearest `AND`/`OR` operand), so the JPQL needs no `(:p IS NULL OR ...)`; each combination of absent parameters is parsed once and kept. A type that cannot be inferred (a parameter used only as `:p IS NULL`, or in `IN :list`) fails startup. `mcp.param.<name>` gives a parameter's description. Positional parameters (`?1`) are refused. Paging is added by the runtime, as today.
 
-**MCP hints.** `mcp.title`, `mcp.tool` (a tool name), `mcp.graph` (an entity graph's name), `mcp.param.<name>` and `mcp.optional` (comma-separated names). An unknown `mcp.*` hint, or `mcp.param`/`mcp.optional` naming a parameter the query does not use, fails startup. EclipseLink logs the `mcp.*` hints as unknown at login and otherwise ignores them. Other EclipseLink hints that tune a query (`eclipselink.batch`, `eclipselink.jdbc.fetch-size`...) are applied; those that would change what a tool reads or means fail startup: query type, read-only, cache usage, refresh, maintain-cache, result type and collection type, pessimistic lock and lock timeout or scope, cache retrieve and store mode, query results cache, cursors, history (as-of), and the standard load and fetch graph hints.
+**MCP hints.** `mcp.title`, `mcp.tool` (a tool name), `mcp.graph` (an entity graph's name), `mcp.param.<name>`, `mcp.optional` (comma-separated names) and, on a report, `mcp.chart` (4.4.2). An unknown `mcp.*` hint, or `mcp.param`/`mcp.optional` naming a parameter the query does not use, fails startup. EclipseLink logs the `mcp.*` hints as unknown at login and otherwise ignores them. Other EclipseLink hints that tune a query (`eclipselink.batch`, `eclipselink.jdbc.fetch-size`...) are applied; those that would change what a tool reads or means fail startup: query type, read-only, cache usage, refresh, maintain-cache, result type and collection type, pessimistic lock and lock timeout or scope, cache retrieve and store mode, query results cache, cursors, history (as-of), and the standard load and fetch graph hints.
 
 **Startup checks (6).** EclipseLink parses every named query at login, so an unknown entity, attribute or parameter type fails startup; the runtime names the query and its file with EclipseLink's explanation. The runtime also requires: a `SELECT` (no bulk `UPDATE` or `DELETE`); no native SQL, `FUNCTION`, `FUNC`, `SQL`, `OPERATOR`, `COLUMN` or `TABLE` outside string literals; one entity or only scalar items in the select, not both; a result variable on every report item; a query in the mapping file of the entity it selects (a query) or reads from (a report); and graph paths that resolve from the selected entity. Entity kinds (2.8), tenancy (2.9) and history (2.10) apply as for every read, because they are set on the descriptors. Named queries and reports run read-only, as today.
 
@@ -679,7 +680,8 @@ order-desk-0.1.0-macos-aarch64.mcpb     # a zip
 
 *Proposed (2026-12-16); roadmap D1 to D5. As built (2026-12-19): D1, D2, D6, D9 and D10, as the runtime's `check`
 and `repo` commands ([docs](../docs/your-repository.md)); the runtime pin and `upgrade` (3.6.2, D7 and D8) on
-2026-12-21; pushing (D3), the CI template (D4) and provenance (D5) are not built.* The design-time skill generates the definition into a git
+2026-12-21; `repo commit` also runs the definition's tests (T3, 2026-12-21); pushing (D3), the CI template (D4) and
+provenance (D5) are not built.* The design-time skill generates the definition into a git
 repository the user chooses:
 
 - **Target.** An existing repository the user has created (a local checkout, or one the skill clones with the user's
@@ -806,7 +808,8 @@ server:
 ### 3.7 Definition tests: `tests/`
 
 *Proposed 2026-12-16; T1 and T2 built 2026-12-19 ([#98](https://github.com/djclarke/Persidom-MCP/issues/98)) as
-described here; T3 to T6 not built (roadmap); open points in [S20](open-questions.md#s20-definition-tests).* User
+described here; T3 built 2026-12-21 ([#212](https://github.com/djclarke/Persidom-MCP/issues/212)) as `test add`
+(below); T4 and T6 not built, T5 partly (roadmap); open points in [S20](open-questions.md#s20-definition-tests).* User
 guide: [Testing a definition](../docs/testing-a-definition.md). `--validate` (6) proves that a definition loads and that every tool
 resolves against the database; it says nothing about what a tool returns. Definition tests record what the user
 expects agents to see, as plain YAML beside the definition, so a model edit, a schema change in the database or a
@@ -900,8 +903,31 @@ steps:
   (3.5.6): tests never change what agents see, and a package carries only what it serves.
 - **Who writes them.** The design-time skill writes one test for each query, report and write the user accepts, from
   the example call it already showed them, and runs `--test` after each step as it runs `--validate` (T3). With a
-  target repository (3.6), the test goes in the same commit as the tool. Users and other agents can write or change
-  tests by hand; the format needs no particular agent.
+  target repository (3.6), the test goes in the same commit as the tool, and `repo commit` runs the definition's
+  tests after `--validate` and refuses a step whose tests fail (a skipped write test does not fail). Users and other
+  agents can write or change tests by hand; the format needs no particular agent.
+- **`test add`.** *Built 2026-12-21 (T3).* The skill's logic is in the CLI, so the step also works by hand:
+  `java -jar persidom-mcp-server.jar test add --definition <dir> [--name <test>] [--description <text>]
+  [--field <path>]... [--count] [--replace] <tool> ['<json arguments>']`. It makes the call in a transaction that is
+  rolled back, as a test step does, writes `tests/<name>.yaml` (default: the tool name with `-` for `_`), and prints
+  what each assertion checks and why; the file starts with the same list as comments. It runs each test before
+  writing it, and writes none that does not pass. It refuses an example that fails, a list result that is empty, an
+  existing file without `--replace`, and a write whose action `tools.writes` does not enable yet.
+  - *A read* asserts `minCount: 1` (with `--count`, the example's exact count) and the `shape` of `items[*]`,
+    `rows[*]`, `versions[*]` or `entities[*]`; for `find_entity`, the key asked for and the item's shape. Totals,
+    counts and other values that change with the data are not asserted unless pinned.
+  - *A write* asserts the values the call set and the operation's `fixed` values (not `$now` or `$today`), that a
+    generated key and the new version are present, the count of each `items` list, `deleted: true` for a delete,
+    and `locked` for a write locked through another entity. With a version lock and `find_entity` offered, the test
+    first reads the lock holder and sends `${read.item.<version>}`, so it does not depend on today's version; with
+    changed-attributes locking it reads the row and sends the values it read in `expected`.
+  - *`--field <path>`* pins the value at a path of the example's result (`rows[0].artist`), so the user approves it
+    once; the path must name one value, not an object or list.
+  - *The stale case.* A write with a lock also gets `<name>-conflict.yaml`, expecting `CONFLICT` and the
+    `find_entity` refresh in its details (4.9). An update is sent twice from the same read, and the second learns the
+    current version. A create locked through another entity, or a delete, sends the example's version minus one,
+    which stays stale since versions only grow. A changed-attributes update is sent twice with the values read before
+    the first. A create with no lock, or a changed-attributes delete, gets none, and the command says why.
 - **Data that changes.** Assertions default to what stays true as rows change: the shape of the result, keys and
   reference data, the presence of an error, and counts as `minCount` rather than exact totals. Exact numbers suit a
   fixed test database, rows the test creates itself, or entities with history read `asOf` a fixed time (2.10).
@@ -1034,7 +1060,7 @@ Items have `find_entity`'s depth-0 shape and type contract (4.2.1); to read rela
 #### `report_<name>` (one per named report)
 
 Input: the report's `parameters` as a JSON Schema object, plus `pageSize` and `cursor`. Callers cannot change the selection, filter, grouping or joins.
-Output: `{ "report": "sales_by_region", "columns": [ { "name": "region", "type": "string" }, ... ], "rows": [ { "region": "EAST", "orderCount": 120, "totalValue": 1830000.00 } ], "nextCursor": null }`.
+Output: `{ "report": "sales_by_region", "columns": [ { "name": "region", "type": "string" }, { "name": "totalValue", "type": "string", "format": "decimal" }, ... ], "rows": [ { "region": "EAST", "orderCount": 120, "totalValue": 1830000.00 } ], "nextCursor": null }`.
 
 Tool `title` and `description` come from the report file.
 
@@ -1110,6 +1136,20 @@ Digests are computed once at startup, since a definition does not change while i
 each skill's frontmatter, the extension's limits (512 files, 16 MiB per skill) and the tool names it uses. Skills
 count in the definition fingerprint (5.5) and go into every package (3.5.6). The design-time skill that builds a
 definition is not served this way; it ships as in [decision K](decisions.md#k-skills-ship-without-a-clone).
+
+#### 4.4.2 Interactive views (MCP Apps)
+
+*Built 2026-12-21 (roadmap B1, B2 and B4).* The server declares the [MCP Apps](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx) extension (`io.modelcontextprotocol/ui`, specification 2026-01-26) and serves one view, the same for every definition:
+
+| URI | MIME type | Content |
+|---|---|---|
+| `ui://persidom/results` | `text/html;profile=mcp-app` | Rows as a table, and a report as a chart |
+
+- **Which tools.** `query_entities`, `report_<name>` and `query_<name>` carry `_meta.ui.resourceUri`. Their results do not change: the view reads the same `structuredContent` every client gets.
+- **Always linked.** The link is sent whatever the client declares. The HTTP transport is stateless (5.4.1), so `tools/list` cannot know what an earlier `initialize` said, and the extension requires hosts without it to treat the tool as a standard tool. `tools.views: false` removes the link, the resource and the capability.
+- **Data.** The view pages and sorts with `tools/call` for the tool that opened it, through the host. Access, limits, pool admission and audit apply as to any call. It never calls a write tool. Where the host accepts `ui/update-model-context`, it reports the call it made, so the model can follow what the user sees.
+- **Isolation.** The page is self-contained in the runtime JAR. Its `_meta.ui.csp` declares no origins, so the host blocks all network access; the page's own policy blocks it too. Values are set as text, never as HTML.
+- **Charts.** A report with a label and at least one number column (integer, number or decimal, except keys and years) and two or more rows is charted: a line when the labels are years, months or dates, else bars. `mcp.chart` overrides this: `<type> [x=<column>] [y=<column>[,<column>...]]`, with type `bar`, `line`, `pie` or `none`. It is checked at startup and reaches the view in the result's `_meta` (`persidom/chart`), outside the content the model reads. The hint is refused on a named query that selects an entity.
 
 ### 4.5 Prompts
 

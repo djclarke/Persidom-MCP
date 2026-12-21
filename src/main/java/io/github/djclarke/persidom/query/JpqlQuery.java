@@ -93,7 +93,7 @@ public final class JpqlQuery {
         if (!def.unknownMcpHints().isEmpty()) {
             throw new DefinitionException(where + "unknown hint " + def.unknownMcpHints() + "; the MCP hints are "
                     + NamedQueryDefinition.TOOL + ", " + NamedQueryDefinition.TITLE + ", " + NamedQueryDefinition.GRAPH
-                    + ", " + NamedQueryDefinition.OPTIONAL + " and " + NamedQueryDefinition.PARAM + "<name>");
+                    + ", " + NamedQueryDefinition.OPTIONAL + ", " + NamedQueryDefinition.CHART + " and " + NamedQueryDefinition.PARAM + "<name>");
         }
         for (String hint : def.eclipseLinkHints().keySet()) {
             if (FORBIDDEN_HINTS.contains(hint) || hint.startsWith("eclipselink.query-results-cache")

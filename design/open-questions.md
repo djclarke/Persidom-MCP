@@ -165,19 +165,6 @@ scheduled).* A generated server serves skills for its own domain through the MCP
 - **Clients without the extension.** The generated `instructions` name the skill URIs, which any client can read with
   `resources/read`; `package --as skills` (Y6) is a fallback on request.
 
-### S33. Chart library for interactive results
-
-*Proposed 2026-12-21 (roadmap [B4](roadmap.md#interactive-results-mcp-apps)).* Doug (2026-12-21) leans towards Apache
-ECharts and asked that Eclipse Foundation projects always be considered first. Eclipse options considered: none fits.
-There is no Eclipse JavaScript charting library; Eclipse BIRT is a server-side Java report engine that renders static
-output, and Eclipse Sprotty and GLSP draw diagrams, not charts (Sprotty may suit a later entity relationship view).
-Proposed: **Apache ECharts** (Apache-2.0), bundled into the views at build time, never loaded from a CDN, with the
-[MCP Apps SDK](https://github.com/modelcontextprotocol/ext-apps) (`@modelcontextprotocol/ext-apps`, MIT) for the
-view-to-client bridge. Alternatives: Chart.js (MIT), Vega-Lite (BSD-3-Clause), Observable Plot (ISC), or plain SVG
-charts and our own bridge with no dependency. Open: how the views are built in this Maven repository (an npm build
-through a Maven plugin, or checked-in bundles rebuilt by a script), and whether the page size (about 1 MB with ECharts)
-needs a smaller custom ECharts build. Each library goes in `NOTICE.md` when it ships.
-
 Each has a proposed answer, and some are already built that way. Each needs a yes, or a different answer, to become a
 decision.
 
@@ -240,6 +227,9 @@ settle, or to add golden files on request.* Open points:
   fields, the shape of items, expected errors). The alternatives are golden files that keep a whole result with its
   volatile fields masked, which are quicker to write and catch more but break whenever the data changes, or both, with
   golden files opt-in per test.
+  The skill's tests (T3, `test add`, 2026-12-21, [#212](https://github.com/djclarke/Persidom-MCP/issues/212)) are
+  built this way: the command picks structural assertions that stay true as the data changes (shape, at least one
+  result, keys, the values a write set), and the user pins any other value of the example with `--field`.
 - **Test database.** Proposed: tests run against whatever database the descriptor names, so the user points them at a
   test copy with `${env:...}` settings, and CI gets a PostgreSQL service loaded from the user's own schema and seed
   scripts. The alternatives are Testcontainers started by the runner (needs Docker), or the user's shared development

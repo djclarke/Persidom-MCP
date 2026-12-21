@@ -74,14 +74,14 @@ class DefinitionTestsTest {
         Run r = run(env, "--definition", ChinookDatabase.MUSIC_STORE_DEFINITION.toString(), "--test",
                 "--test-report", report.toString());
         assertEquals(0, r.code(), r.out() + r.err());
-        assertTrue(r.out().contains("7 tests: 7 passed, 0 failed, 0 skipped"), r.out());
+        assertTrue(r.out().contains("8 tests: 8 passed, 0 failed, 0 skipped"), r.out());
         // Every test was rolled back.
         assertEquals(18L, ((Number) ChinookDatabase.query(env, "SELECT COUNT(*) FROM playlist")).longValue());
         assertEquals(412L, ((Number) ChinookDatabase.query(env, "SELECT COUNT(*) FROM invoice")).longValue());
         assertEquals("On-The-Go 1", ChinookDatabase.query(env, "SELECT name FROM playlist WHERE playlist_id = 18"));
         String xml = Files.exists(report.resolve("TEST-persidom-chinook-music-store.xml"))
                 ? read(report.resolve("TEST-persidom-chinook-music-store.xml")) : "";
-        assertTrue(xml.contains("tests=\"7\" failures=\"0\""), xml);
+        assertTrue(xml.contains("tests=\"8\" failures=\"0\""), xml);
         assertTrue(xml.contains("name=\"two-editors-one-playlist\""), xml);
 
         // Run again: the same tests still pass, since nothing was left behind.
@@ -233,14 +233,14 @@ class DefinitionTestsTest {
         Run r = run(env, "--definition", ChinookDatabase.MUSIC_STORE_DEFINITION.toString(), "--test", "--writes",
                 "none", "--test-report", report.toString());
         assertEquals(0, r.code(), r.out() + r.err());
-        assertTrue(r.out().contains("(3 read, 4 write)") && r.out().contains("--writes none: read tests only"),
+        assertTrue(r.out().contains("(4 read, 4 write)") && r.out().contains("--writes none: read tests only"),
                 r.out());
         assertTrue(r.out().contains("PASS  read  best-selling-rock-artists"), r.out());
         assertTrue(r.out().contains("PASS  read  read-only-data"), r.out());
         assertTrue(r.out().contains("PASS  read  support-team-review"), r.out());
         assertTrue(r.out().contains("SKIP  write road-trip-playlist: a write test (calls create_playlist, "
                 + "add_playlist_track), and --writes none runs read tests only"), r.out());
-        assertTrue(r.out().contains("7 tests: 3 passed, 0 failed, 4 skipped"), r.out());
+        assertTrue(r.out().contains("8 tests: 4 passed, 0 failed, 4 skipped"), r.out());
         String xml = read(report.resolve("TEST-persidom-chinook-music-store.xml"));
         assertTrue(xml.contains("classname=\"persidom.chinook-music-store.read\" name=\"read-only-data\""), xml);
         assertTrue(xml.contains("classname=\"persidom.chinook-music-store.write\" name=\"sell-tracks\""), xml);

@@ -13,7 +13,7 @@ This sample stands on its own: everything it uses is in this folder, plus the ru
 | [db/history-postgresql.sql](db/history-postgresql.sql) | What a DBA adds to turn row history on, a separate step |
 | [chinook-generated](chinook-generated) | The raw `init` output for all 11 tables, untouched. A golden test keeps it current. |
 | [shape-music-store.sh](shape-music-store.sh) | The validated `edit` commands that turn that output into the music-store model |
-| [music-store](music-store) | The finished server: the shaped model, 6 named reports, 4 named queries and 14 write operations |
+| [music-store](music-store) | The finished server: the shaped model, 7 named reports, 4 named queries and 14 write operations |
 | [enable-history.sh](enable-history.sh) | Turns row history on in a copy of the music store |
 | [from-scratch](from-scratch/README.md) | A demo walkthrough: generate a server for stock Chinook with the Claude skill, from an empty folder |
 | [h2](h2) | The H2 copy the automated tests use. You do not need it to run the sample. |
@@ -245,7 +245,7 @@ review, and writes the server refuses. Each runs in a transaction that is rolled
 java -jar "$JAR" --definition samples/chinook/music-store --drivers target/chinook/drivers --test
 ```
 
-Add `--writes none` to run only the three read tests, as with the read-only `mcp_reader` account. This repository's
+Add `--writes none` to run only the four read tests, as with the read-only `mcp_reader` account. This repository's
 CI runs them on PostgreSQL on every pull request, with and without history.
 
 Any MCP client that starts a stdio server can use it, with the command, arguments and environment below. Claude
@@ -297,6 +297,7 @@ history, so paths into them are refused as of a time). The named tools answer co
 | `report_best_selling_artists` | Copies sold per artist for a date range, optionally one `genre` |
 | `report_album_summary` | Per album: tracks, total and average length, total size; optionally one `genre` |
 | `report_sales_by_country` | Invoices and sales per billing country, for a date range |
+| `report_sales_by_year` | Invoices and sales per year |
 | `report_sales_by_genre` | Copies sold per genre, for a date range |
 | `report_sales_by_support_rep` | Sales of each support agent's customers, for a date range |
 | `query_album_tracks` | Albums by artist name or pattern, with their tracks, genre and media type |
@@ -382,7 +383,7 @@ PGHOST=localhost psql -d chinook -f samples/chinook/db/history-postgresql.sql
 and the script ends with `--validate`, whose new `history:` line lists the eight tables. Point Claude, or `call`, at
 `target/chinook/music-store-history` instead of `samples/chinook/music-store`. The script also copies the tests of
 [history-tests](history-tests) (scenarios 6 and 7: a repriced track's versions, and reads `asOf` before the change)
-into the definition, so `--test` on `target/chinook/music-store-history` runs nine tests.
+into the definition, so `--test` on `target/chinook/music-store-history` runs ten tests.
 
 #### What changes
 

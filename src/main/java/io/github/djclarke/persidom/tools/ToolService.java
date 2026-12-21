@@ -70,6 +70,7 @@ import io.github.djclarke.persidom.query.Mappings;
 import io.github.djclarke.persidom.query.JpqlQuery;
 import io.github.djclarke.persidom.query.NamedQuery;
 import io.github.djclarke.persidom.query.NamedReport;
+import io.github.djclarke.persidom.views.ResultViews;
 
 /**
  * The read-only MCP tools generated for one server definition (design/server-definition.md 4.3). Each tool is a
@@ -557,6 +558,23 @@ public final class ToolService {
 
     public Collection<Tool> tools() {
         return tools.values();
+    }
+
+    /** Whether results have interactive views ({@code tools.views}, spec 4.4.2). */
+    public boolean views() {
+        return model.definition().descriptor().tools().views();
+    }
+
+    /** Whether the results view shows this tool's results: the tools that return rows. */
+    public boolean hasView(String tool) {
+        return views() && tools.containsKey(tool)
+                && (tool.equals("query_entities") || reports.containsKey(tool) || queries.containsKey(tool));
+    }
+
+    /** {@code _meta} for a tool's results: a report's chart hint, for the view only. Null when there is none. */
+    public Map<String, Object> resultMeta(String tool) {
+        NamedReport report = views() ? reports.get(tool) : null;
+        return report == null || report.chart() == null ? null : Map.of(ResultViews.CHART, report.chart());
     }
 
     public Collection<NamedReport> reports() {
@@ -1054,7 +1072,11 @@ public final class ToolService {
             out.put("report", report.name());
             List<Object> columns = new ArrayList<>();
             for (NamedReport.OutputColumn c : report.columns()) {
-                columns.add(Map.of("name", c.name(), "type", c.schema().get("type")));
+                Map<String, Object> column = new LinkedHashMap<>();
+                column.put("name", c.name());
+                column.put("type", c.schema().get("type"));
+                putIfNotNull(column, "format", c.schema().get("format")); // a decimal or date is a string
+                columns.add(column);
             }
             out.put("columns", columns);
             out.put("rows", rows.subList(0, Math.min(pageSize, rows.size())));

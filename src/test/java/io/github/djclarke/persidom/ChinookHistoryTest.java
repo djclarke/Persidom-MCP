@@ -439,7 +439,7 @@ class ChinookHistoryTest {
         assertTrue(text.contains("PASS  write road-trip-playlist"), text);
         assertTrue(text.contains("PASS  write when-did-the-price-change"), text);
         assertTrue(text.contains("PASS  write the-album-before-the-change"), text);
-        assertTrue(text.contains("9 tests: 9 passed, 0 failed, 0 skipped"), text);
+        assertTrue(text.contains("10 tests: 10 passed, 0 failed, 0 skipped"), text);
         assertEquals(new BigDecimal("0.99"), ChinookDatabase.query(env, "SELECT unit_price FROM track WHERE track_id = 1"));
         assertEquals(0L, ((Number) ChinookDatabase.query(env, "SELECT COUNT(*) FROM audit.mcp_change")).longValue());
     }

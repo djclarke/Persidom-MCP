@@ -29,6 +29,7 @@ import io.github.djclarke.persidom.tools.CallContext;
 import io.github.djclarke.persidom.tools.Json;
 import io.github.djclarke.persidom.tools.ToolException;
 import io.github.djclarke.persidom.tools.ToolService;
+import io.github.djclarke.persidom.views.ResultViews;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.server.McpServerFeatures;
@@ -41,7 +42,7 @@ import io.modelcontextprotocol.spec.McpServerTransportProvider;
 
 /**
  * Wires a server definition's model and tools into an MCP Java SDK server: server info, generated
- * instructions, tools and resources (design/server-definition.md section 4).
+ * instructions, tools, resources and result views (design/server-definition.md section 4).
  */
 public final class McpServerFactory {
 
@@ -61,6 +62,7 @@ public final class McpServerFactory {
                     .description(t.description())
                     .inputSchema(t.inputSchema())
                     .annotations(annotations(t.kind()))
+                    .meta(tools.hasView(t.name()) ? ResultViews.toolMeta() : null)
                     .build();
             toolSpecs.add(McpServerFeatures.SyncToolSpecification.builder()
                     .tool(tool)
@@ -77,6 +79,7 @@ public final class McpServerFactory {
                         .tools(false)
                         .resources(false, false)
                         .logging()
+                        .extensions(tools.views() ? ResultViews.capability() : null)
                         .build())
                 .tools(toolSpecs)
                 .resources(resources)
@@ -102,6 +105,7 @@ public final class McpServerFactory {
                     .description(t.description())
                     .inputSchema(t.inputSchema())
                     .annotations(annotations(t.kind()))
+                    .meta(tools.hasView(t.name()) ? ResultViews.toolMeta() : null)
                     .build();
             boolean write = writeTools.contains(t.name());
             toolSpecs.add(McpStatelessServerFeatures.SyncToolSpecification.builder()
@@ -135,6 +139,7 @@ public final class McpServerFactory {
                 .capabilities(McpSchema.ServerCapabilities.builder()
                         .tools(false)
                         .resources(false, false)
+                        .extensions(tools.views() ? ResultViews.capability() : null)
                         .build())
                 .addToolFilter((ctx, tool) -> !writeTools.contains(tool.name()) || mayWrite.test(ctx))
                 .tools(toolSpecs)
@@ -183,6 +188,11 @@ public final class McpServerFactory {
                             "inputSchema", q.inputSchema(model.definition().descriptor().limits().maxPageSize()),
                             "graph", q.graphPaths()))));
         }
+        if (tools.views()) {
+            resources.add(resource(ResultViews.RESULTS_URI, "results-view", "Results view", ResultViews.MIME_TYPE,
+                    "Shows query and report results as a table or chart, in clients that support MCP Apps",
+                    ResultViews::resultsHtml, ResultViews.contentMeta()));
+        }
         return resources;
     }
 
@@ -206,6 +216,7 @@ public final class McpServerFactory {
             return McpSchema.CallToolResult.builder()
                     .addTextContent(Json.write(result))
                     .structuredContent(result)
+                    .meta(tools.resultMeta(request.name()))
                     .build();
         } catch (ToolException e) {
             Map<String, Object> error = e.toError();
@@ -302,11 +313,16 @@ public final class McpServerFactory {
 
     private static McpServerFeatures.SyncResourceSpecification resource(String uri, String name, String title,
             String mimeType, String description, java.util.function.Supplier<String> content) {
+        return resource(uri, name, title, mimeType, description, content, null);
+    }
+
+    private static McpServerFeatures.SyncResourceSpecification resource(String uri, String name, String title,
+            String mimeType, String description, java.util.function.Supplier<String> content, Map<String, Object> meta) {
         McpSchema.Resource resource = McpSchema.Resource.builder()
                 .uri(uri).name(name).title(title).description(description).mimeType(mimeType).build();
         return new McpServerFeatures.SyncResourceSpecification(resource, (exchange, request) ->
                 new McpSchema.ReadResourceResult(List.of(
-                        new McpSchema.TextResourceContents(uri, mimeType, content.get()))));
+                        new McpSchema.TextResourceContents(uri, mimeType, content.get(), meta))));
     }
 
     private static String versionOf(Descriptor.Server info) {

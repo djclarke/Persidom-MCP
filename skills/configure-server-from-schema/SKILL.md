@@ -1,6 +1,6 @@
 ---
 name: configure-server-from-schema
-description: Build a Persidom MCP server definition from an existing database with the user. Choose tables precisely, generate with init, simplify the model with validated edits, ask once whether the database is multitenant (and only then which entities belong to a tenant), classify each entity's kind, add named queries and named reports, and, only when the user asks, enable specific write scenarios with optimistic locking and change history for compliance evidence, checking the agent-facing JSON after every step. Also moves an existing definition to a newer Persidom MCP runtime release (upgrade).
+description: Build a Persidom MCP server definition from an existing database with the user. Choose tables precisely, generate with init, simplify the model with validated edits, ask once whether the database is multitenant (and only then which entities belong to a tenant), classify each entity's kind, add named queries and named reports, and, only when the user asks, enable specific write scenarios with optimistic locking and change history for compliance evidence, checking the agent-facing JSON after every step and writing a test for each tool the user accepts. Also moves an existing definition to a newer Persidom MCP runtime release (upgrade).
 license: EPL-2.0 OR BSD-3-Clause
 compatibility: Needs a shell that can run java (Java 21 or later), and curl or wget with sha256sum or shasum to download the Persidom MCP runtime JAR from its GitHub release (scripts/persidom-runtime.sh); in a clone of the Persidom-MCP repository it uses the JAR the clone built instead. To generate into the user's git repository it also uses git, and Maven for the build file; gh or glab only to create that repository. Works with any agent that supports Agent Skills; written and tested with Claude Code.
 ---
@@ -24,6 +24,7 @@ Persidom MCP is an incubator project: the definition format can still change. Wh
 - **One change at a time:** run it, show the result, and agree the next change.
 - **Read-only by default.** Never enable writes unless the user asks for a specific change agents should make. Then enable only the entities and actions agreed with them, settle each entity's lock, and recommend change history for it (step 8). For updates, write one `update_<entity>` operation over the attributes agents may change, and a named operation with a condition for each state change (`ship_order`). Versions are never settable, and keys never change; confirm how a created row gets its key before enabling a create (step 8c).
 - **Never commit a write while designing.** `call` runs write tools as a dry run (rolled back). Do not pass `--commit`.
+- **A test for each tool the user accepts.** Once the user accepts a query, report or write, turn the example call you showed them into a test with `test add` (see "Write its test" in step 6), so they approve the expected result once. Tell them what the test checks and why, and run `--test` after every step, as you run `--validate`. Never write a test's YAML by hand when `test add` can write it, and never weaken or delete a failing test to make it pass: find out with the user what changed.
 - **One git commit per accepted step** when the definition lives in a repository (step 0): once the user accepts a step, commit it with `repo commit`, which validates first and refuses a definition that fails. The message records what you asked and what the user answered. Never commit a step the user has not accepted, never commit on the default branch, never squash, and never push without asking.
 
 The skill needs no clone of the Persidom-MCP repository. Work in the user's own folder, ideally the git repository where the definition will live. First find the runtime JAR with the script in this skill's folder, and use the path it prints as `$JAR`:
@@ -42,6 +43,8 @@ java -jar $JAR edit --definition <dir> <operation> ...      # validated model ch
 java -jar $JAR relationships --definition <dir> [<Entity>...]   # to-one relationships, collections, rows per parent
 java -jar $JAR call --definition <dir> <tool> '<json>'      # the JSON an agent would get
 java -jar $JAR --definition <dir> --validate                # summary: entities, reports, queries, tools
+java -jar $JAR test add --definition <dir> <tool> '<json>'  # tests/<name>.yaml from an accepted example call
+java -jar $JAR --definition <dir> --test                    # run the definition's tests, each rolled back
 java -jar $JAR check [--url <jdbc-url> --user <user> --password-env <VAR> --drivers <jar>]   # prerequisites
 java -jar $JAR repo start --repo <dir|url> --path <path>    # the repository, its branch and the definition's folder
 java -jar $JAR repo commit --definition <dir> --step <step> --subject <change> --body <decisions>
@@ -65,7 +68,7 @@ For databases other than H2, add `--drivers <jar or dir>` to `init`. It copies t
 
 In a repository, `init --out` is the definition folder `repo start` printed.
 
-**c. Committing a step.** After each step the user accepts (`init`, a group of `edit`s, the kinds, tenancy, each query, report or write), commit it:
+**c. Committing a step.** After each step the user accepts (`init`, a group of `edit`s, the kinds, tenancy, each query, report or write, with its test), commit it. `repo commit` validates the definition and runs its tests, and refuses a step that fails either:
 
 ```sh
 java -jar $JAR repo commit --definition <dir> --step kinds --subject "Country and Currency are reference data" --body "Asked: can countries or currencies change while the server runs?
@@ -226,6 +229,23 @@ java -jar $JAR edit --definition defs/sales add-query Order orderDetails \
 
 Keep graphs as small as the use case allows. Different use cases get different queries over the same entities. Do not add mappings for them. Every named query is exposed as a tool, so add only the ones agents should call; `edit remove-query Order.orderDetails` takes one out.
 
+**Write its test.** When the user accepts a query (here), a report (step 7) or a write (step 8f), turn the example call they just saw into a test, with the same tool and arguments:
+
+```sh
+java -jar $JAR test add --definition defs/sales query_order_details '{"region":"EAST","pageSize":2}' \
+  --description "East orders come with their customer and lines"
+```
+
+`test add` makes the call again, rolled back, writes `tests/<name>.yaml` (the tool name with `-` for `_`, or `--name`), runs it, and prints what it checks and why; the file starts with the same list. By default it asserts only what stays true as the data changes: for a query or report, at least one result and the attribute names every result has, never today's totals or counts. Read the list back to the user in plain words, for example: "The test checks that East orders come back with these attributes. It doesn't check how many there are or their totals, because those change as orders come in." Then:
+
+- Ask once whether one value in the example is something that should never change, such as the name of a fixed reference row or a key ("Should the test also check that the first artist is Iron Maiden?"). Only on a yes, add `--field <path>` (quote the path: `--field 'rows[0].artist'`) and `--replace`. Suggest `--count` (the example's exact number) only for a test database whose data does not change.
+- If it refuses: an example that returns nothing needs arguments that return rows (show the user that call first); an example that fails is not accepted yet.
+- Run `java -jar $JAR --definition <dir> --test`, and commit the tool and its test together (step `queries`, `reports` or `writes`), with `Checked: --validate and --test passed` in the body.
+
+If the runtime does not know `test add` (a release before 0.2.0), skip the tests, tell the user they come with a newer runtime, and carry on.
+
+From then on, a later `edit` that changes what a tool returns fails its test (`repo commit` refuses the step). Show the user the failure: either change the edit, or, if they want the new result, write the test again from a fresh example with `test add ... --replace`.
+
 ## 7. Named reports: flat, aggregated answers
 
 When the question is a total, a count or a list of values across tables ("sales by region"), add a named report: JPQL that selects values, each with an `AS` name that becomes its column. It runs as one SQL statement and returns rows; the tool is `report_<name>`.
@@ -238,7 +258,7 @@ java -jar $JAR edit --definition defs/sales add-query Order salesByRegion \
   --hint "mcp.param.fromDate=Start of the range, inclusive" --hint "mcp.param.toDate=End of the range, exclusive"
 ```
 
-Paths such as `o.customer.region` are inner joins; use `LEFT JOIN o.customer c` to keep rows with no customer. Many databases keep dates in `TIMESTAMP` columns (`local-date-time` in `describe_entity`), so a date range over one takes `2025-01-01T00:00:00`; the tool's description shows agents an example. Decimals come back as strings and dates as ISO-8601, by a fixed contract with no options (spec 4.2.1). When you show results, explain that to the user rather than offering to change it.
+Paths such as `o.customer.region` are inner joins; use `LEFT JOIN o.customer c` to keep rows with no customer. Many databases keep dates in `TIMESTAMP` columns (`local-date-time` in `describe_entity`), so a date range over one takes `2025-01-01T00:00:00`; the tool's description shows agents an example. Clients that support MCP Apps open a report as a chart. When the label or number column it would pick is wrong (a first name rather than a last name), add `--hint "mcp.chart=bar x=lastName y=totalSales"` (`bar`, `line`, `pie` or `none`). Decimals come back as strings and dates as ISO-8601, by a fixed contract with no options (spec 4.2.1). When you show results, explain that to the user rather than offering to change it.
 
 `edit add-query` validates each query against the database; if it fails, nothing changes and the message names the query and the problem (an unknown path, a parameter hint for a parameter the query doesn't use, a missing `AS`). Then show the output with realistic parameters:
 
@@ -247,6 +267,8 @@ java -jar $JAR --definition defs/sales --validate
 java -jar $JAR call --definition defs/sales report_sales_by_region '{"fromDate":"2026-07-01","toDate":"2026-10-01"}'
 java -jar $JAR call --definition defs/sales query_order_details '{"region":"EAST","pageSize":2}'
 ```
+
+When the user accepts the report, write its test ("Write its test" in step 6).
 
 A definition made for an earlier release, with `queries/`, `reports/` or `writes/` folders, doesn't start; `java -jar $JAR migrate --definition <dir>` converts it once (`upgrade`, section 10, runs it for you).
 
@@ -381,7 +403,15 @@ tools:
     OrderLine: [create, update, delete]
 ```
 
-Validate again. `--validate` prints each writable entity with its actions and lock, for example `Customer [create, update] (lock: version)` , `OrderLine [...] (lock: through order -> Order.version)` or `Customer [create, update] (lock: changed attributes)`, and for an entity with `create` its key generation, `(key: identity)`. Read it back to the user. Startup also checks the key of every entity a create makes (a missing or mismatched sequence fails it), which sends you back to step c. Startup fails if an entity that allows update or delete has no lock, which sends you back to step b. Validation warns if the account can update or delete the history or change tables. Operations whose action is not listed stay hidden. Then tell the user:
+Validate again, then write a test for each write operation the user accepted ("Write its test" in step 6), from the dry-run example of step e, with the version the row had (`test add` needs the action enabled, so do it now, not in step e):
+
+```sh
+java -jar $JAR test add --definition defs/sales ship_order '{"id":1002,"version":1,"shippedAt":"2026-11-23T10:30:00-05:00"}'
+```
+
+Tell the user what the tests check. The test reads the row first and sends the version it read, so it never depends on today's version, and checks the values the call set. For a locked write, `test add` also writes `<name>-conflict.yaml`: the `CONFLICT` an agent gets from a stale version, and the `find_entity` call the error tells it to make before deciding with the user. Say so plainly: "The second test checks that a change made from an old copy of the order is refused, and that the agent is told to read it again instead of retrying." A create with no lock has no stale case, and the command says so. A write the database account may not make is skipped, not failed, when the tests run on a read-only account.
+
+`--validate` prints each writable entity with its actions and lock, for example `Customer [create, update] (lock: version)` , `OrderLine [...] (lock: through order -> Order.version)` or `Customer [create, update] (lock: changed attributes)`, and for an entity with `create` its key generation, `(key: identity)`. Read it back to the user. Startup also checks the key of every entity a create makes (a missing or mismatched sequence fails it), which sends you back to step c. Startup fails if an entity that allows update or delete has no lock, which sends you back to step b. Validation warns if the account can update or delete the history or change tables. Operations whose action is not listed stay hidden. Then tell the user:
 
 - The server needs a database account with exactly the grants these actions need (for example `INSERT, UPDATE` on CUSTOMER), one account for the whole deployment. Read-only callers do not need a separate server: over HTTP the write scope on each caller's token decides who sees write tools, and on stdio `--writes none` gives a read-only view.
 - MCP clients ask the user before running tools marked destructive (updates and deletes).
@@ -408,7 +438,7 @@ If the user declines, respect it and note it in the definition's `README.md` und
 
 ## 9. Finish
 
-- Run `--validate` once more, and list the tools the server will expose. Say whether it is read-only, and if not, list the write tools, the account they need, each writable entity's lock, and whether it keeps row history and change records. List which entities are cached (`reference`), which are read fresh every call (`external`, `writable`), and, if the model is multitenant, which entities are shared and where the tenant comes from.
+- Run `--validate` and `--test` once more, and list the tools the server will expose and the tests that check them. Say whether it is read-only, and if not, list the write tools, the account they need, each writable entity's lock, and whether it keeps row history and change records. List which entities are cached (`reference`), which are read fresh every call (`external`, `writable`), and, if the model is multitenant, which entities are shared and where the tenant comes from.
 - **In a repository**, offer the build file: `java -jar $JAR repo build-file --definition <dir>` writes a `pom.xml` at the repository root that pins the definition's runtime (its `runtime:`), fetches it from its GitHub release (checked against `SHA256SUMS`) and the JDBC driver from Maven Central, validates the definition and packages it as one JAR; `mvn package` and `mvn verify` each do all of it. It never overwrites a `pom.xml` it did not write: if the repository already has one (a Java application), use `--out mcp/pom.xml`. Run `mvn verify` once with the user, then commit it with step `build` and the `--include` paths the command prints. Then offer to push the branch (`git push -u origin <branch>`, with the user's own git sign-in) and tell them to open the pull request on their host and merge with a merge commit or rebase merge, not a squash, so the step commits stay. Only push after a yes. The user guide page is `docs/your-repository.md`.
 - **Without a repository**, suggest the user commit the definition folder to git. It contains no secrets.
 - Ask which MCP client the user will connect with, and give its configuration with the definition path (spec 3.4; `docs/connecting-clients.md` covers Claude Desktop, Claude Code, VS Code, Eclipse Theia and your own agent). Every client needs the same command (`java -jar <JAR> --definition <dir>`) and the environment variable names from the descriptor. Remind the user the password never goes in the file. For a server on their own computer, offer their keychain: they run `java -jar $JAR secret set keychain:<name>` themselves (it prompts without echo), you set `connection.password: ${keychain:<name>}` in `persidom.yaml`, and `java -jar $JAR secret check <dir>` confirms it resolves without printing it. Otherwise the password stays in their environment (`${env:...}`).
