@@ -240,6 +240,9 @@ settle, or to add golden files on request.* Open points:
   fields, the shape of items, expected errors). The alternatives are golden files that keep a whole result with its
   volatile fields masked, which are quicker to write and catch more but break whenever the data changes, or both, with
   golden files opt-in per test.
+  The skill's tests (T3, `test add`, 2026-12-21, [#212](https://github.com/djclarke/Persidom-MCP/issues/212)) are
+  built this way: the command picks structural assertions that stay true as the data changes (shape, at least one
+  result, keys, the values a write set), and the user pins any other value of the example with `--field`.
 - **Test database.** Proposed: tests run against whatever database the descriptor names, so the user points them at a
   test copy with `${env:...}` settings, and CI gets a PostgreSQL service loaded from the user's own schema and seed
   scripts. The alternatives are Testcontainers started by the runner (needs Docker), or the user's shared development

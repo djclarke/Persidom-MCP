@@ -679,7 +679,8 @@ order-desk-0.1.0-macos-aarch64.mcpb     # a zip
 
 *Proposed (2026-12-16); roadmap D1 to D5. As built (2026-12-19): D1, D2, D6, D9 and D10, as the runtime's `check`
 and `repo` commands ([docs](../docs/your-repository.md)); the runtime pin and `upgrade` (3.6.2, D7 and D8) on
-2026-12-21; pushing (D3), the CI template (D4) and provenance (D5) are not built.* The design-time skill generates the definition into a git
+2026-12-21; `repo commit` also runs the definition's tests (T3, 2026-12-21); pushing (D3), the CI template (D4) and
+provenance (D5) are not built.* The design-time skill generates the definition into a git
 repository the user chooses:
 
 - **Target.** An existing repository the user has created (a local checkout, or one the skill clones with the user's
@@ -806,7 +807,8 @@ server:
 ### 3.7 Definition tests: `tests/`
 
 *Proposed 2026-12-16; T1 and T2 built 2026-12-19 ([#98](https://github.com/djclarke/Persidom-MCP/issues/98)) as
-described here; T3 to T6 not built (roadmap); open points in [S20](open-questions.md#s20-definition-tests).* User
+described here; T3 built 2026-12-21 ([#212](https://github.com/djclarke/Persidom-MCP/issues/212)) as `test add`
+(below); T4 and T6 not built, T5 partly (roadmap); open points in [S20](open-questions.md#s20-definition-tests).* User
 guide: [Testing a definition](../docs/testing-a-definition.md). `--validate` (6) proves that a definition loads and that every tool
 resolves against the database; it says nothing about what a tool returns. Definition tests record what the user
 expects agents to see, as plain YAML beside the definition, so a model edit, a schema change in the database or a
@@ -900,8 +902,31 @@ steps:
   (3.5.6): tests never change what agents see, and a package carries only what it serves.
 - **Who writes them.** The design-time skill writes one test for each query, report and write the user accepts, from
   the example call it already showed them, and runs `--test` after each step as it runs `--validate` (T3). With a
-  target repository (3.6), the test goes in the same commit as the tool. Users and other agents can write or change
-  tests by hand; the format needs no particular agent.
+  target repository (3.6), the test goes in the same commit as the tool, and `repo commit` runs the definition's
+  tests after `--validate` and refuses a step whose tests fail (a skipped write test does not fail). Users and other
+  agents can write or change tests by hand; the format needs no particular agent.
+- **`test add`.** *Built 2026-12-21 (T3).* The skill's logic is in the CLI, so the step also works by hand:
+  `java -jar persidom-mcp-server.jar test add --definition <dir> [--name <test>] [--description <text>]
+  [--field <path>]... [--count] [--replace] <tool> ['<json arguments>']`. It makes the call in a transaction that is
+  rolled back, as a test step does, writes `tests/<name>.yaml` (default: the tool name with `-` for `_`), and prints
+  what each assertion checks and why; the file starts with the same list as comments. It runs each test before
+  writing it, and writes none that does not pass. It refuses an example that fails, a list result that is empty, an
+  existing file without `--replace`, and a write whose action `tools.writes` does not enable yet.
+  - *A read* asserts `minCount: 1` (with `--count`, the example's exact count) and the `shape` of `items[*]`,
+    `rows[*]`, `versions[*]` or `entities[*]`; for `find_entity`, the key asked for and the item's shape. Totals,
+    counts and other values that change with the data are not asserted unless pinned.
+  - *A write* asserts the values the call set and the operation's `fixed` values (not `$now` or `$today`), that a
+    generated key and the new version are present, the count of each `items` list, `deleted: true` for a delete,
+    and `locked` for a write locked through another entity. With a version lock and `find_entity` offered, the test
+    first reads the lock holder and sends `${read.item.<version>}`, so it does not depend on today's version; with
+    changed-attributes locking it reads the row and sends the values it read in `expected`.
+  - *`--field <path>`* pins the value at a path of the example's result (`rows[0].artist`), so the user approves it
+    once; the path must name one value, not an object or list.
+  - *The stale case.* A write with a lock also gets `<name>-conflict.yaml`, expecting `CONFLICT` and the
+    `find_entity` refresh in its details (4.9). An update is sent twice from the same read, and the second learns the
+    current version. A create locked through another entity, or a delete, sends the example's version minus one,
+    which stays stale since versions only grow. A changed-attributes update is sent twice with the values read before
+    the first. A create with no lock, or a changed-attributes delete, gets none, and the command says why.
 - **Data that changes.** Assertions default to what stays true as rows change: the shape of the result, keys and
   reference data, the presence of an error, and counts as `minCount` rather than exact totals. Exact numbers suit a
   fixed test database, rows the test creates itself, or entities with history read `asOf` a fixed time (2.10).

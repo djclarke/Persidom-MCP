@@ -48,6 +48,7 @@ import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
  * java -jar persidom-mcp-server.jar init --url &lt;jdbc-url&gt; --out &lt;dir&gt; [selection options]
  * java -jar persidom-mcp-server.jar edit --definition &lt;dir&gt; &lt;operation&gt; ...
  * java -jar persidom-mcp-server.jar call --definition &lt;dir&gt; &lt;tool&gt; ['&lt;json&gt;']
+ * java -jar persidom-mcp-server.jar test add --definition &lt;dir&gt; &lt;tool&gt; ['&lt;json&gt;']
  * java -jar persidom-mcp-server.jar package --definition &lt;dir&gt; --as jar|mcpb|image [--target ...]
  * java -jar persidom-mcp-server.jar check [--definition &lt;dir&gt; | --url &lt;jdbc-url&gt; ...]
  * java -jar persidom-mcp-server.jar repo create|start|commit|build-file ...
@@ -67,11 +68,11 @@ public final class Main {
         // started without LANG) the JVM would print every non-ASCII character as '?'. The stdio transport
         // writes UTF-8 bytes itself, so only the command line output needs this.
         System.setErr(utf8(FileDescriptor.err));
-        if ((args.length > 0 && List.of("init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "secret").contains(args[0]))
+        if ((args.length > 0 && List.of("init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "secret", "test").contains(args[0]))
                 || List.of(args).contains("--validate") || List.of(args).contains("--test")) {
             System.setOut(utf8(FileDescriptor.out));
         }
-        if (args.length > 0 && List.of("init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "secret").contains(args[0])) {
+        if (args.length > 0 && List.of("init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "secret", "test").contains(args[0])) {
             String[] rest = java.util.Arrays.copyOfRange(args, 1, args.length);
             configureLogging("warn");
             int code = switch (args[0]) {
@@ -86,6 +87,8 @@ public final class Main {
                 case "repo" -> new io.github.djclarke.persidom.repo.RepoCommand(System::getenv, System.out, System.err)
                         .run(rest);
                 case "secret" -> new io.github.djclarke.persidom.secret.SecretCommand(System.out, System.err).run(rest);
+                case "test" -> new io.github.djclarke.persidom.testing.TestAddCommand(System::getenv, System.out,
+                        System.err).run(rest);
                 default -> new CallCommand(System::getenv, System.out, System.err).run(rest);
             };
             if (code != 0) {
@@ -360,6 +363,7 @@ public final class Main {
         out.println("Design time: init (generate from tables), edit (change the model), call (run one tool),");
         out.println("package (JAR, desktop bundle or container image to hand to others):");
         out.println("  ... init --help | edit --help | relationships --help | call --definition <dir> <tool> '<json>' | package --help");
+        out.println("Tests: test add --definition <dir> <tool> '<json>' writes tests/<name>.yaml from an accepted call");
         out.println("Your repository: check (prerequisites), repo create|start|commit|build-file (repo --help)");
         out.println("Secrets: secret set keychain:<name> (store a password), secret check <dir> (secret --help)");
         out.println("Upgrade: upgrade --definition <dir> moves a definition to this runtime release (upgrade --help);");
