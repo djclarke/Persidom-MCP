@@ -204,9 +204,11 @@ connection:
 - **Size the pool to the database, not to the number of users.** Total connections are instances × `max`. For
   example, PostgreSQL's default of 100 connections serves about nine HTTP instances at `max: 10`. The startup line
   and `--validate` print the pool settings as a reminder.
-- If the database restarts or a firewall drops idle connections, EclipseLink discards the dead connection and
-  retries a read on a fresh one. A write that fails this way isn't retried: the agent gets `DATABASE_ERROR`, and
-  optimistic locking makes a retry safe.
+- If the database restarts, fails over or a firewall drops idle connections, the first call on each dead pooled
+  connection fails with `DATABASE_ERROR`, and the next call gets a fresh connection. A write that fails this way
+  isn't retried. Before retrying a write, read the row again: optimistic locking makes a retried update safe, but a
+  create has no version, so check whether the row is already there. Clearer answers for outages are planned
+  ([roadmap](https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56)).
 
 ### BUSY
 
