@@ -1254,8 +1254,10 @@ persidom<span class="w"> </span>repo<span class="w"> </span>create<span class="w
 without your sign-in asks you to create the repository yourself.</p>
 <h2 id="3-one-commit-per-step">3. One commit per step<a class="headerlink" href="#3-one-commit-per-step" title="Permanent link">&para;</a></h2>
 <p>Each step you accept is one commit: <code>init</code>, each <code>edit</code>, the entity kinds, queries, reports and writes. <code>repo commit</code>
-first validates the whole definition against the database, as <code>--validate</code> does, and commits only if it passes, so
-every commit in the history is a working definition.</p>
+first validates the whole definition against the database, as <code>--validate</code> does, then runs its
+<a href="../testing-a-definition/">tests</a>, as <code>--test</code> does, and commits only if both pass, so every commit in the history is
+a working definition. A query, report or write is committed together with
+<a href="../testing-a-definition/#tests-the-skill-writes">the test the skill writes for it</a>.</p>
 <div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>repo<span class="w"> </span>commit<span class="w"> </span>--definition<span class="w"> </span>mcp/sales<span class="w"> </span>--step<span class="w"> </span>kinds<span class="w"> </span>--subject<span class="w"> </span><span class="s2">"Country and Currency are reference data"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--body<span class="w"> </span><span class="s2">"Asked: can countries or currencies change while the server runs?</span>
 <span class="s2">Answer: only with a release.</span>

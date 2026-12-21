@@ -549,6 +549,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tests-the-skill-writes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests the skill writes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#not-served-not-packaged" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1228,6 +1239,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tests-the-skill-writes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests the skill writes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#not-served-not-packaged" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1445,6 +1467,119 @@ real statements, and nothing can tell a production database apart. Test calls ar
 <a href="../audit/">audit log</a> like any call, with <code>"test": true</code>.</p>
 <p>The <a href="../your-repository/#4-test-and-package-with-maven">build file</a> that <code>repo build-file</code> writes runs <code>--test</code> in
 <code>mvn verify</code>, after <code>--validate</code>, with the report in <code>target/persidom-tests/</code>.</p>
+<h2 id="tests-the-skill-writes">Tests the skill writes<a class="headerlink" href="#tests-the-skill-writes" title="Permanent link">&para;</a></h2>
+<p>When you build a definition with the design-time skill, it shows you an example call for each query, report and write
+you add. Once you accept the tool, the skill turns that example into a test with <code>test add</code>, so you approve the
+expected result once, and commits it together with the tool. The command works the same by hand:</p>
+<div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span><span class="nb">test</span><span class="w"> </span>add<span class="w"> </span>--definition<span class="w"> </span>my-server<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--field<span class="w"> </span><span class="s1">'rows[0].artist'</span><span class="w"> </span>report_top_artists<span class="w"> </span><span class="s1">'{"pageSize": 3}'</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>Wrote tests/report-top-artists.yaml (passes, rolled back): Artists with the most tracks: the result has the shape agents rely on
+  It checks:
+  - at least one row, not the example's 3, which changes as rows are added and removed
+  - every row has exactly artistId, artist, trackCount: the shape agents rely on, which changes only when the definition does
+  - rows[0].artist is "Iron Maiden": pinned (--field) from the example the user accepted
+</code></pre></div>
+<p>The file starts with the same list as comments, so anyone reading the test knows why it asserts what it does:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Written by 'test add' from an example call that was accepted: report_top_artists {"pageSize":3}</span>
+<span class="c1"># It checks:</span>
+<span class="c1"># - at least one row, not the example's 3, which changes as rows are added and removed</span>
+<span class="c1"># - every row has exactly artistId, artist, trackCount: the shape agents rely on, which changes only when the definition does</span>
+<span class="c1"># - rows[0].artist is "Iron Maiden": pinned (--field) from the example the user accepted</span>
+<span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"Artists</span><span class="nv"> </span><span class="s">with</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">most</span><span class="nv"> </span><span class="s">tracks:</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">result</span><span class="nv"> </span><span class="s">has</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">shape</span><span class="nv"> </span><span class="s">agents</span><span class="nv"> </span><span class="s">rely</span><span class="nv"> </span><span class="s">on"</span>
+<span class="nt">steps</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">call</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">report_top_artists</span>
+<span class="w">    </span><span class="nt">arguments</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> pageSize</span><span class="p">:</span><span class="w"> </span><span class="nv">3</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">expect</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">minCount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="w">      </span><span class="nt">shape</span><span class="p">:</span>
+<span class="w">        </span><span class="l l-Scalar l-Scalar-Plain">rows[*]</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">artistId</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">artist</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">trackCount</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="nt">fields</span><span class="p">:</span>
+<span class="w">        </span><span class="l l-Scalar l-Scalar-Plain">rows[0].artist</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Iron Maiden</span>
+</code></pre></div>
+<p>The call runs in a transaction that is rolled back, as a test does. By default a test asserts only what stays true as
+the data changes:</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>The test asserts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A query or report</td>
+<td>At least one item or row, and the attribute names every item or row has (<code>shape</code>)</td>
+</tr>
+<tr>
+<td><code>find_entity</code></td>
+<td>The key asked for, and the item's attribute names</td>
+</tr>
+<tr>
+<td>A create or update</td>
+<td>The values the call set and the values the operation fixes, that a key the database assigns and the new version come back, and how many <code>items</code> (such as an invoice's lines) were created</td>
+</tr>
+<tr>
+<td>A delete</td>
+<td>That the row was deleted</td>
+</tr>
+<tr>
+<td>A write locked through another entity</td>
+<td>That the call checked and incremented that entity's version (<code>locked</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Totals, counts and other values that change as rows are added are left out. To keep one, name it with
+<code>--field &lt;path&gt;</code> (repeatable), and the test expects the value the example returned, which you have already seen; use
+<code>--count</code> to expect the example's exact number of results. Both suit a test database whose data does not change.</p>
+<p><strong>Writes and their locks.</strong> A test never hard-codes a version: with a version lock, it first reads the row (or the
+entity it is locked through) with <code>find_entity</code> and sends the version it read, as an agent does. With
+<a href="../writes-and-locking/">changed-attributes locking</a> it sends the values it read in <code>expected</code>. A locked write also
+gets a second test, <code>&lt;name&gt;-conflict.yaml</code>, for the stale case: the <code>CONFLICT</code> an agent gets, and the <code>find_entity</code>
+call the error tells it to make before deciding with the user what to do.</p>
+<ul>
+<li>An update is made twice from the same read: the second is the <code>CONFLICT</code>, and learns the current version.</li>
+<li>A create locked through another entity (a track added to a playlist), or a delete, sends the version before the one
+  in the example. Versions only grow, so that version stays stale.</li>
+<li>A create with no lock has no stale case, and gets no second test; the command says so.</li>
+</ul>
+<p><strong>When it refuses.</strong> <code>test add</code> runs each test before writing it, and writes none that fails. It also refuses an
+example that fails (show one that succeeds first), a query or report that returns nothing (it would prove little), a
+write that <code>tools.writes</code> does not enable yet, and a test file that exists already (use <code>--name</code>, or <code>--replace</code> to
+write it again from a new example, for example after you deliberately change what a tool returns).</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--name &lt;test&gt;</code></td>
+<td>The file name, <code>tests/&lt;test&gt;.yaml</code>; by default the tool's name with <code>-</code> for <code>_</code></td>
+</tr>
+<tr>
+<td><code>--description &lt;text&gt;</code></td>
+<td>What the test shows, in your words; by default from the tool's title</td>
+</tr>
+<tr>
+<td><code>--field &lt;path&gt;</code></td>
+<td>Also expect the example's value at this path (<code>rows[0].artist</code>, <code>item.status</code>)</td>
+</tr>
+<tr>
+<td><code>--count</code></td>
+<td>Expect the example's exact number of results instead of at least one</td>
+</tr>
+<tr>
+<td><code>--replace</code></td>
+<td>Write the test again, over the existing file</td>
+</tr>
+</tbody>
+</table>
+<p>In a <a href="../your-repository/">repository</a>, <code>repo commit</code> runs every test after <code>--validate</code> and refuses a step whose
+tests fail, so a model edit that changes what agents see is caught in the step that makes it. Then either change the
+edit, or write the test again with <code>--replace</code> if the change is the one you want.</p>
 <h2 id="not-served-not-packaged">Not served, not packaged<a class="headerlink" href="#not-served-not-packaged" title="Permanent link">&para;</a></h2>
 <p><code>tests/</code> is left out of the <a href="../audit/#the-definition-fingerprint">definition fingerprint</a> and out of every
 <a href="../packaging/">package</a>: tests never change what agents see, and a package carries only what it serves.</p>
@@ -1461,8 +1596,6 @@ closed order).</p>
 <h2 id="not-yet">Not yet<a class="headerlink" href="#not-yet" title="Permanent link">&para;</a></h2>
 <p>These are on the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#definition-tests-spec-server-definition-37">roadmap</a>:</p>
 <ul>
-<li>The design-time skill writing a test for each query, report and write you accept, and running <code>--test</code> after each
-  step (T3).</li>
 <li>A CI template that runs the tests on every pull request (T4).</li>
 <li>The AdventureWorks scenarios as tests (T5; the Chinook ones are done), and fixture data for tests (T6).</li>
 <li>Golden files that keep a whole result, on request.</li>

@@ -1544,6 +1544,8 @@ Chinook in PostgreSQL, from an empty folder to an agent answering questions, as 
 <li>It never edits the model XML as text. Every model change goes through <code>edit</code>, which is validated.</li>
 <li>It never selects a whole database unless you ask for every table.</li>
 <li>It is read-only by default, and it only previews write tools (a dry run). It never commits a change while designing.</li>
+<li>Each query, report and write you accept gets a <a href="../testing-a-definition/#tests-the-skill-writes">test</a> from the
+  example call it showed you, so you approve the expected result once, and it runs the tests after each step.</li>
 </ul>
 <p>The commands below are what the skill runs, so you can also use them by hand.</p>
 <h2 id="generate-a-starter-definition-init">Generate a starter definition: <code>init</code><a class="headerlink" href="#generate-a-starter-definition-init" title="Permanent link">&para;</a></h2>
@@ -1979,6 +1981,8 @@ java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<
 constraints and versions, prints the result with <code>"dryRun": true</code>, and rolls back. That works before writes are
 enabled, so you can preview an operation first. <code>--commit</code> really applies it, and needs <code>tools.writes</code> to allow the
 operation.</p>
+<p>Once you accept a tool, <code>test add</code> with the same tool and arguments turns that call into a test
+(<a href="../testing-a-definition/#tests-the-skill-writes">Tests the skill writes</a>).</p>
 <h2 id="the-descriptor">The descriptor<a class="headerlink" href="#the-descriptor" title="Permanent link">&para;</a></h2>
 <p><code>persidom.yaml</code> is the one file you edit by hand besides named queries and write files. <code>init</code> writes a
 working one. The settings you are most likely to change:</p>
