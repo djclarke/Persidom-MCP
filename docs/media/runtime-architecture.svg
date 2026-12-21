@@ -101,8 +101,7 @@
   <!-- Database -->
   <path d="M1460,334 A195,34 0 0 1 1850,334 V606 A195,34 0 0 1 1460,606 Z" fill="#131d2d" stroke="#5ab8f0" stroke-width="2.5"/>
   <ellipse cx="1655" cy="334" rx="195" ry="34" fill="#1b2435" stroke="#5ab8f0" stroke-width="2.5"/>
-  <text x="1655" y="470" class="t h" text-anchor="middle">Relational database</text>
-  <text x="1655" y="508" class="m s" text-anchor="middle">PostgreSQL · any JDBC database</text>
+  <text x="1655" y="490" class="t h" text-anchor="middle">Relational database</text>
 
   <!-- Observability -->
   <text x="70" y="700" class="k o">OBSERVABILITY</text>
