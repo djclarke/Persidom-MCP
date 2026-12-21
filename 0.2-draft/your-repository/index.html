@@ -16,7 +16,7 @@
         <link rel="prev" href="../testing-a-definition/">
       
       
-        <link rel="next" href="../reading-data/">
+        <link rel="next" href="../upgrading/">
       
       
         
@@ -569,6 +569,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading a definition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1178,6 +1206,7 @@ test and package the server from your own code base. You need no clone of Persid
 <li><a href="#2-choose-or-create-the-repository">Choose or create the repository</a>.</li>
 <li><a href="#3-one-commit-per-step">Build the server, one commit per step</a> (<a href="../building-a-definition/">Building a server definition</a>).</li>
 <li><a href="#4-test-and-package-with-maven">Test and package it with your own build</a>.</li>
+<li>Later, <a href="../upgrading/">move it to a newer runtime release</a> in one reviewed commit.</li>
 </ol>
 <p>Below, <code>persidom</code> stands for <code>java -jar persidom-mcp-server.jar</code>; the skill finds the JAR with its
 <code>scripts/persidom-runtime.sh</code>.</p>
@@ -1276,8 +1305,10 @@ persidom<span class="w"> </span>repo<span class="w"> </span>commit<span class="w
 <p><a href="../packaging/">packages</a> the server as one runnable JAR in <code>target/packages/</code>.</p>
 </li>
 <li>
-<p><strong>The runtime is pinned</strong> in the <code>persidom-mcp.version</code> property: the release the definition was built with. A
-  release that fails its checksum is deleted and not used. Change the version in its own commit, with step <code>runtime</code>.</p>
+<p><strong>The runtime is pinned</strong> in the <code>persidom-mcp.version</code> property: the definition's <code>runtime:</code> release (see
+  <a href="../upgrading/">Upgrading a definition</a>), or for a definition with none, the release that wrote the build file. A
+  release that fails its checksum is deleted and not used. Move both with <code>persidom upgrade</code>, in its own commit with
+  step <code>runtime</code>; <code>repo build-file --runtime</code> refuses a release other than the definition's.</p>
 </li>
 <li><strong>The database settings</strong> come from the environment, as the descriptor says, so the same build runs on your
   machine and in CI with the CI system's secrets. <code>-DskipTests</code> skips the database check and the tests.</li>
@@ -1295,8 +1326,6 @@ persidom<span class="w"> </span>repo<span class="w"> </span>commit<span class="w
 <li>Pushing the branch and opening the pull or merge request from the skill (D3). Push with <code>git push -u origin
   persidom/&lt;name&gt;</code> and open it on your host; ask for a merge commit or rebase merge.</li>
 <li>A CI template that runs the same build, tests included, on every pull request (D4, T4).</li>
-<li>The runtime release named in the descriptor itself (D7), and an <code>upgrade</code> step (D8). Today the build file holds
-  the pin.</li>
 <li>Gradle, on request.</li>
 </ul>
 
@@ -1351,13 +1380,13 @@ persidom<span class="w"> </span>repo<span class="w"> </span>commit<span class="w
         
         
           
-          <a href="../reading-data/" class="md-footer__link md-footer__link--next" aria-label="Next: Reading data">
+          <a href="../upgrading/" class="md-footer__link md-footer__link--next" aria-label="Next: Upgrading a definition">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Reading data
+                Upgrading a definition
               </div>
             </div>
             <div class="md-footer__button md-icon">

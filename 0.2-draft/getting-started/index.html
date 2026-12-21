@@ -635,6 +635,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading a definition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1376,13 +1404,11 @@ can review in git, with no code and no passwords.</p>
     └── &lt;Entity&gt;.&lt;label&gt;_write.yaml   # named write operations (optional, off unless enabled)
 </code></pre></div>
 <p>The definition and the runtime are versioned separately. The descriptor's <code>apiVersion: persidom/v1</code> names the
-definition's format, and the runtime refuses a format it does not know. A definition does not yet name the runtime
-release it was tested with, so it runs on whichever runtime JAR starts it: run it with the build you tested, or
-<a href="../packaging/">package</a> it, which bundles that runtime and records its checksum. In your own repository, the
-<a href="../your-repository/#4-test-and-package-with-maven">build file</a> pins the release and checks its checksum. Pinning
-the release in the definition itself is proposed on the
-<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#definition-repositories-spec-server-definition-36">roadmap</a>
-(D7, D8).</p>
+definition's format, and the runtime refuses a format it does not know. <code>runtime:</code> names the Persidom MCP release the
+definition was built and tested with, which <code>init</code> writes: an older runtime, or one of another major version, refuses
+the definition, and a newer one of the same major version runs it. <a href="../packaging/">Package</a> it to bundle that runtime,
+and in your own repository the <a href="../your-repository/#4-test-and-package-with-maven">build file</a> fetches the same
+release and checks its checksum. <a href="../upgrading/">Upgrading a definition</a> moves it to a newer release.</p>
 <p><a href="../building-a-definition/">Building a server definition</a> shows how to generate one from your own database.</p>
 <h2 id="check-a-definition">Check a definition<a class="headerlink" href="#check-a-definition" title="Permanent link">&para;</a></h2>
 <p><code>--validate</code> connects to the database, loads the model, checks every query, report and write operation, prints a
