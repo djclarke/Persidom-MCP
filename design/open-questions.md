@@ -93,6 +93,17 @@ register Persidom's tools with Spring AI's MCP server starter (`spring-ai-starte
 them look like any Spring AI tool, but adds a second MCP stack, a dependency on Spring AI's release train, and a second
 path for `BUSY` admission, audit and security events to keep in step.
 
+### S38. Writes to tables the host application also maps
+
+*Proposed 2026-12-21 (roadmap I8, [#197](https://github.com/djclarke/Persidom-MCP/issues/197)).* When Persidom runs
+inside a Spring Boot application, some of its tables may also be mapped by the application's own JPA entities
+(usually Hibernate). Reads are safe if those entities are `external`. For writes, the options are: refuse the
+`writable` kind on such tables; allow it only when both sides use the same version column for optimistic locking, so
+a change from either side fails the other's stale update; or allow it with a warning. Proposed: the second, with the
+skill checking that the application's entity declares `@Version` on the same column, and history (if any) written by
+Persidom only for its own changes. Open: how the skill finds the application's mapping (annotations in the source,
+`orm.xml`, or asking the user).
+
 ### S32. Skills served by a generated server
 
 *Proposed 2026-12-21 (roadmap [Y1 to Y6](roadmap.md#skills-served-over-mcp-spec-server-definition-441), not
