@@ -21,11 +21,16 @@ import java.net.URI;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.ReadListener;
@@ -39,7 +44,11 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.eclipse.jetty.ee11.servlet.ServletContextHandler;
 import org.eclipse.jetty.ee11.servlet.ServletHolder;
 import org.eclipse.jetty.server.Server;
+import org.eclipse.jetty.server.Request;
+import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.server.ServerConnector;
+import org.eclipse.jetty.server.handler.DoSHandler;
+import org.eclipse.jetty.util.Callback;
 import org.eclipse.jetty.util.thread.QueuedThreadPool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -66,7 +75,14 @@ import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransp
  * <p>Every authenticated caller reads. Write tools need the write scope (or the configured claim) on the
  * caller's token: without it they are not listed, and a call to one is refused with {@code 403} before the
  * database is touched. Without {@code auth}, the server binds to loopback only, for local testing. Every refused
- * request is a security event on the audit stream and counts in {@code persidom.auth.refusals} (5.5.2).
+ * request is a security event on the audit stream and counts in {@code persidom.auth.refusals} (5.5.2), with flood
+ * control per source address (5.5.3).
+ *
+ * <p>Request limits (5.4.6) answer {@code 429} with {@code Retry-After}: per source address in Eclipse Jetty's
+ * {@link DoSHandler} before any servlet runs, failed sign-ins per source address before a token is checked, and per
+ * caller once the token is valid. They are for abuse; an overloaded server still answers a tool call with the
+ * {@code BUSY} tool error (M14), which an agent can act on, where a {@code 429} or {@code 503} reaches it as a
+ * transport error.
  */
 public final class McpHttpServer implements AutoCloseable {
 
@@ -78,19 +94,45 @@ public final class McpHttpServer implements AutoCloseable {
     private final ModelRuntime model;
     private final McpStatelessSyncServer mcp;
     private final Server jetty;
+    private final FloodControl flood;
+    private final ScheduledExecutorService flusher;
 
     /**
      * Resolved settings, from the descriptor's {@code transport.http} and the command line.
      *
-     * @param validator null without auth
+     * @param validator      null without auth
+     * @param failedSignIns  limit on failing tokens per source address (5.4.6); null for none
+     * @param perSource      limit on all requests per source address; null for none
+     * @param perCaller      limit on requests per caller with a valid token; null for none
+     * @param refusalLines   security event lines written in full per source and window (5.5.3)
+     * @param refusalWindow  the flood control window; zero for no flood control
      */
     public record Settings(String host, int port, String path, String publicUrl, List<String> allowedOrigins,
                            int maxBodyBytes, TokenValidator validator, String readScope, String writeScope,
-                           String writeClaim, List<String> trustedProxies) {
+                           String writeClaim, List<String> trustedProxies, Descriptor.Rate failedSignIns,
+                           Descriptor.Rate perSource, Descriptor.Rate perCaller, int refusalLines,
+                           Duration refusalWindow) {
 
         public Settings {
             trustedProxies = trustedProxies == null ? List.of() : List.copyOf(trustedProxies);
             SecurityEvents.trustedProxies(trustedProxies); // fails early on a bad entry
+            refusalWindow = refusalWindow == null ? Duration.ZERO : refusalWindow;
+        }
+
+        /** Without request limits or flood control, as in tests that count every security event. */
+        public Settings(String host, int port, String path, String publicUrl, List<String> allowedOrigins,
+                        int maxBodyBytes, TokenValidator validator, String readScope, String writeScope,
+                        String writeClaim, List<String> trustedProxies) {
+            this(host, port, path, publicUrl, allowedOrigins, maxBodyBytes, validator, readScope, writeScope,
+                    writeClaim, trustedProxies, null, null, null, 0, Duration.ZERO);
+        }
+
+        /** The same settings with other request limits and flood control. */
+        public Settings withLimits(Descriptor.Rate failedSignIns, Descriptor.Rate perSource,
+                                   Descriptor.Rate perCaller, int refusalLines, Duration refusalWindow) {
+            return new Settings(host, port, path, publicUrl, allowedOrigins, maxBodyBytes, validator, readScope,
+                    writeScope, writeClaim, trustedProxies, failedSignIns, perSource, perCaller, refusalLines,
+                    refusalWindow);
         }
 
         /** From the descriptor, with an optional port override ({@code --port}). */
@@ -112,14 +154,20 @@ public final class McpHttpServer implements AutoCloseable {
                         auth.jwksUri());
                 writeScope = auth.writeScope() != null ? auth.writeScope() : descriptor.server().name() + ":write";
             }
+            Descriptor.RateLimits limits = http.rateLimits();
+            Descriptor.Refusals refusals = descriptor.logging().refusals();
             return new Settings(host, port, http.path(), publicUrl, http.allowedOrigins(), http.maxBodyBytes(),
                     validator, auth == null ? null : auth.readScope(), writeScope,
-                    auth == null ? null : auth.writeClaim(), http.trustedProxies());
+                    auth == null ? null : auth.writeClaim(), http.trustedProxies(),
+                    Descriptor.Rate.parse("transport.http.rateLimits.failedSignIns", limits.failedSignIns()),
+                    Descriptor.Rate.parse("transport.http.rateLimits.perSource", limits.perSource()),
+                    Descriptor.Rate.parse("transport.http.rateLimits.perCaller", limits.perCaller()),
+                    refusals.linesPerSource(), Duration.ofSeconds(refusals.windowSeconds()));
         }
 
         public Settings withValidator(TokenValidator v, String writeScope, String writeClaim) {
             return new Settings(host, port, path, publicUrl, allowedOrigins, maxBodyBytes, v, readScope, writeScope,
-                    writeClaim, trustedProxies);
+                    writeClaim, trustedProxies, failedSignIns, perSource, perCaller, refusalLines, refusalWindow);
         }
 
         public boolean auth() {
@@ -134,11 +182,14 @@ public final class McpHttpServer implements AutoCloseable {
         }
     }
 
-    private McpHttpServer(Settings settings, ModelRuntime model, McpStatelessSyncServer mcp, Server jetty) {
+    private McpHttpServer(Settings settings, ModelRuntime model, McpStatelessSyncServer mcp, Server jetty,
+                          FloodControl flood, ScheduledExecutorService flusher) {
         this.settings = settings;
         this.model = model;
         this.mcp = mcp;
         this.jetty = jetty;
+        this.flood = flood;
+        this.flusher = flusher;
     }
 
     /**
@@ -167,22 +218,75 @@ public final class McpHttpServer implements AutoCloseable {
         ServletContextHandler context = new ServletContextHandler("/");
         SecurityEvents events = new SecurityEvents(tools, model.telemetry(),
                 SecurityEvents.trustedProxies(settings.trustedProxies()));
-        context.addServlet(new ServletHolder("mcp", new Endpoint(settings, transport, writeTools, events)),
-                settings.path());
+        FloodControl flood = null;
+        ScheduledExecutorService flusher = null;
+        if (!settings.refusalWindow().isZero()) {
+            flood = new FloodControl(settings.refusalLines(), settings.refusalWindow(), Clock.systemUTC(),
+                    events::summary);
+            events.floodControl(flood);
+            flusher = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "persidom-refusal-summaries");
+                t.setDaemon(true);
+                return t;
+            });
+            long every = Math.max(1, Math.min(10, settings.refusalWindow().toSeconds() / 4));
+            flusher.scheduleWithFixedDelay(flood::flush, every, every, TimeUnit.SECONDS);
+        }
+        context.addServlet(new ServletHolder("mcp", new Endpoint(settings, transport, writeTools, events,
+                settings.failedSignIns() == null ? null : new RateLimiter(settings.failedSignIns()),
+                settings.perCaller() == null ? null : new RateLimiter(settings.perCaller()))), settings.path());
         ServletHolder metadata = new ServletHolder("metadata", new MetadataServlet(settings,
                 model.definition().descriptor().server()));
         context.addServlet(metadata, METADATA_PATH);
         context.addServlet(metadata, METADATA_PATH + "/*");
         context.addServlet(new ServletHolder("health", new HealthServlet(model)), "/health/*");
-        jetty.setHandler(context);
+        if (settings.perSource() != null) {
+            jetty.setHandler(perSourceLimit(context, settings.perSource(), events));
+        } else {
+            jetty.setHandler(context);
+        }
         try {
             jetty.start();
         } catch (Exception e) {
             mcp.close();
+            if (flusher != null) {
+                flusher.shutdownNow();
+            }
             throw new DefinitionException("Cannot start the HTTP server on " + settings.host() + ":" + settings.port()
                     + ": " + e.getMessage(), e);
         }
-        return new McpHttpServer(settings, model, mcp, jetty);
+        if (settings.perSource() != null || settings.failedSignIns() != null || settings.perCaller() != null) {
+            LOG.info("Request limits: failed sign-ins {}, per source {}, per caller {}",
+                    rate(settings.failedSignIns()), rate(settings.perSource()), rate(settings.perCaller()));
+        }
+        return new McpHttpServer(settings, model, mcp, jetty, flood, flusher);
+    }
+
+    private static String rate(Descriptor.Rate r) {
+        return r == null ? "off" : r.toString();
+    }
+
+    /**
+     * The per-source limit (5.4.6): Eclipse Jetty's {@link DoSHandler} in front of every servlet but the health
+     * checks, which an orchestrator calls from one address. Keyed by the same source address as security events, so
+     * {@code trustedProxies} applies. A refusal is a {@code 429} with {@code Retry-After} and a security event.
+     */
+    static DoSHandler perSourceLimit(ServletContextHandler context, Descriptor.Rate rate, SecurityEvents events) {
+        RateLimiter limiter = new RateLimiter(rate);
+        long retryAfter = limiter.retryAfterSeconds();
+        Request.Handler reject = (request, response, callback) -> {
+            events.refused(events.origin(request), Refusal.SOURCE_LIMIT, null, null, "over " + rate, retryAfter);
+            response.setStatus(429);
+            response.getHeaders().put("Retry-After", Long.toString(retryAfter));
+            response.getHeaders().put("Content-Type", "application/json");
+            String body = Json.write(Map.of("error", "too_many_requests", "error_description",
+                    "Too many requests from this address; retry after " + retryAfter + " s"));
+            response.write(true, StandardCharsets.UTF_8.encode(body), callback);
+            return true;
+        };
+        DoSHandler dos = new DoSHandler(context, events::source, limiter, reject, RateLimiter.MAX_KEYS, true);
+        dos.excludePath("/health/*");
+        return dos;
     }
 
     /** Threads Jetty keeps beyond the tool calls the pool admission lets in: health checks, refusals, tools/list. */
@@ -216,6 +320,10 @@ public final class McpHttpServer implements AutoCloseable {
         } catch (Exception e) {
             LOG.warn("Stopping Jetty: {}", e.toString());
         }
+        if (flusher != null) {
+            flusher.shutdownNow();
+            flood.close(); // the summaries of windows not yet ended
+        }
         mcp.close();
     }
 
@@ -248,13 +356,21 @@ public final class McpHttpServer implements AutoCloseable {
         private final transient HttpServletStatelessServerTransport transport;
         private final transient Set<String> writeTools;
         private final transient SecurityEvents events;
+        private final transient RateLimiter signIns;
+        private final transient RateLimiter callers;
 
+        /**
+         * @param signIns failed sign-ins per source address; null for no limit
+         * @param callers requests per caller; null for no limit
+         */
         Endpoint(Settings settings, HttpServletStatelessServerTransport transport, Set<String> writeTools,
-                 SecurityEvents events) {
+                 SecurityEvents events, RateLimiter signIns, RateLimiter callers) {
             this.settings = settings;
             this.transport = transport;
             this.writeTools = writeTools;
             this.events = events;
+            this.signIns = signIns;
+            this.callers = callers;
         }
 
         @Override
@@ -273,6 +389,16 @@ public final class McpHttpServer implements AutoCloseable {
             }
             Caller caller = Caller.LOCAL;
             if (settings.auth()) {
+                String source = signIns == null ? null : events.source(req);
+                if (signIns != null) {
+                    long wait = signIns.blocked(source, System.nanoTime());
+                    if (wait > 0) {
+                        events.refused(events.origin(req), Refusal.SIGN_IN_LIMIT, null, null,
+                                "over " + signIns.rate() + " failed sign-ins", wait);
+                        tooMany(res, wait, "Too many failed sign-ins from this address; retry after " + wait + " s");
+                        return;
+                    }
+                }
                 String header = req.getHeader("Authorization");
                 if (header == null || !header.regionMatches(true, 0, "Bearer ", 0, 7)) {
                     events.refused(req, Refusal.MISSING_TOKEN, null, null, "no bearer token");
@@ -283,6 +409,9 @@ public final class McpHttpServer implements AutoCloseable {
                 try {
                     caller = settings.validator().validate(header.substring(7).trim());
                 } catch (InvalidTokenException e) {
+                    if (signIns != null && e.reason().failedSignIn()) {
+                        signIns.charge(source, System.nanoTime());
+                    }
                     events.refused(req, e.reason(), null, null, e.getMessage());
                     res.setHeader("WWW-Authenticate", "Bearer error=\"invalid_token\", error_description=\""
                             + quote(e.getMessage()) + "\", resource_metadata=\"" + settings.metadataUrl() + "\"");
@@ -293,6 +422,15 @@ public final class McpHttpServer implements AutoCloseable {
                     events.refused(req, Refusal.MISSING_READ_SCOPE, caller, null, "no " + settings.readScope());
                     insufficientScope(res, settings.readScope(), "This server needs the scope " + settings.readScope());
                     return;
+                }
+                if (callers != null) {
+                    long wait = callers.acquire(callerKey(caller), System.nanoTime());
+                    if (wait > 0) {
+                        events.refused(events.origin(req), Refusal.CALLER_LIMIT, caller, null,
+                                "over " + callers.rate(), wait);
+                        tooMany(res, wait, "Too many requests for this caller; retry after " + wait + " s");
+                        return;
+                    }
                 }
             }
             req.setAttribute(CALLER, caller);
@@ -310,6 +448,16 @@ public final class McpHttpServer implements AutoCloseable {
                 request = new BufferedRequest(req, body);
             }
             transport.service(request, res);
+        }
+
+        /** The caller a limit counts for: the token's subject, or its client for a token with no subject. */
+        static String callerKey(Caller caller) {
+            return caller.subject() != null ? "sub:" + caller.subject() : "client:" + caller.clientId();
+        }
+
+        private static void tooMany(HttpServletResponse res, long retryAfter, String message) throws IOException {
+            res.setHeader("Retry-After", Long.toString(retryAfter));
+            error(res, 429, "too_many_requests", message);
         }
 
         private void insufficientScope(HttpServletResponse res, String scope, String message) throws IOException {

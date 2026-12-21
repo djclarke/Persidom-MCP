@@ -37,6 +37,16 @@ groups:
           summary: "{{ $value | printf \"%.0f\" }} requests refused in the last minute"
           description: "Group the auth_failure and access_denied lines by source to find who is sending them."
 
+      - alert: PersidomSignInsLimited
+        # An address presented more failing tokens than transport.http.rateLimits.failedSignIns allows and is being
+        # refused with 429 before its tokens are checked: someone is guessing, and the limit is slowing them down.
+        expr: sum(increase(persidom_auth_refusals_total{reason="sign_in_limit"}[5m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "An address is held back for too many failed sign-ins"
+          description: "The rate_limited lines and refusal_summary lines with reason sign_in_limit name the source."
+
       - alert: PersidomWriteProbing
         # A signed-in caller who keeps calling write tools without the write role.
         expr: sum(increase(persidom_auth_refusals_total{reason="write_not_allowed"}[10m])) > 5

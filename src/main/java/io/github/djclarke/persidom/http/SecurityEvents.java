@@ -20,10 +20,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.eclipse.jetty.server.Request;
 import org.eclipse.jetty.util.InetAddressSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +43,9 @@ import io.github.djclarke.persidom.tools.ToolService;
  *
  * <p>The token is never written. On a {@code 401} its claims are not trusted, so no subject or client is written
  * either. On a {@code 403} the token was valid, so the line names the caller.
+ *
+ * <p>With flood control (5.5.3, roadmap X3), past the first lines from one source in a window the rest become one
+ * summary line.
  */
 final class SecurityEvents {
 
@@ -54,11 +59,50 @@ final class SecurityEvents {
     private final ToolService tools;
     private final Telemetry telemetry;
     private final InetAddressSet trustedProxies;
+    private final AtomicBoolean warnedForwarded = new AtomicBoolean();
+    private volatile FloodControl flood;
 
     SecurityEvents(ToolService tools, Telemetry telemetry, InetAddressSet trustedProxies) {
         this.tools = tools;
         this.telemetry = telemetry;
         this.trustedProxies = trustedProxies;
+    }
+
+    /** Where a refused request came from, from the servlet request or from Jetty's own (before any servlet). */
+    record Origin(String source, String userAgent, String method, String path) {
+
+        Origin {
+            if (userAgent != null && userAgent.length() > MAX_USER_AGENT) {
+                userAgent = userAgent.substring(0, MAX_USER_AGENT);
+            }
+        }
+    }
+
+    Origin origin(HttpServletRequest req) {
+        return new Origin(source(req), req.getHeader("User-Agent"), req.getMethod(), req.getRequestURI());
+    }
+
+    Origin origin(Request req) {
+        return new Origin(source(req), req.getHeaders().get("User-Agent"), req.getMethod(),
+                req.getHttpURI().getPath());
+    }
+
+    /** Turns flood control on (5.5.3); without it every refusal is a line. */
+    void floodControl(FloodControl flood) {
+        this.flood = flood;
+    }
+
+    /** Writes one summary line: on the audit stream, or the server log when audit lines are off. */
+    void summary(Map<String, Object> line) {
+        if (tools.fingerprint() != null) {
+            line.put("definition", tools.fingerprint());
+        }
+        if (!tools.auditing()) {
+            LOG.info("Refused {} more requests from {} in {} s: {}", line.get("count"), line.get("source"),
+                    line.get("windowSeconds"), line.get("reasons"));
+            return;
+        }
+        tools.audit(line);
     }
 
     /**
@@ -86,28 +130,44 @@ final class SecurityEvents {
      * @param detail the message the client was sent, for the server log when audit lines are off
      */
     void refused(HttpServletRequest req, Refusal reason, Caller caller, String tool, String detail) {
-        telemetry.authRefusal(reason.code());
-        if (!tools.auditing()) {
-            LOG.info("Refused a request from {} ({}): {}", source(req), reason.code(), detail);
-            return;
-        }
-        tools.audit(record(req, reason, caller, tool));
+        refused(origin(req), reason, caller, tool, detail, 0);
     }
 
-    Map<String, Object> record(HttpServletRequest req, Refusal reason, Caller caller, String tool) {
+    /**
+     * Records one refused request.
+     *
+     * @param retryAfter the seconds sent in {@code Retry-After} on a {@code 429}; 0 for none
+     */
+    void refused(Origin origin, Refusal reason, Caller caller, String tool, String detail, long retryAfter) {
+        telemetry.authRefusal(reason.code());
+        FloodControl f = flood;
+        if (f != null && !f.admit(origin.source(), reason.code())) {
+            return; // counted toward the window's summary line
+        }
+        if (!tools.auditing()) {
+            LOG.info("Refused a request from {} ({}): {}", origin.source(), reason.code(), detail);
+            return;
+        }
+        Map<String, Object> r = record(origin, reason, caller, tool);
+        if (retryAfter > 0) {
+            r.put("retryAfter", retryAfter);
+        }
+        tools.audit(r);
+    }
+
+    Map<String, Object> record(Origin origin, Refusal reason, Caller caller, String tool) {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("time", OffsetDateTime.now().toString());
         r.put("event", reason.event());
         r.put("requestId", UUID.randomUUID().toString());
         r.put("status", reason.status());
         r.put("reason", reason.code());
-        r.put("source", source(req));
-        String agent = req.getHeader("User-Agent");
-        if (agent != null) {
-            r.put("userAgent", agent.length() > MAX_USER_AGENT ? agent.substring(0, MAX_USER_AGENT) : agent);
+        r.put("source", origin.source());
+        if (origin.userAgent() != null) {
+            r.put("userAgent", origin.userAgent());
         }
-        r.put("method", req.getMethod());
-        r.put("path", req.getRequestURI()); // never the query string
+        r.put("method", origin.method());
+        r.put("path", origin.path()); // never the query string
         if (caller != null && caller.authenticated()) {
             r.put("caller", caller.subject());
             if (caller.clientId() != null) {
@@ -131,9 +191,35 @@ final class SecurityEvents {
     String source(HttpServletRequest req) {
         String address = req.getRemoteAddr();
         if (trustedProxies.isEmpty() || !trusted(address)) {
+            warnIfForwarded(req.getHeader("X-Forwarded-For") != null);
             return address;
         }
-        String header = String.join(",", Collections.list(req.getHeaders("X-Forwarded-For")));
+        return forwarded(address, String.join(",", Collections.list(req.getHeaders("X-Forwarded-For"))));
+    }
+
+    String source(Request req) {
+        String address = Request.getRemoteAddr(req);
+        if (trustedProxies.isEmpty() || !trusted(address)) {
+            warnIfForwarded(req.getHeaders().contains("X-Forwarded-For"));
+            return address;
+        }
+        return forwarded(address, String.join(",", req.getHeaders().getValuesList("X-Forwarded-For")));
+    }
+
+    /**
+     * A request carried {@code X-Forwarded-For} from an address that is not a trusted proxy. With no trusted
+     * proxies at all, the server is most likely behind one that is not configured: then every request seems to
+     * come from the proxy, and one attacker's failed sign-ins would limit everyone behind it. Said once.
+     */
+    private void warnIfForwarded(boolean forwarded) {
+        if (forwarded && trustedProxies.isEmpty() && warnedForwarded.compareAndSet(false, true)) {
+            LOG.warn("Requests carry X-Forwarded-For, but transport.http.trustedProxies is not set, so the header is "
+                    + "ignored: security events and request limits see the proxy's address as the source of every "
+                    + "request. Set trustedProxies to the proxy's address or range.");
+        }
+    }
+
+    private String forwarded(String address, String header) {
         String[] hops = header.split(",");
         for (int i = hops.length - 1; i >= 0; i--) {
             String hop = hops[i].trim();

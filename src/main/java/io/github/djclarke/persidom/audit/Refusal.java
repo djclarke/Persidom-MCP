@@ -18,7 +18,7 @@ import java.util.Locale;
  * Why the HTTP server refused a request before any tool ran (design/server-definition.md 5.5.2, roadmap X1). The
  * vocabulary is fixed, so a SIEM rule or an alert can match on it. A {@code 401} is an {@code auth_failure}: the
  * caller is not known. A {@code 403} is an {@code access_denied}: the caller is known, or the request came from a
- * browser origin that is not allowed.
+ * browser origin that is not allowed. A {@code 429} is {@code rate_limited}: a request limit (roadmap H10, X7).
  */
 public enum Refusal {
 
@@ -43,7 +43,16 @@ public enum Refusal {
     /** A valid token called a write tool without the write scope or role. */
     WRITE_NOT_ALLOWED(403),
     /** A browser page from an origin not in {@code allowedOrigins}. */
-    ORIGIN_NOT_ALLOWED(403);
+    ORIGIN_NOT_ALLOWED(403),
+    /** The source address sent more requests than {@code rateLimits.perSource} allows. */
+    SOURCE_LIMIT(429),
+    /**
+     * The source address presented more failing tokens than {@code rateLimits.failedSignIns} allows, so its
+     * requests are refused before their token is checked.
+     */
+    SIGN_IN_LIMIT(429),
+    /** One caller's valid token made more requests than {@code rateLimits.perCaller} allows. */
+    CALLER_LIMIT(429);
 
     private final int status;
 
@@ -61,8 +70,22 @@ public enum Refusal {
         return name().toLowerCase(Locale.ROOT);
     }
 
-    /** {@code auth_failure} for a {@code 401}, {@code access_denied} for a {@code 403}. */
+    /** {@code auth_failure} for a {@code 401}, {@code access_denied} for a {@code 403}, {@code rate_limited} for a
+     * {@code 429}. */
     public String event() {
-        return status == 401 ? "auth_failure" : "access_denied";
+        return switch (status) {
+            case 401 -> "auth_failure";
+            case 403 -> "access_denied";
+            default -> "rate_limited";
+        };
+    }
+
+    /**
+     * Whether this failure counts toward {@code rateLimits.failedSignIns}: a token was presented and failed. Not
+     * a missing token (every new client sends one request without), nor an expired one (a client learns this way
+     * that it must refresh), nor keys the server could not reach (its own fault).
+     */
+    public boolean failedSignIn() {
+        return status == 401 && this != MISSING_TOKEN && this != EXPIRED && this != KEYS_UNAVAILABLE;
     }
 }

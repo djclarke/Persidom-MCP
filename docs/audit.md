@@ -6,7 +6,7 @@ Every server keeps two kinds of evidence of what agents did:
 |---|---|---|---|
 | **Audit line** | One JSON line per tool call, reads included: who, which tool, outcome, timing, and arguments with values masked | stderr | Yes |
 | **Change record** | One row per successful write: who, which tool, which row, versions, and the attributes changed | A table in the same database, in the write's transaction | No |
-| **Security event** | One JSON line per request the HTTP server refuses (`401`, `403`): why, from where, and who, when known | stderr, with the audit lines | Yes |
+| **Security event** | One JSON line per request the HTTP server refuses (`401`, `403`, `429`): why, from where, and who, when known, with one summary line for floods | stderr, with the audit lines | Yes |
 
 Together with [row history](history-and-as-of.md), these let an auditor answer who changed what, when, through which
 tool, and what it was before. The precise rules are in [server definition 5.5](../design/server-definition.md#55-health-logging-and-monitoring)
@@ -62,11 +62,12 @@ for write tools.
 
 | Field | Meaning |
 |---|---|
-| `event` | `auth_failure` for a `401` (the caller is not known), `access_denied` for a `403` (the caller is known, or a browser page was refused) |
+| `event` | `auth_failure` for a `401` (the caller is not known), `access_denied` for a `403` (the caller is known, or a browser page was refused), `rate_limited` for a `429` ([request limits](remote-http-oauth.md#request-limits)) |
 | `status`, `reason` | The HTTP status and why (below) |
 | `source` | The address the request came from ([behind a proxy](remote-http-oauth.md#behind-a-load-balancer)) |
 | `userAgent`, `method`, `path` | From the request. The query string is never written |
-| `caller`, `client` | Only on a `403`, from the valid token. On a `401` nothing from the token is trusted, so nothing is written |
+| `caller`, `client` | Only on a `403` or a `caller_limit`, from the valid token. On a `401` nothing from the token is trusted, so nothing is written |
+| `retryAfter` | On a `429`, the seconds sent in `Retry-After` |
 | `tool` | For `write_not_allowed`, the write tool that was called |
 | `requestId`, `definition` | As on an audit line |
 
@@ -83,6 +84,9 @@ for write tools.
 | `missing_read_scope` | 403 | A valid token without `readScope` |
 | `write_not_allowed` | 403 | A valid token called a write tool without the write scope or role |
 | `origin_not_allowed` | 403 | A browser page from an origin not in `allowedOrigins` |
+| `sign_in_limit` | 429 | The address presented too many failing tokens (`failedSignIns`), so its requests are refused unchecked for a while. Someone is guessing |
+| `source_limit` | 429 | The address sent more requests than `perSource` allows |
+| `caller_limit` | 429 | One caller sent more requests than `perCaller` allows: a runaway agent, or a stolen token |
 
 The token itself is never written, in any line. Each refusal is also counted in the metric `persidom.auth.refusals`,
 by reason ([Metrics](connections-and-monitoring.md#metrics-with-opentelemetry)), which is the quickest thing to alert
@@ -91,11 +95,36 @@ on.
 **Getting them to a SIEM.** The server doesn't send events to any particular security product. Your platform's log
 collector, or an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/), reads stderr and forwards the
 lines to Splunk, Microsoft Sentinel, Elastic, OpenSearch, Wazuh or any other SIEM, usually within seconds. Match on
-`event` being `auth_failure` or `access_denied`.
+`event` being `auth_failure`, `access_denied`, `rate_limited` or `refusal_summary`.
 
-**Not yet.** Every refusal is its own line, so a brute-force run writes as many lines as it sends requests. Summary
-lines per source, OCSF format, OpenTelemetry log export, ready-made detection rules and request limits are on the
-[roadmap](../design/roadmap.md#security-events-and-attack-detection) (X3 to X7). Ask for the one you need.
+### Flood control
+
+A brute-force run could otherwise write as many lines as it sends requests. So, per source address, the first 10
+refusals in a minute are written in full, and the rest of that minute becomes one summary line, written when the
+minute ends:
+
+```json
+{"time":"2026-12-21T19:42:00.004Z","event":"refusal_summary","source":"203.0.113.9","count":4182,"written":10,
+ "reasons":{"bad_signature":3907,"sign_in_limit":275},"first":"2026-12-21T19:41:02.310Z",
+ "last":"2026-12-21T19:41:59.871Z","windowStart":"2026-12-21T19:41:00.115Z","windowSeconds":60,
+ "definition":"sha256:c8a153f2b33365264ef10b27686167d332f96899bed63246edeb001eb871a7b0"}
+```
+
+`count` is the refusals not written in full, by `reason`; `first` and `last` are the first and last of them. The
+summary is itself the signal to alert on. The metric `persidom.auth.refusals` still counts every refusal.
+
+```yaml
+logging:
+  refusals:
+    linesPerSource: 10        # written in full per address and window. Default 10; 0 writes only summaries
+    windowSeconds: 60         # default 60; 0 turns flood control off, so every refusal is a line
+```
+
+At most 10,000 addresses are tracked at once. In an attack from more addresses than that, refusals from the rest
+share one summary with the source `other`, so even a spread-out attack writes a bounded number of lines.
+
+**Not yet.** OCSF format, OpenTelemetry log export and ready-made detection rules are on the
+[roadmap](../design/roadmap.md#security-events-and-attack-detection) (X4 to X6). Ask for the one you need.
 
 ## What an audit line may show
 

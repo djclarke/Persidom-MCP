@@ -1411,6 +1411,10 @@ transport:
     allowedOrigins: []                               # default: none
     trustedProxies: []                               # default: none; ingress addresses or CIDR ranges whose
                                                      #   X-Forwarded-For names the source of security events (5.5.2)
+    rateLimits:                                      # request limits (5.4.6)
+      failedSignIns: 10/min                          # default 10/min per source address
+      perSource: off                                 # default off; e.g. 100/s
+      perCaller: off                                 # default off; e.g. 20/s
     auth:
       issuer: https://login.example.com/realms/acme  # required; JWKS found through discovery
       # jwksUri: http://keycloak:8080/realms/acme/protocol/openid-connect/certs   # default: from discovery
@@ -1424,7 +1428,7 @@ transport:
 - Validating JWTs needs no secret: the issuer's keys are public. The only secret stays the database password.
 - `--transport http` and `--port` override the descriptor (3.2). Starting with `type: http` and no `auth` is allowed only on a loopback address (the default host then is `127.0.0.1`), for local testing with MCP Inspector, and logs a warning; startup fails if `host` is anything else. With `auth`, the default host is `0.0.0.0`.
 - An `issuer` that resolves to an empty value (`${env:ISSUER:-}`) means no `auth`, so one definition can carry the settings and switch OAuth on per environment.
-- *Built:* `allowedOrigins`, `maxBodyBytes` (default 1 MiB), `trustedProxies` (5.5.2). *Not yet:* TLS from a keystore, max concurrent calls and per-caller rate limits.
+- *Built:* `allowedOrigins`, `maxBodyBytes` (default 1 MiB), `trustedProxies` (5.5.2), `rateLimits` (5.4.6). *Not yet:* TLS from a keystore and max concurrent calls.
 
 #### 5.4.5 Minimal OAuth setup
 
@@ -1432,7 +1436,23 @@ transport:
 - **Real identity providers.** A short page each for Entra ID, Okta, Auth0 and Keycloak listing exactly what to create (an API or resource with the server's URL as its identifier, the scopes, and a client for Claude), and the two settings to copy into the descriptor. Providers without dynamic client registration need a client registered by hand for each MCP client; each page says how.
 - **Claude.** Adding the server as a custom connector needs only its `publicUrl`; Claude discovers the issuer from the protected resource metadata (5.4.2).
 
-#### 5.4.6 Testing
+#### 5.4.6 Request limits (*built 2026-12-21*, roadmap H10 and X7)
+
+Request limits slow an attacker down instead of only reporting them ([S42](decisions.md#s42-request-limits-and-flood-control)). Each limit is a leaky bucket per key: a rate such as `10/min`, `50/s` or `600/h` allows bursts of up to its count and then the steady rate; `off` turns it off. A refused request gets `429 Too Many Requests` with `Retry-After` in seconds and a JSON body (`"error":"too_many_requests"`), and is a security event (`"event":"rate_limited"`, 5.5.2) with `retryAfter`.
+
+| Setting | Key | Default | Where it is checked |
+|---|---|---|---|
+| `failedSignIns` | source address | `10/min` | A `401` for a presented token that fails (not `missing_token`, `expired` or `keys_unavailable`) is counted. While the source is over the limit, every request from it is refused with `sign_in_limit` before its token is checked, so a valid token from that address waits too. Counted only when a token fails, so the steady rate is the limit |
+| `perSource` | source address | off | Every request but `/health/*`, in Eclipse Jetty 12.1's `DoSHandler` before any servlet runs; refused with `source_limit` |
+| `perCaller` | the token's `sub` (its client id when it has none) | off | Every request with a valid token, after the scopes; refused with `caller_limit`, and the line names the caller |
+
+- **Source address** is the same as for security events: `trustedProxies` decides whether `X-Forwarded-For` is believed. Without it, behind a proxy, every client is the proxy's address, and one attacker's failed sign-ins would hold back everyone. So the server logs one warning when a request carries `X-Forwarded-For` and no trusted proxies are set.
+- **Not `BUSY`.** A `429` (like a `503`) reaches an MCP client as a transport error, not as a tool result it can act on, so limits are for abuse and are set well above a busy agent. Overload stays the `BUSY` tool error (M14, 5.5.1): the server's own limit, with an instruction for the agent. `perSource` and `perCaller` are off by default because a good value depends on the deployment (NAT, shared service accounts, a load test from one machine), while failed sign-ins are never normal traffic.
+- **Bounded.** At most 100,000 keys per limit; idle buckets are dropped. Past that, a new caller is refused as over the limit, `DoSHandler` refuses untracked sources, and the failed sign-ins of a new source are not tracked (so a spread-out attack does not lock out real users signing in).
+- **Per instance.** Each server instance counts on its own; several instances behind a balancer allow their sum. A shared limit would need shared state, which the server avoids (H9).
+- *Not yet:* a different limit per caller or scope, and limits on the write tools alone.
+
+#### 5.4.7 Testing
 
 - **Unit:** the token filter against tokens signed with an in-test key and served from an in-test JWKS: valid, expired, not yet valid, wrong issuer, wrong audience, bad signature, missing write scope, and key rotation.
 - **Integration:** embedded Jetty with the sample definition, driven by the MCP Java SDK's HTTP client: the `401` challenge and metadata, reads, write tools hidden and refused without the scope, and a `CONFLICT` between two server instances writing the same order.
@@ -1447,7 +1467,7 @@ transport:
 - **Masking.** Every argument value is masked as `"***"` unless the attribute it belongs to may be logged: one marked `values` with `edit audit`, a key attribute, or a to-one relationship (whose value is the related row's key), and none of them marked `confidential` (a confidential key masks the key too). Entity names, attribute paths, filter operators, `select`, `orderBy`, page sizes and lock versions are kept, so the record shows what was asked without the data used to ask it. Report and query parameters, and paging cursors (which carry the last row's values), are always masked. Generated SQL is not logged, because it would carry the same values.
 - **Definition fingerprint.** `sha256:` and the SHA-256 of every file in the definition directory (relative path and bytes, in path order), leaving out `drivers/`, hidden files and JARs. It is in every audit record and change record, so an auditor can tie a call to the exact model, tools and write operations served.
 - **Sink.** Audit records go to stderr, which a container platform or the MCP client's log collects; change records go to the database (2.10). Other sinks (a file, OpenTelemetry) are open ([open question 12](open-questions.md#q12-audit-sink)).
-- **Security events** (*built 2026-12-20*): every refused HTTP request (`401`, `403`) is an audit line too (5.5.2).
+- **Security events** (*built 2026-12-20*): every refused HTTP request (`401`, `403`, `429`) is an audit line too (5.5.2), with flood control per source address (5.5.3, *built 2026-12-21*).
 - Metrics: OpenTelemetry, off by default (5.5.1). Tracing is later work.
 
 #### 5.5.1 Performance monitoring (*built 2026-12-10*)
@@ -1479,13 +1499,13 @@ monitoring:                         # optional; off by default
 
 Every request the HTTP server refuses before a tool runs is written as a security event on the audit stream, next to the `tool_call` lines, and counted in a metric ([S27](decisions.md#s27-security-events-for-a-siem)). The deployment's log pipeline, or an OpenTelemetry Collector, takes the lines to its SIEM; the server pushes to no SIEM itself, so it needs no queue or retry when a SIEM is down.
 
-- **Events.** `"event":"auth_failure"` for every `401` and `"event":"access_denied"` for every `403`, one line each, with `time`, `requestId` (assigned), `status`, `reason`, `source`, `userAgent` (cut to 200 characters), `method`, `path` (never the query string), `tool` when the server read it, and `definition`.
-- **Reasons**, a fixed vocabulary (`Refusal`), so a rule can match on them. `401`: `missing_token` (no `Authorization: Bearer` header; every new MCP client sends one such request to find the sign-in, so one per sign-in is normal), `malformed_token` (not a JWT, unsigned, encrypted, an unexpected `typ`, or no `exp`), `bad_signature` (a published key id whose signature does not match), `unknown_key` (a key id or algorithm the issuer does not publish), `expired`, `not_yet_valid`, `wrong_issuer`, `wrong_audience`, and `keys_unavailable` (the server could not reach the issuer's keys, so it could not check the token). `403`: `missing_read_scope`, `write_not_allowed` (with `tool`), and `origin_not_allowed` (a browser origin not in `allowedOrigins`, checked before the token). Nimbus reports token failures as messages, not codes, so `TokenValidator` maps its messages and a test pins each one: a Nimbus upgrade that rewords one fails the build instead of mislabelling events. Later reasons: a tenant mismatch (K4), row filters, request limits (H10/X7).
+- **Events.** `"event":"auth_failure"` for every `401`, `"event":"access_denied"` for every `403` and `"event":"rate_limited"` for every `429` (request limits, 5.4.6, with `retryAfter`), one line each, with `time`, `requestId` (assigned), `status`, `reason`, `source`, `userAgent` (cut to 200 characters), `method`, `path` (never the query string), `tool` when the server read it, and `definition`.
+- **Reasons**, a fixed vocabulary (`Refusal`), so a rule can match on them. `401`: `missing_token` (no `Authorization: Bearer` header; every new MCP client sends one such request to find the sign-in, so one per sign-in is normal), `malformed_token` (not a JWT, unsigned, encrypted, an unexpected `typ`, or no `exp`), `bad_signature` (a published key id whose signature does not match), `unknown_key` (a key id or algorithm the issuer does not publish), `expired`, `not_yet_valid`, `wrong_issuer`, `wrong_audience`, and `keys_unavailable` (the server could not reach the issuer's keys, so it could not check the token). `403`: `missing_read_scope`, `write_not_allowed` (with `tool`), and `origin_not_allowed` (a browser origin not in `allowedOrigins`, checked before the token). `429` (5.4.6): `sign_in_limit`, `source_limit` and `caller_limit` (with `caller` and `client`). Nimbus reports token failures as messages, not codes, so `TokenValidator` maps its messages and a test pins each one: a Nimbus upgrade that rewords one fails the build instead of mislabelling events. Later reasons: a tenant mismatch (K4) and row filters.
 - **The token is never written.** On a `401` the token's claims are not trusted, so no subject or client is written either (an `unverifiedSubject` option is still open in [S27](open-questions.md#s27-security-events-for-a-siem)). On a `403` the token was valid, so the line carries `caller` and `client`, as a `tool_call` line does.
 - **Source address.** The connection's address, unless that address is one of `transport.http.trustedProxies` (addresses, CIDR ranges such as `10.0.0.0/8`, or address ranges, matched with Eclipse Jetty's `InetAddressSet`). Then `X-Forwarded-For` is read from the right and the first hop that is not a trusted proxy is the source, because a client can put any value at the left of the header. Header values are only matched as literal addresses, never looked up in DNS. With no trusted proxies (the default) the header is ignored.
 - **On with the audit lines.** `logging.audit: false` turns security events off with them; the server then logs each refusal at `INFO` on its own log instead, so it is not lost.
 - **Metric.** Counter `persidom.auth.refusals` (Prometheus `persidom_auth_refusals_total`), with `reason` as its only label: a subject or source label would make a series per attacker. Every reason is exported as 0 from the start, so the first refusal shows in a rate. Recorded whether or not audit lines are on.
-- **Not yet:** flood control, so a brute-force run writes one summary line per source and window instead of a line per refusal (X3); OCSF (X4); OTLP log export (X5); detection rules and a sample SIEM (X6).
+- **Not yet:** OCSF (X4); OTLP log export (X5); detection rules and a sample SIEM (X6).
 
 ```json
 {"time":"2026-12-20T05:41:07.112Z","event":"auth_failure","requestId":"b3f1...","status":401,
@@ -1494,6 +1514,22 @@ Every request the HTTP server refuses before a tool runs is written as a securit
 {"time":"2026-12-20T05:41:09.530Z","event":"access_denied","requestId":"0e2c...","status":403,
  "reason":"write_not_allowed","source":"203.0.113.9","userAgent":"claude-code/2.1","method":"POST","path":"/mcp",
  "caller":"8f6c...","client":"mcp-demo","tool":"update_order","definition":"sha256:c8a1..."}
+```
+
+#### 5.5.3 Flood control (*built 2026-12-21*, roadmap X3)
+
+A brute-force run would otherwise write one security event line per request ([S42](decisions.md#s42-request-limits-and-flood-control)). Per source address, the first `logging.refusals.linesPerSource` refusals (default 10) in a window of `logging.refusals.windowSeconds` (default 60) are written in full; the rest of the window counts toward one `"event":"refusal_summary"` line, written when the window ends (a timer checks every few seconds, and the server writes the open windows when it stops). A window with nothing held back writes no summary.
+
+- **Summary fields:** `time`, `source`, `count` (refusals not written in full), `written`, `reasons` (count per reason), `first` and `last` (the first and last refusal held back), `windowStart`, `windowSeconds` and `definition`.
+- **Bounded:** at most 10,000 sources have a window at once; past that, refusals from new sources share one window with the source `other`, which writes only its summary. So an attack spread over many addresses also writes a bounded number of lines.
+- **The metric still counts every refusal**, so alerts on `persidom.auth.refusals` see the full rate.
+- `windowSeconds: 0` turns flood control off (a line per refusal); `linesPerSource: 0` writes only summaries. With `logging.audit: false` the summaries go to the server log at `INFO`, like the refusals.
+
+```json
+{"time":"2026-12-21T19:42:00.004Z","event":"refusal_summary","source":"203.0.113.9","count":4182,"written":10,
+ "reasons":{"bad_signature":3907,"sign_in_limit":275},"first":"2026-12-21T19:41:02.310Z",
+ "last":"2026-12-21T19:41:59.871Z","windowStart":"2026-12-21T19:41:00.115Z","windowSeconds":60,
+ "definition":"sha256:c8a1..."}
 ```
 
 ### 5.6 Scaling and availability

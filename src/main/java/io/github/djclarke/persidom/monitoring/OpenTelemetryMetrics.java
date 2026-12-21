@@ -85,7 +85,7 @@ final class OpenTelemetryMetrics extends Telemetry {
         timeouts.add(0, pool);
         // Reason is the only label: a subject or source address label would make a series per attacker.
         this.refusals = meter.counterBuilder("persidom.auth.refusals").setUnit("{request}")
-                .setDescription("HTTP requests refused before any tool ran (401 and 403), by reason").build();
+                .setDescription("HTTP requests refused before any tool ran (401, 403 and 429), by reason").build();
         for (Refusal r : Refusal.values()) {
             refusals.add(0, Attributes.of(REASON, r.code()));
         }

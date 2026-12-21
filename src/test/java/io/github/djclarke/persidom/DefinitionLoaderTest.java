@@ -22,6 +22,7 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -31,9 +32,11 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
+import io.github.djclarke.persidom.definition.Descriptor;
 import io.github.djclarke.persidom.definition.MappingFiles;
 import io.github.djclarke.persidom.definition.ServerDefinition;
 import io.github.djclarke.persidom.edit.ModelEditor;
+import io.github.djclarke.persidom.http.McpHttpServer;
 import io.github.djclarke.persidom.model.ModelRuntime;
 import io.github.djclarke.persidom.tools.ToolService;
 
@@ -103,6 +106,31 @@ class DefinitionLoaderTest {
             }
         });
         assertTrue(e.getMessage().contains("Order.bad") && e.getMessage().contains("salary"), e.getMessage());
+    }
+
+    @Test
+    void requestLimitsAndFloodControlAreRead() throws IOException {
+        Path model = Files.createDirectories(dir.resolve("model"));
+        for (Path f : MappingFiles.list(TestDatabase.SAMPLE_DEFINITION.resolve("model"))) {
+            Files.copy(f, model.resolve(f.getFileName()));
+        }
+        String yaml = Files.readString(TestDatabase.SAMPLE_DEFINITION.resolve("persidom.yaml"))
+                .replace("transport:\n  type: stdio\n", "transport:\n  type: stdio\n  http:\n    rateLimits:\n"
+                        + "      failedSignIns: 5/min\n      perCaller: 20/s\n")
+                .replace("logging:\n", "logging:\n  refusals:\n    linesPerSource: 3\n    windowSeconds: 30\n");
+        Files.writeString(dir.resolve("persidom.yaml"), yaml);
+        ServerDefinition def = new DefinitionLoader(TestDatabase.environment()).load(dir);
+        McpHttpServer.Settings settings = McpHttpServer.Settings.of(def.descriptor(), null);
+        assertEquals(new Descriptor.Rate(5, Duration.ofMinutes(1)), settings.failedSignIns());
+        assertEquals(null, settings.perSource());
+        assertEquals(new Descriptor.Rate(20, Duration.ofSeconds(1)), settings.perCaller());
+        assertEquals(3, settings.refusalLines());
+        assertEquals(Duration.ofSeconds(30), settings.refusalWindow());
+
+        Files.writeString(dir.resolve("persidom.yaml"), yaml.replace("20/s", "plenty"));
+        DefinitionException e = assertThrows(DefinitionException.class,
+                () -> new DefinitionLoader(TestDatabase.environment()).load(dir));
+        assertTrue(e.getMessage().contains("transport.http.rateLimits.perCaller"), e.getMessage());
     }
 
     @Test
