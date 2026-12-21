@@ -1,9 +1,27 @@
 # Running the JVM
 
-Persidom MCP runs on a Java virtual machine (Java 21 or later). Most servers need no tuning: the desktop bundle and
+Persidom MCP runs on a Java virtual machine (Java 21 or later, see [Tested Java versions](#tested-java-versions)).
+Most servers need no tuning: the desktop bundle and
 the container image start with JVM options chosen from the first [load test](load-testing.md), and the bundled JAR
 runs on the JVM's own defaults. This page explains those defaults, how much heap a server needs, which garbage
 collector fits, and how to change the options.
+
+## Tested Java versions
+
+| Java version | Tested | Use it for |
+|---|---|---|
+| 21 (LTS) | Every change and every release | The minimum, and the runtime that the desktop bundle and the container image bundle (Eclipse Temurin JRE 21) |
+| 25 (LTS) | Every change and every release | Any server. A release isn't drafted unless it passes on 25 |
+| The latest release after 25 (for example 27) | Every change on `main`, advisory | Trying a new Java release early. A failure there is opened as an issue but doesn't block a release |
+
+All tests run on [Eclipse Temurin](https://adoptium.net). Each release's notes name the versions it was tested on.
+The runtime JAR is compiled for Java 21, so the same JAR runs on each of them: pick the Java version on the machine,
+or with `package --jdk` or `--runtime` ([Packaging](packaging.md)), and nothing else changes. Other vendors' builds of
+the same Java versions should work as well, but aren't tested.
+
+The minimum stays Java 21 until a new major version of Persidom MCP. Choosing the bundled runtime's version
+(`package --java 25`) and moving the default to Java 25 are on the
+[roadmap](https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#java-versions) (V2, V4).
 
 ## The defaults
 
