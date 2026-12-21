@@ -53,6 +53,8 @@ public final class DefinitionLoader {
             .build();
     private final SecretResolvers resolvers;
     private final boolean offline;
+    /** The running runtime's release version, checked against the definition's pin (3.6.2). */
+    private String runtimeVersion = RuntimeVersion.current();
 
     public DefinitionLoader() {
         this(System::getenv);
@@ -92,8 +94,17 @@ public final class DefinitionLoader {
     /** What an offline loader puts in place of a reference that has no default. */
     public static final String OFFLINE_VALUE = "offline-check";
 
+    /**
+     * For tests: check the definition's {@code runtime} pin against {@code version} instead of this runtime's own
+     * (null: a development build).
+     */
+    public DefinitionLoader withRuntimeVersion(String version) {
+        this.runtimeVersion = version;
+        return this;
+    }
+
     public ServerDefinition load(Path directory) {
-        return load(directory, false);
+        return load(directory, false, false);
     }
 
     /**
@@ -101,10 +112,18 @@ public final class DefinitionLoader {
      * {@code migrate} can convert them; their files are not read.
      */
     public ServerDefinition loadForMigration(Path directory) {
-        return load(directory, true);
+        return load(directory, true, true);
     }
 
-    private ServerDefinition load(Path directory, boolean oldFoldersAllowed) {
+    /**
+     * Loads a definition to move it to this runtime ({@code upgrade}, 3.6.2): whatever release it is pinned to, and
+     * with any {@code queries/}, {@code reports/} and {@code writes/} folders left for {@code migrate}.
+     */
+    public ServerDefinition loadForUpgrade(Path directory) {
+        return load(directory, true, true);
+    }
+
+    private ServerDefinition load(Path directory, boolean oldFoldersAllowed, boolean anyRuntime) {
         Path dir = directory.toAbsolutePath().normalize();
         if (!Files.isDirectory(dir)) {
             throw new DefinitionException("Server definition directory not found: " + dir);
@@ -123,6 +142,12 @@ public final class DefinitionLoader {
         }
         Descriptor descriptor = convert(tree, Descriptor.class, descriptorFile);
         validate(descriptor, dir);
+        if (!anyRuntime) {
+            String refusal = RuntimeVersion.refusal(descriptor.runtime(), runtimeVersion, dir.toString());
+            if (refusal != null) {
+                throw new DefinitionException(refusal);
+            }
+        }
 
         if (!oldFoldersAllowed) {
             refuseOldFolders(dir);
@@ -213,6 +238,9 @@ public final class DefinitionLoader {
     private void validate(Descriptor d, Path dir) {
         require(Descriptor.API_VERSION.equals(d.apiVersion()),
                 "apiVersion must be " + Descriptor.API_VERSION + ", found " + d.apiVersion());
+        require(d.runtime() == null || RuntimeVersion.isRelease(d.runtime()),
+                "runtime must be a Persidom MCP release version, such as 0.2.0 or 0.2.0-alpha.1 (a development "
+                        + "build has none to pin), found '" + d.runtime() + "'");
         require(d.server() != null && d.server().name() != null, "server.name is required");
         require(d.connection() != null && d.connection().url() != null, "connection.url is required");
         require(d.model() != null && d.model().mappings() != null, "model.mappings is required");
