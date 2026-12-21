@@ -151,7 +151,8 @@ persidom repo commit --definition mcp/sales --step build --include pom.xml --inc
   machine and in CI with the CI system's secrets. `-DskipTests` skips the database check and the tests.
 - **Your own runtime build:** `mvn verify -Dpersidom-mcp.jar=<path to the JAR>`.
 - **A repository that already has a `pom.xml`** (a Java application) keeps it: `repo build-file` never overwrites a
-  build file it did not write. Give `--out mcp/pom.xml` to write it beside the definition instead.
+  build file it did not write. Give `--out mcp/pom.xml` to write it beside the definition instead. If that application is
+  on Spring Boot, it can also [serve the definition itself](spring-boot.md).
 - **Behind a proxy,** give Maven `-Dhttps.proxyHost=... -Dhttps.proxyPort=...` (for example in `MAVEN_OPTS`).
 - The driver comes from the JAR in the definition's `drivers/` folder, or the usual driver for the URL; give
   `--driver groupId:artifactId:version` for another. H2 needs none, since the runtime bundles it.

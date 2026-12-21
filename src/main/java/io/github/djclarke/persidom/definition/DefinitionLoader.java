@@ -282,6 +282,9 @@ public final class DefinitionLoader {
         require(d.runtime() == null || RuntimeVersion.isRelease(d.runtime()),
                 "runtime must be a Persidom MCP release version, such as 0.2.0 or 0.2.0-alpha.1 (a development "
                         + "build has none to pin), found '" + d.runtime() + "'");
+        require(Descriptor.STANDALONE.equals(d.target()) || Descriptor.SPRING_BOOT.equals(d.target()),
+                "target must be " + Descriptor.STANDALONE + " or " + Descriptor.SPRING_BOOT + ", found '" + d.target()
+                        + "'");
         require(d.server() != null && d.server().name() != null, "server.name is required");
         require(host || (d.connection() != null && d.connection().url() != null), "connection.url is required");
         require(d.model() != null && d.model().mappings() != null, "model.mappings is required");

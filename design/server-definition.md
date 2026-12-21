@@ -48,6 +48,7 @@ sales-db/                          # one server definition
 ```yaml
 apiVersion: persidom/v1
 runtime: 1.0.0                      # the Persidom MCP release this definition was tested with (3.6.2)
+target: standalone                  # where it is served: standalone (default) or spring-boot (3.6.3)
 server:
   name: sales-db                    # MCP serverInfo.name; also the default tool prefix scope
   title: Sales database             # MCP serverInfo.title
@@ -804,6 +805,34 @@ server:
 - **`migrate`** converts what a release no longer reads (built for the JPQL queries and `_write.yaml` files, S24 and
   S25, and the kind settings in the mapping files); with the first format change it will also rewrite the descriptor
   and model from the previous `apiVersion`. There is no `v2` yet.
+
+#### 3.6.3 A definition in a Spring Boot application
+
+*Built 2026-12-21 (roadmap I8, [#197](https://github.com/djclarke/Persidom-MCP/issues/197)); user guide:
+[Spring Boot](../docs/spring-boot.md).* A definition can be served from inside a Spring Boot application, through the
+starter (I2) on the embedding API (5.8). The skill asks early which it is building for.
+
+- **`target` in the descriptor.** `standalone` (the default) or `spring-boot`. It records the answer for the commands,
+  and doesn't change what the definition serves: a `spring-boot` definition still runs on the command line, on its own
+  `connection`, to be designed and tested. `--validate` names the target, and `repo build-file` refuses it, because the
+  application's own build packages it.
+- **`spring-boot --app <dir>`** checks an application before there is a definition: its Spring Boot version (from the
+  parent POM, the `spring-boot-dependencies` import or a Gradle build), that it is a servlet application, and whether it
+  has Spring Security. A version the starter doesn't support, and WebFlux, are problems. A version it can't find is
+  reported, not refused.
+- **`spring-boot --definition <dir> [--check]`** checks the same, then the definition: it must be inside the
+  application's `src/main/resources`, and its entities are compared with the application's `@Entity` classes on the same
+  tables ([S38](decisions.md#s38-writes-to-tables-the-host-application-also-writes)). A `reference` entity on such a
+  table is a problem. So is one whose writes are enabled when the class has another `@Version` column, or none that can
+  be found; `--checked <Entity>` confirms the last case. With any problem nothing is changed, and the exit code is 1.
+- **What it writes.** The starter as the last dependency of a Maven POM, at the version in the definition's `runtime`
+  unless `--starter-version` is given; `persidom.definition` in the first of `application.yml`, `application.yaml` and
+  `application.properties`; `target`; and the definition's `drivers/` moved to `.persidom/drivers` beside the build file
+  (ignored by git, and named in `connection.drivers`), so the driver isn't packed into the application. Files are edited
+  as text, so everything else in them stays as it was. A Gradle build, and a YAML file with several documents, are left
+  to the user, with the lines to add printed.
+- **What it never touches.** The application's code, JPA mappings and security. It reads sources as text and runs
+  nothing of the application, so a mapping in XML is not seen.
 
 ### 3.7 Definition tests: `tests/`
 

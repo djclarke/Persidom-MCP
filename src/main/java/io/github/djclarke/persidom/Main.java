@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
+import io.github.djclarke.persidom.definition.Descriptor;
 import io.github.djclarke.persidom.definition.RuntimeVersion;
 import io.github.djclarke.persidom.definition.ServerDefinition;
 import io.github.djclarke.persidom.edit.EditCommand;
@@ -68,11 +69,11 @@ public final class Main {
         // started without LANG) the JVM would print every non-ASCII character as '?'. The stdio transport
         // writes UTF-8 bytes itself, so only the command line output needs this.
         System.setErr(utf8(FileDescriptor.err));
-        if ((args.length > 0 && List.of("init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "secret", "test").contains(args[0]))
+        if ((args.length > 0 && List.of("init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "spring-boot", "secret", "test").contains(args[0]))
                 || List.of(args).contains("--validate") || List.of(args).contains("--test")) {
             System.setOut(utf8(FileDescriptor.out));
         }
-        if (args.length > 0 && List.of("init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "secret", "test").contains(args[0])) {
+        if (args.length > 0 && List.of("init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "spring-boot", "secret", "test").contains(args[0])) {
             String[] rest = java.util.Arrays.copyOfRange(args, 1, args.length);
             configureLogging("warn");
             int code = switch (args[0]) {
@@ -85,6 +86,8 @@ public final class Main {
                 case "check" -> new io.github.djclarke.persidom.repo.CheckCommand(System::getenv, System.out, System.err)
                         .run(rest);
                 case "repo" -> new io.github.djclarke.persidom.repo.RepoCommand(System::getenv, System.out, System.err)
+                        .run(rest);
+                case "spring-boot" -> new io.github.djclarke.persidom.repo.SpringBootCommand(System.out, System.err)
                         .run(rest);
                 case "secret" -> new io.github.djclarke.persidom.secret.SecretCommand(System.out, System.err).run(rest);
                 case "test" -> new io.github.djclarke.persidom.testing.TestAddCommand(System::getenv, System.out,
@@ -218,6 +221,9 @@ public final class Main {
             out.println("  server:   " + definition.descriptor().server().name() + (version == null ? "" : " " + version));
             out.println("  runtime:  Persidom MCP " + RuntimeVersion.describe(definition.descriptor().runtime(),
                     RuntimeVersion.current()));
+            if (Descriptor.SPRING_BOOT.equals(definition.descriptor().target())) {
+                out.println("  target:   a Spring Boot application (this command used the definition's own connection)");
+            }
             if (model.drivers().directory() != null) {
                 out.println("  drivers:  " + String.join(", ", model.drivers().driverClasses())
                         + " (from " + model.drivers().directory() + ")");
@@ -365,6 +371,7 @@ public final class Main {
         out.println("  ... init --help | edit --help | relationships --help | call --definition <dir> <tool> '<json>' | package --help");
         out.println("Tests: test add --definition <dir> <tool> '<json>' writes tests/<name>.yaml from an accepted call");
         out.println("Your repository: check (prerequisites), repo create|start|commit|build-file (repo --help)");
+        out.println("Spring Boot: spring-boot --definition <dir> serves it from inside your application (spring-boot --help)");
         out.println("Secrets: secret set keychain:<name> (store a password), secret check <dir> (secret --help)");
         out.println("Upgrade: upgrade --definition <dir> moves a definition to this runtime release (upgrade --help);");
         out.println("  migrate --definition <dir> converts YAML queries, reports and writes (0.1.0-alpha.3 and earlier)");

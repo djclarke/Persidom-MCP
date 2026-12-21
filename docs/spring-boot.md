@@ -17,7 +17,34 @@ you [choose between a standalone and an embedded server](embedding.md#which-one-
 - A `DataSource`, which the application already has if it uses Spring Data or JDBC.
 - A definition. [Generate one](building-a-definition.md) from the application's database.
 
-## Add it
+## Add it with the command line
+
+The `spring-boot` command makes the changes below for you, and checks what it can first. The
+[design-time skill](building-a-definition.md#use-the-skill) asks where the server will run and uses the same command.
+In the application's repository, with `persidom` standing for `java -jar persidom-mcp-server-<version>.jar`:
+
+```sh
+persidom spring-boot --app .                       # does the application fit? changes nothing
+persidom init --url ... --out src/main/resources/mcp/orders --name orders ...
+persidom spring-boot --definition src/main/resources/mcp/orders --check
+persidom spring-boot --definition src/main/resources/mcp/orders
+```
+
+It checks:
+
+- **the application**: its Spring Boot version, that it is a servlet application, and whether it uses Spring Security;
+- **shared tables**: it finds your `@Entity` classes on the tables the definition maps. A `reference` entity on such a
+  table is refused, and so is a write when your class uses another version column or none.
+
+Then it adds the starter to `pom.xml` and `persidom.definition` to `application.yml` or `application.properties`,
+records `target: spring-boot` in `persidom.yaml`, and moves the definition's `drivers/` folder to `.persidom/drivers`
+beside the build file, ignored by git, so the JDBC driver isn't packed twice. Your own code is only read. For Gradle, or
+an `application.yml` with several documents, it prints what to add by hand.
+
+It reads the sources as text, so it can miss a mapping in XML or a version checked some other way. When it finds no
+`@Version` on a class you know is safe, confirm it with `--checked <Entity>`.
+
+## Add it by hand
 
 Put the definition in the application's resources, for example `src/main/resources/mcp/orders/`, without its `drivers/`
 folder. Then add the starter to `pom.xml`:

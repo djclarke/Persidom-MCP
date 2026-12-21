@@ -453,3 +453,7 @@ limits:
   See [running with no monitoring](connections-and-monitoring.md#running-with-no-monitoring).
 - `tools`, `transport`, `logging`, `audit` and `monitoring` are covered on the pages for those features. The full
   descriptor is in [spec 2.1](../design/server-definition.md#21-deployment-descriptor-persidomyaml).
+
+`target: spring-boot` in the descriptor says the definition is served by a Spring Boot application instead of its own
+server. The [`spring-boot` command](spring-boot.md#add-it-with-the-command-line) sets it.
+
