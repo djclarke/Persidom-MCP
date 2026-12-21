@@ -1374,6 +1374,10 @@ is replaced by the value's text. References work in <code>arguments</code> and i
 leave no rows, no <a href="../history-and-as-of/">row history</a> and no <a href="../audit/#change-records">change records</a>, and can run
 again and again. Later steps see the earlier steps' writes, so a test can create the order it then reads. A step that
 fails (an expected <code>CONFLICT</code>, say) is undone on its own, and the test goes on.</p>
+<p>With row history on, each step gets its own time, as separate tool calls would: the database's time, or one
+millisecond after the previous step's when the transaction's clock has not moved. So a test can change one row
+several times (create a playlist, then add tracks to it), and read the versions with <code>entity_history</code>, or read <code>asOf</code>
+the start of an earlier version.</p>
 <h2 id="read-tests-and-write-tests">Read tests and write tests<a class="headerlink" href="#read-tests-and-write-tests" title="Permanent link">&para;</a></h2>
 <p>A test that calls one of the definition's write operations is a <strong>write test</strong>; every other test is a <strong>read test</strong>.
 The runner works this out from the tools each test calls, so there are no folders or tags to keep up to date. The
@@ -1420,8 +1424,10 @@ real statements, and nothing can tell a production database apart. Test calls ar
 <p>Assert on what stays true as rows change: the shape of a result, keys and reference data, the presence of an error,
 and counts as <code>minCount</code> rather than exact totals. Exact numbers suit a fixed test database (as in the samples), rows
 the test creates itself, or entities with history read <code>asOf</code> a fixed time (<a href="../history-and-as-of/">Row history</a>).</p>
-<p>The samples have tests to copy from: <a href="https://github.com/djclarke/Persidom-MCP/tree/main/samples/chinook/music-store/tests"><code>samples/chinook/music-store/tests</code></a> (a
-report, playlist writes and a <code>CONFLICT</code>, an invoice, refused writes) and
+<p>The samples have tests to copy from: <a href="https://github.com/djclarke/Persidom-MCP/tree/main/samples/chinook/music-store/tests"><code>samples/chinook/music-store/tests</code></a> (one
+or more per <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/chinook/SCENARIOS.md">scenario</a>: reports, playlist writes and a <code>CONFLICT</code>, invoices, a
+duplicate purchase and refused writes), <a href="https://github.com/djclarke/Persidom-MCP/tree/main/samples/chinook/history-tests"><code>samples/chinook/history-tests</code></a> (row
+history and <code>asOf</code> reads, added to the definition when history is turned on) and
 <a href="https://github.com/djclarke/Persidom-MCP/tree/main/samples/order-desk/tests"><code>samples/order-desk/tests</code></a> (an order and its lines, shipping, a stale version and a
 closed order).</p>
 <h2 id="not-yet">Not yet<a class="headerlink" href="#not-yet" title="Permanent link">&para;</a></h2>
@@ -1430,7 +1436,7 @@ closed order).</p>
 <li>The design-time skill writing a test for each query, report and write you accept, and running <code>--test</code> after each
   step (T3).</li>
 <li>A CI template that runs the tests on every pull request (T4).</li>
-<li>Every sample scenario as a test (T5), and fixture data for tests (T6).</li>
+<li>The AdventureWorks scenarios as tests (T5; the Chinook ones are done), and fixture data for tests (T6).</li>
 <li>Golden files that keep a whole result, on request.</li>
 </ul>
 
