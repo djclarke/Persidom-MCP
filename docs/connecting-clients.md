@@ -155,11 +155,82 @@ agent that nobody asks: a watcher calls named queries on a schedule, without the
 row starts matching, such as an order becoming overdue. It shows where each part runs: the server runs the queries
 and stays stateless, the watcher remembers what it has seen, and the agent runs only when something happened.
 
+**A Spring AI application.** See [Spring AI](#spring-ai) below.
+
 **Any MCP client library.** An agent in any language can start the server over stdio, or call a hosted server over
 streamable HTTP with a bearer token, using its language's MCP SDK. The server's generated instructions, sent when
 the client connects, tell the model which entities, queries, reports and writes exist.
 
 The retrieval agent over streamable HTTP is not in the sample yet (roadmap S7).
+
+## Spring AI
+
+A Spring Boot application that uses [Spring AI](https://docs.spring.io/spring-ai/reference/mcp/mcp-client-boot-starter-docs.html)
+can call a Persidom MCP server like any other MCP server. Nothing of Persidom's goes into the application. Add Spring
+AI's client starter, then name the server in `application.yml`. These steps were run with Spring AI 2.1.1 on Spring
+Boot 4.2.1.
+
+```xml
+<dependency>
+  <groupId>org.springframework.ai</groupId>
+  <artifactId>spring-ai-starter-mcp-client</artifactId>
+</dependency>
+```
+
+To serve a definition from *inside* a Spring Boot application instead, see [Spring Boot](spring-boot.md).
+
+**stdio.** The application starts the server as a child process:
+
+```yaml
+spring.ai.mcp.client.stdio.connections:
+  sales:
+    command: java
+    args: ["-jar", "/path/to/sales-1.0.0.jar", "--writes", "none"]
+    env:
+      DB_PASSWORD: ${SALES_DB_PASSWORD}
+```
+
+**Streamable HTTP.** `url` is the server's address without the path. The path is `endpoint`, `/mcp` unless you set it:
+
+```yaml
+spring.ai.mcp.client.streamable-http.connections:
+  sales:
+    url: https://mcp.example.com
+```
+
+The bearer token goes in through a request customizer, which runs for every request, so it can return a fresh token
+each time. `accessTokens` stands for wherever your application gets them:
+
+```java
+@Bean
+McpSyncHttpClientRequestCustomizer bearerToken(AccessTokens accessTokens) {
+    return (request, method, endpoint, body, context) ->
+            request.header("Authorization", "Bearer " + accessTokens.current());
+}
+```
+
+It applies to every HTTP connection of the application, so with several servers check `endpoint` before sending a
+token. For Spring Security's OAuth client, the community project described in Spring AI's
+[MCP security](https://docs.spring.io/spring-ai/reference/mcp/security.html) page has ready-made customizers for the
+client credentials and authorization code flows. They have not been tried with Persidom MCP.
+
+**Give the tools to the model.** Spring AI offers the tools of all connected servers as one `ToolCallbackProvider`:
+
+```java
+ChatClient chat = ChatClient.builder(chatModel).defaultTools(tools).build();   // tools: the ToolCallbackProvider bean
+```
+
+**Leave out the write tools.** The server decides first: with `--writes none`, or a token without the write scope, the
+write tools aren't offered at all. Prefer that, because the model can't get around it. An application whose token may
+write, but whose model should not, can also filter on the hint that Persidom sets on every read tool:
+
+```java
+@Bean
+McpToolFilter readToolsOnly() {
+    return (connection, tool) -> tool.annotations() != null
+            && Boolean.TRUE.equals(tool.annotations().readOnlyHint());
+}
+```
 
 ## MCP Inspector
 

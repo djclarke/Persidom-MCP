@@ -5,6 +5,8 @@ definition itself instead: the application gives Persidom its database connectio
 client connects to the application's own address. There is nothing extra to deploy, and no second set of database
 credentials or sign-in settings.
 
+For a Spring Boot application, use the [starter](spring-boot.md) instead, which does all of this.
+
 This page is the Java API, for any host with a Jakarta Servlet 6.1 container. The precise rules are in
 [server definition 5.8](../design/server-definition.md#58-embedding-in-another-application-built-2026-12-21-roadmap-i1-and-m4).
 The API is new in 0.2.0 and may still change before 1.0.
