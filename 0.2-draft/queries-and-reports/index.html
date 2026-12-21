@@ -16,7 +16,7 @@
         <link rel="prev" href="../reading-data/">
       
       
-        <link rel="next" href="../entity-kinds/">
+        <link rel="next" href="../interactive-results/">
       
       
         
@@ -757,6 +757,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../interactive-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interactive results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../entity-kinds/" class="md-nav__link">
         
   
@@ -1383,7 +1411,7 @@ agents to call does not belong in the model. The precise rules are in
 <p>With <code>{ "fromDate": "2026-01-01", "toDate": "2027-01-01" }</code>, the sample database gives:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"report"</span><span class="p">:</span><span class="w"> </span><span class="s2">"sales_by_region"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"columns"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"region"</span><span class="p">,</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"orderCount"</span><span class="p">,</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"integer"</span><span class="w"> </span><span class="p">},</span>
-<span class="w">               </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"totalValue"</span><span class="p">,</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">],</span>
+<span class="w">               </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"totalValue"</span><span class="p">,</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span><span class="p">,</span><span class="w"> </span><span class="nt">"format"</span><span class="p">:</span><span class="w"> </span><span class="s2">"decimal"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">],</span>
 <span class="w">  </span><span class="nt">"rows"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"region"</span><span class="p">:</span><span class="w"> </span><span class="s2">"NORTH"</span><span class="p">,</span><span class="w"> </span><span class="nt">"orderCount"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"totalValue"</span><span class="p">:</span><span class="w"> </span><span class="s2">"12000.00"</span><span class="w"> </span><span class="p">},</span>
 <span class="w">            </span><span class="p">{</span><span class="w"> </span><span class="nt">"region"</span><span class="p">:</span><span class="w"> </span><span class="s2">"WEST"</span><span class="p">,</span><span class="w"> </span><span class="nt">"orderCount"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="nt">"totalValue"</span><span class="p">:</span><span class="w"> </span><span class="s2">"6131.00"</span><span class="w"> </span><span class="p">},</span>
 <span class="w">            </span><span class="p">{</span><span class="w"> </span><span class="nt">"region"</span><span class="p">:</span><span class="w"> </span><span class="s2">"EAST"</span><span class="p">,</span><span class="w"> </span><span class="nt">"orderCount"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="nt">"totalValue"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1870.00"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
@@ -1392,7 +1420,7 @@ agents to call does not belong in the model. The precise rules are in
 <li>Each select item becomes a column named by its <code>AS</code> alias; give every item one. The aliases can be used in
   <code>ORDER BY</code>.</li>
 <li><code>COUNT</code> is an integer, <code>AVG</code> a number, and <code>SUM</code>, <code>MIN</code> and <code>MAX</code> keep their attribute's type, so a sum of decimals
-  is a decimal string.</li>
+  is a decimal string. A column's <code>format</code> tells a decimal or date from other strings.</li>
 <li>Paths such as <code>o.customer.region</code> are inner joins. Use <code>LEFT JOIN o.customer c</code> and select <code>c.region</code> to keep rows
   with no related entity.</li>
 <li>A <code>&lt;</code> or <code>&amp;</code> in the JPQL goes in a CDATA section, as above, or is written <code>&amp;lt;</code> and <code>&amp;amp;</code>.</li>
@@ -1461,6 +1489,10 @@ comparisons that use it are dropped from the <code>WHERE</code> (or <code>HAVING
 <tr>
 <td><code>mcp.graph</code></td>
 <td>The entity graph to load and return, when it is not named like the query</td>
+</tr>
+<tr>
+<td><code>mcp.chart</code></td>
+<td>For a report: the chart to open with in clients that show <a href="../interactive-results/#choosing-the-chart">interactive results</a></td>
 </tr>
 <tr>
 <td><code>mcp.tool</code></td>
@@ -1570,13 +1602,13 @@ stay the same. Review the diff and run <code>--validate</code>.</p>
         
         
           
-          <a href="../entity-kinds/" class="md-footer__link md-footer__link--next" aria-label="Next: Entity kinds: reference, external and writable">
+          <a href="../interactive-results/" class="md-footer__link md-footer__link--next" aria-label="Next: Interactive results">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Entity kinds: reference, external and writable
+                Interactive results
               </div>
             </div>
             <div class="md-footer__button md-icon">
