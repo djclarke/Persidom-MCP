@@ -39,6 +39,12 @@ to know what an agent can and cannot do with it. The precise rules for implement
 
 ## Running a server for others
 
+![Runtime architecture: any MCP client (an agent and its LLM) calls Persidom MCP over stdio or streamable HTTP with an OAuth token; the server, built on EclipseLink, reads and writes your relational database over JDBC; it emits OpenTelemetry metrics to Prometheus or an OTLP backend, and audit lines and 401/403 security events on stderr that a log collector forwards to any SIEM](media/runtime-architecture.png)
+
+At run time a server sits between any MCP client and your database, and reports to the tools you already run:
+[metrics](connections-and-monitoring.md#metrics-with-opentelemetry) to Prometheus or any OpenTelemetry backend, and
+[audit lines and security events](audit.md#security-events) to your log collector and SIEM.
+
 | Page | What it covers |
 |---|---|
 | [Packaging a server for others](packaging.md) | `package`: a bundled JAR, a desktop bundle (`.mcpb`) with its own Java runtime, or a container image; install-time settings and what a package holds |
