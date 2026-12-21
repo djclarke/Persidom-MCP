@@ -129,5 +129,6 @@ mvn install:install-file -Dfile=persidom-mcp-server-0.1.0-alpha.2.jar \
 
 ## Not done yet
 
-- Signing and build provenance (for example GitHub artifact attestations) for the release files.
+- An SBOM, signing and build provenance (for example GitHub artifact attestations) for the release files (roadmap
+  F5, [#204](https://github.com/djclarke/Persidom-MCP/issues/204), planned for 0.2.0).
 - Testing each release on the Java versions after 21 (roadmap V1).
