@@ -841,6 +841,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Security events">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#flood-control" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flood control
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1176,6 +1193,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Security events">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#flood-control" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flood control
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1268,7 +1302,7 @@
 </tr>
 <tr>
 <td><strong>Security event</strong></td>
-<td>One JSON line per request the HTTP server refuses (<code>401</code>, <code>403</code>): why, from where, and who, when known</td>
+<td>One JSON line per request the HTTP server refuses (<code>401</code>, <code>403</code>, <code>429</code>): why, from where, and who, when known, with one summary line for floods</td>
 <td>stderr, with the audit lines</td>
 <td>Yes</td>
 </tr>
@@ -1365,7 +1399,7 @@ for write tools.</p>
 <tbody>
 <tr>
 <td><code>event</code></td>
-<td><code>auth_failure</code> for a <code>401</code> (the caller is not known), <code>access_denied</code> for a <code>403</code> (the caller is known, or a browser page was refused)</td>
+<td><code>auth_failure</code> for a <code>401</code> (the caller is not known), <code>access_denied</code> for a <code>403</code> (the caller is known, or a browser page was refused), <code>rate_limited</code> for a <code>429</code> (<a href="../remote-http-oauth/#request-limits">request limits</a>)</td>
 </tr>
 <tr>
 <td><code>status</code>, <code>reason</code></td>
@@ -1381,7 +1415,11 @@ for write tools.</p>
 </tr>
 <tr>
 <td><code>caller</code>, <code>client</code></td>
-<td>Only on a <code>403</code>, from the valid token. On a <code>401</code> nothing from the token is trusted, so nothing is written</td>
+<td>Only on a <code>403</code> or a <code>caller_limit</code>, from the valid token. On a <code>401</code> nothing from the token is trusted, so nothing is written</td>
+</tr>
+<tr>
+<td><code>retryAfter</code></td>
+<td>On a <code>429</code>, the seconds sent in <code>Retry-After</code></td>
 </tr>
 <tr>
 <td><code>tool</code></td>
@@ -1457,6 +1495,21 @@ for write tools.</p>
 <td>403</td>
 <td>A browser page from an origin not in <code>allowedOrigins</code></td>
 </tr>
+<tr>
+<td><code>sign_in_limit</code></td>
+<td>429</td>
+<td>The address presented too many failing tokens (<code>failedSignIns</code>), so its requests are refused unchecked for a while. Someone is guessing</td>
+</tr>
+<tr>
+<td><code>source_limit</code></td>
+<td>429</td>
+<td>The address sent more requests than <code>perSource</code> allows</td>
+</tr>
+<tr>
+<td><code>caller_limit</code></td>
+<td>429</td>
+<td>One caller sent more requests than <code>perCaller</code> allows: a runaway agent, or a stolen token</td>
+</tr>
 </tbody>
 </table>
 <p>The token itself is never written, in any line. Each refusal is also counted in the metric <code>persidom.auth.refusals</code>,
@@ -1465,10 +1518,27 @@ on.</p>
 <p><strong>Getting them to a SIEM.</strong> The server doesn't send events to any particular security product. Your platform's log
 collector, or an <a href="https://opentelemetry.io/docs/collector/">OpenTelemetry Collector</a>, reads stderr and forwards the
 lines to Splunk, Microsoft Sentinel, Elastic, OpenSearch, Wazuh or any other SIEM, usually within seconds. Match on
-<code>event</code> being <code>auth_failure</code> or <code>access_denied</code>.</p>
-<p><strong>Not yet.</strong> Every refusal is its own line, so a brute-force run writes as many lines as it sends requests. Summary
-lines per source, OCSF format, OpenTelemetry log export, ready-made detection rules and request limits are on the
-<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#security-events-and-attack-detection">roadmap</a> (X3 to X7). Ask for the one you need.</p>
+<code>event</code> being <code>auth_failure</code>, <code>access_denied</code>, <code>rate_limited</code> or <code>refusal_summary</code>.</p>
+<h3 id="flood-control">Flood control<a class="headerlink" href="#flood-control" title="Permanent link">&para;</a></h3>
+<p>A brute-force run could otherwise write as many lines as it sends requests. So, per source address, the first 10
+refusals in a minute are written in full, and the rest of that minute becomes one summary line, written when the
+minute ends:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"time"</span><span class="p">:</span><span class="s2">"2026-12-21T19:42:00.004Z"</span><span class="p">,</span><span class="nt">"event"</span><span class="p">:</span><span class="s2">"refusal_summary"</span><span class="p">,</span><span class="nt">"source"</span><span class="p">:</span><span class="s2">"203.0.113.9"</span><span class="p">,</span><span class="nt">"count"</span><span class="p">:</span><span class="mi">4182</span><span class="p">,</span><span class="nt">"written"</span><span class="p">:</span><span class="mi">10</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"reasons"</span><span class="p">:{</span><span class="nt">"bad_signature"</span><span class="p">:</span><span class="mi">3907</span><span class="p">,</span><span class="nt">"sign_in_limit"</span><span class="p">:</span><span class="mi">275</span><span class="p">},</span><span class="nt">"first"</span><span class="p">:</span><span class="s2">"2026-12-21T19:41:02.310Z"</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"last"</span><span class="p">:</span><span class="s2">"2026-12-21T19:41:59.871Z"</span><span class="p">,</span><span class="nt">"windowStart"</span><span class="p">:</span><span class="s2">"2026-12-21T19:41:00.115Z"</span><span class="p">,</span><span class="nt">"windowSeconds"</span><span class="p">:</span><span class="mi">60</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"definition"</span><span class="p">:</span><span class="s2">"sha256:c8a153f2b33365264ef10b27686167d332f96899bed63246edeb001eb871a7b0"</span><span class="p">}</span>
+</code></pre></div>
+<p><code>count</code> is the refusals not written in full, by <code>reason</code>; <code>first</code> and <code>last</code> are the first and last of them. The
+summary is itself the signal to alert on. The metric <code>persidom.auth.refusals</code> still counts every refusal.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">logging</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">refusals</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">linesPerSource</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10</span><span class="w">        </span><span class="c1"># written in full per address and window. Default 10; 0 writes only summaries</span>
+<span class="w">    </span><span class="nt">windowSeconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">60</span><span class="w">         </span><span class="c1"># default 60; 0 turns flood control off, so every refusal is a line</span>
+</code></pre></div>
+<p>At most 10,000 addresses are tracked at once. In an attack from more addresses than that, refusals from the rest
+share one summary with the source <code>other</code>, so even a spread-out attack writes a bounded number of lines.</p>
+<p><strong>Not yet.</strong> OCSF format, OpenTelemetry log export and ready-made detection rules are on the
+<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#security-events-and-attack-detection">roadmap</a> (X4 to X6). Ask for the one you need.</p>
 <h2 id="what-an-audit-line-may-show">What an audit line may show<a class="headerlink" href="#what-an-audit-line-may-show" title="Permanent link">&para;</a></h2>
 <p>By default, every argument value is masked as <code>"***"</code>. Entity names, attribute paths, filter operators, <code>select</code>,
 <code>orderBy</code>, page sizes and lock versions are kept, so the line shows what was asked without the data used to ask it.
