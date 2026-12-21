@@ -44,6 +44,8 @@ public enum Refusal {
     WRITE_NOT_ALLOWED(403),
     /** A browser page from an origin not in {@code allowedOrigins}. */
     ORIGIN_NOT_ALLOWED(403),
+    /** An embedded server without the host's callers got a request from another machine, or through a proxy. */
+    NOT_LOCAL(403),
     /** The source address sent more requests than {@code rateLimits.perSource} allows. */
     SOURCE_LIMIT(429),
     /**

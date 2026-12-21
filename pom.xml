@@ -172,6 +172,34 @@
                 </executions>
             </plugin>
             <plugin>
+                <!--
+                  The runtime's own classes without its libraries (classifier "embedded"), for applications that
+                  embed it (design/server-definition.md 5.8) and get the libraries as ordinary Maven dependencies.
+                  The main JAR stays the runnable one with everything inside.
+                -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.1</version>
+                <executions>
+                    <execution>
+                        <id>embedded</id>
+                        <phase>package</phase>
+                        <goals><goal>jar</goal></goals>
+                        <configuration>
+                            <classifier>embedded</classifier>
+                            <!-- Not beside the runnable JAR: scripts find that one as target/persidom-mcp-server-*.jar -->
+                            <outputDirectory>${project.build.directory}/embedded</outputDirectory>
+                            <archive>
+                                <manifestEntries>
+                                    <Implementation-Title>Persidom MCP Server</Implementation-Title>
+                                    <Implementation-Version>${project.version}</Implementation-Version>
+                                </manifestEntries>
+                            </archive>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
                 <version>3.6.1</version>

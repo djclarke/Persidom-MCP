@@ -296,7 +296,9 @@ public final class ToolService {
                     + "--definition <dir> to write them into the files, where you can see and tune them");
         }
         Ownership.check(model.entities().values());
-        Multitenancy.check(model.entities().values(), d.tenancy(), !validating, warnings);
+        // A host application that names each caller's tenant is a tenant source, as tenancy.claim will be (K4).
+        Multitenancy.check(model.entities().values(), model.tenantPerCaller()
+                ? new Descriptor.Tenancy(null, "caller") : d.tenancy(), !validating, warnings);
         checkWritableEntities(enabled.writes());
         for (NamedWrite w : writes.values()) {
             String notWritable = allowed(w) ? notWritable(w) : null;

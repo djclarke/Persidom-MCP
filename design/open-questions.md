@@ -108,36 +108,6 @@ behind its own OAuth scope. Proposed: the flag file first (no new endpoint to se
 HTTP), the descriptor window second. Open: whether maintenance refuses only writes or reads too (proposed: a setting,
 writes only by default).
 
-### S30. A public Maven repository
-
-*Proposed 2026-12-20 (roadmap I4, [#184](https://github.com/djclarke/Persidom-MCP/issues/184)).* Spring users add a
-starter by its Maven coordinates, so the starter and the runtime it depends on need a public Maven repository, which
-[decision B](decisions.md#b-releases-start-as-github-drafts) left out for now. Proposed: Maven Central under the
-`io.github.djclarke` namespace (verified through the GitHub account), signed and staged by the release workflow and
-published by a committer, as releases are. The alternative, GitHub Packages, needs a token even to read a public
-package, which every Spring user would have to set up. Open: whether every pre-release goes to Central or only
-finals and release candidates.
-
-### S31. Spring Boot starter transport
-
-*Proposed 2026-12-20 (roadmap I2, [#182](https://github.com/djclarke/Persidom-MCP/issues/182)).* Proposed: the starter
-registers Persidom's own stateless MCP servlet (the MCP Java SDK's `HttpServletStatelessServerTransport`, which the
-standalone server already uses) in the application's servlet container, behind Spring Security. The alternative is to
-register Persidom's tools with Spring AI's MCP server starter (`spring-ai-starter-mcp-server-webmvc`). That would make
-them look like any Spring AI tool, but adds a second MCP stack, a dependency on Spring AI's release train, and a second
-path for `BUSY` admission, audit and security events to keep in step.
-
-### S38. Writes to tables the host application also maps
-
-*Proposed 2026-12-21 (roadmap I8, [#197](https://github.com/djclarke/Persidom-MCP/issues/197)).* When Persidom runs
-inside a Spring Boot application, some of its tables may also be mapped by the application's own JPA entities
-(usually Hibernate). Reads are safe if those entities are `external`. For writes, the options are: refuse the
-`writable` kind on such tables; allow it only when both sides use the same version column for optimistic locking, so
-a change from either side fails the other's stale update; or allow it with a warning. Proposed: the second, with the
-skill checking that the application's entity declares `@Version` on the same column, and history (if any) written by
-Persidom only for its own changes. Open: how the skill finds the application's mapping (annotations in the source,
-`orm.xml`, or asking the user).
-
 ### S32. Skills served by a generated server
 
 *Proposed 2026-12-21 (roadmap [Y1 to Y6](roadmap.md#skills-served-over-mcp-spec-server-definition-441), not

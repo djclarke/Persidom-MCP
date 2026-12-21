@@ -53,6 +53,8 @@ public final class DefinitionLoader {
             .build();
     private final SecretResolvers resolvers;
     private final boolean offline;
+    private boolean host;
+    private boolean hostTenants;
     /** The running runtime's release version, checked against the definition's pin (3.6.2). */
     private String runtimeVersion = RuntimeVersion.current();
 
@@ -89,6 +91,42 @@ public final class DefinitionLoader {
      */
     public static DefinitionLoader offline() {
         return new DefinitionLoader(new SecretResolvers(name -> null, DefinitionLoader.class.getClassLoader()), true);
+    }
+
+    /**
+     * Loads a definition for a host application that supplies the {@code DataSource} and the callers (5.8). The
+     * settings the host replaces are dropped before their references are resolved, so a definition that names its
+     * own database and OAuth issuer for the standalone server loads in the host without those variables:
+     * {@code connection} but its {@code pool}, and {@code transport.http}'s address, issuer and audience. The scopes
+     * and limits stay.
+     *
+     * @param tenants true when the host also names each caller's tenant, so {@code tenancy} is dropped too
+     */
+    public DefinitionLoader forHost(boolean tenants) {
+        this.host = true;
+        this.hostTenants = tenants;
+        return this;
+    }
+
+    private void dropHostSettings(JsonNode tree) {
+        if (!(tree instanceof ObjectNode root)) {
+            return;
+        }
+        if (root.path("connection") instanceof ObjectNode connection) {
+            connection.retain("pool");
+        } else {
+            root.putObject("connection");
+        }
+        if (root.path("transport").path("http") instanceof ObjectNode http) {
+            http.remove(List.of("publicUrl", "host", "port"));
+            if (http.path("auth") instanceof ObjectNode auth) {
+                auth.remove(List.of("jwksUri", "audience"));
+                auth.put("issuer", "host-application"); // auth without an issuer would drop its scopes
+            }
+        }
+        if (hostTenants) {
+            root.remove("tenancy");
+        }
     }
 
     /** What an offline loader puts in place of a reference that has no default. */
@@ -135,6 +173,9 @@ public final class DefinitionLoader {
 
         JsonNode tree = readTree(descriptorFile);
         checkNoLiteralPassword(tree);
+        if (host) {
+            dropHostSettings(tree);
+        }
         try {
             substitute(tree, dir);
         } finally {
@@ -242,7 +283,7 @@ public final class DefinitionLoader {
                 "runtime must be a Persidom MCP release version, such as 0.2.0 or 0.2.0-alpha.1 (a development "
                         + "build has none to pin), found '" + d.runtime() + "'");
         require(d.server() != null && d.server().name() != null, "server.name is required");
-        require(d.connection() != null && d.connection().url() != null, "connection.url is required");
+        require(host || (d.connection() != null && d.connection().url() != null), "connection.url is required");
         require(d.model() != null && d.model().mappings() != null, "model.mappings is required");
         Path mappings = dir.resolve(d.model().mappings()).normalize();
         require(Files.exists(mappings), "model.mappings not found: " + mappings);
@@ -267,7 +308,7 @@ public final class DefinitionLoader {
         require(refusals.linesPerSource() >= 0, "logging.refusals.linesPerSource must not be negative");
         require(refusals.windowSeconds() >= 0 && refusals.windowSeconds() <= 86_400,
                 "logging.refusals.windowSeconds must be between 0 (off) and 86400");
-        if (http.auth() != null) {
+        if (http.auth() != null && !host) {
             require(http.publicUrl() != null, "transport.http.publicUrl is required with transport.http.auth: it "
                     + "is the OAuth resource and the token audience");
         }
