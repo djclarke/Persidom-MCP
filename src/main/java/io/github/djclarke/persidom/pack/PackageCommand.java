@@ -358,6 +358,9 @@ public final class PackageCommand {
         private final String author;
         private final Path serverJar;
         private final String serverJarSha;
+        /** The Persidom MCP release the package bundles (its manifest), and the definition's pin (3.6.2). */
+        private final String serverVersion;
+        private final String pinnedRuntime;
         private final String name;
         private final String version;
         private final String fingerprint;
@@ -409,6 +412,15 @@ public final class PackageCommand {
                 withoutMonitoring(serverJar, this.serverJar);
             }
             this.serverJarSha = JavaRuntimes.sha256(this.serverJar);
+            this.serverVersion = implementationVersion(serverJar);
+            this.pinnedRuntime = definition.descriptor().runtime();
+        }
+
+        private static String implementationVersion(Path jar) throws IOException {
+            try (java.util.jar.JarFile f = new java.util.jar.JarFile(jar.toFile())) {
+                java.util.jar.Manifest m = f.getManifest();
+                return m == null ? null : m.getMainAttributes().getValue("Implementation-Version");
+            }
         }
 
         /** The JVM options a form launches the server with: {@code --jvm-options}, or the form's defaults. */
@@ -444,6 +456,13 @@ public final class PackageCommand {
         /** Checks the definition without its database (and with it, given --validate-against). */
         void check(String validateAgainst) throws IOException {
             out.println("Checking " + definitionDir + " (" + name + " " + version + ") without its database");
+            out.println("  runtime:  Persidom MCP " + io.github.djclarke.persidom.definition.RuntimeVersion
+                    .describe(pinnedRuntime, serverVersion));
+            if (pinnedRuntime != null && !pinnedRuntime.equals(serverVersion)) {
+                out.println("  warning:  the package bundles Persidom MCP " + (serverVersion == null
+                        ? "(a development build)" : serverVersion) + ", not " + pinnedRuntime + ", the release the "
+                        + "definition is pinned to and was tested with; package with that release's JAR");
+            }
             // A secret file inside the definition would ship in every package.
             for (String ref : settings.fileReferences()) {
                 String file = ref.substring(ref.indexOf("${file:") + 7, ref.lastIndexOf('}'));
@@ -491,7 +510,8 @@ public final class PackageCommand {
                 Descriptor against = new Descriptor(d.apiVersion(), d.server(),
                         new Descriptor.Connection(validateAgainst, c.user(), c.password(), c.drivers(), c.pool()),
                         d.model(), d.tools(), d.limits(), d.transport(), d.logging(), d.audit(),
-                        new Descriptor.Monitoring(null, null, null, d.monitoring().slowQueryMillis()), d.tenancy());
+                        new Descriptor.Monitoring(null, null, null, d.monitoring().slowQueryMillis()), d.tenancy(),
+                        d.runtime());
                 ServerDefinition withUrl = new ServerDefinition(real.directory(), against, real.namedQueries(),
                         real.writes());
                 try (ModelRuntime model = ModelRuntime.start(withUrl, driversDir)) {
@@ -784,7 +804,10 @@ public final class PackageCommand {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("form", form);
             m.put("definition", ordered("name", name, "version", version, "fingerprint", fingerprint));
-            m.put("server", ordered("file", SERVER_JAR, "sha256", serverJarSha));
+            Map<String, Object> srv = ordered("file", SERVER_JAR, "sha256", serverJarSha);
+            srv.put("version", serverVersion);
+            srv.put("pinned", pinnedRuntime);
+            m.put("server", srv);
             m.put("drivers", driverJars);
             m.put("monitoring", monitoring);
             if (runtime != null) {

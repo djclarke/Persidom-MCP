@@ -32,13 +32,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The release is built and tested on Java 21 (the draft job). Before it is drafted, the same commit's suite also
+  # runs on every other supported Java version (roadmap V1, #206), and the release notes list them all
+  # (@JAVA_TESTED@). Keep this list, the notes' wording in the draft job and the test workflow's matrix in step.
+  verify-java:
+    name: verify (Java ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        java: ["25"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      # Restores the test workflow's cache for this Java version but never saves one, so the release adds no
+      # cache of its own (and can't race the test workflow for a key).
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-verify-java${{ matrix.java }}-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-verify-java${{ matrix.java }}-${{ runner.os }}-
+      - name: mvn verify on Java ${{ matrix.java }}
+        run: mvn -B -ntp verify
+
   draft:
+    needs: verify-java
     runs-on: ubuntu-latest
     permissions:
       contents: write          # create the draft release and upload its assets
     env:
       VERSION: ${{ inputs.version }}
       TAG: v${{ inputs.version }}
+      # The Java versions this release was tested on: Java 21 here, the rest in the verify-java job above.
+      JAVA_TESTED: "Java 21 and Java 25"
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -64,9 +92,9 @@ jobs:
           # A version with a suffix (-alpha.N, -beta.N, -rc.N) is a pre-release; one without is a release.
           case "$VERSION" in *-*) KIND=Pre-release ;; *) KIND=Release ;; esac
           sed -e "s/@VERSION@/$VERSION/g" -e "s/@COMMIT@/$GITHUB_SHA/g" -e "s/@KIND@/$KIND/g" \
-              -e "s|@REPOSITORY@|$GITHUB_REPOSITORY|g" etc/release/release-notes.md > target/release-notes.md
+              -e "s/@JAVA_TESTED@/$JAVA_TESTED/g" -e "s|@REPOSITORY@|$GITHUB_REPOSITORY|g" etc/release/release-notes.md > target/release-notes.md
           if grep -n '@[A-Z][A-Z]*' target/release-notes.md; then
-            echo "::error::Placeholders left in the release notes (above): use @VERSION@, @COMMIT@, @REPOSITORY@ or @KIND@." >&2
+            echo "::error::Placeholders left in the release notes (above): use @VERSION@, @COMMIT@, @REPOSITORY@, @KIND@ or @JAVA_TESTED@." >&2
             exit 1
           fi
 

@@ -98,13 +98,11 @@ sales-db/
 ```
 
 The definition and the runtime are versioned separately. The descriptor's `apiVersion: persidom/v1` names the
-definition's format, and the runtime refuses a format it does not know. A definition does not yet name the runtime
-release it was tested with, so it runs on whichever runtime JAR starts it: run it with the build you tested, or
-[package](packaging.md) it, which bundles that runtime and records its checksum. In your own repository, the
-[build file](your-repository.md#4-test-and-package-with-maven) pins the release and checks its checksum. Pinning
-the release in the definition itself is proposed on the
-[roadmap](../design/roadmap.md#definition-repositories-spec-server-definition-36)
-(D7, D8).
+definition's format, and the runtime refuses a format it does not know. `runtime:` names the Persidom MCP release the
+definition was built and tested with, which `init` writes: an older runtime, or one of another major version, refuses
+the definition, and a newer one of the same major version runs it. [Package](packaging.md) it to bundle that runtime,
+and in your own repository the [build file](your-repository.md#4-test-and-package-with-maven) fetches the same
+release and checks its checksum. [Upgrading a definition](upgrading.md) moves it to a newer release.
 
 [Building a server definition](building-a-definition.md) shows how to generate one from your own database.
 

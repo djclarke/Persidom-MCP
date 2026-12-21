@@ -2,9 +2,15 @@
 
 ## Tests
 
-Every pull request and every push to `main` runs the whole test suite (`mvn verify`, on Eclipse Temurin 21) in the
-[test workflow](.github/workflows/test.yml); a pull request merges only with it green. Run `mvn verify` locally
-first: the tests need no database server.
+Every pull request and every push to `main` runs the whole test suite (`mvn verify`) on Eclipse Temurin 21 and 25 in
+the [test workflow](.github/workflows/test.yml); a pull request merges only with both green. Run `mvn verify` locally
+first, on Java 21 or later: the tests need no database server. The classes are compiled for Java 21 whichever JDK
+builds them, so don't use an API newer than Java 21.
+
+On pushes to `main`, the workflow also runs the suite on the latest GA Java release (found at run time from the
+Adoptium API). That job is advisory: when it fails, open an issue rather than reverting. To add or drop a supported
+Java version, change the test workflow's matrix and the release workflow's `verify-java` job and `JAVA_TESTED`
+together, and update [Tested Java versions](docs/running-the-jvm.md#tested-java-versions).
 
 The same workflow also runs the suite on the newest EclipseLink 6.0 milestone (`mvn -Peclipselink-6 verify`). That
 job is advisory: when it fails, open an issue rather than holding the pull request. To try EclipseLink master, run

@@ -259,6 +259,60 @@ class RepoCommandTest {
     }
 
     @Test
+    void buildFileTakesTheDefinitionsPinAndUpgradeMovesBoth() throws Exception {
+        assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"));
+        Path dir = definition();
+        Path yaml = dir.resolve("persidom.yaml");
+        assertEquals(0, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0"), output());
+        Path pom = app.resolve("pom.xml");
+        assertEquals(0, repo("commit", "--definition", dir.toString(), "--step", "build", "--include", "pom.xml",
+                "--include", ".gitignore", "--subject", "sales on 0.1.0"), output());
+
+        // An unpinned definition (every 0.1.0 one): upgrade adds the pin and moves the build file with it.
+        assertEquals(0, upgrade("0.2.0", "--definition", dir.toString(), "--check"), output());
+        assertTrue(output().contains("none pinned -> 0.2.0") && output().contains("Nothing changed"), output());
+        assertFalse(Files.readString(yaml).contains("runtime:"));
+        assertEquals(0, upgrade("0.2.0", "--definition", dir.toString()), output());
+        String text = Files.readString(yaml);
+        assertTrue(text.contains("apiVersion: persidom/v1\nruntime: 0.2.0   #"), text);
+        assertTrue(Files.readString(pom).contains("<persidom-mcp.version>0.2.0</persidom-mcp.version>"));
+        assertTrue(Files.readString(pom).contains("Persidom MCP 0.2.0 from GitHub Releases"));
+        assertTrue(output().contains("releases/tag/v0.2.0"), output());
+        assertTrue(output().contains("--step runtime --include " + pom + " --subject 'Persidom MCP pinned to 0.2.0'"),
+                output());
+        assertEquals(0, repo("commit", "--definition", dir.toString(), "--step", "runtime", "--include",
+                pom.toString(), "--subject", "Persidom MCP pinned to 0.2.0"), output());
+        assertTrue(git(app, "status", "--porcelain").isEmpty(), "the pin and the build file are in one commit");
+
+        // build-file follows the pin, and refuses another release.
+        assertEquals(0, repo("build-file", "--definition", dir.toString()), output());
+        assertTrue(Files.readString(pom).contains("<persidom-mcp.version>0.2.0<"));
+        assertEquals(1, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0"));
+        assertTrue(output().contains("pinned to Persidom MCP 0.2.0"), output());
+
+        // A newer release moves the pin, keeping the comment; never an older one.
+        assertEquals(0, upgrade("0.2.1", "--definition", dir.toString()), output());
+        assertTrue(Files.readString(yaml).contains("runtime: 0.2.1   # the Persidom MCP release"));
+        assertTrue(output().contains("compare/v0.2.0...v0.2.1"), output());
+        assertEquals(0, upgrade("0.2.1", "--definition", dir.toString()), output());
+        assertTrue(output().contains("Nothing to upgrade"), output());
+        assertEquals(1, upgrade("0.2.0", "--definition", dir.toString()));
+        assertTrue(output().contains("never moves a definition to an older release"), output());
+        // A release upgrades only to itself; a development build needs --to.
+        assertEquals(1, upgrade("0.3.0", "--definition", dir.toString(), "--to", "0.4.0"));
+        assertEquals(1, upgrade(null, "--definition", dir.toString()));
+        assertTrue(output().contains("development build"), output());
+    }
+
+    private int upgrade(String runtime, String... args) {
+        out.reset();
+        err.reset();
+        java.util.List<String> all = new java.util.ArrayList<>(java.util.List.of(args));
+        return new io.github.djclarke.persidom.migrate.UpgradeCommand(new PrintStream(out, true, StandardCharsets.UTF_8),
+                new PrintStream(err, true, StandardCharsets.UTF_8)).runningAs(runtime).run(all.toArray(String[]::new));
+    }
+
+    @Test
     void createNeedsAKnownHost() {
         assertEquals(2, repo("create", "sales-mcp", "--host", "bitbucket"));
         assertEquals(2, repo("create"));

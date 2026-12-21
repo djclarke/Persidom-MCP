@@ -47,7 +47,7 @@ sales-db/                          # one server definition
 
 ```yaml
 apiVersion: persidom/v1
-runtime: 1.0.0                      # proposed (3.6.2): the runtime release this definition was tested with
+runtime: 1.0.0                      # the Persidom MCP release this definition was tested with (3.6.2)
 server:
   name: sales-db                    # MCP serverInfo.name; also the default tool prefix scope
   title: Sales database             # MCP serverInfo.title
@@ -678,8 +678,9 @@ order-desk-0.1.0-macos-aarch64.mcpb     # a zip
 ### 3.6 Generating into a git repository
 
 *Proposed (2026-12-16); roadmap D1 to D5. As built (2026-12-19): D1, D2, D6, D9 and D10, as the runtime's `check`
-and `repo` commands ([docs](../docs/your-repository.md)); `repo commit` also runs the definition's tests (T3, 2026-12-21); pushing (D3), the CI template (D4), provenance (D5) and the
-runtime pin in the descriptor (3.6.2) are not built.* The design-time skill generates the definition into a git
+and `repo` commands ([docs](../docs/your-repository.md)); the runtime pin and `upgrade` (3.6.2, D7 and D8) on
+2026-12-21; `repo commit` also runs the definition's tests (T3, 2026-12-21); pushing (D3), the CI template (D4) and
+provenance (D5) are not built.* The design-time skill generates the definition into a git
 repository the user chooses:
 
 - **Target.** An existing repository the user has created (a local checkout, or one the skill clones with the user's
@@ -704,8 +705,8 @@ repository the user chooses:
 - **Build file.** *Built (D10, `repo build-file`).* The skill writes a build file at the repository root (Maven `pom.xml` first; no
   code) that fetches the pinned runtime and the JDBC driver, runs `--validate` and `--test` in `mvn verify`, and
   `package` in `mvn package`, so the user tests and packages the server from their own code base and CI runs the same
-  build. Until the descriptor names the runtime (3.6.2), the build file's `persidom-mcp.version` property is the pin:
-  `generate-resources` downloads that release's JAR and `SHA256SUMS` from GitHub Releases into `~/.persidom-mcp/runtime/`
+  build. The build file's `persidom-mcp.version` property follows the descriptor's `runtime` (3.6.2), or for a
+  definition with none, the runtime that wrote it: `generate-resources` downloads that release's JAR and `SHA256SUMS` from GitHub Releases into `~/.persidom-mcp/runtime/`
   (the skill's cache), refuses and deletes a JAR whose SHA-256 does not match, and copies the JDBC driver from Maven
   Central; `-Dpersidom-mcp.jar=<path>` uses another JAR. A repository whose root already has a `pom.xml` keeps it: the
   command writes elsewhere with `--out`.
@@ -758,10 +759,12 @@ Definition-Fingerprint: sha256:4f1c...e9
 
 #### 3.6.2 Which runtime a definition needs
 
-*Proposed (2026-12-16), not built; roadmap D7 and D8, open points in
-[S21](open-questions.md#s21-runtime-version-pin).* A definition and the runtime are versioned separately, and today
-a definition says only its format (`apiVersion: persidom/v1`), so it runs on whatever runtime JAR starts it.
-That is enough inside a clone; a definition in its own repository needs to say which release it was tested with.
+*Proposed 2026-12-16; built 2026-12-21 as described here (roadmap D7 [#207](https://github.com/djclarke/Persidom-MCP/issues/207),
+D8 [#208](https://github.com/djclarke/Persidom-MCP/issues/208); settled in
+[decision S21](decisions.md#s21-runtime-version-pin)), apart from the CI template (D4) and `migrate` for a new
+format, which does not exist yet.* User guide: [Upgrading a definition](../docs/upgrading.md). A definition and the
+runtime are versioned separately. The format (`apiVersion: persidom/v1`) says how to read the files; a definition in
+its own repository also needs to say which release it was tested with.
 
 ```yaml
 apiVersion: persidom/v1     # the definition format; changes only with a new runtime major version
@@ -770,26 +773,36 @@ server:
   version: 0.3.0                    # this definition's own version
 ```
 
-- **Two numbers, two jobs.** `apiVersion` is the format, which the loader checks today. `runtime` is a release of
-  Persidom MCP, semantic versioning: a minor release adds features and keeps every `v1` definition working, a major
-  release may change the format and comes with `migrate` (below).
-- **At startup and `--validate`.** A runtime older than `runtime` refuses to start and names the release to use,
-  because the definition may use features it lacks. A newer runtime of the same major version starts and logs both
-  versions. A different major version refuses and points to `migrate`. With no `runtime` (every definition today), the
-  runtime starts as now and `--validate` suggests adding it. A development build (`-SNAPSHOT`) only warns.
-- **Who writes it.** `init` writes the runtime's own version. The skill and the runtime are released together (P8,
-  P9), so the skill always knows which runtime it drives.
-- **CI and packages use the pin.** The CI template (D4) downloads exactly that release from GitHub Releases (P8) and
-  checks its published SHA-256 before running `--validate` and `--test`; `package` warns when the runtime JAR it
-  bundles is not the pinned release, and records both in `package.json`. A package therefore carries the runtime its
-  definition was tested on.
-- **Upgrading is a commit.** The skill's `upgrade` step (D8) reads the release notes between the two versions,
-  changes `runtime`, runs `migrate` when the format changes, runs `--validate` and `--test`, and commits with step
-  `runtime`, so the upgrade is reviewed like any other change. Tools such as Renovate can open the same change on each
-  release (a custom regex manager on `runtime:` with the GitHub Releases data source); that is the user's choice.
-- **`migrate`** (*proposed with the first format change*): `java -jar persidom-mcp-server.jar migrate --definition
-  <dir>` rewrites the descriptor and model from the previous `apiVersion` to the runtime's, and prints each change.
-  There is no `v2` yet.
+- **Two numbers, two jobs.** `apiVersion` is the format, which the loader checks. `runtime` is a release of
+  Persidom MCP (`major.minor.patch`, optionally `-alpha.n`, `-beta.n` or `-rc.n`, which sort before their release),
+  semantic versioning: a minor release adds features and keeps every `v1` definition working, a major release may
+  change the format and comes with `migrate` (below). A development build (`-SNAPSHOT`) cannot be pinned.
+- **Wherever a definition is read.** At startup, `--validate`, `--test`, `call`, `edit` and `package`, a runtime
+  older than `runtime` refuses and names the release to use, because the definition may use features it lacks. A
+  different major version refuses and points to `upgrade`. A newer runtime of the same major version runs it, and the
+  startup line and `--validate` show both versions. A development build runs it with a warning. With no `runtime`
+  (every 0.1.0 definition), the runtime runs it as before and `--validate` suggests pinning it. `migrate` and
+  `upgrade` read a definition whatever its pin. A runtime from before the pin existed (0.1.0) refuses the key as an
+  unknown property, which is the same answer.
+- **Who writes it.** `init` writes the runtime's own release; a development build writes none. The skill and the
+  runtime are released together (P8, P9), so the skill always knows which runtime it drives; to continue a pinned
+  definition, the skill fetches the pinned release.
+- **The build file and packages use the pin.** `repo build-file` (D10) takes the pin as `persidom-mcp.version` and
+  refuses `--runtime` with another release. `package` shows both versions, warns when the runtime JAR it bundles is
+  not the pinned release, and records both in `package.json` (`server.version`, `server.pinned`). The CI template
+  (D4, not built) downloads exactly that release and checks its published SHA-256 before `--validate` and `--test`.
+- **Upgrading is a commit.** `java -jar <new runtime> upgrade --definition <dir> [--check]`: refuses a release older
+  than the pin; runs `migrate` (what the new release no longer reads); sets `runtime` (adding it after `apiVersion`,
+  keeping the rest of the file and the line's comment); moves the build file's `persidom-mcp.version` (the one
+  `repo build-file` wrote, or `--build-file`); prints the release notes (the release page, and the comparison since
+  the old pin) and the commands that follow. `--check` changes nothing (it runs `migrate` on a copy); a development
+  build pins only with `--to <release>`. The skill's `upgrade` step (D8) reads the release notes with the user, asks,
+  runs `upgrade`, `--validate` and `--test`, and commits with step `runtime`, so the upgrade is reviewed like any
+  other change. Tools such as Renovate can open the same change on each release (a custom regex manager on
+  `runtime:` with the GitHub Releases data source); that is the user's choice.
+- **`migrate`** converts what a release no longer reads (built for the JPQL queries and `_write.yaml` files, S24 and
+  S25, and the kind settings in the mapping files); with the first format change it will also rewrite the descriptor
+  and model from the previous `apiVersion`. There is no `v2` yet.
 
 ### 3.7 Definition tests: `tests/`
 

@@ -7,7 +7,7 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 
 | File | What it is |
 |---|---|
-| `persidom-mcp-server-@VERSION@.jar` | The runtime: one JAR with all its dependencies. Needs Java 21 or later. |
+| `persidom-mcp-server-@VERSION@.jar` | The runtime: one JAR with all its dependencies. Needs Java 21 or later; tested on @JAVA_TESTED@ (Eclipse Temurin). |
 | `persidom-mcp-skills-@VERSION@.zip` | The design-time skills in [Agent Skills](https://agentskills.io) format, one folder per skill. Unzip into your agent's skills folder, for example `.agents/skills/` or `.claude/skills/`. |
 | `LICENSE.md`, `NOTICE.md` | The licenses (EPL-2.0 OR BSD-3-Clause) and the notices for what the runtime bundles. |
 | `SHA256SUMS` | SHA-256 of every file above. |
@@ -25,3 +25,9 @@ run the runtime from this release, and
 [Install the skill](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/building-a-definition.md#install-the-skill)
 how to use the skills zip or the Claude Code plugin. The skills in this zip download and check this release's runtime
 JAR themselves, so they need no clone.
+
+## Upgrading a definition
+
+To move an existing server definition to this release, run `java -jar persidom-mcp-server-@VERSION@.jar upgrade
+--definition <dir> --check`, read what changed in this release, then run it without `--check`;
+[Upgrading a definition](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/upgrading.md) has the steps.

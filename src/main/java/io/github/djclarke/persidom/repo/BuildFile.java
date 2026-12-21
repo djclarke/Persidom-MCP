@@ -26,6 +26,7 @@ import java.util.zip.ZipEntry;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
+import io.github.djclarke.persidom.definition.RuntimeVersion;
 import io.github.djclarke.persidom.definition.ServerDefinition;
 import io.github.djclarke.persidom.model.JdbcDrivers;
 import io.github.djclarke.persidom.repo.RepoCommand.RepoException;
@@ -60,7 +61,7 @@ final class BuildFile {
     int run(String[] args) {
         Path definitionDir = null;
         Path pom = null;
-        String runtime = RepoCommand.runtimeVersion();
+        String runtime = null;
         String driver = null;
         String groupId = "local.mcp";
         for (int i = 0; i < args.length; i++) {
@@ -76,12 +77,7 @@ final class BuildFile {
         if (definitionDir == null) {
             throw new IllegalArgumentException("repo build-file needs --definition");
         }
-        if (runtime == null || runtime.endsWith("-SNAPSHOT")) {
-            throw new RepoException("This runtime is a development build, which has no release to download."
-                    + " Give --runtime <released version>, and build with -Dpersidom-mcp.jar=<your JAR> to use"
-                    + " your own build instead.");
-        }
-        if (!runtime.matches("\\d+\\.\\d+\\.\\d+(-(alpha|beta|rc)\\.\\d+)?")) {
+        if (runtime != null && !RuntimeVersion.isRelease(runtime)) {
             throw new IllegalArgumentException("--runtime is a release version such as 0.1.0 or 0.1.0-alpha.5");
         }
         if (driver != null && !driver.matches("[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+")) {
@@ -94,6 +90,21 @@ final class BuildFile {
             definition = DefinitionLoader.offline().load(dir);
         } catch (DefinitionException e) {
             throw new RepoException("Cannot read the definition: " + e.getMessage());
+        }
+        // The runtime is the definition's pin (3.6.2), else this runtime's own release.
+        String pinned = definition.descriptor().runtime();
+        if (runtime != null && pinned != null && !runtime.equals(pinned)) {
+            throw new RepoException("The definition is pinned to Persidom MCP " + pinned + " (runtime in persidom.yaml),"
+                    + " not " + runtime + "; to move it, run 'upgrade --definition " + dir + "' with the " + runtime
+                    + " runtime, which updates both");
+        }
+        if (runtime == null) {
+            runtime = pinned != null ? pinned : RepoCommand.runtimeVersion();
+        }
+        if (!RuntimeVersion.isRelease(runtime)) {
+            throw new RepoException("This runtime is a development build, which has no release to download."
+                    + " Give --runtime <released version>, and build with -Dpersidom-mcp.jar=<your JAR> to use"
+                    + " your own build instead.");
         }
         if (pom == null) {
             pom = RepoCommand.topLevel(dir).resolve("pom.xml");

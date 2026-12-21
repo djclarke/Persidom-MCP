@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
+import io.github.djclarke.persidom.definition.RuntimeVersion;
 import io.github.djclarke.persidom.definition.ServerDefinition;
 import io.github.djclarke.persidom.edit.EditCommand;
 import io.github.djclarke.persidom.edit.RelationshipsCommand;
@@ -51,6 +52,7 @@ import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
  * java -jar persidom-mcp-server.jar package --definition &lt;dir&gt; --as jar|mcpb|image [--target ...]
  * java -jar persidom-mcp-server.jar check [--definition &lt;dir&gt; | --url &lt;jdbc-url&gt; ...]
  * java -jar persidom-mcp-server.jar repo create|start|commit|build-file ...
+ * java -jar persidom-mcp-server.jar upgrade --definition &lt;dir&gt; [--check]
  * java -jar &lt;name&gt;-&lt;version&gt;.jar [--writes none] [--transport http]   (a bundled JAR, no --definition)
  * </pre>
  *
@@ -66,11 +68,11 @@ public final class Main {
         // started without LANG) the JVM would print every non-ASCII character as '?'. The stdio transport
         // writes UTF-8 bytes itself, so only the command line output needs this.
         System.setErr(utf8(FileDescriptor.err));
-        if ((args.length > 0 && List.of("init", "edit", "relationships", "call", "package", "migrate", "check", "repo", "secret", "test").contains(args[0]))
+        if ((args.length > 0 && List.of("init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "secret", "test").contains(args[0]))
                 || List.of(args).contains("--validate") || List.of(args).contains("--test")) {
             System.setOut(utf8(FileDescriptor.out));
         }
-        if (args.length > 0 && List.of("init", "edit", "relationships", "call", "package", "migrate", "check", "repo", "secret", "test").contains(args[0])) {
+        if (args.length > 0 && List.of("init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "secret", "test").contains(args[0])) {
             String[] rest = java.util.Arrays.copyOfRange(args, 1, args.length);
             configureLogging("warn");
             int code = switch (args[0]) {
@@ -79,6 +81,7 @@ public final class Main {
                 case "relationships" -> new RelationshipsCommand(System::getenv, System.out, System.err).run(rest);
                 case "package" -> new PackageCommand(System::getenv, System.out, System.err).run(rest);
                 case "migrate" -> new io.github.djclarke.persidom.migrate.MigrateCommand(System.out, System.err).run(rest);
+                case "upgrade" -> new io.github.djclarke.persidom.migrate.UpgradeCommand(System.out, System.err).run(rest);
                 case "check" -> new io.github.djclarke.persidom.repo.CheckCommand(System::getenv, System.out, System.err)
                         .run(rest);
                 case "repo" -> new io.github.djclarke.persidom.repo.RepoCommand(System::getenv, System.out, System.err)
@@ -213,6 +216,8 @@ public final class Main {
             out.println("Server definition OK: " + definition.directory());
             String version = definition.descriptor().server().version();
             out.println("  server:   " + definition.descriptor().server().name() + (version == null ? "" : " " + version));
+            out.println("  runtime:  Persidom MCP " + RuntimeVersion.describe(definition.descriptor().runtime(),
+                    RuntimeVersion.current()));
             if (model.drivers().directory() != null) {
                 out.println("  drivers:  " + String.join(", ", model.drivers().driverClasses())
                         + " (from " + model.drivers().directory() + ")");
@@ -280,6 +285,8 @@ public final class Main {
                     + " with " + tools.tools().size() + " tools; "
                     + (http.auth() ? "OAuth issuer " + http.validator().issuer() + ", writes need "
                     + http.writeScope() : "no OAuth (loopback only)"));
+            System.err.println("Runtime: Persidom MCP " + RuntimeVersion.describe(definition.descriptor().runtime(),
+                    RuntimeVersion.current()));
             System.err.println("Connection pool: " + pool(model) + "; the database sees up to instances x "
                     + model.connections().settings().max() + " connections");
             System.err.println("Metrics: " + metrics(definition));
@@ -309,7 +316,8 @@ public final class Main {
         Thread hook = new Thread(stop, "persidom-shutdown");
         Runtime.getRuntime().addShutdownHook(hook);
         System.err.println("Persidom MCP server '" + definition.descriptor().server().name()
-                + "' started on stdio with " + tools.tools().size() + " tools");
+                + "' started on stdio with " + tools.tools().size() + " tools; runtime Persidom MCP "
+                + RuntimeVersion.describe(definition.descriptor().runtime(), RuntimeVersion.current()));
         try {
             inputClosed.await();
         } catch (InterruptedException e) {
@@ -358,7 +366,8 @@ public final class Main {
         out.println("Tests: test add --definition <dir> <tool> '<json>' writes tests/<name>.yaml from an accepted call");
         out.println("Your repository: check (prerequisites), repo create|start|commit|build-file (repo --help)");
         out.println("Secrets: secret set keychain:<name> (store a password), secret check <dir> (secret --help)");
-        out.println("Upgrade: migrate --definition <dir> converts YAML queries, reports and writes (0.1.0-alpha.3 and earlier)");
+        out.println("Upgrade: upgrade --definition <dir> moves a definition to this runtime release (upgrade --help);");
+        out.println("  migrate --definition <dir> converts YAML queries, reports and writes (0.1.0-alpha.3 and earlier)");
     }
 
     /** Where metrics go, for startup output (docs 5.5.1). */

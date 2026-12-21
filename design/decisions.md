@@ -26,6 +26,21 @@ It serves Persidom's own MCP endpoint, so the runtime still uses only the SDK co
 
 *Decided 2026-11-23.* Java 21 and Maven.
 
+*Added 2026-12-21 (roadmap V1, [#206](https://github.com/djclarke/Persidom-MCP/issues/206)), when Doug pulled V1
+into 0.2.0.* Java 21 stays the minimum, and the classes stay compiled for it (`maven.compiler.release` 21) whichever
+JDK builds them. CI tests on Eclipse Temurin:
+
+- **21 and 25 (the LTS releases from the minimum on) on every pull request and push, and both must pass.** The release
+  workflow also runs the suite on 25 before it drafts a release, and the release notes name the versions tested.
+- **The latest GA release, advisory, on pushes to `main` only.** Its version comes from the Adoptium API at run time,
+  so the job follows each new release without an edit. A failure there is an issue to open, not a blocked merge or
+  release.
+
+Why: a release can then say which Java versions it was tested on, and a team on Java 25 knows it is supported. The
+latest-release job is kept off pull requests to keep CI time down, as the full suite takes over two minutes a run.
+Each Java version keeps its own Maven cache, as every job does since PR #178. The next LTS (Java 29, due
+September 2027) is expected to join the required list when it ships.
+
 ### Q3. EclipseLink version
 
 *Decided 2026-11-23.* The latest 5.0.x release (5.0.2 in the POC), not 6.0.0-SNAPSHOT.
@@ -565,6 +580,31 @@ of [S19](open-questions.md#s19-where-the-skill-puts-a-definition).
 Why: the answers are design decisions about what agents may see and change. Kept next to the change they caused, they
 travel with the definition, survive the conversation that produced them, and give reviewers and auditors the reason
 for each tool and write without a separate log.
+
+### S21. Runtime version pin
+
+*Decided 2026-12-21, as proposed, with roadmap D7 and D8 ([#207](https://github.com/djclarke/Persidom-MCP/issues/207),
+[#208](https://github.com/djclarke/Persidom-MCP/issues/208)), which Doug pulled into 0.2.0 that day.* A definition
+names the Persidom MCP release it was built and tested with as `runtime: <version>` in `persidom.yaml`, separately
+from its format (`apiVersion`), and `init` writes it
+([server-definition 3.6.2](server-definition.md#362-which-runtime-a-definition-needs)). The open points of the
+question are settled so:
+
+- **A minimum within its major version, not an exact version.** A runtime older than the pin, or of another major
+  version, refuses the definition; a newer runtime of the same major version runs it and logs both versions; a
+  development build only warns. Before 1.0 every release is major version 0, so 0.x releases run every pinned 0.x
+  definition that is not newer than they are.
+- **The pin lives in the descriptor**, so the fingerprint covers it and any runtime that reads the definition can
+  check it, with or without the build file. The build file (D10) follows it: `repo build-file` takes the pin, and
+  `upgrade` moves both together.
+- **A missing `runtime` stays a hint**, shown by `--validate` and at startup, so every 0.1.0 definition runs
+  unchanged. Whether it becomes an error at 1.0 is left to then.
+- **Upgrading is one reviewed commit** with step `runtime`, made by `upgrade` (CLI) and the skill's upgrade step,
+  which never moves a definition to an older release.
+
+Why: a definition in its own repository needs to say which runtime it was tested with, and a runtime should refuse a
+definition that may use features it lacks rather than fail later in a tool call. A minimum keeps patch and minor
+releases free to run existing definitions, so users are not pushed to upgrade the pin for every fix.
 
 ### I. Spring Boot starter on an embedding API
 
