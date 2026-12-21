@@ -603,6 +603,19 @@ already run, on its connection pool and security. A separate Apache-2.0 reposito
 and its licence, and keeps the Eclipse-first, agent-neutral standalone server as it is. Not chosen: a module in this
 repository (Spring dependencies and cadence in the core build), and moving the standalone server onto Spring Boot.
 
+### S33. Charts in interactive results
+
+*Decided 2026-12-21 (Doug, roadmap [B4](roadmap.md#interactive-results-mcp-apps)).* The first views draw their own
+charts (bar, line and pie) in plain SVG, with our own bridge to the client. No charting library and no npm build ship.
+
+Why: a report returns a few labelled rows, which these three types cover, and the whole view stays about 40 KB with no
+new dependency. We maintain the axes, labels and tooltips ourselves.
+
+Options considered: Apache ECharts (Apache-2.0), which has many more chart types but adds about 1 MB to the page and a
+bundling step to the Maven build; Chart.js (MIT); Vega-Lite (BSD-3-Clause); and Observable Plot (ISC). No Eclipse
+project fits: Eclipse BIRT renders on the server, and Eclipse Sprotty and GLSP draw diagrams. If richer charts are
+needed later, ECharts is the first candidate and would replace only the drawing code. That would be a new decision.
+
 ## Releases
 
 ### B. Releases start as GitHub drafts
