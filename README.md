@@ -22,6 +22,17 @@ It is delivered as a **generated, codeless standalone server**: point the runtim
 
 A role-based security model (row filters, field visibility and tools per caller) is planned for after the POC.
 
+## How it runs
+
+![Runtime architecture: any MCP client (an agent and its LLM) calls Persidom MCP over stdio or streamable HTTP with an OAuth token; the server, built on EclipseLink, reads and writes your relational database over JDBC; it emits OpenTelemetry metrics to Prometheus or an OTLP backend, and audit lines and 401/403 security events on stderr that a log collector forwards to any SIEM](docs/media/runtime-architecture.png)
+
+Any MCP client calls the server over stdio or streamable HTTP; over HTTP, an identity provider such as Keycloak
+signs the caller's token and its scopes decide read or write access. The server reads and writes only the tables in
+its definition, over JDBC. For operations, it can emit [OpenTelemetry metrics](docs/connections-and-monitoring.md#metrics-with-opentelemetry)
+(Prometheus or OTLP), and it writes an [audit line](docs/audit.md) per call and a
+[security event](docs/audit.md#security-events) per refused request on stderr, which your log collector forwards to
+any SIEM.
+
 ## Why Persidom, on EclipseLink
 
 The name comes from **persistent domain**: the Jakarta Persistence specification defines an entity as "a lightweight

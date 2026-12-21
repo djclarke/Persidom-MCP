@@ -62,6 +62,33 @@ register Persidom's tools with Spring AI's MCP server starter (`spring-ai-starte
 them look like any Spring AI tool, but adds a second MCP stack, a dependency on Spring AI's release train, and a second
 path for `BUSY` admission, audit and security events to keep in step.
 
+### S32. Skills served by a generated server
+
+*Proposed 2026-12-21 (roadmap [Y1 to Y6](roadmap.md#skills-served-over-mcp-spec-server-definition-441), not
+scheduled).* A generated server serves skills for its own domain through the MCP
+[Skills extension](https://modelcontextprotocol.io/seps/2640-skills-extension) (SEP-2640). Proposed answers:
+
+- **Files, not runtime generation.** Generated skills are written into the definition's `skills/` folder and reviewed
+  like the rest of it, rather than built from the model as the server starts. The served content is then what the
+  user approved, its digests are fixed, and the user can edit it ([decision E](decisions.md#e-entity-kinds-write-their-eclipselink-settings-into-the-mapping-file)
+  follows the same idea). The extension's `"resources": "dynamic"` form, which some hosts may refuse to load, is
+  never needed.
+- **URI prefix.** `skill://<server name>/<skill>/SKILL.md`, so the server's name is in every URI. Hosts already keep
+  skills from different servers apart, but the prefix also reads well in logs and audit records.
+- **No scripts.** A served skill holds Markdown and data files only. A script served by the database's MCP server
+  would run on the client's machine, which is a larger trust decision than reading guidance; it can be added on
+  request.
+- **Fingerprint and packages.** Skills are part of the definition fingerprint and of every package, since they change
+  what agents are told.
+- **Versioning.** Each served skill carries the server's version as `metadata.version`. Open: under
+  [#117](https://github.com/djclarke/Persidom-MCP/issues/117), whether a skill edit that changes no tool is a patch
+  release (proposed) or a minor one.
+- **Tool names.** A skill names tools by their MCP names, and `--validate` fails on a name the definition does not
+  serve, so a rename (`edit rename-entity`) cannot leave a skill pointing at a missing tool. Open: whether `edit`
+  should rewrite tool names in skills, as it rewrites JPQL, or only report them.
+- **Clients without the extension.** The generated `instructions` name the skill URIs, which any client can read with
+  `resources/read`; `package --as skills` (Y6) is a fallback on request.
+
 ### S33. Chart library for interactive results
 
 *Proposed 2026-12-21 (roadmap [B4](roadmap.md#interactive-results-mcp-apps)).* Doug (2026-12-21) leans towards Apache
