@@ -47,7 +47,8 @@ server?", and shows how to build each package.
 The [retrieval agent sample](../samples/retrieval-agent/README.md) runs in the AI chat of the [Eclipse Theia IDE](https://theia-ide.org).
 `theia/setup.sh` writes a `.theia/settings.json` that starts the server over stdio, with the read tools allowed
 without asking and the write tools set to ask first. Theia does not pass the server's instructions to the model, so
-`setup.sh` copies them into the chat agent's prompt. See the sample's README.
+`setup.sh` copies them into the chat agent's prompt. See the sample's README. Theia doesn't show
+[interactive results](interactive-results.md) yet; answers come as text.
 
 Theia can also call remote MCP servers by URL, with a token or OAuth. That has not been tried with Persidom MCP
 (roadmap S7). Theia AI also reads Agent Skills (alpha in Theia), so the design-time skill can run there

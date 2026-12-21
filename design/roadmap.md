@@ -524,7 +524,10 @@ only with a new major version of the runtime.**
 Doug (2026-12-21): tool results should be able to render as interactive views (tables, charts, forms) in clients
 that support the [MCP Apps extension](https://modelcontextprotocol.io/extensions/apps/overview)
 (`io.modelcontextprotocol/ui`, specification 2026-01-26). They also make strong demos. Clients that render MCP Apps
-include Claude (web and desktop), ChatGPT, VS Code (GitHub Copilot), Cursor, Goose and Eclipse Theia (1.75 and later).
+include Claude (web and desktop), ChatGPT, VS Code (GitHub Copilot), Cursor and Goose. Eclipse Theia doesn't yet: from
+1.75 it shows an HTML page that a tool returns as `{"type":"html","html":...}` in its text result, but it doesn't read
+the `ui://` view a tool links to or speak the extension's `ui/` messages (source of 1.77.0 and 1.78.1 checked
+2026-12-21). We don't return HTML in the text result for it: every tool's text stays JSON for the agent.
 The MCP Java SDK (2.2.0) has no MCP Apps helper yet, but it carries what the extension needs: the `extensions`
 capability map and `_meta` on tools and resources.
 
@@ -545,7 +548,7 @@ library later, Eclipse projects are considered first.
 | B4 | ✅ | ~~Charts for reports (bar, line, pie), chosen from the result's shape (one label column plus numeric columns), with a switch to the table~~ | 0.2.0 ([#218](https://github.com/djclarke/Persidom-MCP/issues/218)) | **Done** (2026-12-21) in plain SVG with no library; see [S33](decisions.md#s33-charts-in-interactive-results). An `mcp.chart` hint on the named query sets the type and columns for the corner cases. |
 | B5 | ⏳ | History view for `entity_history` and as-of reads: a version timeline with the changes between versions | Later, after B3 | Only for entities with history (spec [2.10](server-definition.md#210-change-history-and-change-records)). |
 | B6 | ⏳ | Write form for named writes: fields and required marks from the write's input schema, carrying the optimistic lock version. On `CONFLICT` it re-reads with a forced refresh (including owned lines), shows the user's change next to the current record, and asks whether it is a duplicate, still applies, or is a real conflict | Later, after B3 | Never retries on its own ([locking](#locking-spec-server-definition-49)). The view tells the agent what the user chose. Writes stay opt-in and need the write scope. |
-| B7 | ⏳ | Demo and user guide page: Chinook (sales charts, invoice table), then track history and AdventureWorks (create an order with lines, then a `CONFLICT` from two windows), shown on Claude Desktop and Eclipse Theia | 0.2.0 ([#219](https://github.com/djclarke/Persidom-MCP/issues/219)) for the Chinook charts and table; the rest after B3, B5 and B6 | The [user guide page](../docs/interactive-results.md) and the Chinook [demo script](../samples/chinook/SCENARIOS.md#8-store-owner-how-are-sales-doing) are written. Still to do: run it in Claude Desktop and Theia. |
+| B7 | ⏳ | Demo and user guide page: Chinook (sales charts, invoice table), then track history and AdventureWorks (create an order with lines, then a `CONFLICT` from two windows), shown on Claude Desktop, and on Eclipse Theia once it supports the extension | 0.2.0 ([#219](https://github.com/djclarke/Persidom-MCP/issues/219)) for the Chinook charts and table; the rest after B3, B5 and B6 | The [user guide page](../docs/interactive-results.md) and the Chinook [demo script](../samples/chinook/SCENARIOS.md#8-store-owner-how-are-sales-doing) are written. Still to do: run it in Claude Desktop. Theia can't show the views yet (see above). |
 
 Possible later: an entity relationship view of a definition, where Eclipse Sprotty (EPL-2.0) fits better than a chart
 library.
