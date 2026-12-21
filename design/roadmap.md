@@ -383,6 +383,36 @@ applications can already use a Persidom server as an MCP client, since Spring AI
 Not planned: moving the standalone server onto Spring Boot (Eclipse Jetty stays its server), and generating Spring
 Data code from a definition (Persidom stays codeless).
 
+## Skills served over MCP (spec: [server-definition 4.4.1](server-definition.md#441-skills-proposed))
+
+Doug (2026-12-21): a generated server should carry skills for its own persistent domain and serve them over MCP,
+through the [Skills extension](https://modelcontextprotocol.io/seps/2640-skills-extension) (SEP-2640, Final). The
+extension serves each file of an [Agent Skills](https://agentskills.io) skill as an MCP resource under
+`skill://<path>/SKILL.md`, declared as the `io.modelcontextprotocol/skills` extension, with the methods `skills/list`
+and `skills/get` (each entry carries the skill's frontmatter and every file with its SHA-256 digest and size) and an
+optional `resources/directory/read`. The skill format is the one Persidom's design-time skill already uses. Workflow
+guidance (how to place an order, what to do on a `CONFLICT`, which report answers which question) then travels with
+the server and its version, instead of growing the `instructions` text. Open points in
+[S32](open-questions.md#s32-skills-served-by-a-generated-server).
+
+The design-time skill that builds a definition (`configure-server-from-schema`) is not part of this: it runs before
+any server exists and needs the local CLI, so it keeps shipping through the plugin and the skills zip
+([P9](#packaging-spec-server-definition-35), [decision K](decisions.md#k-skills-ship-without-a-clone)).
+
+**Why Later.** Few MCP clients load MCP-served skills yet. As of a
+[community tracker](https://github.com/zeke/skills-over-mcp) (September 2026), Claude Code, Claude Desktop, VS Code
+(GitHub Copilot) and Cursor do not; inspectors and a few agents such as fast-agent do. Build it when a major client
+supports the extension, starting with Y1 to Y3.
+
+| # | | Item | Milestone | Notes |
+|---|:-:|---|---|---|
+| Y1 | ⏳ | Author-written skills in the definition: `skills/<name>/SKILL.md`, with optional `references/` and `assets/` files, next to `prompts/`; `--validate` checks the Agent Skills frontmatter (`name` equals the folder name, `description` present), the extension's limits (512 files and 16 MiB per skill) and that each tool a skill names exists in this definition | Later | Proposed 2026-12-21. Markdown and data files only, no `scripts/` (S32). Skills are part of what is served, so they count in the definition fingerprint (5.5) and go into every package form (`jar`, `mcpb`, `image`), unlike `tests/`. Prompts stay: a prompt is a template the user picks, a skill is guidance the agent loads when it needs it. |
+| Y2 | ⏳ | Generated domain skills: the design-time skill, through a CLI command (for example `edit add-skill <kind>`), writes workflow skills from the definition into `skills/`: one per write workflow (create an order with its lines, change its status), one for the `CONFLICT` rule (re-read with a forced refresh that bypasses the cache, including relationships, then decide with the user whether the change is a duplicate, still applies, or is a real conflict; never a blind retry), and a guide to which report or named query answers which question | Later | Generated once as ordinary files, which the user reviews, edits and commits as a step (D2), like the kind settings in the mapping files ([decision E](decisions.md#e-entity-kinds-write-their-eclipselink-settings-into-the-mapping-file)), not rebuilt hidden at runtime. Regenerating shows a diff and never overwrites the user's edits without asking. The logic is in the CLI, so the step also works by hand. |
+| Y3 | ⏳ | Runtime: serve `skills/` through the Skills extension on stdio and streamable HTTP: declare `io.modelcontextprotocol/skills` (with `directoryRead`) in the server's capabilities, serve each file as a resource under `skill://<server>/<skill>/...`, answer `skills/list` and `skills/get` with digests computed once at startup (the definition does not change while it is served), and name the skills in the generated `instructions` so a client without the extension can still read them with `resources/read` | Later, after Y1 | Checked against MCP Java SDK 2.2.0 (2026-12-21): its `ServerCapabilities` has an `extensions` map, and `skill://` files are ordinary resources, but neither server builder registers a request handler for a new method such as `skills/list`. Options: a small handler that answers the two methods and passes everything else to the SDK's own, or a contribution to the SDK; no new library either way. |
+| Y4 | ⏳ | Skills are versioned with the server: `metadata.version` in each served skill's frontmatter is the server's `server.version`, and a change to a skill is a change to the server's surface under [#117](https://github.com/djclarke/Persidom-MCP/issues/117) (definition versioning) | With #117 | Which kind of change a skill edit is (patch or minor) is open in S32. |
+| Y5 | ⏳ | Chinook sample: generated and author-written skills in its definition, with a user guide page on writing and serving skills and how each client loads them | After Y3 | Agent-neutral: lead with "any MCP client"; Claude is the worked example once it loads MCP-served skills. |
+| Y6 | ⏳ | For clients that don't load MCP-served skills: `package --as skills` writes the definition's skills as a plain Agent Skills zip the user copies into their agent's skills folder, and the Claude Code plugin channel can carry them | On request | A stopgap while client support is thin; the served copy stays the source. |
+
 ## EclipseLink versions
 
 The runtime is built on EclipseLink 5.0.x (Jakarta Persistence 3.2) by default ([decision Q3](decisions.md#q3-eclipselink-version)),
