@@ -26,6 +26,16 @@ A role-based security model (row filters, field visibility and tools per caller)
 
 ![Runtime architecture: any MCP client (an agent and its LLM) calls Persidom MCP over stdio or streamable HTTP with an OAuth token; the server, built on EclipseLink, reads and writes your relational database over JDBC; it emits OpenTelemetry metrics to Prometheus or an OTLP backend, and audit lines and 401/403 security events on stderr that a log collector forwards to any SIEM](docs/media/runtime-architecture.png)
 
+The server reads and writes only the tables in
+its definition, over JDBC. For operations, it can emit [OpenTelemetry metrics](docs/connections-and-monitoring.md#metrics-with-opentelemetry)
+(Prometheus or OTLP), and it writes an [audit line](docs/audit.md) per call and a
+[security event](docs/audit.md#security-events) per refused request on stderr, which your log collector forwards to
+any SIEM.
+
+### Where it runs
+
+![Where it runs: hosted (recommended), MCP clients sign in through an identity provider such as Keycloak and call over MCP and HTTPS with an OAuth token a Persidom MCP server that runs in your network or cloud as a container image or inside your Spring Boot app, reaching the database over JDBC with credentials from vaults and wallets; or local, an MCP client starts the .mcpb or JAR on the user's machine over stdio, connected to the database over JDBC](docs/media/where-it-runs.png)
+
 **Host it, and let clients sign in (recommended).** One server, on its own in a container or inside a Spring Boot
 application, serves every MCP client over streamable HTTP. An identity provider such as Keycloak signs each caller's
 token, and its scopes decide read or write access. Only the server has the database's account: the people who use it
@@ -35,12 +45,6 @@ generated server and tries it in Docker on your machine.
 **Or run it directly.** The client starts the server on the user's own machine over stdio, connected straight to the
 database, from a JAR or a desktop bundle (`.mcpb`). It is the quickest way to start, and what the quick start below does.
 [Which one to choose](docs/connecting-clients.md#which-one-to-choose) compares the two.
-
-The server reads and writes only the tables in
-its definition, over JDBC. For operations, it can emit [OpenTelemetry metrics](docs/connections-and-monitoring.md#metrics-with-opentelemetry)
-(Prometheus or OTLP), and it writes an [audit line](docs/audit.md) per call and a
-[security event](docs/audit.md#security-events) per refused request on stderr, which your log collector forwards to
-any SIEM.
 
 ## Why Persidom, on EclipseLink
 
