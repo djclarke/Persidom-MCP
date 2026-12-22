@@ -419,7 +419,7 @@ Row history records only changes made through EclipseLink, that is, through this
 *Decided (2026-12-12, Doug); built in the same change.* Every foreign key between two entities is mapped on its **owning side**, the table that holds it: `one-to-one` when its columns are unique (they are the table's primary key, or a unique constraint or index covers exactly them), otherwise `many-to-one`. The inverse `one-to-many` **collection** is mapped only when it stays small and has business value: an order with its lines, because agents show the lines with the order. A collection makes every result that selects it larger, makes kind (2.8) and tenancy (2.9) rules harder to meet, and is never needed to reach the children: `query_entities` with a filter on the to-one (`order.id`) does that. Bidirectional mappings are therefore not the default.
 
 - **Defaults (`init`, 7.4).** A collection is mapped when the child rows belong to their parent: the foreign key is required (`NOT NULL`), and either its columns are part of the child's primary key together with at least one other column (a quota history keyed by person and date), or the child table is named as the parent's lines (`ORDER_LINE` of `ORDERS`, `SALESORDERDETAIL` of `SALESORDERHEADER`: the parent's name, without a trailing `S` or `HEADER`, followed by `LINE`, `ITEM`, `DETAIL` or `ENTRY`, singular or plural). An association table, whose primary key includes two or more foreign keys (`PLAYLIST_TRACK`; also `ASSIGNMENT(EMPLOYEE_ID, PROJECT_ID, ROLE)`, where a qualifier completes the key and would otherwise make the table look like a child of each side), a reference to the same table (`REPORTS_TO`) and a one-to-one get no collection. `init`'s README lists the relationships it mapped one way only.
-- **Explicit options (7.5).** `relationships` reports, for each owning to-one, its collection and the children per parent (`COUNT(*)` grouped by the foreign key: parents that have any, the most, the average), marking it small when the most is at most `--max` (default 100), and says when kinds or tenancy rule a collection out. `edit add-inverse <Entity> <relationship> [<name>]` adds a collection the user confirms; `remove-attribute` removes one.
+- **Explicit options (7.5).** `relationships` reports, for each owning to-one, its collection and the children per parent (`COUNT(*)` grouped by the foreign key: parents that have any, the most, the average), marking it small when the most is at most `--max` (default 100), or its size unknown when no row has the relationship (Z3; a link table with no rows then gets no recommended side), and says when kinds or tenancy rule a collection out. `edit add-inverse <Entity> <relationship> [<name>]` adds a collection the user confirms; `remove-attribute` removes one.
 - **Ownership.** A collection's rows can be **owned** by the parent: EclipseLink's `<private-owned/>` on the `one-to-many`. Deleting the parent then deletes them in the same transaction, before the parent's row, and a row removed from the collection is deleted. `init` makes the collections it maps owned, since they hold dependent rows; a collection added with `add-inverse` is not owned until `edit owned <Entity> <collection>` (and `owned ... none` reverses it). Ownership never follows a to-one relationship: deleting an order never deletes its customer, or the products its lines refer to. `describe_entity` marks an owned collection `"owned": true`.
 - **Writes (2.7).** `items` creates rows of a collection, so the collection must be mapped. `lock-through` needs only the to-one. A `delete` of an entity also deletes its owned rows (at any depth), so they count among the entities the operation changes and must be `writable` (2.8); the delete tool's description names them. Without ownership, the database refuses to delete a parent that still has children (`CONSTRAINT_VIOLATION`).
 
@@ -499,7 +499,7 @@ model/
 | **Definition directory + runtime JAR** | `java -jar persidom-mcp-server.jar --definition ./sales-db` | Yes | Design time, development, CI. |
 | **Bundled JAR** | One executable JAR with runtime, definition and JDBC drivers (`package --as jar`, 3.5) | Yes | A single file for a client config or a server that already has Java. |
 | **Desktop bundle (`.mcpb`)** | An [MCP Bundle](https://github.com/modelcontextprotocol/mcpb) with runtime, definition, drivers and a Java runtime for one platform (`package --as mcpb`, 3.5) | No | Installing in Claude Desktop and other MCPB clients with a double click. |
-| **Container image** | Runtime and definition on an `eclipse-temurin` base image (`package --as image`, 3.5) | No | HTTP hosting (later milestone, 5.2). |
+| **Container image** | Runtime and definition on an `eclipse-temurin` base image (`package --as image`, 3.5) | No | HTTP hosting with OAuth (5.2): the recommended form for anyone but the data owner ([decision H](decisions.md#h-hosted-first-direct-as-the-fallback)). |
 
 All forms read the same definition format, so a definition moves between them unchanged. Packaging never changes the model, tools or writes.
 
@@ -547,7 +547,7 @@ Claude Desktop / Claude Code (`mcpServers`), stdio. Other clients take the same 
 }
 ```
 
-HTTP (later milestone): `{ "type": "http", "url": "https://host/mcp" }`.
+HTTP, for a hosted server: `{ "type": "http", "url": "https://host/mcp" }`.
 
 The client's `env` block keeps the password in clear text in the client's config file. A desktop user can set the descriptor's password to `${keychain:sales-db}` (5.3.1) and store it once with `persidom secret set keychain:sales-db`, or to `${file:/Users/me/.secrets/sales-db.pw}`, and leave the password out of `env`. A secret file should be readable by the user alone; the server refuses to start when its group or other users can read it (C10). Use an absolute path, because `~` is not expanded.
 
@@ -714,6 +714,18 @@ repository the user chooses:
   bundle for the targets in `mcpb.targets` (`repo build-file --target`), else for the platform the build runs on
   ([decision S44](decisions.md#s44-the-build-file-always-builds-the-desktop-bundle)). A repository whose root already has a `pom.xml` keeps it: the
   command writes elsewhere with `--out`.
+- **Hosting.** *Built (D12, `repo hosted`).* The recommended way to serve the definition is hosted, over HTTP with OAuth;
+  running it directly is the fallback ([decision H](decisions.md#h-hosted-first-direct-as-the-fallback)). The command
+  gives the descriptor `transport.http` with `publicUrl: ${env:MCP_PUBLIC_URL:-}`, `auth.issuer: ${env:MCP_OAUTH_ISSUER:-}`,
+  the write scope `<name>:write` and `auth.writeClaim: ${env:MCP_OAUTH_WRITE_CLAIM:-scope}`, in place of a transport that
+  is absent or only `type: stdio`; any other transport without OAuth is refused with the block to use. `type: stdio` stays.
+  Beside the definition it writes `hosted/<name>/` (`--out`): `compose.yaml`, which builds the image files under
+  `target/packages/` and runs them in Keycloak's network namespace, so `localhost:8180` is the issuer for the browser and
+  the server alike; and the realm, with a public client `mcp-client` (PKCE, loopback redirects on any port, the public URL
+  as audience, `offline_access` allowed), a `reader` user and, with writes, a `writer`, who alone gets the write scope.
+  Ports are published on `127.0.0.1` only, and database settings are passed through, never written. `repo build-file
+  --hosted` adds `package --as image --no-build` to the build, beside the JAR and the desktop bundle.
+  With `target: spring-boot` only the Keycloak part is written. A desktop bundle doesn't ask for `transport.*` settings.
 - **Runtime version.** The definition names the runtime release it was built and tested with (3.6.2), so the
   repository says which Persidom MCP it needs, and CI and `package` use exactly that release.
 
@@ -1310,7 +1322,7 @@ What a host needs to run one deployment.
 |---|---|---|---|
 | **Local process** | stdio | The MCP client launches `java -jar ...` (3.4); one process per client session | POC, development, DB reachable from the laptop |
 | **Desktop bundle** | stdio | Installed from a `.mcpb` (3.5); the client launches its bundled runtime | Colleagues of a data owner, DB reachable from the laptop |
-| **Container** | HTTP | `docker run -e SALES_DB_PASSWORD=... -p 8080:8080 order-desk:0.1.0` (image from `package --as image`), or the generic image with the definition mounted at `/definition` | Shared team server, later milestone |
+| **Container** | HTTP | `docker run -e SALES_DB_PASSWORD=... -p 8080:8080 order-desk:0.1.0` (image from `package --as image`), or the generic image with the definition mounted at `/definition` | Shared team server; the recommended option |
 | **Kubernetes / cloud container service** | HTTP | Deployment + Service + Ingress; secrets from a Secret or cloud secret manager | Production, several definitions side by side |
 
 Each definition is its own process or pod, covering one database and one mapped model (requirements 2). Several definitions are hosted by running several instances, not by loading them into one process; this keeps one account per trust boundary. Hosting several definitions in one runtime is future work (requirements 4.6).

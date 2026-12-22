@@ -30,10 +30,15 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * where it is used, and its default. A desktop bundle turns each into a {@code user_config} field; references in a
  * password, or to a name that looks like a secret, are marked {@code sensitive}.
  */
-final class InstallSettings {
+public final class InstallSettings {
 
     /** One environment variable the server reads. {@code where} is the descriptor path, such as connection.url. */
-    record Setting(String name, String where, String defaultValue, boolean sensitive) {
+    public record Setting(String name, String where, String defaultValue, boolean sensitive) {
+
+        /** False for a setting of the HTTP transport, which a server started over stdio never uses. */
+        boolean overStdio() {
+            return !where.startsWith("transport.");
+        }
 
         /** The {@code user_config} key: the variable name in lower case. */
         String key() {
@@ -85,7 +90,7 @@ final class InstallSettings {
         this.otherSchemes = otherSchemes;
     }
 
-    static InstallSettings of(Path descriptorFile) {
+    public static InstallSettings of(Path descriptorFile) {
         JsonNode tree;
         try {
             tree = YAMLMapper.builder().build().readTree(descriptorFile.toFile());
@@ -118,8 +123,11 @@ final class InstallSettings {
                 Setting previous = out.get(name);
                 if (previous == null) {
                     out.put(name, new Setting(name, path, m.group(2), sensitive));
-                } else if (sensitive && !previous.sensitive()) {
-                    out.put(name, new Setting(name, previous.where(), previous.defaultValue(), true));
+                } else {
+                    // Named by its first use, except that a use outside the HTTP transport wins.
+                    boolean other = !previous.overStdio() && !path.startsWith("transport.");
+                    out.put(name, new Setting(name, other ? path : previous.where(),
+                            other ? m.group(2) : previous.defaultValue(), sensitive || previous.sensitive()));
                 }
             }
             Matcher f = FILE.matcher(value);
@@ -134,7 +142,7 @@ final class InstallSettings {
     }
 
     /** True when the descriptor sets a value at a dotted path, such as transport.http.auth.issuer. */
-    boolean has(String path) {
+    public boolean has(String path) {
         JsonNode n = tree;
         for (String part : path.split("\\.")) {
             n = n.path(part);
@@ -143,7 +151,7 @@ final class InstallSettings {
     }
 
     /** The value the descriptor writes at a dotted path, before any reference is resolved; null when unset. */
-    String raw(String path) {
+    public String raw(String path) {
         JsonNode n = tree;
         for (String part : path.split("\\.")) {
             n = n.path(part);
@@ -151,17 +159,17 @@ final class InstallSettings {
         return n.isString() ? n.asString() : null;
     }
 
-    List<Setting> settings() {
+    public List<Setting> settings() {
         return settings;
     }
 
     /** References to secret files, such as {@code connection.password (${file:/run/secrets/db})}. */
-    List<String> fileReferences() {
+    public List<String> fileReferences() {
         return files;
     }
 
     /** References to resolver plugins, such as {@code ${vault:...}}. */
-    List<String> pluginReferences() {
+    public List<String> pluginReferences() {
         return otherSchemes;
     }
 }

@@ -27,6 +27,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -374,6 +375,29 @@ class PackageCommandTest {
         assertTrue(Files.isRegularFile(context.resolve("definition/persidom.yaml")));
         assertTrue(Files.isRegularFile(context.resolve("drivers/hsqldb-2.7.4.jar")));
         assertTrue(log.get(0).contains("docker build --platform linux/amd64 -t adventureworks:0.1.0 "), log.get(0));
+    }
+
+    @Test
+    void imageFilesAreReadableByTheServersUser(@TempDir Path out) throws IOException {
+        // metrics: none makes a server JAR without the monitoring libraries, first written to a private temporary file.
+        Path dir = TestDatabase.copyOf(ORDER_DESK);
+        Files.writeString(dir.resolve("persidom.yaml"), Files.readString(dir.resolve("persidom.yaml"))
+                + "\ntransport:\n  http:\n    publicUrl: https://mcp.example.com/mcp\n    auth:\n"
+                + "      issuer: ${env:MCP_ISSUER:-}\n");
+        List<String> log = new ArrayList<>();
+        assertEquals(0, pack(out, log, env(out.resolve("cache")), "--definition", dir.toString(), "--as", "image",
+                "--target", "linux-x64", "--no-build"), log.toString());
+        try (var files = Files.walk(out.resolve("order-desk-0.1.0-image"))) {
+            for (Path p : files.toList()) {
+                assertTrue(Files.getPosixFilePermissions(p).contains(PosixFilePermission.OTHERS_READ), p.toString());
+            }
+        }
+
+        // The HTTP settings are the deployment's, so a desktop bundle of the same definition doesn't ask for them.
+        InstallSettings settings = InstallSettings.of(dir.resolve("persidom.yaml"));
+        assertTrue(settings.settings().stream().anyMatch(s -> s.name().equals("MCP_ISSUER") && !s.overStdio()));
+        assertTrue(settings.settings().stream().filter(s -> s.where().startsWith("connection."))
+                .allMatch(InstallSettings.Setting::overStdio));
     }
 
     @Test

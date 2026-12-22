@@ -675,6 +675,29 @@ machine, so there the guess is right, and a property names the rest. The costs a
 first time and a larger file per platform, so the default is one platform, not all five. A build that cannot get the
 runtime fails and doesn't quietly leave the bundle out.
 
+### H. Hosted first, direct as the fallback
+
+*Decided 2026-12-22 (Doug), roadmap D12 ([#231](https://github.com/djclarke/Persidom-MCP/issues/231)).* A generated server is mainly hosted, on its own on Jetty or in a
+Spring Boot application, and clients reach it over HTTP with OAuth. Running it directly, from the JAR or a desktop bundle
+that connects to the database from the user's machine, stays supported as the way to start or to work alone.
+
+- When the skill generates into a repository it recommends hosting, and takes direct as the answer without arguing when
+  the user prefers to start that way.
+- The hosted server is tried in Docker from the target repository: `repo hosted` writes a Compose file with the packaged
+  server and a Keycloak made for the definition. Keycloak was already the samples' identity provider.
+- One definition serves both. The transport the command adds keeps `type: stdio`, and takes the public URL and the issuer
+  from the environment, so going from direct to hosted changes no entity, query or write.
+- The local test signs in with a client registered beforehand, not by dynamic client registration or client ID metadata
+  documents, whose support in Keycloak is still experimental.
+
+Why: with a bundle every user needs a database account and a network path to the database, and access is managed in as
+many places as there are users. A hosted server keeps the database's account in one place, decides read and write access
+per caller, and gives one audit log.
+
+With `repo build-file --hosted` the build makes the image's files beside the JAR and the desktop bundle. Leaving the bundle
+out of a hosted repository was considered; Doug chose to always build both (2026-12-22), so
+[S44](#s44-the-build-file-always-builds-the-desktop-bundle) holds for every repository.
+
 ### I. Spring Boot starter on an embedding API
 
 *Decided 2026-12-20 (Doug).* Persidom MCP gets a Spring Boot starter, `persidom-spring-boot-starter`, so a Spring

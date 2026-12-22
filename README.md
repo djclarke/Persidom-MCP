@@ -18,7 +18,7 @@ It is agent-neutral: the server speaks standard MCP over stdio or streamable HTT
 
 Each deployment is a configuration: a database connection and account, a model (generated from the schema as dynamic entities, with no code), named reports and tool settings. The runtime turns that into an MCP server that exposes the model as JSON through MOXy, with typed, relationship-aware tools such as list, describe, find and query.
 
-It is delivered as a **generated, codeless standalone server**: point the runtime at a database and a generated server definition, and you get an MCP server with no code to write. Embedding in existing applications is not planned for now.
+It is delivered as a **generated, codeless standalone server**: point the runtime at a database and a generated server definition, and you get an MCP server with no code to write. A Spring Boot application can also serve a definition from inside itself ([Spring Boot](docs/spring-boot.md)).
 
 A role-based security model (row filters, field visibility and tools per caller) is planned for after the POC.
 
@@ -26,8 +26,17 @@ A role-based security model (row filters, field visibility and tools per caller)
 
 ![Runtime architecture: any MCP client (an agent and its LLM) calls Persidom MCP over stdio or streamable HTTP with an OAuth token; the server, built on EclipseLink, reads and writes your relational database over JDBC; it emits OpenTelemetry metrics to Prometheus or an OTLP backend, and audit lines and 401/403 security events on stderr that a log collector forwards to any SIEM](docs/media/runtime-architecture.png)
 
-Any MCP client calls the server over stdio or streamable HTTP; over HTTP, an identity provider such as Keycloak
-signs the caller's token and its scopes decide read or write access. The server reads and writes only the tables in
+**Host it, and let clients sign in (recommended).** One server, on its own in a container or inside a Spring Boot
+application, serves every MCP client over streamable HTTP. An identity provider such as Keycloak signs each caller's
+token, and its scopes decide read or write access. Only the server has the database's account: the people who use it
+need no database access. [Your own repository](docs/your-repository.md#5-host-it-and-try-it-in-docker) sets this up for a
+generated server and tries it in Docker on your machine.
+
+**Or run it directly.** The client starts the server on the user's own machine over stdio, connected straight to the
+database, from a JAR or a desktop bundle (`.mcpb`). It is the quickest way to start, and what the quick start below does.
+[Which one to choose](docs/connecting-clients.md#which-one-to-choose) compares the two.
+
+The server reads and writes only the tables in
 its definition, over JDBC. For operations, it can emit [OpenTelemetry metrics](docs/connections-and-monitoring.md#metrics-with-opentelemetry)
 (Prometheus or OTLP), and it writes an [audit line](docs/audit.md) per call and a
 [security event](docs/audit.md#security-events) per refused request on stderr, which your log collector forwards to
@@ -53,7 +62,7 @@ raw tables or free-form SQL. That mapping layer is what makes the server useful 
 **Incubator.** Expect breaking changes between commits until a first release; there are no releases, support or
 compatibility guarantees yet. Feedback and experiments are welcome.
 
-Current state, a POC: a working MCP server over stdio, read-only by default, with opt-in named write operations that use optimistic locking. See:
+Current state, a POC: a working MCP server over streamable HTTP with OAuth or over stdio, read-only by default, with opt-in named write operations that use optimistic locking. See:
 
 - the **[user guide](docs/README.md)** for how to build, run and use a server: getting started, building a definition, reading data, named queries and reports, [entity kinds](docs/entity-kinds.md), writes and optimistic locking, row history and as-of reads, audit, remote HTTP with OAuth, and connections and monitoring. It is also published, per version, at <https://djclarke.github.io/Persidom-MCP/>
 - the **[design folder](design/README.md)** for the specs and planning behind it:

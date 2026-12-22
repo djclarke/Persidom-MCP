@@ -629,6 +629,9 @@ public final class PackageCommand {
             Map<String, Object> userConfig = new LinkedHashMap<>();
             Map<String, String> env = new LinkedHashMap<>();
             for (InstallSettings.Setting s : settings.settings()) {
+                if (!s.overStdio()) {
+                    continue; // the client starts a bundle over stdio, so it never asks for the HTTP settings
+                }
                 Map<String, Object> field = new LinkedHashMap<>();
                 field.put("type", "string");
                 field.put("title", s.title());
@@ -724,6 +727,7 @@ public final class PackageCommand {
             Files.write(context.resolve(EmbeddedPackage.METADATA), metadata("image", null));
             Files.writeString(context.resolve("NOTICE.md"), notice(null));
             Files.writeString(context.resolve("Dockerfile"), dockerfile(http));
+            Archives.readableByAll(context);
             out.println("Wrote " + context + " (image build context)");
             out.println("  jvm:      " + jvmDescription("image") + "; JDK_JAVA_OPTIONS at docker run replaces them");
 

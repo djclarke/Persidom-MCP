@@ -289,10 +289,11 @@ public final class EditCommand {
             }
             try (ModelRuntime model = ModelRuntime.start(after, drivers)) {
                 ToolService tools = new ToolService(model, false, true, true);
-                if (name.equals("required")) {
-                    checkRequired(model, a.get(0), a.size() == 1);
-                }
+                String unchecked = name.equals("required") ? checkRequired(model, a.get(0), a.size() == 1) : null;
                 changes.forEach(c -> out.println(c));
+                if (unchecked != null) {
+                    out.println("Warning: " + unchecked);
+                }
                 tools.warnings().forEach(w -> out.println("Warning: " + w));
                 out.println("Definition OK: " + model.entities().size() + " entities, " + tools.tools().size()
                         + " tools");
@@ -313,17 +314,21 @@ public final class EditCommand {
      * database allows, and only when no row is missing the value, or reads would contradict describe_entity (a
      * write YAML's {@code required: true} covers new values alone). Making one optional is refused while the
      * column is NOT NULL, since the database would still refuse the row.
+     *
+     * @return a warning when the table has no rows, so nothing was checked, and the column allows NULL; or null
      */
-    private static void checkRequired(ModelRuntime model, String target, boolean required) {
+    private static String checkRequired(ModelRuntime model, String target, boolean required) {
         int dot = target.indexOf('.');
         ClassDescriptor d = model.entity(target.substring(0, dot));
         DatabaseField field = d.getMappingForAttributeName(target.substring(dot + 1)).getField();
         DatabasePlatform platform = (DatabasePlatform) JpaHelper.getServerSession(model.entityManagerFactory())
                 .getDatasourcePlatform();
-        KeyGeneration.withConnection(model, c -> {
+        return KeyGeneration.withConnection(model, c -> {
+            KeyGeneration.Column col = KeyGeneration.column(c, field.getTable(), field.getName());
             if (required) {
-                String sql = "SELECT COUNT(*) FROM " + field.getTable().getQualifiedNameDelimited(platform)
-                        + " WHERE " + field.getNameDelimited(platform) + " IS NULL";
+                String sql = "SELECT COUNT(CASE WHEN " + field.getNameDelimited(platform)
+                        + " IS NULL THEN 1 END), COUNT(*) FROM "
+                        + field.getTable().getQualifiedNameDelimited(platform);
                 try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(sql)) {
                     long missing = rs.next() ? rs.getLong(1) : 0;
                     if (missing > 0) {
@@ -332,9 +337,13 @@ public final class EditCommand {
                                 + "would say every row has one. Fill in the missing values first, or mark it "
                                 + "required: true in the write tools that set it, which checks new values only");
                     }
+                    if (rs.getLong(2) == 0 && (col == null || col.nullable())) {
+                        return "nothing was checked: " + d.getAlias() + " has no rows in this database, and its column "
+                                + field.getName() + " allows NULL. Ask someone who knows the real data whether every "
+                                + d.getAlias() + " has one. If not, undo this with: edit required " + target + " none";
+                    }
                 }
             } else {
-                KeyGeneration.Column col = KeyGeneration.column(c, field.getTable(), field.getName());
                 if (col != null && !col.nullable()) {
                     throw new DefinitionException(target + "'s column " + field.getName() + " is NOT NULL in the "
                             + "database, so it stays required");

@@ -147,6 +147,10 @@ is how MCP clients end a stdio server, so no Java process is left holding the da
 
 ## Connect an MCP client
 
+This page connects the client directly: it starts the server on your machine, which is the quickest way to see one work.
+To serve other people, [host the server](connecting-clients.md#which-one-to-choose) instead, so that they need no
+database access: clients then get a URL and sign in with OAuth.
+
 An MCP client starts the server with `java`, the JAR and the definition, and passes the connection settings as
 environment variables. In Claude Desktop and Claude Code, that is an entry in the `mcpServers` section of their
 configuration:
@@ -198,4 +202,6 @@ To try writes, run `samples/order-desk` the same way, with the order desk accoun
 
 - [Build a definition for your own database](building-a-definition.md), or follow the
   [Chinook walkthrough](../samples/chinook/from-scratch/README.md) first.
+- Host it for others, after trying that in Docker on your machine:
+  [Host it, and try it in Docker](your-repository.md#5-host-it-and-try-it-in-docker).
 - Read the [user guide index](README.md) for the rest of the features.
