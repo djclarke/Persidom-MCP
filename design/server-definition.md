@@ -1667,7 +1667,7 @@ The runtime refuses to start, with a clear message, if any of these fail:
 
 1. Descriptor schema (`apiVersion`, unknown keys, literal secrets).
 2. Database connection with the configured account.
-3. ORM XML loads and every mapped table and column exists and is readable. *The table and column check is not built yet: roadmap [Z2](roadmap.md#database-access-at-design-time).*
+3. ORM XML loads and every mapped table and column exists and is readable (*built 2026-12-22*, roadmap [Z2](roadmap.md#database-access-at-design-time)). Each table is asked for its mapped columns, join columns included, with `WHERE 1 = 0`, so no rows are read and every problem is listed at once. `edit` and `init` report a mismatch as a warning. A right an enabled write needs is a warning at startup and a failure of `--validate`, which also warns about types, lengths and nullability that differ ([decision S47](decisions.md#s47-the-database-must-fit-the-model)).
 4. OXM bindings refer only to mapped entities and attributes.
 5. Every report: paths, joins, aggregates, parameter types and uses.
 5a. Every named query: graph and orderBy paths, filter, parameter types and uses; per-query bindings refer only to mapped attributes.

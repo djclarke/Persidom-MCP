@@ -265,7 +265,7 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
             return work.run(em.unwrap(Connection.class));
         } catch (SQLException e) {
             throw new io.github.djclarke.persidom.definition.DefinitionException(
-                    "Cannot check keys against the database: " + e.getMessage(), e);
+                    "Cannot check the definition against the database: " + e.getMessage(), e);
         } finally {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();

@@ -189,13 +189,15 @@ public final class InitCommand {
             // Check the output loads and starts against the same database, with the copied drivers.
             ServerDefinition def = new DefinitionLoader(environment).load(dir);
             try (ModelRuntime model = ModelRuntime.start(def, null)) {
-                ToolService tools = new ToolService(model);
+                // Designing needs only the structure: an account that may not read the rows is a warning.
+                ToolService tools = new ToolService(model, false, true, true);
                 out.println("Wrote " + dir);
                 out.println("  entities: " + String.join(", ", model.entities().keySet()));
                 out.println("  relationships: " + result.relationships().size());
                 out.println("  tools: " + tools.tools().size());
                 out.println("  key generation (how a create gets each key; check before enabling creates):");
                 result.keys().forEach((e, n) -> out.println("    " + e + ": " + n));
+                tools.warnings().forEach(w -> out.println("  warning: " + w));
             }
             if (!copiedDrivers.isEmpty()) {
                 out.println("  drivers: " + String.join(", ", copiedDrivers) + " copied to "

@@ -525,6 +525,13 @@ class PackageCommandTest {
         log.clear();
         assertEquals(1, pack(out, log, env, "--definition", SALES_DB.toString(), "--as", "jar",
                 "--validate-against", "jdbc:h2:mem:missing-" + System.nanoTime() + ";IFEXISTS=TRUE"));
+        // Another database, where a mapped column is missing.
+        Function<String, String> other = TestDatabase.freshCopy("package-other");
+        TestDatabase.execute(other, "ALTER TABLE CUSTOMER ALTER COLUMN EMAIL RENAME TO MAIL");
+        log.clear();
+        assertEquals(1, pack(out, log, env, "--definition", SALES_DB.toString(), "--as", "jar",
+                "--validate-against", other.apply("SALES_DB_URL")));
+        assertTrue(log.toString().contains("Customer.email: column EMAIL does not exist in CUSTOMER"), log.toString());
     }
 
     @Test

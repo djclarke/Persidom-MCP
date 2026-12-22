@@ -63,7 +63,9 @@ A Spring Boot application can also host the definition itself, with no package a
 `package` checks the definition without its database, because the build machine often cannot reach it: the files,
 the mappings, entity kinds, locks, queries, reports and writes, against an empty in-memory database. Tables are
 checked when the server starts. To check against the real database as well, add
-`--validate-against <jdbc-url>`; the account and password come from the definition's environment variables.
+`--validate-against <jdbc-url>`; the account and password come from the definition's environment variables. This is
+the [check of `--validate`](getting-started.md#check-that-a-database-fits-the-definition): it finds missing tables,
+columns and rights, reads no rows, and is safe to run against production. No package is built when it fails.
 
 ## Options
 

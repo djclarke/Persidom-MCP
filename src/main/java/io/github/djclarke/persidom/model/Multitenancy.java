@@ -229,7 +229,7 @@ public final class Multitenancy {
             String as = tenant != null ? tenant : "mcp-check";
             EntityManager em = model.createEntityManager(as);
             try {
-                em.createQuery("SELECT e FROM " + d.getAlias() + " e").setMaxResults(1).getResultList();
+                em.createQuery("SELECT e FROM " + d.getAlias() + " e WHERE 1 = 0").getResultList(); // reads no rows
             } catch (PersistenceException | EclipseLinkException e) {
                 throw new DefinitionException(d.getAlias() + " (" + m.text() + "): cannot read "
                         + where(d, m, as) + " as tenant '" + as + "': " + firstLine(e));

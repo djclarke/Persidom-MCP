@@ -35,17 +35,22 @@ import org.eclipse.persistence.exceptions.DatabaseException;
 import org.eclipse.persistence.exceptions.OptimisticLockException;
 import org.eclipse.persistence.expressions.Expression;
 import org.eclipse.persistence.expressions.ExpressionBuilder;
+import org.eclipse.persistence.internal.helper.DatabaseField;
+import org.eclipse.persistence.internal.helper.DatabaseTable;
 import org.eclipse.persistence.jpa.JpaHelper;
 import org.eclipse.persistence.mappings.DatabaseMapping;
+import org.eclipse.persistence.mappings.ManyToManyMapping;
 import org.eclipse.persistence.mappings.OneToManyMapping;
 import org.eclipse.persistence.mappings.OneToOneMapping;
 import org.eclipse.persistence.queries.ReadAllQuery;
 
 import io.github.djclarke.persidom.audit.AttributeAudit;
 import io.github.djclarke.persidom.audit.Change;
+import io.github.djclarke.persidom.audit.RowHistory;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.WriteDefinition;
 import io.github.djclarke.persidom.json.EntityJson;
+import io.github.djclarke.persidom.model.KeyGeneration;
 import io.github.djclarke.persidom.model.ModelRuntime;
 import io.github.djclarke.persidom.model.OrderedCollections;
 import io.github.djclarke.persidom.model.Ownership;
@@ -685,6 +690,155 @@ public final class NamedWrite {
                     out.putIfAbsent(part, "the rows it deletes with it as '" + path + "'"));
         }
         return out;
+    }
+
+    /**
+     * A right the operation needs on a table, besides reading it.
+     *
+     * @param table a mapped {@code DatabaseTable}, or the name of a history table
+     * @param privilege {@code INSERT}, {@code UPDATE} or {@code DELETE}
+     * @param columns the columns it needs the right on; empty when any will do
+     */
+    public record Grant(Object table, String privilege, Set<DatabaseField> columns) {
+    }
+
+    /** The rights the server's account needs to run this operation (spec 6, point 3). */
+    public List<Grant> grants() {
+        List<Grant> out = new ArrayList<>();
+        switch (action) {
+            case CREATE -> created().forEach(c -> insert(c.entity(), out));
+            case UPDATE -> {
+                Set<DatabaseField> fields = new java.util.LinkedHashSet<>();
+                part.set().values().forEach(f -> fields.addAll(f.mapping().getFields()));
+                part.fixed().keySet().forEach(m -> fields.addAll(m.getFields()));
+                part.copy().keySet().forEach(m -> fields.addAll(m.getFields()));
+                if (lock != null && lock.through() == null && !lock.changedAttributes()) {
+                    fields.add(field(root, lock.versionAttribute()));
+                }
+                update(root, fields, out);
+            }
+            default -> {
+                delete(root, out);
+                Ownership.deletedWith(root).keySet().forEach(d -> delete(d, out));
+                if (lock != null && lock.changedAttributes()) {
+                    out.add(new Grant(root.getTables().get(0), "UPDATE", Set.of())); // SELECT ... FOR UPDATE
+                }
+            }
+        }
+        if (lock != null && lock.through() != null) {
+            Set<DatabaseField> fields = new java.util.LinkedHashSet<>();
+            fields.add(field(lock.holder(), lock.versionAttribute()));
+            recompute.forEach(r -> fields.addAll(r.target().getFields()));
+            update(lock.holder(), fields, out);
+        }
+        // A row put at a position, or taken out, moves the rows after it.
+        if (ordered != null && ordered.position() != null && (action == Action.DELETE || part.position() != null)) {
+            update(root, Set.copyOf(ordered.position().getFields()), out);
+        }
+        return out;
+    }
+
+    private static DatabaseField field(ClassDescriptor d, String attribute) {
+        return d.getMappingForAttributeName(attribute).getField();
+    }
+
+    private static void insert(ClassDescriptor d, List<Grant> out) {
+        boolean keyFromDatabase = KeyGeneration.of(d).strategy() == KeyGeneration.Strategy.IDENTITY;
+        Set<DatabaseField> fields = new java.util.LinkedHashSet<>();
+        for (DatabaseMapping m : d.getMappings()) {
+            if (!m.isReadOnly() && !m.isCollectionMapping()
+                    && !(keyFromDatabase && Mappings.isKey(d, m))) {
+                m.getFields().stream().filter(DatabaseField::isInsertable).forEach(fields::add);
+            }
+        }
+        byTable(d, fields).forEach((t, f) -> out.add(new Grant(t, "INSERT", f)));
+        history(d, true, false, out);
+    }
+
+    private static void update(ClassDescriptor d, Set<DatabaseField> fields, List<Grant> out) {
+        byTable(d, fields).forEach((t, f) -> {
+            if (!f.isEmpty()) {
+                out.add(new Grant(t, "UPDATE", f));
+            }
+        });
+        history(d, true, true, out);
+    }
+
+    private static void delete(ClassDescriptor d, List<Grant> out) {
+        d.getTables().forEach(t -> out.add(new Grant(t, "DELETE", Set.of())));
+        for (DatabaseMapping m : d.getMappings()) {
+            if (m instanceof ManyToManyMapping many && !many.isReadOnly()) {
+                out.add(new Grant(many.getRelationTable(), "DELETE", Set.of()));
+            }
+        }
+        history(d, false, true, out);
+    }
+
+    /** Row history (spec 2.10): a new version is inserted, and the one it replaces gets its end time. */
+    private static void history(ClassDescriptor d, boolean opens, boolean closes, List<Grant> out) {
+        String table = RowHistory.tableOf(d);
+        if (table != null && opens) {
+            out.add(new Grant(table, "INSERT", Set.of()));
+        }
+        if (table != null && closes) {
+            out.add(new Grant(table, "UPDATE", Set.of(new DatabaseField(RowHistory.END))));
+        }
+    }
+
+    private static Map<DatabaseTable, Set<DatabaseField>> byTable(ClassDescriptor d, Set<DatabaseField> fields) {
+        Map<DatabaseTable, Set<DatabaseField>> out = new LinkedHashMap<>();
+        d.getTables().forEach(t -> out.put(t, new java.util.LinkedHashSet<>()));
+        for (DatabaseField f : fields) {
+            out.computeIfAbsent(f.hasTableName() ? f.getTable() : d.getTables().get(0),
+                    t -> new java.util.LinkedHashSet<>()).add(f);
+        }
+        return out;
+    }
+
+    /**
+     * An entity whose rows the operation creates.
+     *
+     * @param given columns every create gives a value
+     * @param optional columns the caller may leave out
+     */
+    public record Created(ClassDescriptor entity, Set<DatabaseField> given, Set<DatabaseField> optional) {
+    }
+
+    /** The entities a create inserts rows of: the root and its items. Empty for an update or delete. */
+    public List<Created> created() {
+        if (action != Action.CREATE) {
+            return List.of();
+        }
+        List<Created> out = new ArrayList<>();
+        Created own = created(part);
+        for (ItemsPart i : items) {
+            Created rows = created(i.part());
+            rows.given().addAll(i.back().getFields());
+            Object position = i.collection().getProperty(OrderedCollections.PROPERTY);
+            if (position != null) {
+                rows.given().add(field(rows.entity(), position.toString()));
+            }
+            i.sum().keySet().forEach(m -> own.given().addAll(m.getFields()));
+            out.add(rows);
+        }
+        if (ordered != null && ordered.position() != null) {
+            own.given().addAll(ordered.position().getFields());
+        }
+        out.add(0, own);
+        return out;
+    }
+
+    private static Created created(Part part) {
+        Set<DatabaseField> given = new java.util.LinkedHashSet<>();
+        Set<DatabaseField> optional = new java.util.LinkedHashSet<>();
+        part.set().values().forEach(f -> (f.required() ? given : optional).addAll(f.mapping().getFields()));
+        part.fixed().keySet().forEach(m -> given.addAll(m.getFields()));
+        part.copy().keySet().forEach(m -> given.addAll(m.getFields()));
+        String version = Mappings.versionAttribute(part.descriptor());
+        if (version != null) {
+            given.add(field(part.descriptor(), version));
+        }
+        return new Created(part.descriptor(), given, optional);
     }
 
     /** The entity's lock, or null with {@code locking: none}. */

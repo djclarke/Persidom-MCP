@@ -520,7 +520,10 @@ public final class PackageCommand {
                 ServerDefinition withUrl = new ServerDefinition(real.directory(), against, real.namedQueries(),
                         real.writes());
                 try (ModelRuntime model = ModelRuntime.start(withUrl, driversDir)) {
-                    new ToolService(model, false, true);
+                    ToolService service = new ToolService(model, false, true);
+                    List<String> differences = service.validate();
+                    service.warnings().forEach(w -> out.println("  warning:  " + w));
+                    differences.forEach(w -> out.println("  warning:  " + w));
                 }
                 out.println("  database: OK against " + validateAgainst);
             }
