@@ -1,0 +1,1903 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Dynamic, codeless MCP for any relational database, built on EclipseLink™. An incubator project, independent and not an official Eclipse Foundation or EclipseLink project.">
+      
+      
+      
+        <link rel="canonical" href="https://djclarke.github.io/Persidom-MCP/0.2-draft/design-database/">
+      
+      
+        <link rel="prev" href="../getting-started/">
+      
+      
+        <link rel="next" href="../building-a-definition/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Choosing a database to design against - Persidom MCP</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#choosing-a-database-to-design-against" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+  <strong>Draft:</strong> built from the main branch, ahead of any release.
+  Incubator project: independent, not an official Eclipse Foundation or EclipseLink project. Formats and tool names
+  may change before a release.
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  This is not the latest release of these docs.
+  <a href="../.."><strong>Go to the latest.</strong></a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL(".."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Persidom MCP" class="md-header__button md-logo" aria-label="Persidom MCP" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Persidom MCP
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Choosing a database to design against
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/djclarke/Persidom-MCP" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    djclarke/Persidom-MCP
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Persidom MCP" class="md-nav__button md-logo" aria-label="Persidom MCP" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Persidom MCP
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/djclarke/Persidom-MCP" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    djclarke/Persidom-MCP
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start here
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Start here
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing a database to design against
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing a database to design against
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-each-step-needs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What each step needs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-your-coding-agent-sees" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What your coding agent sees
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-structure-only-copy-in-a-local-postgresql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A structure-only copy in a local PostgreSQL
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="A structure-only copy in a local PostgreSQL">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-export-the-structure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Export the structure
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-load-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Load it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#add-a-few-made-up-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add a few made-up rows
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#databases-in-the-cloud" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Databases in the cloud
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Databases in the cloud">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reaching-a-private-address" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reaching a private address
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tls-and-tunnels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLS and tunnels
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#short-lived-sign-in-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Short-lived sign-in tokens
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pooled-addresses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pooled addresses
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#databases-that-sleep" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Databases that sleep
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#clones-and-branches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clones and branches
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#moving-to-production" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Moving to production
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-built-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not built yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../building-a-definition/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building a server definition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-a-definition/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing a definition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../your-repository/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your own repository
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading a definition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using a server
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using a server
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reading-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reading data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../queries-and-reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Named queries and reports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../interactive-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interactive results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../entity-kinds/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Entity kinds: reference, external and writable
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multitenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multitenancy: data that belongs to tenants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writes-and-locking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writes and optimistic locking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../history-and-as-of/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Row history and as-of reads
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit log and change records
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running a server for others
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Running a server for others
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../packaging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packaging a server for others
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../connecting-clients/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connecting agents and clients
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remote-http-oauth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote HTTP with OAuth
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../embedding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedding a server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spring-boot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spring Boot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../connections-and-monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connections, pool and monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../running-the-jvm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running the JVM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../load-testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Load testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-each-step-needs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What each step needs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-your-coding-agent-sees" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What your coding agent sees
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-structure-only-copy-in-a-local-postgresql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A structure-only copy in a local PostgreSQL
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="A structure-only copy in a local PostgreSQL">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-export-the-structure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Export the structure
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-load-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Load it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#add-a-few-made-up-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add a few made-up rows
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#databases-in-the-cloud" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Databases in the cloud
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Databases in the cloud">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reaching-a-private-address" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reaching a private address
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tls-and-tunnels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLS and tunnels
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#short-lived-sign-in-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Short-lived sign-in tokens
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pooled-addresses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pooled addresses
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#databases-that-sleep" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Databases that sleep
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#clones-and-branches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clones and branches
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#moving-to-production" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Moving to production
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-built-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not built yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="choosing-a-database-to-design-against">Choosing a database to design against<a class="headerlink" href="#choosing-a-database-to-design-against" title="Permanent link">&para;</a></h1>
+<p>Building a definition needs a database your machine can reach. It doesn't need production. Design against a
+<strong>non-production database with the same structure as production</strong>, then
+<a href="#moving-to-production">move the finished definition</a> by giving it production's address and account.</p>
+<table>
+<thead>
+<tr>
+<th>You have</th>
+<th>Design against</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A test or staging database with production's tables that your machine can reach</td>
+<td>That database: the best choice</td>
+</tr>
+<tr>
+<td>One in the cloud</td>
+<td>The same, once your machine can <a href="#databases-in-the-cloud">reach it</a>, or a <a href="#clones-and-branches">clone or branch</a> of it</td>
+</tr>
+<tr>
+<td>None you can reach, and the source is PostgreSQL</td>
+<td>A <a href="#a-structure-only-copy-in-a-local-postgresql">structure-only copy</a> in a local PostgreSQL, made from a file someone with access gives you</td>
+</tr>
+<tr>
+<td>None you can reach, and the source is another database</td>
+<td>Ask its administrator for a test copy. The recipe below works only from PostgreSQL to PostgreSQL</td>
+</tr>
+</tbody>
+</table>
+<p>Avoid designing against production. Sample calls and row counts put load on it, and the rows they return reach your
+coding agent. Persidom MCP can't tell a production database from any other, so it won't stop you. If there is no
+other way, use a read-only account limited to the tables you need, and a quiet time.</p>
+<h2 id="what-each-step-needs">What each step needs<a class="headerlink" href="#what-each-step-needs" title="Permanent link">&para;</a></h2>
+<p>The <em>structure</em> is the tables, columns, keys and comments. Most of the work needs nothing else:</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th style="text-align: center;">Needs rows?</th>
+<th>On a copy with no rows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>init</code></td>
+<td style="text-align: center;">No</td>
+<td>Writes the same definition as from the full database, apart from the connection's URL</td>
+</tr>
+<tr>
+<td>Other <code>edit</code> changes, <code>--validate</code></td>
+<td style="text-align: center;">No</td>
+<td>Work as usual</td>
+</tr>
+<tr>
+<td><code>relationships</code>, <code>edit required</code></td>
+<td style="text-align: center;">Yes</td>
+<td>Run, but say that <a href="../building-a-definition/#empty-tables">empty tables</a> prove nothing: <code>relationships</code> reports <em>size unknown</em>, and <code>edit required</code> warns that nothing was checked. Ask someone who knows the data</td>
+</tr>
+<tr>
+<td><code>call</code></td>
+<td style="text-align: center;">Yes</td>
+<td>Runs, and returns no items, so you don't see what an agent would get</td>
+</tr>
+<tr>
+<td><code>test add</code>, <code>--test</code></td>
+<td style="text-align: center;">Yes</td>
+<td><code>test add</code> refuses an example that returns nothing, and tests that expect rows fail</td>
+</tr>
+</tbody>
+</table>
+<p>A few <a href="#add-a-few-made-up-rows">made-up rows</a> are enough for <code>call</code> and the tests. They still say nothing about how
+large a collection is in production, although <code>relationships</code> then counts them and calls it small.</p>
+<h2 id="what-your-coding-agent-sees">What your coding agent sees<a class="headerlink" href="#what-your-coding-agent-sees" title="Permanent link">&para;</a></h2>
+<p>A coding agent that runs these commands reads their output, and so does the provider of its model. That output is the
+structure, the row counts from <code>relationships</code>, and <strong>the rows that <code>call</code> prints</strong>. An accepted
+<a href="../testing-a-definition/#tests-the-skill-writes">test</a> also keeps the arguments of its example call, and any value you
+pinned, in your git repository.</p>
+<p>So use a database whose rows you may share: made-up rows, or real ones with personal and confidential values masked.
+A copy of production holds production's data, even when it is called "test".</p>
+<h2 id="a-structure-only-copy-in-a-local-postgresql">A structure-only copy in a local PostgreSQL<a class="headerlink" href="#a-structure-only-copy-in-a-local-postgresql" title="Permanent link">&para;</a></h2>
+<p>This gives you a private database with production's tables and no data. You need PostgreSQL's client tools and either
+a local PostgreSQL or Docker.</p>
+<h3 id="1-export-the-structure">1. Export the structure<a class="headerlink" href="#1-export-the-structure" title="Permanent link">&para;</a></h3>
+<p>Someone who can reach the source database runs this once and sends you the file. The account needs <code>SELECT</code> on the
+tables, although no rows are read:</p>
+<div class="highlight"><pre><span></span><code>pg_dump<span class="w"> </span>--schema-only<span class="w"> </span>--no-owner<span class="w"> </span>--no-privileges<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-h<span class="w"> </span>db.example.com<span class="w"> </span>-U<span class="w"> </span>their_account<span class="w"> </span>-d<span class="w"> </span>sales<span class="w"> </span>-f<span class="w"> </span>sales-structure.sql
+</code></pre></div>
+<ul>
+<li><code>--no-owner</code> and <code>--no-privileges</code> leave out the source's accounts, which don't exist on your machine.</li>
+<li>For part of a large database, choose whole schemas with <code>--schema=sales</code>. Choosing tables with <code>--table</code> leaves out
+  the tables their foreign keys point to, and the file then fails to load.</li>
+<li><code>pg_dump</code> must be at least as new as the source server.</li>
+<li>Read the file before you pass it on. It has no rows, but it includes comments, views and function code.</li>
+</ul>
+<h3 id="2-load-it">2. Load it<a class="headerlink" href="#2-load-it" title="Permanent link">&para;</a></h3>
+<p>Start a PostgreSQL that only your machine can reach, of the same major version as the source:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>sales-design<span class="w"> </span>-p<span class="w"> </span><span class="m">127</span>.0.0.1:5432:5432<span class="w"> </span>-e<span class="w"> </span><span class="nv">POSTGRES_PASSWORD</span><span class="o">=</span>postgres<span class="w"> </span>postgres:17
+<span class="nb">export</span><span class="w"> </span><span class="nv">PGHOST</span><span class="o">=</span>localhost<span class="w"> </span><span class="nv">PGUSER</span><span class="o">=</span>postgres<span class="w"> </span><span class="nv">PGPASSWORD</span><span class="o">=</span>postgres
+</code></pre></div>
+<p>On Linux, the later <a href="../your-repository/#5-host-it-and-try-it-in-docker">test of a hosted server in Docker</a> can't reach a
+port published on <code>127.0.0.1</code> alone. Publish it on the Docker bridge's address as well, usually
+<code>-p 172.17.0.1:5432:5432</code>.</p>
+<p>With a PostgreSQL that is already installed, set those variables for its administrator instead. Then load the file and
+create the account you will design with:</p>
+<div class="highlight"><pre><span></span><code>createdb<span class="w"> </span>sales_design
+psql<span class="w"> </span>-v<span class="w"> </span><span class="nv">ON_ERROR_STOP</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>-d<span class="w"> </span>sales_design<span class="w"> </span>-f<span class="w"> </span>sales-structure.sql
+psql<span class="w"> </span>-v<span class="w"> </span><span class="nv">ON_ERROR_STOP</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>-d<span class="w"> </span>sales_design<span class="w"> </span><span class="s">&lt;&lt;'SQL'</span>
+<span class="s">CREATE ROLE mcp_reader LOGIN PASSWORD 'reader';</span>
+<span class="s">GRANT USAGE ON SCHEMA public TO mcp_reader;</span>
+<span class="s">GRANT SELECT ON ALL TABLES IN SCHEMA public TO mcp_reader;</span>
+<span class="s">SQL</span>
+</code></pre></div>
+<p>Repeat the two <code>GRANT</code> lines for each schema you use. If <code>psql</code> stops at <code>\restrict</code>, it is older than the <code>pg_dump</code>
+that wrote the file: update your PostgreSQL client. If it stops at <code>CREATE EXTENSION</code>, your PostgreSQL doesn't have an
+extension the source uses: install it, or remove that line if none of your tables need it.</p>
+<p>Then generate the definition as usual, with <code>jdbc:postgresql://localhost:5432/sales_design</code> as the URL
+(<a href="../building-a-definition/#generate-a-starter-definition-init"><code>init</code></a>).</p>
+<h3 id="add-a-few-made-up-rows">Add a few made-up rows<a class="headerlink" href="#add-a-few-made-up-rows" title="Permanent link">&para;</a></h3>
+<p>Two or three rows per table show you the JSON agents get, and let you write tests. Your coding agent can write the
+<code>INSERT</code> statements from the structure. Insert parents before their children:</p>
+<div class="highlight"><pre><span></span><code><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">customer</span><span class="w"> </span><span class="p">(</span><span class="n">customer_id</span><span class="p">,</span><span class="w"> </span><span class="n">first_name</span><span class="p">,</span><span class="w"> </span><span class="n">last_name</span><span class="p">,</span><span class="w"> </span><span class="n">email</span><span class="p">)</span><span class="w"> </span><span class="k">VALUES</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="s1">'Test'</span><span class="p">,</span><span class="w"> </span><span class="s1">'Customer'</span><span class="p">,</span><span class="w"> </span><span class="s1">'test@example.com'</span><span class="p">);</span>
+<span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">invoice</span><span class="w"> </span><span class="p">(</span><span class="n">invoice_id</span><span class="p">,</span><span class="w"> </span><span class="n">customer_id</span><span class="p">,</span><span class="w"> </span><span class="n">invoice_date</span><span class="p">,</span><span class="w"> </span><span class="n">total</span><span class="p">)</span><span class="w"> </span><span class="k">VALUES</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="s1">'2026-01-15'</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">.</span><span class="mi">98</span><span class="p">);</span>
+</code></pre></div>
+<p>Load them as the administrator, since <code>mcp_reader</code> can only read. Keep this file and the structure file in your
+repository, outside the definition folder: anyone, and a CI job, can then rebuild the database your tests expect.</p>
+<h2 id="databases-in-the-cloud">Databases in the cloud<a class="headerlink" href="#databases-in-the-cloud" title="Permanent link">&para;</a></h2>
+<p>A managed PostgreSQL is still PostgreSQL, so the commands are the same. What differs is getting to it. The facts below
+come from the providers' documentation (checked December 2026). We tested the TLS and timeout settings against a local
+PostgreSQL, but nothing on this page against a cloud provider.</p>
+<h3 id="reaching-a-private-address">Reaching a private address<a class="headerlink" href="#reaching-a-private-address" title="Permanent link">&para;</a></h3>
+<p>A cloud database usually has an address that only its private network can reach. Use your organization's VPN, or a
+tunnel:</p>
+<ul>
+<li><strong>AWS:</strong> <a href="https://aws.amazon.com/blogs/database/securely-connect-to-amazon-rds-for-postgresql-with-aws-session-manager-and-iam-authentication">Session Manager port forwarding</a>
+  through an instance in the same network, with the document <code>AWS-StartPortForwardingSessionToRemoteHost</code>.</li>
+<li><strong>Google Cloud:</strong> the <a href="https://docs.cloud.google.com/sql/docs/postgres/sql-proxy">Cloud SQL Auth Proxy</a> handles sign-in
+  and encryption, but not the route: for a private address it must run where that network can be reached.</li>
+<li><strong>Anywhere:</strong> SSH through a bastion host, <code>ssh -L 5432:&lt;database host&gt;:5432 &lt;bastion&gt;</code>.</li>
+</ul>
+<h3 id="tls-and-tunnels">TLS and tunnels<a class="headerlink" href="#tls-and-tunnels" title="Permanent link">&para;</a></h3>
+<p>Some providers refuse connections without TLS; Amazon RDS does by default from PostgreSQL 15. Check the server's
+certificate too: download the provider's CA certificates
+(<a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html">Amazon RDS</a>) and name the file in the
+URL:</p>
+<div class="highlight"><pre><span></span><code>jdbc:postgresql://&lt;database host&gt;:5432/sales?sslmode=verify-full&amp;sslrootcert=/path/to/ca.pem
+</code></pre></div>
+<p><code>verify-full</code> also checks the host name, so it fails through a tunnel when the URL says <code>localhost</code> (<em>The hostname
+localhost could not be verified</em>). Keep the real host name in the URL, and point that name at your own machine while
+the tunnel is open, with a line in <code>/etc/hosts</code>:</p>
+<div class="highlight"><pre><span></span><code>127.0.0.1   &lt;database host&gt;
+</code></pre></div>
+<p>Remove the line afterwards. If you can't edit that file, <code>sslmode=verify-ca</code> with <code>localhost</code> checks the certificate
+but not which server it belongs to. The Cloud SQL Auth Proxy encrypts the connection itself, so connect to it on
+<code>localhost</code> without these settings.</p>
+<h3 id="short-lived-sign-in-tokens">Short-lived sign-in tokens<a class="headerlink" href="#short-lived-sign-in-tokens" title="Permanent link">&para;</a></h3>
+<p>Cloud databases can accept a token from the provider's sign-in in place of a password. Export it in the variable that
+<code>--password-env</code> names:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Amazon RDS and Aurora: a new connection must start within 15 minutes</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">DB_PW</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>aws<span class="w"> </span>rds<span class="w"> </span>generate-db-auth-token<span class="w"> </span>--hostname<span class="w"> </span>&lt;database<span class="w"> </span>host&gt;<span class="w"> </span>--port<span class="w"> </span><span class="m">5432</span><span class="w"> </span>--region<span class="w"> </span>&lt;region&gt;<span class="w"> </span>--username<span class="w"> </span>&lt;user&gt;<span class="k">)</span><span class="s2">"</span>
+
+<span class="c1"># Azure Database for PostgreSQL, with Microsoft Entra: valid for 5 to 60 minutes</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">DB_PW</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>az<span class="w"> </span>account<span class="w"> </span>get-access-token<span class="w"> </span>--resource-type<span class="w"> </span>oss-rdbms<span class="w"> </span>--query<span class="w"> </span>accessToken<span class="w"> </span>-o<span class="w"> </span>tsv<span class="k">)</span><span class="s2">"</span>
+</code></pre></div>
+<p>Use the database's own host name and port for the token, even through a tunnel. Every command opens a new connection,
+so an expired token fails with an authentication error. Create a new one and run the command again.</p>
+<p>A coding agent usually keeps the environment it was started with, so a token you export later doesn't reach it. Put
+the token command in a small script of your own, for example <code>~/db-token.sh</code>, and tell the agent to set the variable
+from it on each command, without printing it:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">DB_PW</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>sh<span class="w"> </span>~/db-token.sh<span class="k">)</span><span class="s2">"</span><span class="w"> </span>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>--definition<span class="w"> </span>defs/sales<span class="w"> </span>--validate
+</code></pre></div>
+<p>This suits a design session, not a running server, which opens connections for as long as it runs. Give a server a
+password from <a href="../connections-and-monitoring/#credentials">its credentials settings</a>. Signing in to a cloud database
+with renewed tokens is <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#credentials-spec-server-definition-53">on the roadmap</a> (C8).</p>
+<h3 id="pooled-addresses">Pooled addresses<a class="headerlink" href="#pooled-addresses" title="Permanent link">&para;</a></h3>
+<p>Some providers offer a second address that goes through a connection pooler. Use the direct one, both to design and for
+<code>pg_dump</code>. On Neon, the pooled host name contains
+<a href="https://neon.com/docs/connect/connection-pooling"><code>-pooler</code></a>, and the direct one doesn't. Persidom MCP hasn't been
+tested behind a pooler, and the server has <a href="../connections-and-monitoring/#connection-pool">its own pool</a>.</p>
+<h3 id="databases-that-sleep">Databases that sleep<a class="headerlink" href="#databases-that-sleep" title="Permanent link">&para;</a></h3>
+<p>A database that pauses when idle needs time to wake for the first connection:
+<a href="https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html">Aurora Serverless v2</a>
+takes about 15 seconds, or 30 and more after a day. PostgreSQL's driver gives up sooner, so raise both of its limits in
+the URL. <code>connectTimeout</code> is in seconds and <code>sslResponseTimeout</code> in milliseconds:</p>
+<div class="highlight"><pre><span></span><code>jdbc:postgresql://&lt;database host&gt;:5432/sales?connectTimeout=60&amp;sslResponseTimeout=60000
+</code></pre></div>
+<p>Or run the command again once the database is awake.</p>
+<h3 id="clones-and-branches">Clones and branches<a class="headerlink" href="#clones-and-branches" title="Permanent link">&para;</a></h3>
+<p>A provider's copy feature is a quick way to get a test database:</p>
+<table>
+<thead>
+<tr>
+<th>Copy</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Managing.Clone.html">Aurora clone</a></td>
+<td>All of production's data</td>
+</tr>
+<tr>
+<td><a href="https://neon.com/docs/manage/branches">Neon branch</a></td>
+<td>All of its parent's data</td>
+</tr>
+<tr>
+<td><a href="https://neon.com/docs/guides/branching-schema-only">Neon schema-only branch</a> (beta)</td>
+<td>The structure, no rows</td>
+</tr>
+<tr>
+<td><a href="https://neon.com/docs/workflows/data-anonymization">Neon branch with masked data</a> (beta)</td>
+<td>Rows with the columns you choose masked</td>
+</tr>
+</tbody>
+</table>
+<p>The first two keep production safe from your queries, but the rows are the real ones. Mask them, or treat the copy as
+<a href="#what-your-coding-agent-sees">production's data</a>.</p>
+<h2 id="moving-to-production">Moving to production<a class="headerlink" href="#moving-to-production" title="Permanent link">&para;</a></h2>
+<p>The definition doesn't change. <code>init</code> wrote its connection as environment variables, with the design database as the
+default:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">connection</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="s">"${env:SALES_DB_URL:-jdbc:postgresql://localhost:5432/sales_design}"</span>
+<span class="w">  </span><span class="nt">user</span><span class="p">:</span><span class="w"> </span><span class="s">"${env:SALES_DB_USER:-mcp_reader}"</span>
+<span class="w">  </span><span class="nt">password</span><span class="p">:</span><span class="w"> </span><span class="s">"${env:DB_PW}"</span>
+</code></pre></div>
+<ol>
+<li>Set all of these variables where the server runs. If the URL is missing, the server uses the design database's
+   address. To make a missing one an error instead, remove its default (<code>"${env:SALES_DB_URL}"</code>).</li>
+<li>Use an account made for the server, with only <a href="../connections-and-monitoring/#credentials">the grants it needs</a>.</li>
+<li>Run <code>--validate</code> with production's settings and the server's account, from a machine that can reach it. It
+   <a href="../getting-started/#check-that-a-database-fits-the-definition">checks that the database fits the definition</a>: every
+   mapped table and column exists, and the account may use them. It lists every problem, and doesn't read your rows,
+   except to compare a key counter table, where an entity uses one, with the highest key.</li>
+</ol>
+<p><strong>If the schema has another name in production:</strong> a definition generated without <code>--schema</code> doesn't name one, so the
+connection decides. On PostgreSQL, add it to the URL: <code>?currentSchema=prod</code>. A definition generated with <code>--schema</code> has
+the name in every mapping file, and can't be pointed at another schema yet (roadmap Z4). If you know the names differ,
+leave <code>--schema</code> out from the start, and put the design database's schema in the URL the same way.</p>
+<h2 id="not-built-yet">Not built yet<a class="headerlink" href="#not-built-yet" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Designing from a file instead of a database, for databases other than PostgreSQL that nobody can copy (roadmap
+  <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#database-access-at-design-time">Z5</a>).</li>
+<li>Hiding real values from the coding agent in <code>call</code> and <code>test add</code> (Z6).</li>
+<li>A schema name set in the descriptor (Z4), and tests behind a connection pooler (Z7).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../getting-started/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Getting started">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Getting started
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../building-a-definition/" class="md-footer__link md-footer__link--next" aria-label="Next: Building a server definition">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Building a server definition
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright (c) 2026 Doug Clarke. EPL-2.0 OR BSD-3-Clause. EclipseLink™ is a trademark of the Eclipse Foundation, Inc. Maintained by Doug Clarke, <a href="https://www.dcdconsulting.ca/services/engineering">DCD Consulting</a>.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "content.code.copy", "search.highlight"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": ["latest", "0.2-draft"], "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
