@@ -92,14 +92,14 @@ release notes with you, asks before it changes anything, and commits only a defi
 
 ## From 0.1.0
 
-A definition made with 0.1.0 has no `runtime:`; its build file's `persidom-mcp.version` names 0.1.0. It runs on 0.2.0
+A definition made with 0.1.0 has no `runtime:`; its build file's `persidom-mcp.version` names 0.1.0. Its format is
 unchanged. `upgrade` with the 0.2.0 runtime adds `runtime: 0.2.0` and moves the build file to 0.2.0, so from then on
 a 0.1.0 runtime refuses it rather than running it without what it now uses.
 
 From 0.2.0, every tool's description starts with the server's `title`, or its `name` without one. `init` in 0.1.0 wrote
 no title, so add one that says what the data is ([the descriptor](building-a-definition.md#the-descriptor)).
 
-0.2.0 is stricter about security. Some setups that started on 0.1.0 stop with a message until you change them:
+0.2.0 is stricter, mostly about security. Some setups that started on 0.1.0 stop with a message until you change them:
 
 | On 0.1.0 | On 0.2.0 |
 |---|---|
@@ -107,9 +107,16 @@ no title, so add one that says what the data is ([the descriptor](building-a-def
 | Without OAuth, the write tools were on | With `--no-auth` they are off, unless you add `--writes definition` |
 | `http://` was accepted in `publicUrl`, `issuer` and `jwksUri` | Only for localhost. Use `https://`, or set `allowPlainHttp: true` on a private container network |
 | A password inside `connection.url` was accepted | It is refused. Move it to `connection.password` as a [reference](connections-and-monitoring.md) |
+| A `${file:...}` secret that its group or other users could read was accepted | It is refused, on Linux and macOS. Run `chmod 600` on the file ([Secret file permissions](connections-and-monitoring.md#secret-file-permissions)) |
+| The server started with a mapped table or column missing or unreadable, and only calls that used it failed | It doesn't start, and lists each one. Run `--validate` against the database before you deploy |
 
 Desktop bundles and clients that start the server over stdio need no change for the first three. See
 [Remote HTTP with OAuth](remote-http-oauth.md#configuration).
+
+Two changes affect programs and agents that call the tools. A failed call no longer has `structuredContent`; its code
+and details are JSON in the second text block ([Errors](reading-data.md#errors)). A create tool now requires a value for
+each `NOT NULL` column, unless the definition fills it or says `required: false`
+([Writing an operation](writes-and-locking.md#writing-an-operation)).
 
 A build file written by 0.1.0 packages only the JAR, and `upgrade` changes only its pin. To build the desktop bundle
 (`.mcpb`) on every `mvn package` as well, run `repo build-file` again after upgrading. It rewrites the whole file, so
