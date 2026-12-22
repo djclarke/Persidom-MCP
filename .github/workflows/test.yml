@@ -138,8 +138,12 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.m2/repository
-          key: maven-chinook-postgresql-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
-          restore-keys: maven-chinook-postgresql-${{ runner.os }}-
+          # "-tests": a cache is never updated, and those saved before this job ran a JUnit test lack Surefire's JUnit
+          # provider, which would then be fetched on every run (429 from Maven Central, see the verify job).
+          key: maven-chinook-postgresql-tests-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-chinook-postgresql-tests-${{ runner.os }}-
+            maven-chinook-postgresql-${{ runner.os }}-
       - name: Start PostgreSQL
         run: |
           sudo systemctl start postgresql.service
