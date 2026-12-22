@@ -1457,7 +1457,9 @@ it.</strong></p>
 <p><code>package</code> checks the definition without its database, because the build machine often cannot reach it: the files,
 the mappings, entity kinds, locks, queries, reports and writes, against an empty in-memory database. Tables are
 checked when the server starts. To check against the real database as well, add
-<code>--validate-against &lt;jdbc-url&gt;</code>; the account and password come from the definition's environment variables.</p>
+<code>--validate-against &lt;jdbc-url&gt;</code>; the account and password come from the definition's environment variables. This is
+the <a href="../getting-started/#check-that-a-database-fits-the-definition">check of <code>--validate</code></a>: it finds missing tables,
+columns and rights, reads no rows, and is safe to run against production. No package is built when it fails.</p>
 <h2 id="options">Options<a class="headerlink" href="#options" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>java -jar persidom-mcp-server.jar package --definition &lt;dir&gt; --as jar|mcpb|image
   --target &lt;os&gt;-&lt;arch&gt;[,...]   mcpb and image: macos-aarch64, macos-x64, windows-x64, linux-x64, linux-aarch64

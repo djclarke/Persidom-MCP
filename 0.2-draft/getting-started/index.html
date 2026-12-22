@@ -496,6 +496,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Check a definition">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#check-that-a-database-fits-the-definition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check that a database fits the definition
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1332,6 +1349,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Check a definition">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#check-that-a-database-fits-the-definition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check that a database fits the definition
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1506,6 +1540,64 @@ java<span class="w"> </span>-jar<span class="w"> </span>target/persidom-mcp-serv
 and where metrics go. The server checks the same things every time it starts, and refuses to start, with a clear
 message, if anything is wrong. Typical causes are a column that no longer exists, a report path that doesn't
 resolve, or a write tool on an entity with no optimistic lock.</p>
+<h3 id="check-that-a-database-fits-the-definition">Check that a database fits the definition<a class="headerlink" href="#check-that-a-database-fits-the-definition" title="Permanent link">&para;</a></h3>
+<p>A definition is usually designed on one database and served from another. Run <code>--validate</code> with the settings of the
+database it will serve, and the account the server will use, as the last step before you deploy. It compares the
+model with that database and lists every problem at once, by entity and attribute:</p>
+<div class="highlight"><pre><span></span><code>Invalid server definition: The database does not fit the model:
+  - Customer.phone: column phone does not exist in customer
+  - Employee: mcp_store may not read table employee (grant SELECT)
+  - Genre: table genre does not exist, or mcp_store cannot see it
+  - mcp_store lacks UPDATE (name, version) on artist (needed by update_artist)
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>What it finds</th>
+<th><code>--validate</code></th>
+<th>When the server starts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A mapped table or column that is missing (join columns too), or that the account may not read</td>
+<td>Fails</td>
+<td>Refuses to start</td>
+</tr>
+<tr>
+<td>A right that an enabled write needs: <code>INSERT</code>, <code>UPDATE</code> or <code>DELETE</code>, on history and change tables too, and <code>USAGE</code> on a key's sequence</td>
+<td>Fails on PostgreSQL; a warning on other databases, whose JDBC drivers don't show rights held through a role</td>
+<td>Warns; reads are served</td>
+</tr>
+<tr>
+<td>A column whose type, or decimal size, no longer fits the attribute</td>
+<td>Warns</td>
+<td>Not checked</td>
+</tr>
+<tr>
+<td>A column shorter or longer than the <code>length</code> in its mapping (<code>init</code> writes none)</td>
+<td>Warns</td>
+<td>Not checked</td>
+</tr>
+<tr>
+<td>A column that allows <code>NULL</code> where the model says every row has a value</td>
+<td>Warns</td>
+<td>Not checked</td>
+</tr>
+<tr>
+<td>A <code>NOT NULL</code> column that an enabled create leaves empty</td>
+<td>Warns</td>
+<td>Not checked</td>
+</tr>
+</tbody>
+</table>
+<p>Warnings don't change the exit code. With <code>--writes none</code> the rights and creates are not checked, so you can check a
+definition that has writes with a read-only account.</p>
+<p><strong>It is safe to run against production.</strong> It changes nothing and reads no rows of your tables: it asks for each
+table's columns with a condition that is never true, and looks rights up in the database's catalog. The one
+exception is an entity whose keys come from a counter table, where it reads the counter and the highest key.</p>
+<p><code>edit</code> and <code>init</code> report the same mismatches as warnings, so you can design with an account that may not read the
+rows, and repair a model one edit at a time after the database changed.</p>
 <h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>target/persidom-mcp-server-0.2.0-SNAPSHOT.jar<span class="w"> </span>--definition<span class="w"> </span>samples/sales-db
 </code></pre></div>
