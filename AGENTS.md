@@ -90,6 +90,8 @@ stay the full reference. Settled design decisions and their reasons are in
   `https://github.com/djclarke/Persidom-MCP/releases/download/v<version>/` and matches `SHA256SUMS`; the docs run
   for the tag passed and `latest` on `gh-pages` (`versions.json`) is the new version; the pin-release PR
   (`release/pin-v<version>`) is open or merged.
+- **Maven Central.** Only final releases and `-rc.N` go there, from the central workflow, which runs on publishing.
+  It leaves the files staged; the committer presses Publish at central.sonatype.com. Nothing there can be undone.
 - **Then:** move definitions that pin a release, such as `chinook-mcp-sample`'s `persidom-mcp.version` (and its
   README), to the new version, and check them with the published JAR. A wrong published docs page is fixed on `main`
   and republished with the docs workflow's **release** input (RELEASING.md, Publish step 4).

@@ -22,7 +22,8 @@ import java.util.regex.Pattern;
  * The deployment descriptor, {@code persidom.yaml}. See design/server-definition.md section 2.1.
  *
  * <p>{@code runtime} is the Persidom MCP release the definition was built and tested with (3.6.2), or null when the
- * definition names none; see {@link RuntimeVersion}.
+ * definition names none; see {@link RuntimeVersion}. {@code target} is where the definition is served, {@link #STANDALONE}
+ * or {@link #SPRING_BOOT}.
  */
 public record Descriptor(
         String apiVersion,
@@ -36,9 +37,15 @@ public record Descriptor(
         Audit audit,
         Monitoring monitoring,
         Tenancy tenancy,
-        String runtime) {
+        String runtime,
+        String target) {
 
     public static final String API_VERSION = "persidom/v1";
+
+    /** {@code target}: the runtime's own server, over stdio or HTTP. The default. */
+    public static final String STANDALONE = "standalone";
+    /** {@code target}: inside a Spring Boot application, through the starter (roadmap I2, I8). */
+    public static final String SPRING_BOOT = "spring-boot";
 
     public Descriptor {
         tools = tools == null ? new Tools(null, null, null, null, null, null, null, null) : tools;
@@ -48,6 +55,7 @@ public record Descriptor(
         audit = audit == null ? new Audit(null, null) : audit;
         monitoring = monitoring == null ? new Monitoring(null, null, null, null) : monitoring;
         tenancy = tenancy == null ? new Tenancy(null, null) : tenancy;
+        target = target == null ? STANDALONE : target;
     }
 
     /** Without a runtime pin (3.6.2). */
@@ -55,7 +63,7 @@ public record Descriptor(
                       Limits limits, Transport transport, Logging logging, Audit audit, Monitoring monitoring,
                       Tenancy tenancy) {
         this(apiVersion, server, connection, model, tools, limits, transport, logging, audit, monitoring, tenancy,
-                null);
+                null, null);
     }
 
     public Descriptor(String apiVersion, Server server, Connection connection, Model model, Tools tools,

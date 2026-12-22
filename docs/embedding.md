@@ -127,4 +127,4 @@ application writes:
 ```
 
 Use the classifier: the JAR without it is the runnable server, with every library inside. Release candidates and final
-releases will be on Maven Central, starting with 0.2.0. Until then, build it with `mvn install` in a clone.
+releases, from 0.2.0 on, come from Maven Central. For any other version, run `mvn install` in a clone.

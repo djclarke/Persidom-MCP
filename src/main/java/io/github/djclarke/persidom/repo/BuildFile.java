@@ -26,6 +26,7 @@ import java.util.zip.ZipEntry;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
+import io.github.djclarke.persidom.definition.Descriptor;
 import io.github.djclarke.persidom.definition.RuntimeVersion;
 import io.github.djclarke.persidom.definition.ServerDefinition;
 import io.github.djclarke.persidom.model.JdbcDrivers;
@@ -90,6 +91,10 @@ final class BuildFile {
             definition = DefinitionLoader.offline().load(dir);
         } catch (DefinitionException e) {
             throw new RepoException("Cannot read the definition: " + e.getMessage());
+        }
+        if (Descriptor.SPRING_BOOT.equals(definition.descriptor().target())) {
+            throw new RepoException("This definition is served by a Spring Boot application (target in persidom.yaml),"
+                    + " whose own build packages it. Run 'spring-boot --definition " + dir + "' to add the starter");
         }
         // The runtime is the definition's pin (3.6.2), else this runtime's own release.
         String pinned = definition.descriptor().runtime();
