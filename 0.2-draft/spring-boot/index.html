@@ -1032,10 +1032,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#add-it" class="md-nav__link">
+  <a href="#add-it-with-the-command-line" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Add it
+        Add it with the command line
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-it-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add it by hand
       
     </span>
   </a>
@@ -1202,10 +1213,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#add-it" class="md-nav__link">
+  <a href="#add-it-with-the-command-line" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Add it
+        Add it with the command line
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-it-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add it by hand
       
     </span>
   </a>
@@ -1270,7 +1292,28 @@ you <a href="../embedding/#which-one-to-use">choose between a standalone and an 
 <li>A <code>DataSource</code>, which the application already has if it uses Spring Data or JDBC.</li>
 <li>A definition. <a href="../building-a-definition/">Generate one</a> from the application's database.</li>
 </ul>
-<h2 id="add-it">Add it<a class="headerlink" href="#add-it" title="Permanent link">&para;</a></h2>
+<h2 id="add-it-with-the-command-line">Add it with the command line<a class="headerlink" href="#add-it-with-the-command-line" title="Permanent link">&para;</a></h2>
+<p>The <code>spring-boot</code> command makes the changes below for you, and checks what it can first. The
+<a href="../building-a-definition/#use-the-skill">design-time skill</a> asks where the server will run and uses the same command.
+In the application's repository, with <code>persidom</code> standing for <code>java -jar persidom-mcp-server-&lt;version&gt;.jar</code>:</p>
+<div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>spring-boot<span class="w"> </span>--app<span class="w"> </span>.<span class="w">                       </span><span class="c1"># does the application fit? changes nothing</span>
+persidom<span class="w"> </span>init<span class="w"> </span>--url<span class="w"> </span>...<span class="w"> </span>--out<span class="w"> </span>src/main/resources/mcp/orders<span class="w"> </span>--name<span class="w"> </span>orders<span class="w"> </span>...
+persidom<span class="w"> </span>spring-boot<span class="w"> </span>--definition<span class="w"> </span>src/main/resources/mcp/orders<span class="w"> </span>--check
+persidom<span class="w"> </span>spring-boot<span class="w"> </span>--definition<span class="w"> </span>src/main/resources/mcp/orders
+</code></pre></div>
+<p>It checks:</p>
+<ul>
+<li><strong>the application</strong>: its Spring Boot version, that it is a servlet application, and whether it uses Spring Security;</li>
+<li><strong>shared tables</strong>: it finds your <code>@Entity</code> classes on the tables the definition maps. A <code>reference</code> entity on such a
+  table is refused, and so is a write when your class uses another version column or none.</li>
+</ul>
+<p>Then it adds the starter to <code>pom.xml</code> and <code>persidom.definition</code> to <code>application.yml</code> or <code>application.properties</code>,
+records <code>target: spring-boot</code> in <code>persidom.yaml</code>, and moves the definition's <code>drivers/</code> folder to <code>.persidom/drivers</code>
+beside the build file, ignored by git, so the JDBC driver isn't packed twice. Your own code is only read. For Gradle, or
+an <code>application.yml</code> with several documents, it prints what to add by hand.</p>
+<p>It reads the sources as text, so it can miss a mapping in XML or a version checked some other way. When it finds no
+<code>@Version</code> on a class you know is safe, confirm it with <code>--checked &lt;Entity&gt;</code>.</p>
+<h2 id="add-it-by-hand">Add it by hand<a class="headerlink" href="#add-it-by-hand" title="Permanent link">&para;</a></h2>
 <p>Put the definition in the application's resources, for example <code>src/main/resources/mcp/orders/</code>, without its <code>drivers/</code>
 folder. Then add the starter to <code>pom.xml</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">&lt;dependency&gt;</span>
@@ -1283,9 +1326,9 @@ folder. Then add the starter to <code>pom.xml</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">persidom</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">definition</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">classpath:mcp/orders</span>
 </code></pre></div>
-<p>The application now answers MCP clients at <code>/mcp</code>. The starter isn't published yet, so
-<a href="https://github.com/djclarke/persidom-spring-boot#build">build it first</a>. Release candidates and final releases will be
-on Maven Central.</p>
+<p>The application now answers MCP clients at <code>/mcp</code>. Release candidates and final releases
+of the starter, from 0.2.0 on, come from Maven Central. For any other version,
+<a href="https://github.com/djclarke/persidom-spring-boot#build">build it first</a>.</p>
 <h2 id="what-the-application-provides">What the application provides<a class="headerlink" href="#what-the-application-provides" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

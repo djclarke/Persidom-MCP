@@ -1400,7 +1400,8 @@ persidom<span class="w"> </span>repo<span class="w"> </span>commit<span class="w
   machine and in CI with the CI system's secrets. <code>-DskipTests</code> skips the database check and the tests.</li>
 <li><strong>Your own runtime build:</strong> <code>mvn verify -Dpersidom-mcp.jar=&lt;path to the JAR&gt;</code>.</li>
 <li><strong>A repository that already has a <code>pom.xml</code></strong> (a Java application) keeps it: <code>repo build-file</code> never overwrites a
-  build file it did not write. Give <code>--out mcp/pom.xml</code> to write it beside the definition instead.</li>
+  build file it did not write. Give <code>--out mcp/pom.xml</code> to write it beside the definition instead. If that application is
+  on Spring Boot, it can also <a href="../spring-boot/">serve the definition itself</a>.</li>
 <li><strong>Behind a proxy,</strong> give Maven <code>-Dhttps.proxyHost=... -Dhttps.proxyPort=...</code> (for example in <code>MAVEN_OPTS</code>).</li>
 <li>The driver comes from the JAR in the definition's <code>drivers/</code> folder, or the usual driver for the URL; give
   <code>--driver groupId:artifactId:version</code> for another. H2 needs none, since the runtime bundles it.</li>
