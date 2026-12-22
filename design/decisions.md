@@ -343,6 +343,22 @@ counters would need shared state. The summary line is named for every refusal, n
 counts every refusal. No new library: Jetty's `DoSHandler` for the per-source limit, and one small leaky bucket that
 also serves as its tracker, because failed sign-ins and callers are only known after the servlet has read the token.
 
+### S45. Secure by default
+
+*Decided 2026-12-22 (Doug), [#229](https://github.com/djclarke/Persidom-MCP/issues/229) and [#230](https://github.com/djclarke/Persidom-MCP/issues/230), spec 5.4.4.* HTTP always assumes OAuth: the server
+refuses to start, and `--validate` fails, when the issuer or `publicUrl` is missing. `--no-auth` on the command line
+forces it off, for this machine only. A client that starts the server itself over stdio (a packaged JAR or a desktop
+bundle) needs no sign-in. The same rule, safe unless someone says otherwise, applies around it: `https://` for every
+OAuth address but localhost (`allowPlainHttp` for a private container network), no password inside a JDBC URL, a warning
+for a database account with more rights than the definition needs, and sample ports published on `127.0.0.1` only.
+
+Why: an unauthenticated server by default is a bad habit to teach, and an empty environment variable must not open one.
+Before this, HTTP without an issuer started on loopback, where any local process could call the write tools, and a
+tunnel or proxy on the machine would have published it. `--no-auth` is an argument and not a setting, so a definition
+in git can't carry it into a deployment. It is read-only by default because no caller can be told from another;
+`--writes definition` turns writes on. Considered and not chosen: a random local token printed at startup (always
+authenticated, but every demo needs a paste), and OAuth with no way out (a quick test would need an identity provider).
+
 ### Q13a. Multi-caller database identity
 
 *Decided for now, 2026-11-23.* One shared database account; any authenticated user can read whatever that account can

@@ -48,7 +48,7 @@ Without `--gc-log` the summary has no heap or GC columns.
 | `--url` | `http://localhost:8080/mcp` | The server's MCP endpoint |
 | `--issuer` | `http://localhost:8180/realms/adventureworks` | The OAuth issuer; agents sign in at its token endpoint |
 | `--token-url` | the issuer's, Keycloak style | The token endpoint, for another authorization server |
-| `--no-auth` | | Send no token, for a server run without OAuth |
+| `--no-auth` | | Send no token, for a server on the same machine that was started with its own `--no-auth` |
 | `--client-id` | `mcp-demo` | The public client the agents sign in with |
 | `--read-user`, `--write-user` | `analyst:analyst`, `orderdesk:orderdesk` | The users for reading agents and order entry agents, as `name:password` |
 | `--agents` | 40 | How many agents |

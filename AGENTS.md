@@ -57,6 +57,8 @@ stay the full reference. Settled design decisions and their reasons are in
   still applies, or is a real conflict. Never a blind retry.
 - Entity kinds: `reference` (read-only, shared cache), `external` (the default; read-only, always read from the
   database) and `writable`. See [docs/entity-kinds.md](docs/entity-kinds.md).
+- Secure by default: HTTP requires OAuth and fails at startup without it. `--no-auth` is a command-line argument for
+  one machine, never a definition setting. stdio needs no sign-in. See decision S45.
 - Read and write access is decided per caller by OAuth scope within one deployment, not by running separate
   servers.
 

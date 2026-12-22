@@ -20,6 +20,7 @@
 # The agent load test (README.md, "Load test"), with or without the monitoring profile:
 #   ./load-test.sh                          # many agents at rising rates; the summary goes to load-results/
 #   docker compose --profile monitoring down
+# Every port is published on 127.0.0.1 only: the demo's passwords are public, so it must stay on this machine.
 name: adventureworks-http
 
 services:
@@ -46,7 +47,7 @@ services:
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
     ports:
-      - "8180:8080"
+      - "127.0.0.1:8180:8080"
     healthcheck:
       # The image has no curl; ask the management port's readiness check over bash's /dev/tcp.
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
@@ -101,6 +102,8 @@ services:
       AW_OAUTH_ISSUER: http://localhost:8180/realms/adventureworks
       # Clients reach Keycloak at localhost:8180, the server reaches it on the Compose network.
       AW_OAUTH_JWKS_URI: http://keycloak:8080/realms/adventureworks/protocol/openid-connect/certs
+      # That address is http:// on the private Compose network. A real deployment uses https:// and leaves this out.
+      AW_ALLOW_PLAIN_HTTP: "true"
       AW_OAUTH_WRITE_CLAIM: realm_access.roles
       # Metrics for Prometheus on port 9464, reached only on the Compose network (not published on the host).
       AW_METRICS: prometheus
@@ -114,7 +117,7 @@ services:
     volumes:
       - approle:/run/openbao:ro
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       db:
         condition: service_healthy
@@ -145,7 +148,7 @@ services:
       - ./monitoring/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
       - ./monitoring/alerts.yaml:/etc/prometheus/alerts.yaml:ro
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     depends_on:
       - mcp
 
@@ -167,7 +170,7 @@ services:
       - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - prometheus
 

@@ -24,25 +24,27 @@ one `docker compose up` starts the server, PostgreSQL and Keycloak with a ready-
 
 ## Configuration
 
-Two settings make a working setup: the URL clients use, and the issuer.
+Two settings make a working setup: the URL clients use, and the issuer. Both are required: without them the server
+refuses to start on HTTP.
 
 ```yaml
 transport:
   type: http
   http:
     publicUrl: https://mcp.example.com/mcp           # the URL clients reach, and the token audience
-    # host: 0.0.0.0                                  # default 0.0.0.0 with auth, 127.0.0.1 without
+    # host: 0.0.0.0                                  # default 0.0.0.0
     port: 8080                                       # default 8080
     path: /mcp                                       # default /mcp
     allowedOrigins: []                               # browser origins allowed to call it. Default: none
     # trustedProxies: [10.0.0.0/8]                   # your load balancer's addresses (below). Default: none
+    # allowPlainHttp: false                          # accept http:// addresses other than localhost (below)
     # rateLimits:                                    # request limits (below)
     #   failedSignIns: 10/min                        # default 10/min per address
     #   perSource: 100/s                             # default off
     #   perCaller: 20/s                              # default off
     auth:
       issuer: https://login.example.com/realms/acme  # required. Signing keys are found through discovery
-      # jwksUri: http://keycloak:8080/realms/acme/protocol/openid-connect/certs   # when the server reaches the
+      # jwksUri: https://sso.internal/realms/acme/protocol/openid-connect/certs   # when the server reaches the
       #                                              #   issuer at a different address than clients do
       # audience: <publicUrl>                        # default: publicUrl
       # readScope: sales:read                        # default: none, any signed-in caller may read
@@ -51,12 +53,37 @@ transport:
 ```
 
 - Every value accepts `${env:...}` and `${file:...}` references, so one definition serves several environments.
-- An `issuer` that resolves to empty (`${env:ISSUER:-}`) means no OAuth. Without OAuth, the server binds only to
-  `127.0.0.1` and logs a warning, for local testing with MCP Inspector. It refuses to start on any other address.
+- An `issuer` that resolves to empty (`${env:ISSUER:-}`) counts as missing. Over stdio that is fine, since OAuth is
+  not used there. Over HTTP the server doesn't start, and `--validate` fails, so a forgotten variable never opens the
+  server.
+- `publicUrl`, `issuer` and `jwksUri` must be `https://` addresses. Only localhost may use `http://`. On a private
+  container network, such as a Compose file where the server fetches keys from `http://keycloak:8080`, set
+  `allowPlainHttp: true`. The server then logs a warning at each start, because anyone on that network could read
+  tokens or replace the signing keys.
 - No secret is needed to validate tokens: the issuer's keys are public. The only secret is still the database
   password.
 - `--transport http` and `--port` on the command line override the descriptor.
 - TLS is terminated by your ingress or load balancer.
+
+### On your own machine, without sign-in
+
+To try HTTP before you have an identity provider, turn sign-in off on the command line:
+
+```sh
+java -jar persidom-mcp-server.jar --definition defs/sales --transport http --no-auth
+```
+
+`--no-auth` is the only way to run HTTP without OAuth. It is an argument and never a setting in the definition, so a
+definition can't be deployed open by mistake. With it, the server:
+
+- turns off OAuth even if the definition configures it, and listens on `127.0.0.1` only, whatever `host` says;
+- refuses, with `403`, a request that came through a proxy or a tunnel;
+- is read-only, unless you also pass `--writes definition`;
+- logs a warning, since every program on the machine can call it.
+
+It is for trying things out, never for shared data. It doesn't work inside a container, where nothing outside can reach
+`127.0.0.1`. A client that starts the server itself, over stdio, needs neither OAuth nor `--no-auth`:
+see [Connecting agents and clients](connecting-clients.md).
 
 ### Behind a load balancer
 

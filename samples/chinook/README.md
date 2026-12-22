@@ -153,7 +153,7 @@ brew services start postgresql@16
 export PATH="$(brew --prefix postgresql@16)/bin:$PATH"
 
 # Docker. The superuser is postgres, with the password you choose here.
-docker run -d --name chinook-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17
+docker run -d --name chinook-db -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17
 export PGUSER=postgres PGPASSWORD=postgres
 ```
 

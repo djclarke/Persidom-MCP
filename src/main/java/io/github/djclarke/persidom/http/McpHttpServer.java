@@ -51,9 +51,9 @@ import io.github.djclarke.persidom.tools.ToolService;
  *
  * <p>Every authenticated caller reads. Write tools need the write scope (or the configured claim) on the
  * caller's token: without it they are not listed, and a call to one is refused with {@code 403} before the
- * database is touched. Without {@code auth}, the server binds to loopback only, for local testing. Every refused
- * request is a security event on the audit stream and counts in {@code persidom.auth.refusals} (5.5.2), with flood
- * control per source address (5.5.3).
+ * database is touched. OAuth is required unless the command line says {@code --no-auth}, which serves
+ * this machine only. Every refused request is a security event on the audit stream and counts in
+ * {@code persidom.auth.refusals} (5.5.2), with flood control per source address (5.5.3).
  *
  * <p>Request limits (5.4.6) answer {@code 429} with {@code Retry-After}: per source address in Eclipse Jetty's
  * {@link DoSHandler} before any servlet runs, failed sign-ins per source address before a token is checked, and per
@@ -126,21 +126,43 @@ public final class McpHttpServer implements AutoCloseable {
                     refusals.linesPerSource(), Duration.ofSeconds(refusals.windowSeconds()));
         }
 
-        /** From the descriptor, with an optional port override ({@code --port}). */
+        /** From the descriptor, with OAuth required. */
         public static Settings of(Descriptor descriptor, Integer portOverride) {
+            return of(descriptor, portOverride, false);
+        }
+
+        /**
+         * From the descriptor and the command line. OAuth is required: a definition without an issuer is refused, so
+         * a setting that is missing or misspelt never opens the server.
+         *
+         * @param portOverride {@code --port}, or null
+         * @param noAuth       {@code --no-auth}: no sign-in, whatever the definition says, and this machine only
+         */
+        public static Settings of(Descriptor descriptor, Integer portOverride, boolean noAuth) {
             Descriptor.Http http = descriptor.transport().http();
-            Descriptor.Auth auth = http.auth();
+            Descriptor.Auth auth = noAuth ? null : http.auth();
             int port = portOverride != null ? portOverride : http.port();
-            String host = http.host() != null ? http.host() : auth == null ? "127.0.0.1" : "0.0.0.0";
-            if (auth == null && !isLoopback(host)) {
-                throw new DefinitionException("transport.http.host is " + host + ", but without transport.http.auth "
-                        + "the server only binds to loopback (127.0.0.1 or localhost), so it is never reachable "
-                        + "from the network without OAuth");
+            if (auth == null && !noAuth) {
+                throw new DefinitionException("HTTP needs OAuth, and transport.http.auth.issuer is "
+                        + "not set. Set it to your identity provider's issuer URL"
+                        + (http.publicUrl() == null ? ", and transport.http.publicUrl to the URL clients use" : "")
+                        + ". If they come from environment variables, check that those are set. To try the server on this "
+                        + "machine without sign-in, add --no-auth");
             }
-            String publicUrl = http.publicUrl() != null ? http.publicUrl() : "http://localhost:" + port + http.path();
+            String host = noAuth ? "127.0.0.1" : http.host() != null ? http.host() : "0.0.0.0";
+            String publicUrl = noAuth ? "http://localhost:" + port + http.path() : http.publicUrl();
             TokenValidator validator = null;
             String writeScope = null;
             if (auth != null) {
+                if (publicUrl == null) {
+                    throw new DefinitionException("HTTP needs transport.http.publicUrl, the URL clients use: it is the "
+                            + "OAuth resource and the token audience");
+                }
+                if (!http.allowPlainHttp()) {
+                    requireHttps("transport.http.publicUrl", publicUrl);
+                    requireHttps("transport.http.auth.issuer", auth.issuer());
+                    requireHttps("transport.http.auth.jwksUri", auth.jwksUri());
+                }
                 validator = new TokenValidator(auth.issuer(), auth.audience() != null ? auth.audience() : publicUrl,
                         auth.jwksUri());
                 writeScope = auth.writeScope() != null ? auth.writeScope() : descriptor.server().name() + ":write";
@@ -154,6 +176,24 @@ public final class McpHttpServer implements AutoCloseable {
                     Descriptor.Rate.parse("transport.http.rateLimits.perSource", limits.perSource()),
                     Descriptor.Rate.parse("transport.http.rateLimits.perCaller", limits.perCaller()),
                     refusals.linesPerSource(), Duration.ofSeconds(refusals.windowSeconds()));
+        }
+
+        /** Tokens and signing keys sent in clear could be read or replaced on the way, except within one machine. */
+        private static void requireHttps(String setting, String url) {
+            if (url == null) {
+                return;
+            }
+            URI u;
+            try {
+                u = URI.create(url);
+            } catch (IllegalArgumentException e) {
+                throw new DefinitionException(setting + " is not a URL: " + url);
+            }
+            if (u.getHost() == null || !"https".equalsIgnoreCase(u.getScheme())
+                    && !("http".equalsIgnoreCase(u.getScheme()) && isLocalName(u.getHost()))) {
+                throw new DefinitionException(setting + " must be an https:// URL, found " + url + ". Only localhost "
+                        + "may use http://. For a private container network, set transport.http.allowPlainHttp: true");
+            }
         }
 
         public Settings withValidator(TokenValidator v, String writeScope, String writeClaim) {
@@ -282,6 +322,13 @@ public final class McpHttpServer implements AutoCloseable {
 
     public void join() throws InterruptedException {
         jetty.join();
+    }
+
+    /** Whether a host name or address in a URL or {@code Host} header is this machine, decided without DNS. */
+    static boolean isLocalName(String host) {
+        String h = host.toLowerCase(java.util.Locale.ROOT);
+        return h.equals("localhost") || h.endsWith(".localhost") || h.equals("[::1]") || h.equals("::1")
+                || h.matches("127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}");
     }
 
     static boolean isLoopback(String host) {

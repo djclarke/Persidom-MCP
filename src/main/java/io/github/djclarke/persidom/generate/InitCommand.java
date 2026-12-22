@@ -130,6 +130,10 @@ public final class InitCommand {
             if (url == null || outDir == null) {
                 throw new IllegalArgumentException("--url and --out are required");
             }
+            if (io.github.djclarke.persidom.definition.DefinitionLoader.hasLiteralPassword(url)) {
+                throw new IllegalArgumentException("--url holds a password, which init would write into the definition. "
+                        + "Take it out of the URL and name its environment variable with --password-env");
+            }
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
             usage(System.err);

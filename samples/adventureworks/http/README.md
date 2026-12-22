@@ -398,10 +398,13 @@ under `transport.http`, filled from environment variables that [`compose.yaml`](
 | `AW_PUBLIC_URL` | `http://localhost:8080/mcp` | The endpoint's URL as clients reach it: the OAuth resource and the audience every token must carry |
 | `AW_OAUTH_ISSUER` | `http://localhost:8180/realms/adventureworks` | Tokens must come from this issuer (`iss`) |
 | `AW_OAUTH_JWKS_URI` | `http://keycloak:8080/.../certs` | Where the server fetches the signing keys. Needed here because the server reaches Keycloak on the Compose network, not at `localhost:8180`; by default the keys are found through the issuer's discovery document |
+| `AW_ALLOW_PLAIN_HTTP` | `true` | Accept that `http://` address. It stays on the private Compose network; leave it out of a real deployment, where every address is `https://` |
 | `AW_OAUTH_WRITE_CLAIM` | `realm_access.roles` | The claim that must hold `adventureworks:write`. Default `scope`, an OAuth scope; Keycloak grants per-user permissions as roles, so the demo reads the realm roles |
 | `AW_METRICS`, `AW_METRICS_HOST` | `prometheus`, `0.0.0.0` | Serve Prometheus metrics on port 9464, on every interface of the container. Unset, metrics are off |
 | `AW_SLOW_QUERY_MILLIS` | `50` | Queries slower than this are counted and logged as slow (default 1000; low here so the demo shows some) |
 | `AW_POOL_MAX`, `AW_POOL_WAIT_SECONDS` | empty | Pool size and wait. Empty keeps the HTTP defaults (10 connections, 10 s); `load.sh` sets 3 and 0 |
+
+Every port is published on `127.0.0.1` only, because the demo's passwords are in this repository.
 
 The Keycloak realm, [`keycloak/adventureworks-realm.json`](keycloak/adventureworks-realm.json), is imported at
 startup: the public client `mcp-demo` (with an audience mapper that puts the server's URL in `aud`), the role
@@ -417,8 +420,9 @@ AW_OAUTH_WRITE_CLAIM=realm_access.roles \
 java -jar "$JAR" --definition samples/adventureworks/definition --transport http
 ```
 
-Without `AW_OAUTH_ISSUER` the server runs with no OAuth, bound to 127.0.0.1 only, for trying it with MCP
-Inspector on one machine.
+Without `AW_OAUTH_ISSUER` the server refuses to start on HTTP. To try it with MCP Inspector on one machine without
+Keycloak, replace the `AW_OAUTH_` variables with `--no-auth` at the end of the command: it then listens on 127.0.0.1
+only and is read-only.
 
 ## An image for your own definition
 

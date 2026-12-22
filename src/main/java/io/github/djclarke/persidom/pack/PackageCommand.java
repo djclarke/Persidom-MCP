@@ -700,13 +700,13 @@ public final class PackageCommand {
         void image(List<Target> targets, boolean build) throws IOException {
             Descriptor.Http http = definition.descriptor().transport().http();
             if (!settings.has("transport.http.auth.issuer")) {
-                throw new DefinitionException("--as image serves streamable HTTP, and without transport.http.auth "
-                        + "the server listens on loopback only, which nothing outside the container can reach. "
+                throw new DefinitionException("--as image serves streamable HTTP, which needs transport.http.auth: "
+                        + "without it the server does not start. "
                         + "Add transport.http.auth (OAuth, docs 5.4) to the definition");
             }
             if (http.auth() == null) {
                 out.println("  note:     transport.http.auth.issuer comes from the environment: set it when running the "
-                        + "image, or the server stays on loopback inside the container");
+                        + "image, or the server does not start");
             }
             for (String ref : settings.fileReferences()) {
                 out.println("  secret:   " + ref + " must be mounted into the container");

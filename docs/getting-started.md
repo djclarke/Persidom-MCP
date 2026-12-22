@@ -139,9 +139,10 @@ is how MCP clients end a stdio server, so no Java process is left holding the da
 | `--validate` | Check and exit |
 | `--test [<test>...]` | Run the definition's tests and exit; `--test-report <dir>` writes JUnit XML, and `--writes none` runs only the read tests ([Testing a definition](testing-a-definition.md)) |
 | `--transport stdio\|http` | Overrides the descriptor's transport ([Remote HTTP with OAuth](remote-http-oauth.md)) |
+| `--no-auth` | With HTTP: no sign-in, for this machine only, and read-only unless `--writes definition` is given too. Without it, HTTP needs OAuth settings ([On your own machine](remote-http-oauth.md#on-your-own-machine-without-sign-in)) |
 | `--port <n>` | HTTP port |
 | `--drivers <dir\|jar>` | JDBC driver JAR, or a folder of them, when the definition has no `drivers/` folder ([Connections](connections-and-monitoring.md#jdbc-drivers)) |
-| `--writes none\|definition` | `none` serves the definition read-only, even if it enables writes. The default is `definition` |
+| `--writes none\|definition` | `none` serves the definition read-only, even if it enables writes. The default is `definition`, or `none` with `--no-auth` |
 | `--allow-changes true\|false` | The same as `--writes definition` or `none`: what a desktop bundle's *Allow changes* setting passes ([packaging](packaging.md)) |
 
 ## Connect an MCP client

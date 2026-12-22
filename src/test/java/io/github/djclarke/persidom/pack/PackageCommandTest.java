@@ -443,7 +443,7 @@ class PackageCommandTest {
         List<String> log = new ArrayList<>();
         assertEquals(1, pack(out, log, env(out.resolve("cache")), "--definition", SALES_DB.toString(),
                 "--as", "image", "--target", "linux-x64", "--no-build"));
-        assertTrue(log.get(0).contains("without transport.http.auth"), log.get(0));
+        assertTrue(log.get(0).contains("needs transport.http.auth"), log.get(0));
     }
 
     @Test

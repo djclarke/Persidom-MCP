@@ -25,7 +25,7 @@ can connect to a database anywhere the laptop can reach.
 | Desktop bundle (Claude Desktop extension) | stdio | A `.mcpb` per platform, with its own Java runtime (`package --as mcpb`) | Claude Desktop and other [MCP Bundle](https://github.com/modelcontextprotocol/mcpb) clients | Works |
 | Client config with a JAR | stdio | The bundled JAR (`package --as jar`), or the runtime JAR plus a definition folder | Eclipse Theia, VS Code, Claude Code, Claude Desktop, MCP Inspector, your own agent, any stdio client | Works. Needs Java 21 on the user's machine |
 | Hosted server, token in a header | Streamable HTTP | A URL and a way to get a token (`package --as image`) | Claude Code, VS Code, MCP Inspector, any client that can send an `Authorization` header | Works. Tried end to end with the [AdventureWorks HTTP sample](../samples/adventureworks/http/README.md) |
-| Hosted server, local, no sign-in | Streamable HTTP | Nothing: the server listens on `127.0.0.1` only | MCP Inspector or Claude Code on the same machine | Works, for testing only |
+| Local server over HTTP, no sign-in (`--no-auth`) | Streamable HTTP | Nothing: the server listens on `127.0.0.1` only | MCP Inspector or Claude Code on the same machine | Works, for testing only |
 | Claude custom connector | Streamable HTTP | A public HTTPS URL; users sign in through the browser | Claude on the web, Claude Desktop, Claude mobile | Not tried yet (roadmap H5) |
 
 ## Which one to choose
@@ -116,9 +116,10 @@ identity provider to register Claude Code as a client, by dynamic client registr
 document, or a client you create and pass with `--client-id`. The sample realm is not set up for this yet, and it
 has not been tried (roadmap H7).
 
-**Local HTTP without sign-in.** For testing on one machine, a server started with `--transport http` and no
-`auth.issuer` listens on `127.0.0.1` only, and Claude Code or MCP Inspector can call
-`http://127.0.0.1:8080/mcp` with no token. Don't use this for shared data.
+**Local HTTP without sign-in.** For testing on one machine, a server started with
+`--transport http --no-auth` listens on `127.0.0.1` only, and Claude Code or MCP Inspector can call
+`http://127.0.0.1:8080/mcp` with no token. It is read-only unless you add `--writes definition`. Don't use this for
+shared data. See [On your own machine, without sign-in](remote-http-oauth.md#on-your-own-machine-without-sign-in).
 
 **The design-time skill.** Claude Code is also where we build definitions: the
 [configure-server-from-schema](../skills/configure-server-from-schema/SKILL.md) skill runs in a clone of this

@@ -34,7 +34,7 @@ Do this once, an hour before, in one terminal (bash or zsh), from the root of a 
 
 **1. Java 21, Maven, PostgreSQL and `psql`.** On a Mac: `brew install openjdk@21 maven postgresql@16`, then
 `brew services start postgresql@16` and put `$(brew --prefix postgresql@16)/bin` on your `PATH`. Or run PostgreSQL
-in Docker (`docker run -d --name chinook-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17`, then
+in Docker (`docker run -d --name chinook-db -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17`, then
 `export PGUSER=postgres PGPASSWORD=postgres`) and install `psql` with `brew install libpq`.
 
 **2. Build the runtime and fetch the PostgreSQL driver**, which the runtime does not bundle:
