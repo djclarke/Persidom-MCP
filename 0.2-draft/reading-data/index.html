@@ -1527,9 +1527,11 @@ for it. For example, a customer whose name and region columns are <code>NOT NULL
 <p>The result is <code>{ "entity": "Order", "items": [ ... ], "nextCursor": "...", "count": 132 }</code>. <code>count</code> is returned
 only when you ask for it, because it costs a second query.</p>
 <p>Without <code>select</code>, items hold the entity's basic attributes and the keys of its to-one relationships. With <code>select</code>,
-related data is loaded for the whole page at once, never one row at a time: to-one targets, such as an order's
-customer, in the same statement, and each collection, such as its lines, in one more. The server works this out from
-the mapping, so an agent only names the attributes it wants.</p>
+related data is loaded for the whole page at once: to-one targets, such as an order's customer, in the same statement,
+and each collection, such as its lines with their products, in one more. A row without a target or without lines is
+still returned, with no value or an empty list. The server works this out from the mapping, so an agent only names the
+attributes it wants. A <code>select</code> that comes back to an entity it already shows, such as an invoice line, its invoice and
+that invoice's lines again, can cost more statements.</p>
 <h2 id="filters">Filters<a class="headerlink" href="#filters" title="Permanent link">&para;</a></h2>
 <p>Filters are the same in <code>query_entities</code> and write conditions (named queries and reports use JPQL instead). A filter is a leaf
 <code>{ "path", "op", "value" }</code>, or <code>and</code>, <code>or</code> and <code>not</code> nodes over other filters.</p>
