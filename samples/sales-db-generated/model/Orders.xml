@@ -17,7 +17,7 @@
             <basic attribute-type="java.time.OffsetDateTime" name="shippedAt"><column name="SHIPPED_AT"/></basic>
             <version attribute-type="Integer" name="version"><column name="VERSION" nullable="false"/></version>
             <many-to-one fetch="LAZY" name="customer" target-entity="sales.Customer">
-                <join-column name="CUSTOMER_ID" referenced-column-name="ID"/>
+                <join-column name="CUSTOMER_ID" nullable="false" referenced-column-name="ID"/>
             </many-to-one>
             <one-to-many attribute-type="java.util.List" mapped-by="order" name="orderLines" target-entity="sales.OrderLine"><private-owned/></one-to-many>
         </attributes>

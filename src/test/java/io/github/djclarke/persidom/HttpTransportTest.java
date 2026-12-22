@@ -331,8 +331,7 @@ class HttpTransportTest {
             Map<?, ?> a = call(server, writer(), "update_customer",
                     Map.of("id", 3, "version", 1, "email", "a@initech.example"));
             assertEquals(Boolean.TRUE, a.get("isError"), a.toString());
-            assertEquals("CONFLICT", ((Map<?, ?>) ((Map<?, ?>) a.get("structuredContent")).get("error")).get("code"),
-                    a.toString());
+            assertTrue(a.get("content").toString().contains("CONFLICT: "), a.toString());
         } finally {
             server2.close();
             model2.close();

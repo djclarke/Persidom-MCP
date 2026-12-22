@@ -665,8 +665,13 @@ public final class ModelEditor {
             case "id" -> throw new DefinitionException(target + " is part of the key, which is always required");
             case "basic", "version" -> {
             }
-            default -> throw new DefinitionException(target + " is a relationship; required applies to basic "
-                    + "attributes. To make a write require it, use required: true in the write's set");
+            case "many-to-one", "one-to-one" -> {
+                requiredTarget(a, target, required);
+                return;
+            }
+            default -> throw new DefinitionException(target + " is a collection; required applies to basic "
+                    + "attributes and to-one relationships. To make a write require it, use required: true in the "
+                    + "write's set");
         }
         Element column = first(a, "column");
         if (required) {
@@ -689,6 +694,27 @@ public final class ModelEditor {
             column.removeAttribute("nullable");
             changes.add("Made " + target + " optional");
         }
+    }
+
+    /** A to-one relationship: whether every row has a target decides the join it is read with (spec 4.8). */
+    private void requiredTarget(Element a, String target, boolean required) {
+        List<Element> joins = children(a, "join-column");
+        if (joins.isEmpty()) {
+            throw new DefinitionException(target + " has no join-column, so its foreign key is on the other side");
+        }
+        if (joins.stream().allMatch(j -> "false".equals(j.getAttribute("nullable")) == required)) {
+            changes.add(target + " is already " + (required ? "required" : "optional"));
+            return;
+        }
+        for (Element j : joins) {
+            if (required) {
+                j.setAttribute("nullable", "false");
+            } else {
+                j.removeAttribute("nullable");
+            }
+        }
+        changes.add(required ? "Made " + target + " required: every row has one, so it is read with an inner join"
+                : "Made " + target + " optional: it is read with an outer join");
     }
 
     /**

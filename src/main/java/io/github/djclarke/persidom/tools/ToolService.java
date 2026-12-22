@@ -100,11 +100,11 @@ public final class ToolService {
 
     /** A tool's metadata and handler. The handler throws {@link ToolException} for agent-facing errors. */
     public record Tool(String name, String title, String description, Map<String, Object> inputSchema,
-                       Function<Map<String, Object>, Map<String, Object>> handler, Kind kind) {
+                       Map<String, Object> outputSchema, Function<Map<String, Object>, Map<String, Object>> handler, Kind kind) {
 
         public Tool(String name, String title, String description, Map<String, Object> inputSchema,
-                    Function<Map<String, Object>, Map<String, Object>> handler) {
-            this(name, title, description, inputSchema, handler, Kind.READ);
+                    Map<String, Object> outputSchema, Function<Map<String, Object>, Map<String, Object>> handler) {
+            this(name, title, description, inputSchema, outputSchema, handler, Kind.READ);
         }
     }
 
@@ -202,12 +202,13 @@ public final class ToolService {
             add(new Tool("list_entities", "List entities",
                     "List the entities (tables) this server exposes, with descriptions, keys and relationships. "
                             + "Start here.",
-                    schema(Map.of(), List.of()), this::listEntities));
+                    schema(Map.of(), List.of()), listEntitiesOutput(), this::listEntities));
         }
         if (enabled.describe_entity()) {
             add(new Tool("describe_entity", "Describe an entity",
                     "Attributes, types, key, relationships and the JSON Schema of one entity.",
-                    schema(Map.of("entity", entityParam()), List.of("entity")), this::describeEntity));
+                    schema(Map.of("entity", entityParam()), List.of("entity")),
+                    describeEntityOutput(), this::describeEntity));
         }
         Map<String, String> history = RowHistory.tables(model.entities().values());
         Map<String, Object> asOfParam = history.isEmpty() ? null : Map.of("type", "string", "format", "date-time",
@@ -229,7 +230,7 @@ public final class ToolService {
                                             + "database, never from a cache. Use after a CONFLICT (default false)"),
                             "asOf", asOfParam),
                             List.of("entity", "id")),
-                    this::findEntity));
+                    findEntityOutput(!history.isEmpty()), this::findEntity));
         }
         if (enabled.query_entities()) {
             add(new Tool("query_entities", "Query entities",
@@ -250,7 +251,7 @@ public final class ToolService {
                             "count", Map.of("type", "boolean", "description", "Also return the total match count"),
                             "asOf", asOfParam),
                             List.of("entity")),
-                    this::queryEntities));
+                    queryEntitiesOutput(!history.isEmpty()), this::queryEntities));
         }
         if (enabled.find_entity() && !history.isEmpty()) {
             // Row history is part of reading a row: offered with find_entity, for entities that keep it (spec 2.10).
@@ -267,7 +268,7 @@ public final class ToolService {
                             "pageSize", Map.of("type", "integer", "minimum", 1, "maximum", limits.maxPageSize()),
                             "cursor", Map.of("type", "string", "description", "nextCursor from a previous page")),
                             List.of("entity", "id")),
-                    this::entityHistory));
+                    entityHistoryOutput(), this::entityHistory));
         }
         if (enabled.reports()) {
             for (NamedReport r : reports.values()) {
@@ -275,7 +276,7 @@ public final class ToolService {
                 add(new Tool(r.toolName(), def.title() == null ? r.name() : def.title(),
                         (def.description() == null ? "" : def.description() + " ")
                                 + "Columns: " + String.join(", ", r.columns().stream().map(NamedReport.OutputColumn::name).toList()) + ".",
-                        r.inputSchema(limits.maxPageSize()), args -> runReport(r, args)));
+                        r.inputSchema(limits.maxPageSize()), r.outputSchema(), args -> runReport(r, args)));
                 redactors.put(r.toolName(), Redactor::parameters);
             }
         }
@@ -286,7 +287,7 @@ public final class ToolService {
                         (def.description() == null ? "" : def.description() + " ")
                                 + "Returns " + q.root().getAlias() + " items with: " + (q.graphPaths().isEmpty()
                                 ? "its attributes and to-one references" : String.join(", ", q.graphPaths())) + ".",
-                        q.inputSchema(limits.maxPageSize()), args -> runQuery(q, args)));
+                        q.inputSchema(limits.maxPageSize()), q.outputSchema(), args -> runQuery(q, args)));
                 redactors.put(q.toolName(), Redactor::parameters);
             }
         }
@@ -311,7 +312,7 @@ public final class ToolService {
         for (NamedWrite w : exposedWrites()) {
             WriteDefinition def = w.definition();
             add(new Tool(def.toolName(), def.title() == null ? def.name() : def.title(), w.toolDescription(),
-                    w.inputSchema(), args -> runWrite(w, args), Kind.valueOf(w.action().name())));
+                    w.inputSchema(), w.outputSchema(), args -> runWrite(w, args), Kind.valueOf(w.action().name())));
             redactors.put(def.toolName(), w::redact);
         }
         if (model.offline()) {
@@ -673,6 +674,7 @@ public final class ToolService {
                 permit = admit(call);
             }
             result = tool.handler().apply(safeArgs);
+            assert matchesSchema(tool, result); // on in the tests, off when serving
             return result;
         } catch (ToolException e) {
             outcome = e.code().name();
@@ -1163,10 +1165,18 @@ public final class ToolService {
 
     // ---- helpers -------------------------------------------------------------------------------------------
 
+    private static boolean matchesSchema(Tool tool, Map<String, Object> result) {
+        String mismatch = OutputSchemas.mismatch(tool.outputSchema(), result);
+        if (mismatch != null) {
+            throw new AssertionError(tool.name() + ": " + mismatch + " in " + result);
+        }
+        return true;
+    }
+
     private void add(Tool tool) {
         Tool described = new Tool(tool.name(), tool.title(),
                 describeFor(model.definition().descriptor().server(), tool.description()), tool.inputSchema(),
-                tool.handler(), tool.kind());
+                tool.outputSchema(), tool.handler(), tool.kind());
         if (tools.putIfAbsent(tool.name(), described) != null) {
             throw new DefinitionException("Two tools are named '" + tool.name() + "'");
         }
@@ -1193,8 +1203,56 @@ public final class ToolService {
 
     private static Map<String, Object> selectParam() {
         return Map.of("type", "array", "items", Map.of("type", "string"),
-                "description", "Attribute paths to return, e.g. [\"id\", \"total\", \"customer.name\"]. "
+                "description", "Attribute paths to return, e.g. [\"id\", \"total\", \"customer.name\", \"lines.quantity\"]. "
                         + "Default: all basic attributes plus to-one references.");
+    }
+
+    // Output schemas of the general tools (spec 4.2.2). An item's attributes depend on the entity and 'select', so
+    // these describe what is around it and point to describe_entity.
+
+    private static Map<String, Object> anyItem() {
+        return OutputSchemas.described("object", "Attributes by name, as describe_entity lists them");
+    }
+
+    private static Map<String, Object> listEntitiesOutput() {
+        Map<String, Object> text = OutputSchemas.type("string");
+        return OutputSchemas.object("entities", OutputSchemas.list(OutputSchemas.object("name", text,
+                "description?", text, "key", OutputSchemas.list(text), "relationships", OutputSchemas.list(text))));
+    }
+
+    private static Map<String, Object> describeEntityOutput() {
+        Map<String, Object> text = OutputSchemas.type("string");
+        Map<String, Object> flag = OutputSchemas.type("boolean");
+        return OutputSchemas.object("name", text, "description?", text, "kind", text,
+                "key", OutputSchemas.list(text), "keyGeneration", OutputSchemas.type("object"),
+                "lock?", OutputSchemas.type("object"),
+                "attributes", OutputSchemas.list(OutputSchemas.object("name", text, "type", text, "key", flag,
+                        "version?", flag, "nullable", flag, "description?", text)),
+                "relationships", OutputSchemas.list(OutputSchemas.object("name", text, "target", text,
+                        "cardinality", OutputSchemas.described("string", "one or many"), "owned?", flag,
+                        "description?", text)),
+                "jsonSchema", OutputSchemas.type("object"));
+    }
+
+    private static Map<String, Object> findEntityOutput(boolean history) {
+        return OutputSchemas.object(ordered("entity", OutputSchemas.type("string"),
+                "asOf?", history ? OutputSchemas.type("string") : null, "item", anyItem()));
+    }
+
+    private static Map<String, Object> queryEntitiesOutput(boolean history) {
+        return OutputSchemas.object(ordered("entity", OutputSchemas.type("string"),
+                "asOf?", history ? OutputSchemas.type("string") : null, "items", OutputSchemas.list(anyItem()),
+                "nextCursor?", OutputSchemas.nextCursor(),
+                "count?", OutputSchemas.described("integer", "All matches, when asked for")));
+    }
+
+    private static Map<String, Object> entityHistoryOutput() {
+        return OutputSchemas.object("entity", OutputSchemas.type("string"), "id", Map.of(),
+                "versions", OutputSchemas.list(OutputSchemas.object("rowStart",
+                        OutputSchemas.nullable(OutputSchemas.type("string")), "rowEnd",
+                        OutputSchemas.nullable(OutputSchemas.described("string", "null for the current version")),
+                        "item", anyItem())),
+                "nextCursor?", OutputSchemas.nextCursor());
     }
 
     private static Map<String, Object> schema(Map<String, Object> properties, List<String> required) {

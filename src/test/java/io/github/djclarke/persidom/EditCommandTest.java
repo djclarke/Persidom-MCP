@@ -124,8 +124,8 @@ class EditCommandTest {
         assertTrue(err.contains("NOT NULL in the database, so it stays required"), err);
         assertEquals(1, edit("required", "Customer.id"));
         assertTrue(err.contains("part of the key"), err);
-        assertEquals(1, edit("required", "Orders.customer"));
-        assertTrue(err.contains("is a relationship"), err);
+        assertEquals(1, edit("required", "Orders.orderLines"));
+        assertTrue(err.contains("is a collection"), err);
     }
 
     /** With no rows, as on a copy of the structure only, nothing is evidence: neither a size nor a value. */

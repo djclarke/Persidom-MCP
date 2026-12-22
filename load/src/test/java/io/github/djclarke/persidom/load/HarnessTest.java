@@ -64,7 +64,8 @@ class HarnessTest {
     void namesTheOutcomeOfACall() {
         assertEquals("ok", Json.outcome(Json.read("{\"result\":{\"structuredContent\":{\"items\":[]}}}")));
         assertEquals("CONFLICT", Json.outcome(Json.read(
-                "{\"result\":{\"isError\":true,\"structuredContent\":{\"error\":{\"code\":\"CONFLICT\"}}}}")));
+                "{\"result\":{\"isError\":true,\"content\":[{\"type\":\"text\",\"text\":\"CONFLICT: changed\"},"
+                        + "{\"type\":\"text\",\"text\":\"{\\\"error\\\":{\\\"code\\\":\\\"CONFLICT\\\"}}\"}]}}")));
         assertEquals("REFUSED", Json.outcome(Json.read("{\"result\":{\"isError\":true,\"content\":[]}}")));
         assertEquals("RPC_ERROR", Json.outcome(Json.read("{\"error\":{\"code\":-32601}}")));
         assertEquals("ok", Json.outcome(Json.message("event: message\ndata: {\"result\":{}}\n\n".getBytes())));

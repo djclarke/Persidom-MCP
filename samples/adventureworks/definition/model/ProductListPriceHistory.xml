@@ -54,7 +54,7 @@
                 <property name="mcp.description" value="Product list price."/>
             </basic>
             <many-to-one fetch="LAZY" name="product" target-entity="adventureworks.Product">
-                <join-column insertable="false" name="productid" referenced-column-name="productid" updatable="false"/>
+                <join-column insertable="false" name="productid" nullable="false" referenced-column-name="productid" updatable="false"/>
             </many-to-one>
         </attributes>
     </entity>

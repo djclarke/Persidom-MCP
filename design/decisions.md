@@ -792,6 +792,43 @@ bundling step to the Maven build; Chart.js (MIT); Vega-Lite (BSD-3-Clause); and 
 project fits: Eclipse BIRT renders on the server, and Eclipse Sprotty and GLSP draw diagrams. If richer charts are
 needed later, ECharts is the first candidate and would replace only the drawing code. That would be a new decision.
 
+### S48. Code Mode runs in the client, not in the server
+
+*Decided 2026-12-22 by Doug (roadmap [Code Mode](roadmap.md#code-mode), [#255](https://github.com/djclarke/Persidom-MCP/issues/255), [#256](https://github.com/djclarke/Persidom-MCP/issues/256)).*
+
+- **No search-and-execute tool in Persidom MCP.** Clients and gateways that offer Code Mode run the model's program
+  themselves and call our tools as they are. Running code in the server would need a sandbox as a new dependency, hide
+  the named tools that carry the business meaning, access rules and audit, and clash with a gateway's own Code Mode.
+- **Every tool declares an output schema** (spec [4.2.2](server-definition.md#422-output-schemas)), so a program can be
+  written without first calling a tool to see what it returns.
+- **An error result has no `structuredContent`.** It is text: `CODE: message`, then a second block with the code and
+  details as JSON. The MCP TypeScript client checks `structuredContent` against the output schema on errors too, so an
+  error object there replaced a `CONFLICT` or `BUSY` message with a schema failure.
+- **The server does not check its own results when serving.** The Java SDK would turn a mismatch into an error, and
+  for a write that would come after the commit and invite the agent to write again. The tests check instead.
+- **Related rows come in one call.** The server's instructions tell agents to select through a relationship, and
+  not to call once per item. How the server then reads them is its own concern (S49).
+
+Why: on Chinook, one program that called once per customer for 59 customers at the same time got `BUSY` for 39 of
+them, while one `query_entities` call that selected `invoices.total` returned all 59 customers and 412 invoices.
+
+### S49. To-one targets are joined by the foreign key's nullability
+
+*Decided 2026-12-22 by Doug (roadmap R10, [#257](https://github.com/djclarke/Persidom-MCP/issues/257)).* When a tool's result shape needs the target of a
+many-to-one or one-to-one, the server reads it with a join in the same statement: inner when the foreign key is
+`NOT NULL`, outer when it allows `NULL`. Collections stay batch read. All of it follows from the definition and the
+shape ([spec 4.8](server-definition.md#48-loading-related-data-and-json-shapes)); the client does not need to know or
+ask.
+
+- `init` records a `NOT NULL` foreign key as `nullable="false"` on the join column, and `edit required
+  <Entity>.<relationship>` sets it in an existing definition, once no row is missing the target. Without the mark the
+  join is outer, which is always correct.
+- `--validate` warns when the model says a target is always there but the column allows `NULL`, because an inner join
+  would leave those rows out.
+- `reference` targets, targets with subclasses, and queries with `DISTINCT` keep the batch read.
+
+Why: one statement fewer per to-one, with no row lost where the target is optional.
+
 ## Releases
 
 ### B. Releases start as GitHub drafts

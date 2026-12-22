@@ -43,7 +43,7 @@
             </basic>
             <basic attribute-type="java.time.LocalDateTime" name="modifiedDate"><column name="modifieddate" nullable="false"/></basic>
             <many-to-one fetch="LAZY" name="stateProvince" target-entity="adventureworks.StateProvince">
-                <join-column name="stateprovinceid" referenced-column-name="stateprovinceid"/>
+                <join-column name="stateprovinceid" nullable="false" referenced-column-name="stateprovinceid"/>
             </many-to-one>
         </attributes>
     </entity>

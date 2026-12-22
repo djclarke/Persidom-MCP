@@ -237,9 +237,9 @@ class WriteToolsTest {
         Path orm = dir.resolve("model/OrderLine.xml");
         String xml = Files.readString(orm);
         int line = xml.indexOf("<entity class=\"OrderLine\"");
-        int product = xml.indexOf("<join-column name=\"PRODUCT_ID\"/>", line);
-        Files.writeString(orm, xml.substring(0, product) + "<join-column name=\"PRODUCT_ID\"/><cascade><cascade-remove/>"
-                + "</cascade>" + xml.substring(product + "<join-column name=\"PRODUCT_ID\"/>".length()));
+        int product = xml.indexOf("<join-column name=\"PRODUCT_ID\" nullable=\"false\"/>", line);
+        Files.writeString(orm, xml.substring(0, product) + "<join-column name=\"PRODUCT_ID\" nullable=\"false\"/><cascade><cascade-remove/>"
+                + "</cascade>" + xml.substring(product + "<join-column name=\"PRODUCT_ID\" nullable=\"false\"/>".length()));
         DefinitionException e = assertThrows(DefinitionException.class, () -> {
             try (ModelRuntime m = withWritable(dir, Map.of("Order", List.of("delete")))) {
                 new ToolService(m);

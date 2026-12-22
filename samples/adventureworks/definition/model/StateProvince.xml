@@ -39,7 +39,7 @@
                 <property name="mcp.description" value="State or province description."/>
             </basic>
             <many-to-one fetch="LAZY" name="territory" target-entity="adventureworks.SalesTerritory">
-                <join-column name="territoryid" referenced-column-name="territoryid"/>
+                <join-column name="territoryid" nullable="false" referenced-column-name="territoryid"/>
             </many-to-one>
         </attributes>
     </entity>

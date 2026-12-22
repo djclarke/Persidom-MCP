@@ -55,10 +55,10 @@
             </basic>
             <basic attribute-type="Integer" name="quantity"><column name="quantity"/></basic>
             <many-to-one fetch="LAZY" name="invoice" target-entity="chinook.Invoice">
-                <join-column name="invoice_id" referenced-column-name="invoice_id"/>
+                <join-column name="invoice_id" nullable="false" referenced-column-name="invoice_id"/>
             </many-to-one>
             <many-to-one fetch="LAZY" name="track" target-entity="chinook.Track">
-                <join-column name="track_id" referenced-column-name="track_id"/>
+                <join-column name="track_id" nullable="false" referenced-column-name="track_id"/>
             </many-to-one>
         </attributes>
     </entity>

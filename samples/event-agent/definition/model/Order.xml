@@ -154,7 +154,7 @@
                           value="True when the order shipped after promisedDate (computed by the database). False for unshipped orders, even overdue ones"/>
             </basic>
             <many-to-one name="customer" target-entity="orders.Customer" fetch="LAZY">
-                <join-column name="customer_id"/>
+                <join-column name="customer_id" nullable="false"/>
             </many-to-one>
             <one-to-many name="lines" target-entity="orders.OrderLine" mapped-by="order" attribute-type="java.util.List"/>
         </attributes>

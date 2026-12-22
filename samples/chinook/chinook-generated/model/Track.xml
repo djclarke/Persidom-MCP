@@ -23,7 +23,7 @@
                 <join-column name="genre_id" referenced-column-name="genre_id"/>
             </many-to-one>
             <many-to-one fetch="LAZY" name="mediaType" target-entity="chinook.MediaType">
-                <join-column name="media_type_id" referenced-column-name="media_type_id"/>
+                <join-column name="media_type_id" nullable="false" referenced-column-name="media_type_id"/>
             </many-to-one>
         </attributes>
     </entity>

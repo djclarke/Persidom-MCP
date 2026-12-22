@@ -478,7 +478,7 @@ model/
 
 **Which tool.** Every `<named-query>` in the model is a tool. Its name is the part after the entity (`customerPurchases`) in snake case, so `Invoice.customerPurchases` is `query_customer_purchases`; `mcp.tool` overrides it. Exposing every named query is deliberate (decision S24): a query added to the model is a tool, and `--validate` lists each one with its tool name so the choice is visible in review. A hint to hide a query is not built (roadmap J5). A query whose select is one entity is a **named query** (`query_<name>`, 4.3); one whose select is scalar or aggregate items is a **named report** (`report_<name>`). The description is the tool description.
 
-**Shape and loading.** A named query's graph is the `<named-entity-graph>` with the query's own name, or the one its `mcp.graph` hint names (so queries can share a graph). As in 2.5, the graph is both the load plan, batch read with IN, and the JSON shape, and every object includes its key and version. Without a graph the root's default shape is returned. The standard `jakarta.persistence.loadgraph` hint is not used: EclipseLink 5.0.2 processes named queries before entity graphs and fails at login with "No EntityGraph exists with name", and the runtime loads the graph itself in any case. A report's columns are its result variables (`AS country`); every select item needs one, and they must differ. Column types: `COUNT` integer, `AVG` number, `SUM`, `MIN` and `MAX` the attribute's type (a `SUM` of floating point is a number), other items their attribute's or result's type.
+**Shape and loading.** A named query's graph is the `<named-entity-graph>` with the query's own name, or the one its `mcp.graph` hint names (so queries can share a graph). As in 2.5, the graph is both the load plan (4.8) and the JSON shape, and every object includes its key and version. Without a graph the root's default shape is returned. The standard `jakarta.persistence.loadgraph` hint is not used: EclipseLink 5.0.2 processes named queries before entity graphs and fails at login with "No EntityGraph exists with name", and the runtime loads the graph itself in any case. A report's columns are its result variables (`AS country`); every select item needs one, and they must differ. Column types: `COUNT` integer, `AVG` number, `SUM`, `MIN` and `MAX` the attribute's type (a `SUM` of floating point is a number), other items their attribute's or result's type.
 
 **Parameters.** Named parameters (`:lastName`) become the tool's input; their types come from EclipseLink's JPQL parser, from the attribute each is compared with. Every parameter is required unless `mcp.optional` lists it. When an optional parameter is not passed, the runtime drops each comparison that uses it from `WHERE` and `HAVING` (the nearest `AND`/`OR` operand), so the JPQL needs no `(:p IS NULL OR ...)`; each combination of absent parameters is parsed once and kept. A type that cannot be inferred (a parameter used only as `:p IS NULL`, or in `IN :list`) fails startup. `mcp.param.<name>` gives a parameter's description. Positional parameters (`?1`) are refused. Paging is added by the runtime, as today.
 
@@ -980,7 +980,7 @@ steps:
 ### 4.1 Server metadata
 
 - `serverInfo`: `name`, `title`, `version` from the descriptor.
-- `instructions`: the descriptor's `instructions`, then a generated summary: entity names with one-line descriptions, report tool names, and the rules agents should know (read-only; use paging; prefer report tools for aggregates; results are limited to what the server's database account can read).
+- `instructions`: the descriptor's `instructions`, then a generated summary: entity names with one-line descriptions, report tool names, and the rules agents should know (read-only; use paging; prefer report tools for aggregates; select related rows in one call instead of one call per item; from code, make at most three calls at a time, or fewer when `pool.max` is below four; results are limited to what the server's database account can read).
 - Capabilities declared: `tools`, `resources`, `prompts`, `logging`, `completions`. Not used: `sampling`, `elicitation`, `roots` (no client file access; write approval is left to the client's confirmation of destructive tools for now).
 - With write tools exposed, the generated summary says so, lists them, and gives the locking rules in 4.9 (send back the version you read; on `CONFLICT`, read again before retrying).
 
@@ -988,9 +988,9 @@ steps:
 
 - Read tools carry annotations `readOnlyHint: true`, `idempotentHint: true`, `destructiveHint: false`, `openWorldHint: false`. Write tools (2.7) carry `readOnlyHint: false`, `idempotentHint: false`, `openWorldHint: false`, and `destructiveHint: true` for update and delete (`false` for create), so clients can ask the user first.
 - Every tool's `description` starts with the server's `title` and a colon (its `name` when there is no title): "Chinook music store: Query one entity...". Tool names have no prefix; clients already keep servers apart by name ([decision S9](decisions.md#s9-tools-say-which-server-they-belong-to)).
-- Every tool declares an `inputSchema` and an `outputSchema`, and returns `structuredContent` matching it plus a short text summary in `content` (FR-12).
+- Every tool declares an `inputSchema` and an `outputSchema` (4.2.2), and returns `structuredContent` matching it plus the same JSON as text in `content` (FR-12).
 - Paging: input `pageSize` (default and max from `limits`) and `cursor` (opaque, from a previous result). Output `nextCursor` is present only when more rows exist.
-- Errors are tool results with `isError: true` and `structuredContent: { "error": { "code": ..., "message": ..., "details": ... } }`. Codes: `UNKNOWN_ENTITY`, `UNKNOWN_ATTRIBUTE`, `INVALID_FILTER`, `INVALID_PARAMETER`, `NOT_FOUND`, `LIMIT_EXCEEDED`, `TIMEOUT`, `DATABASE_ERROR` (message sanitized; no SQL or credentials). Write tools add `CONFLICT`, `PRECONDITION_FAILED`, `ALREADY_EXISTS`, `CONSTRAINT_VIOLATION` and `PERMISSION_DENIED` (4.9). Any tool that reads the database can return `BUSY` when every pooled connection stayed in use for `pool.waitSeconds`, or at once when `pool.queue` calls are already waiting (5.6); nothing was read or changed, and `details` carries `retryAfterSeconds`, `poolMax` and `reason` (`wait_timeout` or `queue_full`).
+- Errors are tool results with `isError: true` and two text blocks in `content`: `CODE: message` for the model, then `{ "error": { "code": ..., "details": ... } }` for programs (`details` only when there are any). They have no `structuredContent`, because clients check it against the output schema ([decision S48](decisions.md#s48-code-mode-runs-in-the-client-not-in-the-server)). Arguments that fail the input schema give one text block, without a code. Codes: `UNKNOWN_ENTITY`, `UNKNOWN_ATTRIBUTE`, `INVALID_FILTER`, `INVALID_PARAMETER`, `NOT_FOUND`, `LIMIT_EXCEEDED`, `TIMEOUT`, `DATABASE_ERROR` (message sanitized; no SQL or credentials). Write tools add `CONFLICT`, `PRECONDITION_FAILED`, `ALREADY_EXISTS`, `CONSTRAINT_VIOLATION` and `PERMISSION_DENIED` (4.9). Any tool that reads the database can return `BUSY` when every pooled connection stayed in use for `pool.waitSeconds`, or at once when `pool.queue` calls are already waiting (5.6); nothing was read or changed, and `details` carries `retryAfterSeconds`, `poolMax` and `reason` (`wait_timeout` or `queue_full`).
 - Entity JSON is produced by MOXy from the model's bindings, so tool output and `describe_entity` schemas always agree.
 - Numbers, dates and times follow one fixed contract (4.2.1).
 
@@ -1024,6 +1024,14 @@ Rules:
   - A value in another format is rejected with `INVALID_FILTER` and an example of the right one. It is never guessed: there is no `"23/11/2026"` or date-only value for a timestamp.
 - Report and query parameter types are `string`, `integer`, `decimal`, `date`, `timestamp` (local), `timestamptz` (with offset) and `boolean`. Their input schemas use the formats above. A parameter compared with a date or time attribute must have that attribute's type (`timestamp` for a `TIMESTAMP` column, even when it only ever holds midnights), and a `date`, `timestamp` or `timestamptz` parameter must be compared with an attribute of the same kind. Startup and `--validate` check this and name the type to declare, rather than failing on the first call.
 - `describe_entity` lists each attribute's `type` (the format name above), `scale` for decimals, and an `example`.
+
+#### 4.2.2 Output schemas
+
+- A report's schema types its columns, and a named query's its graph. A write's types the item it returns, in the default shape.
+- `find_entity`, `query_entities` and `entity_history` return whatever `entity` and `select` ask for, so their items are plain objects, and the schema points to `describe_entity`.
+- What is always present is `required`. Anything but a key may be `null`, also when the column is `NOT NULL`: a schema states only what holds for every row, since a client refuses a result that does not match. A report column whose type is not known, such as a database function's, has no type.
+- Decimals, dates and times are strings described in words. The `format` keyword is left out: some clients check it strictly, and a date-time without a zone (4.2.1) is not a JSON Schema `date-time`. Floating-point values are a number or a string, for `NaN` and the infinities.
+- Results are not checked while serving. The runtime's tests check every result they get, and a definition test (3.7) fails a step whose result does not match.
 
 ### 4.3 Tools
 
@@ -1060,7 +1068,7 @@ Output: `{ "entity": "Order", "item": { ... } }`, or error `NOT_FOUND`.
 
 **As-of reads** (*built 2026-12-10*). `"asOf": "2026-12-10T14:30:00Z"` on `find_entity` or `query_entities` reads the version of each row that was current at that time from row history (2.10): the version whose `row_start` is at or before the time and whose `row_end` is after it, or open. The time is ISO-8601 with an offset (`Z` or `-05:00`); one without an offset is refused as ambiguous. The parameter is offered only when at least one entity keeps history, and its description names those entities.
 
-- The read runs on an EclipseLink historical session (`AsOfClause`), so the related entities it loads (batch reads of `select` paths and depth) are read as of the same time. It never uses or fills the shared cache, so `refresh` has nothing to add and is ignored.
+- The read runs on an EclipseLink historical session (`AsOfClause`), so the related entities it loads (the `select` paths and depth) are read as of the same time. It never uses or fills the shared cache, so `refresh` has nothing to add and is ignored.
 - Every entity the read reaches must keep history, since one without it can only be read as it is now. The root, and every relationship on a `select`, `filter` or `orderBy` path, must lead to entities with history, or the call fails with `INVALID_PARAMETER`. Default output nests (`depth`) only into entities with history; other to-one relationships are shown as their key, read from the history row.
 - The output adds `"asOf"`. A row that did not exist at the time is `NOT_FOUND`, as is any row before its history began (the first version's `row_start` is when history was set up).
 - `count` on `query_entities` counts as of the same time. Named queries and reports read the current data only (*later:* `asOf` for named queries whose graph keeps history).
@@ -1222,7 +1230,13 @@ Relationships in the model are lazy. Rendering a page of entities one lazy load 
 | `find_entity` without `select` | To-one relationships to `depth` |
 | `query_entities` without `select` | None: basic attributes only |
 
-**Loading.** Each relationship in the load graph is batch read with EclipseLink `BatchFetchType.IN`: after the page of roots is read, one statement per relationship level fetches the related rows for the whole page (`WHERE ID IN (...)`). `order_details` above costs four statements per page (orders, customers, lines, products) whether the page has 3 rows or 500. IN batching is used rather than JOIN batching because it stays correct with paging. Queries run read-only (`setIsReadOnly`), so no change tracking copies are made.
+**Loading.** The server decides how to read each relationship in the load graph, from its mapping; a client never asks for it ([decision S49](decisions.md#s49-to-one-targets-are-joined-by-the-foreign-keys-nullability)).
+
+- **A to-one target is joined** in the statement that reads its parent. The join is inner when every foreign key column is `NOT NULL` (`nullable="false"` on the `join-column`, which `init` writes) or part of the key. Otherwise it is outer, so a row without a target is still returned. Below an outer join, joins are outer too, as they are for a target that belongs to a tenant. A to-one join adds no rows, so paging stays correct.
+- **A collection is batch read** with EclipseLink `BatchFetchType.IN`: after the page of parents is read, one statement fetches the related rows for the whole page (`WHERE ID IN (...)`). Joining it would repeat the parent for every child and break paging. What is below a collection is batch read too, one statement per level.
+- **Three to-one targets are batch read instead of joined:** a `reference` entity, whose rows are often in the shared cache already and then cost no SQL; an entity with subclasses; and any target of a query that uses `DISTINCT`, which would compare every joined column.
+
+`order_details` above costs three statements per page (orders with their customers, lines, products) whether the page has 3 rows or 500. IN batching is used rather than JOIN batching because it stays correct with paging. Queries run read-only (`setIsReadOnly`), so no change tracking copies are made.
 
 **References.** A to-one relationship outside the graph is still returned as a reference holding the target's key (`"customer": { "id": 3 }`). The key is read from the foreign key in the row already fetched, so a reference never triggers a lazy load. To-many relationships outside the graph are omitted.
 
@@ -1237,9 +1251,9 @@ Relationships in the model are lazy. Rendering a page of entities one lazy load 
 
 *Proposed:* A by default, with B as an opt-in `bindings` key on a named query for when a use case needs a shape that A cannot express. Both are read-only: the server only marshals, never unmarshals, and mappings in per-query OXM files are marked `read-only`. A third option, a second ORM mapping of the same table (a read-only "view entity") or a database view, stays available to the data owner for a flat projection, but reports (2.4) usually cover that case without growing the model.
 
-In both options, one graph drives the JPA load plan (batch reads) and the MOXy object graph. That keeps what is loaded and what is serialized the same, so marshalling never touches an unloaded relationship.
+In both options, one graph drives the JPA load plan and the MOXy object graph. That keeps what is loaded and what is serialized the same, so marshalling never touches an unloaded relationship.
 
-*As built in the POC:* named queries, graph-driven IN batch loading, foreign-key references and read-only queries are implemented and tested, including the statement counts above. JSON is still rendered by the POC's descriptor-based renderer with the same semantics as option A. Rendering through a MOXy context built on the dynamic entity classes is the next step (EclipseLink's JPA-RS already builds MOXy contexts over JPA entities, which is the precedent to follow). Option B is not built.
+*As built in the POC:* named queries, graph-driven joins and IN batch loading, foreign-key references and read-only queries are implemented and tested, including the statement counts above. JSON is still rendered by the POC's descriptor-based renderer with the same semantics as option A. Rendering through a MOXy context built on the dynamic entity classes is the next step (EclipseLink's JPA-RS already builds MOXy contexts over JPA entities, which is the precedent to follow). Option B is not built.
 
 ### 4.9 Optimistic locking
 

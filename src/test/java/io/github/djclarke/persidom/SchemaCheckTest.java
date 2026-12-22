@@ -143,9 +143,12 @@ class SchemaCheckTest {
         java.nio.file.Files.writeString(customer, xml.replace("<column name=\"REGION\"/>",
                 "<column name=\"REGION\" nullable=\"false\" length=\"30\"/>"));
         sql("ALTER TABLE CUSTOMER ALTER COLUMN REGION DROP NOT NULL");
+        sql("ALTER TABLE ORDERS ALTER COLUMN CUSTOMER_ID DROP NOT NULL");
         String found = String.join("\n", validate(dir));
         assertTrue(found.contains("Customer.region: the model says every row has a value, but column REGION allows "
                 + "NULL"), found);
         assertTrue(found.contains("(20); the model says length 30"), found);
+        assertTrue(found.contains("Order.customer: the model says every row has one, but column CUSTOMER_ID allows "
+                + "NULL"), found);
     }
 }

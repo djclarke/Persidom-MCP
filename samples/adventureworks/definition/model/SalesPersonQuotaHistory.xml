@@ -33,7 +33,7 @@
                 <property name="mcp.description" value="Sales quota amount."/>
             </basic>
             <many-to-one fetch="LAZY" name="salesPerson" target-entity="adventureworks.SalesPerson">
-                <join-column insertable="false" name="businessentityid" referenced-column-name="businessentityid" updatable="false"/>
+                <join-column insertable="false" name="businessentityid" nullable="false" referenced-column-name="businessentityid" updatable="false"/>
             </many-to-one>
         </attributes>
     </entity>

@@ -59,13 +59,13 @@
                 <property name="mcp.description" value="Primary key. Foreign key to AddressType.AddressTypeID."/>
             </id>
             <many-to-one fetch="LAZY" name="address" target-entity="adventureworks.Address">
-                <join-column insertable="false" name="addressid" referenced-column-name="addressid" updatable="false"/>
+                <join-column insertable="false" name="addressid" nullable="false" referenced-column-name="addressid" updatable="false"/>
             </many-to-one>
             <many-to-one fetch="LAZY" name="addressType" target-entity="adventureworks.AddressType">
-                <join-column insertable="false" name="addresstypeid" referenced-column-name="addresstypeid" updatable="false"/>
+                <join-column insertable="false" name="addresstypeid" nullable="false" referenced-column-name="addresstypeid" updatable="false"/>
             </many-to-one>
             <many-to-one fetch="LAZY" name="businessEntity" target-entity="adventureworks.BusinessEntity">
-                <join-column insertable="false" name="businessentityid" referenced-column-name="businessentityid" updatable="false"/>
+                <join-column insertable="false" name="businessentityid" nullable="false" referenced-column-name="businessentityid" updatable="false"/>
             </many-to-one>
         </attributes>
     </entity>

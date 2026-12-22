@@ -122,6 +122,26 @@ class ChinookAsOfTest {
         });
     }
 
+    /** Track.album may be empty, so it is read with an outer join, which must hold as of a time too. */
+    @Test
+    void aRowWithoutTheSelectedTargetIsKeptAsOfTheTime() {
+        withStore((tools, env) -> {
+            ChinookDatabase.execute(env, "UPDATE track SET album_id = NULL WHERE track_id = 2");
+            ChinookDatabase.execute(env, "UPDATE audit.track_hist SET album_id = NULL WHERE track_id = 2");
+            String title = (String) ((Map<?, ?>) tools.call("find_entity",
+                    Map.of("entity", "Album", "id", 1)).get("item")).get("title");
+            tools.call("update_album", Map.of("id", 1, "version", 1, "title", "Renamed"));
+            OffsetDateTime changed = changedAt(env, "album_hist", "album_id = 1", 1);
+            List<?> items = (List<?>) tools.call("query_entities", args("entity", "Track", "filter",
+                    Map.of("path", "id", "op", "in", "value", List.of(1, 2)), "select", List.of("album.title"),
+                    "asOf", changed.minusNanos(1000).toString())).get("items");
+            assertEquals(2, items.size(), items.toString());
+            assertEquals(title, ((Map<?, ?>) ((Map<?, ?>) items.get(0)).get("album")).get("title"));
+            assertEquals(null, ((Map<?, ?>) items.get(1)).get("album"));
+            return null;
+        });
+    }
+
     @Test
     void queryEntitiesFiltersAndCountsAsOfTheTime() {
         withStore((tools, env) -> {

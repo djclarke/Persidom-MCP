@@ -26,6 +26,7 @@ import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.NamedQueryDefinition;
 import io.github.djclarke.persidom.json.EntityJson;
 import io.github.djclarke.persidom.model.ModelRuntime;
+import io.github.djclarke.persidom.tools.OutputSchemas;
 import io.github.djclarke.persidom.tools.ToolException;
 
 /**
@@ -128,6 +129,15 @@ public final class NamedQuery {
 
     public Map<String, Object> inputSchema(int maxPageSize) {
         return jpql.inputSchema(maxPageSize);
+    }
+
+    /** JSON Schema of the tool's result: items in the shape of the query's entity graph (spec 4.2.2). */
+    public Map<String, Object> outputSchema() {
+        return OutputSchemas.object(
+                "query", OutputSchemas.type("string"),
+                "entity", OutputSchemas.type("string"),
+                "items", OutputSchemas.list(EntityJson.schema(root, graph)),
+                "nextCursor?", OutputSchemas.nextCursor());
     }
 
     /** Runs the query; one extra row is fetched to detect another page. */

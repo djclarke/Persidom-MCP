@@ -124,6 +124,10 @@ public final class DefinitionGenerator {
     private record EntityPlan(SchemaModel.Table table, String entity, Set<String> names, List<Attr> attrs) {
     }
 
+    private static boolean isNullable(SchemaModel.Table t, String column) {
+        return t.columns().stream().noneMatch(c -> c.name().equals(column) && !c.nullable());
+    }
+
     private Mapping map() {
         String pkg = javaPackage(options.name());
         Map<String, EntityPlan> byTable = new LinkedHashMap<>();
@@ -165,7 +169,10 @@ public final class DefinitionGenerator {
                     xml.append("                <join-column name=\"").append(esc(identifier(fk.columns().get(i))))
                             .append("\" referenced-column-name=\"").append(esc(identifier(fk.targetColumns().get(i))))
                             .append('"')
-                            .append(overlapsKey ? " insertable=\"false\" updatable=\"false\"" : "").append("/>\n");
+                            .append(overlapsKey ? " insertable=\"false\" updatable=\"false\"" : "")
+                            // NOT NULL: the target is always there, so it is read with an inner join (spec 4.8).
+                            .append(isNullable(p.table(), fk.columns().get(i)) ? "" : " nullable=\"false\"")
+                            .append("/>\n");
                 }
                 xml.append("            </").append(element).append(">\n");
                 (oneToOne ? oneToOneAttrs : toOneAttrs).computeIfAbsent(p.table().qualifiedName(),

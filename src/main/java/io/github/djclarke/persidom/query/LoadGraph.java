@@ -14,35 +14,49 @@ package io.github.djclarke.persidom.query;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.LinkedHashSet;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 import org.eclipse.persistence.annotations.BatchFetchType;
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.expressions.Expression;
 import org.eclipse.persistence.expressions.ExpressionBuilder;
+import org.eclipse.persistence.mappings.ForeignReferenceMapping;
 import org.eclipse.persistence.queries.ObjectLevelReadQuery;
 
 import io.github.djclarke.persidom.json.EntityJson;
 
 /**
- * The relationships a set of attribute paths needs loaded, applied to a query as EclipseLink batch reading
- * (design/server-definition.md 4.8). With {@link BatchFetchType#IN} each relationship level costs one extra SQL
- * statement for the whole page, whatever the page size, and it stays correct with paging (unlike JOIN batch
- * fetching, which repeats the root query without its row limits).
+ * The relationships a set of attribute paths needs loaded, and how the query reads each one
+ * (design/server-definition.md 4.8). The caller never chooses: it follows from the mapping.
+ *
+ * <ul>
+ * <li>A to-one relationship is read with a join in the query's own statement: an inner join when its foreign key is
+ * NOT NULL ({@link Mappings#alwaysPresent}), otherwise an outer join, so a row without a target is still returned.
+ * A to-one join never adds rows, so paging stays correct.</li>
+ * <li>A collection, and everything below it, is batch read. With {@link BatchFetchType#IN} each relationship level
+ * costs one extra SQL statement for the whole page, whatever the page size, and it stays correct with paging (unlike
+ * a join, which repeats the root row, or JOIN batch fetching, which repeats the root query without its row
+ * limits).</li>
+ * <li>A to-one target in the shared cache is batch read too: targets already in the cache cost no SQL.</li>
+ * </ul>
  *
  * <p>Example: paths {@code customer.name}, {@code lines.quantity}, {@code lines.product.name} give the
- * relationships {@code customer}, {@code lines}, {@code lines.product}: four statements per page in all.
+ * relationships {@code customer}, {@code lines}, {@code lines.product}: three statements per page in all.
  */
 public final class LoadGraph {
 
-    private static final LoadGraph EMPTY = new LoadGraph(List.of());
+    private static final LoadGraph EMPTY = new LoadGraph(Map.of());
 
-    private final List<String> relationships;
+    /** How a relationship is read. */
+    public enum Read { INNER_JOIN, OUTER_JOIN, BATCH }
 
-    private LoadGraph(List<String> relationships) {
-        this.relationships = relationships;
+    private final Map<String, Read> reads;
+
+    private LoadGraph(Map<String, Read> reads) {
+        this.reads = reads;
     }
 
     /** Every relationship prefix of the given paths, in order. Paths are validated against {@code root}. */
@@ -50,51 +64,82 @@ public final class LoadGraph {
         if (paths == null || paths.isEmpty()) {
             return EMPTY;
         }
-        Set<String> prefixes = new LinkedHashSet<>();
+        Map<String, Read> reads = new LinkedHashMap<>();
         for (String text : paths) {
             AttributePath path = AttributePath.resolve(root, text);
             String[] segments = text.split("\\.");
             StringBuilder prefix = new StringBuilder();
+            Read parent = Read.INNER_JOIN; // the root itself is always there
             for (int i = 0; i < path.mappings().size(); i++) {
                 if (i > 0) {
                     prefix.append('.');
                 }
                 prefix.append(segments[i]);
                 if (path.mappings().get(i).isForeignReferenceMapping()) {
-                    prefixes.add(prefix.toString());
+                    parent = read((ForeignReferenceMapping) path.mappings().get(i), parent);
+                    reads.put(prefix.toString(), parent);
                 }
             }
         }
-        return new LoadGraph(List.copyOf(prefixes));
+        return new LoadGraph(reads);
     }
 
-    /** Relationship paths that will be batch read, e.g. {@code [customer, lines, lines.product]}. */
+    private static Read read(ForeignReferenceMapping m, Read parent) {
+        ClassDescriptor target = m.getReferenceDescriptor();
+        // EclipseLink reads what is below a batch read relationship with further batches, not joins.
+        if (parent == Read.BATCH || m.isCollectionMapping() || target.isSharedIsolation() || target.hasInheritance()) {
+            return Read.BATCH;
+        }
+        // Below an outer join the parent may be missing. A target with conditions of its own, such as a tenant, may
+        // be hidden from this caller although the key is set.
+        boolean always = parent == Read.INNER_JOIN && Mappings.alwaysPresent(m) && !target.hasMultitenantPolicy()
+                && target.getQueryManager().getAdditionalJoinExpression() == null;
+        return always ? Read.INNER_JOIN : Read.OUTER_JOIN;
+    }
+
+    /** Relationship paths that will be read, e.g. {@code [customer, lines, lines.product]}. */
     public List<String> relationships() {
-        return relationships;
+        return List.copyOf(reads.keySet());
+    }
+
+    /** How each relationship is read, by path. */
+    public Map<String, Read> reads() {
+        return Collections.unmodifiableMap(reads);
     }
 
     public boolean isEmpty() {
-        return relationships.isEmpty();
+        return reads.isEmpty();
     }
 
     /**
-     * Adds batch reading for every relationship to a query whose base is {@code builder}.
+     * Adds joins and batch reading for every relationship to a query whose base is {@code builder}.
      *
      * @param batchSize ids per IN list; use at least the page size so each level is one statement
      */
     public void applyTo(ObjectLevelReadQuery query, ExpressionBuilder builder, int batchSize) {
-        if (relationships.isEmpty()) {
+        if (reads.isEmpty()) {
             return;
         }
+        // DISTINCT compares every selected column, and a joined target can have one that can't be compared, such as
+        // JSON or a large object, so its targets are batch read.
+        boolean join = !query.shouldDistinctBeUsed();
         query.setBatchFetchType(BatchFetchType.IN);
         query.setBatchFetchSize(batchSize);
-        for (String r : relationships) {
+        reads.forEach((path, read) -> {
             Expression e = builder;
-            for (String segment : r.split("\\.")) {
-                e = e.get(segment);
+            StringBuilder prefix = new StringBuilder();
+            for (String segment : path.split("\\.")) {
+                prefix.append(prefix.isEmpty() ? "" : ".").append(segment);
+                // A filter or order through the same relationship has its join already, which this then shares.
+                e = join && reads.get(prefix.toString()) == Read.OUTER_JOIN ? e.getAllowingNull(segment)
+                        : e.get(segment);
             }
-            query.addBatchReadAttribute(e);
-        }
+            if (join && read != Read.BATCH) {
+                query.addJoinedAttribute(e);
+            } else {
+                query.addBatchReadAttribute(e);
+            }
+        });
     }
 
     /** All paths from a list plus nested to-one relationships, used for depth-based default output. */

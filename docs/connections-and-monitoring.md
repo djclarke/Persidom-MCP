@@ -224,14 +224,24 @@ A call fails with `BUSY` before anything runs when no connection comes free in t
 - **The wait ran out** (`reason: wait_timeout`): the call waited `waitSeconds` and every connection stayed in use,
   for example behind slow reports.
 
+```text
+BUSY: The server is busy: all 10 database connections are in use and 40 calls are already waiting for one. Nothing was read or changed. Wait a few seconds and retry the same call once; if it is still busy, tell the user
+```
+
+The result's second text block has the details:
+
 ```json
 { "error": { "code": "BUSY",
-    "message": "The server is busy: all 10 database connections are in use and 40 calls are already waiting for one. Nothing was read or changed. Wait a few seconds and retry the same call once; if it is still busy, tell the user",
     "details": { "retryAfterSeconds": 2, "poolMax": 10, "reason": "queue_full" } } }
 ```
 
 Nothing was read or changed. The agent is told to wait a few seconds, retry once, and then tell the user, so an
 overloaded server isn't hammered with retries. Without this, a burst of calls would hang instead of failing.
+
+A burst often comes from an agent, or a program it wrote, that makes one call per row. Ask for the related rows in the
+same call instead: `query_entities` for `Customer` with `select: ["id", "invoices.total"]` returns a page of customers
+with all their invoices, and reads the invoices in one statement for the whole page. A
+[named query](queries-and-reports.md) with a graph does the same. The server's instructions tell agents this.
 
 Under overload, a prompt `BUSY` for the calls past the limit keeps the calls it does run fast. In the
 [load test](load-testing.md) in the cloud, with about 30% more calls than the server could run, calls took a p95 of

@@ -170,7 +170,7 @@ https://github.com/user-attachments/assets/6c63fc26-521a-4503-87ec-b8636354c66b
 The sample definition ([samples/sales-db](samples/sales-db)) is a descriptor, an ORM XML of dynamic entities, two named reports and one named query. From that the server exposes:
 
 - tools `list_entities`, `describe_entity`, `find_entity`, `query_entities` (structured filters, select paths, sorting, paging, optional count), and `report_sales_by_region` and `report_open_orders_by_customer` (EclipseLink `ReportQuery`, parameters and paging only), and `query_order_details` (orders with their customer and lines, loaded and shaped by the query's `graph`);
-- related data loaded by IN batch reads, one statement per relationship level per page, and to-one references read from foreign keys with no lazy loads ([spec 4.8](design/server-definition.md#48-loading-related-data-and-json-shapes));
+- related data loaded with joins for to-one targets and one IN batch statement per collection level per page, and to-one references read from foreign keys with no lazy loads ([spec 4.8](design/server-definition.md#48-loading-related-data-and-json-shapes));
 - resources `persidom://model`, `persidom://entity/{name}`, `persidom://report/{name}` and `persidom://query/{name}`;
 - generated server instructions, read-only and destructive tool annotations, agent-facing error codes and an audit log line per call (stderr);
 - a bounded connection pool (`connection.pool`) that answers `BUSY` rather than hanging when every connection is in use, and optional OpenTelemetry metrics (`monitoring`: Prometheus or OTLP) for tool latency and errors, pool use and database time ([spec 5.5.1, 5.6](design/server-definition.md#551-performance-monitoring-built-2026-12-10)).

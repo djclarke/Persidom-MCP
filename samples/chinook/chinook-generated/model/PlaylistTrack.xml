@@ -14,10 +14,10 @@
             <basic attribute-type="java.time.LocalDateTime" name="addedAt"><column name="added_at"/></basic>
             <basic attribute-type="Integer" name="position"><column name="position" nullable="false"/></basic>
             <many-to-one fetch="LAZY" name="playlist" target-entity="chinook.Playlist">
-                <join-column insertable="false" name="playlist_id" referenced-column-name="playlist_id" updatable="false"/>
+                <join-column insertable="false" name="playlist_id" nullable="false" referenced-column-name="playlist_id" updatable="false"/>
             </many-to-one>
             <many-to-one fetch="LAZY" name="track" target-entity="chinook.Track">
-                <join-column insertable="false" name="track_id" referenced-column-name="track_id" updatable="false"/>
+                <join-column insertable="false" name="track_id" nullable="false" referenced-column-name="track_id" updatable="false"/>
             </many-to-one>
         </attributes>
     </entity>

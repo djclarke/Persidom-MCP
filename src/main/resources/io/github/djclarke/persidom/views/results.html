@@ -208,9 +208,8 @@ svg [tabindex]:focus-visible .hit { stroke: var(--s1); stroke-width: 2; }
   }
 
   const errorText = result => {
-    const e = result && result.structuredContent && result.structuredContent.error;
     const text = result && Array.isArray(result.content) && result.content.find(c => c.type === 'text');
-    return e ? e.message : text ? text.text : 'The result could not be shown.';
+    return text ? text.text.replace(/^[A-Z_]+: /, '') : 'The result could not be shown.';
   };
   const rows = () => state.data.rows || state.data.items;
   const toolName = () => state.data.report ? 'report_' + state.data.report

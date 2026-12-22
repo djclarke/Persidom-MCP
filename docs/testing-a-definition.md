@@ -50,6 +50,9 @@ locking all apply. A step with no `expect` must simply succeed.
 | `fields` | Values at paths into the result (below) |
 | `shape` | The attribute names every object at a path has, and no others |
 
+Every successful step also checks that the result matches the tool's
+[output schema](reading-data.md#output-schemas), because clients refuse one that doesn't.
+
 A path is attribute names joined with dots, with `[0]` for one list element or `[*]` for all of them:
 `items[0].customer.name`, `rows[*].artist`, `error.details.refresh.tool`. With `[*]`, every element must pass.
 

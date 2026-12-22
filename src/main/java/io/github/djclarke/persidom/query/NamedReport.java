@@ -36,6 +36,7 @@ import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.NamedQueryDefinition;
 import io.github.djclarke.persidom.json.EntityJson;
 import io.github.djclarke.persidom.model.ModelRuntime;
+import io.github.djclarke.persidom.tools.OutputSchemas;
 
 /**
  * A JPQL named query that selects values ({@code SELECT c.region AS region, SUM(o.total) AS total ...}), served as
@@ -48,8 +49,13 @@ public final class NamedReport {
     private final List<OutputColumn> columns;
     private final Map<String, Object> chart;
 
-    /** One result column: name and JSON Schema type. */
-    public record OutputColumn(String name, Map<String, Object> schema) {
+    /**
+     * One result column: name and JSON Schema type.
+     *
+     * @param typed whether the type is known from the model or the query; otherwise {@code schema} is a guess, such
+     *              as for a database function, and values may be of another type
+     */
+    public record OutputColumn(String name, Map<String, Object> schema, boolean typed) {
 
         /** Whether values are numbers; an exact decimal is one, though it travels as a string. */
         public boolean numeric() {
@@ -130,9 +136,16 @@ public final class NamedReport {
                 throw new DefinitionException(def.where() + "select item '" + name + "' is an entity; a report returns "
                         + "values, and a named query returns one entity: SELECT o FROM ...");
             }
-            columns.add(new OutputColumn(name, schema(item, root)));
+            columns.add(new OutputColumn(name, schema(item, root), typed(item, root)));
         }
         return new NamedReport(customized, List.copyOf(columns));
+    }
+
+    /** Whether values are converted to a known type: a mapped attribute's, or the one EclipseLink gives the item. */
+    private static boolean typed(ReportItem item, ClassDescriptor root) {
+        return item.getResultType() != null
+                || mappingOf(item.getAttributeExpression(), root) instanceof DatabaseMapping m
+                        && m.isDirectToFieldMapping();
     }
 
     private static Map<String, Object> schema(ReportItem item, ClassDescriptor root) {
@@ -221,6 +234,20 @@ public final class NamedReport {
     /** JSON Schema for the tool input: the report's parameters plus paging. */
     public Map<String, Object> inputSchema(int maxPageSize) {
         return jpql.inputSchema(maxPageSize);
+    }
+
+    /** JSON Schema of the tool's result (spec 4.2.2). */
+    public Map<String, Object> outputSchema() {
+        Map<String, Object> row = new LinkedHashMap<>();
+        for (OutputColumn c : columns) {
+            row.put(c.name(), c.typed() ? OutputSchemas.nullable(OutputSchemas.value(c.schema())) : Map.of());
+        }
+        return OutputSchemas.object(
+                "report", OutputSchemas.type("string"),
+                "columns", OutputSchemas.list(OutputSchemas.object("name", OutputSchemas.type("string"),
+                        "type", OutputSchemas.type("string"), "format?", OutputSchemas.type("string"))),
+                "rows", OutputSchemas.list(OutputSchemas.object(row)),
+                "nextCursor?", OutputSchemas.nextCursor());
     }
 
     /** Runs the report. Returns rows of named columns; one extra row is fetched to detect another page. */

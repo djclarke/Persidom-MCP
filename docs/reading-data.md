@@ -70,7 +70,9 @@ The result is `{ "entity": "Order", "items": [ ... ], "nextCursor": "...", "coun
 only when you ask for it, because it costs a second query.
 
 Without `select`, items hold the entity's basic attributes and the keys of its to-one relationships. With `select`,
-related data is loaded in one statement per relationship for the whole page, never one per row.
+related data is loaded for the whole page at once, never one row at a time: to-one targets, such as an order's
+customer, in the same statement, and each collection, such as its lines, in one more. The server works this out from
+the mapping, so an agent only names the attributes it wants.
 
 ## Filters
 
@@ -117,13 +119,25 @@ Every server uses one fixed format for values. There are no options to change it
 
 The full table is in [spec 4.2.1](../design/server-definition.md#421-numbers-dates-and-times).
 
+## Output schemas
+
+Every tool declares an `outputSchema`, so a client knows what a call returns before making it. Reports list their
+columns, named queries the shape of their graph, and write tools the item they return. `find_entity` and
+`query_entities` return what you select, so their schema leaves the attributes open and `describe_entity` lists them.
+Any attribute but a key may be `null`. The rules are in
+[spec 4.2.2](../design/server-definition.md#422-output-schemas).
+
 ## Errors
 
-A failed call is a tool result with `isError: true` and a structured error that tells the agent what to do:
+A failed call is a tool result with `isError: true` and text that tells the agent what to do, starting with a code:
 
-```json
-{ "error": { "code": "UNKNOWN_ATTRIBUTE", "message": "'totl': Order has no attribute 'totl'" } }
+```text
+UNKNOWN_ATTRIBUTE: 'totl': Order has no attribute 'totl'
 ```
+
+A second text block repeats the code as JSON for programs, with `details` when there are any:
+`{"error":{"code":"UNKNOWN_ATTRIBUTE"}}`. An error has no `structuredContent`, which always matches the tool's output
+schema.
 
 | Code | Meaning |
 |---|---|

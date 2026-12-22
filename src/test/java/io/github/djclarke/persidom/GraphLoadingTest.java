@@ -86,11 +86,11 @@ class GraphLoadingTest {
 
     @Test
     void aPageCostsOneStatementPerGraphLevelNotPerRow() {
-        // Orders, then one IN batch each for customer, lines and lines.product.
+        // Orders joined with their customer, then one IN batch each for lines and lines.product.
         tools.call("query_order_details", Map.of("region", "EAST"));
-        assertEquals(4, statements.getAndSet(0));
+        assertEquals(3, statements.getAndSet(0));
         tools.call("query_order_details", Map.of("region", "WEST"));
-        assertEquals(4, statements.getAndSet(0));
+        assertEquals(3, statements.getAndSet(0));
     }
 
     @Test
@@ -102,7 +102,7 @@ class GraphLoadingTest {
         Map<String, Object> page = tools.call("query_order_details", Map.of("region", "WEST", "pageSize", 2));
         assertEquals(2, ((List<?>) page.get("items")).size());
         assertNotNull(page.get("nextCursor"));
-        assertEquals(4, statements.get());
+        assertEquals(3, statements.get());
     }
 
     @Test
@@ -120,22 +120,21 @@ class GraphLoadingTest {
     }
 
     @Test
-    void querySelectPathsAreBatchRead() {
+    void querySelectPathsAreReadUpFront() {
         List<?> items = (List<?>) tools.call("query_entities", Map.of("entity", "Order",
                 "select", List.of("total", "customer.name", "lines.product.name"))).get("items");
         assertEquals(7, items.size());
-        assertEquals(4, statements.get(), "orders + customer + lines + lines.product");
+        assertEquals(3, statements.get(), "orders with customer + lines + lines.product");
     }
 
     @Test
-    void findEntityBatchReadsTheDepthGraph() {
+    void findEntityJoinsTheDepthGraph() {
         Map<?, ?> item = (Map<?, ?>) tools.call("find_entity", Map.of("entity", "OrderLine", "id", 6,
                 "depth", 2)).get("item");
         Map<?, ?> order = (Map<?, ?>) item.get("order");
         assertEquals("Umbrella Traders", ((Map<?, ?>) order.get("customer")).get("name"));
         assertEquals("Support Plan", ((Map<?, ?>) item.get("product")).get("name"));
-        // line, then order + product, then order.customer
-        assertTrue(statements.get() <= 4, "statements: " + statements.get());
+        assertEquals(1, statements.get(), "the line joined with its order, the order's customer and its product");
     }
 
     @Test
