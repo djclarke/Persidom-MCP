@@ -21,7 +21,9 @@ site_url: https://djclarke.github.io/Persidom-MCP/
 repo_url: https://github.com/djclarke/Persidom-MCP
 repo_name: djclarke/Persidom-MCP
 edit_uri: edit/main/docs/
-copyright: Copyright (c) 2026 Doug Clarke. EPL-2.0 OR BSD-3-Clause. EclipseLink™ is a trademark of the Eclipse Foundation, Inc.
+copyright: >-
+  Copyright (c) 2026 Doug Clarke. EPL-2.0 OR BSD-3-Clause. EclipseLink™ is a trademark of the Eclipse Foundation, Inc.
+  Maintained by Doug Clarke, <a href="https://www.dcdconsulting.ca/services/engineering">DCD Consulting</a>.
 
 docs_dir: docs
 site_dir: target/site
