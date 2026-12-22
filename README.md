@@ -10,7 +10,7 @@
 > and it is not ready for production use. It is an independent project, not an official Eclipse Foundation or
 > EclipseLink project. See [Status](#status).
 
-https://github.com/user-attachments/assets/849b338e-9d68-4c4a-9ee2-0730c0da448d
+https://github.com/user-attachments/assets/444b2264-5acf-4838-84a9-686be8b213e6
 
 Persidom MCP is both a factory and a runtime for [MCP](https://modelcontextprotocol.io) servers, built on [EclipseLink](https://eclipse.dev/eclipselink/). The factory generates a server definition from an existing relational database, and the runtime serves that definition as an MCP server, so AI agents work with the database through its mapped domain entities rather than raw SQL.
 
