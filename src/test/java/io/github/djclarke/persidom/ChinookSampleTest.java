@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -150,7 +151,8 @@ class ChinookSampleTest {
     /**
      * The same golden test against a real PostgreSQL Chinook, when one is given: CHINOOK_PG_URL (for example
      * jdbc:postgresql://localhost:5432/chinook, set up by setup-postgresql.sh) and CHINOOK_PG_DRIVERS (a directory
-     * with the PostgreSQL JDBC driver). Here nothing is rewritten: init's output must match the folder exactly.
+     * with the PostgreSQL JDBC driver). init copies the driver into the definition and says so in its README; the
+     * sample leaves it out. Everything else must match the folder exactly.
      */
     @Test
     void initOnPostgresMatchesCommittedSample() throws IOException {
@@ -158,7 +160,16 @@ class ChinookSampleTest {
         String drivers = System.getenv("CHINOOK_PG_DRIVERS");
         Assumptions.assumeTrue(url != null && drivers != null, "CHINOOK_PG_URL and CHINOOK_PG_DRIVERS not set");
         Assumptions.assumeTrue(url.equals(POSTGRES_URL), "the committed descriptor records " + POSTGRES_URL);
-        compareOrUpdate(generate(url, drivers));
+        Path out = generate(url, drivers);
+        // The sample leaves the driver out, as init's README allows.
+        try (Stream<Path> s = Files.walk(out.resolve("drivers"))) {
+            for (Path p : s.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(p);
+            }
+        }
+        Path readme = out.resolve("README.md");
+        Files.writeString(readme, Files.readString(readme).replaceFirst("\\n\\nJDBC driver: [^\\n]*\\n", "\n"));
+        compareOrUpdate(out);
     }
 
     @Test
