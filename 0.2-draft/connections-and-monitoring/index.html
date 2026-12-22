@@ -1546,8 +1546,12 @@ into the new definition's <code>drivers/</code> folder, so the commands after it
 </tr>
 </tbody>
 </table>
-<p>A literal password fails validation. References are substituted into parsed values, so an environment value can't
+<p>A literal password fails validation, and so does one inside <code>connection.url</code> (<code>?password=...</code> or <code>user:password@host</code>).
+References are substituted into parsed values, so an environment value can't
 change the YAML's structure.</p>
+<p>Give the server an account with only the rights the definition needs: <code>SELECT</code>, plus the grants its writes use. The server
+logs a warning at startup when the account is a PostgreSQL superuser, or when it can change a mapped table and the
+definition has no writes. It can't see rights the account holds through a role, so check those yourself.</p>
 <p>On a desktop, keep the password in your computer's keychain with <code>${keychain:...}</code>, or in a file only you can read
 with <code>${file:...}</code>, rather than in the MCP client's <code>env</code> block, which stores it in plain text.</p>
 <h3 id="your-computers-keychain">Your computer's keychain<a class="headerlink" href="#your-computers-keychain" title="Permanent link">&para;</a></h3>

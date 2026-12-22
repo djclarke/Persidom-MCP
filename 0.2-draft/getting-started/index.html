@@ -1537,6 +1537,10 @@ is how MCP clients end a stdio server, so no Java process is left holding the da
 <td>Overrides the descriptor's transport (<a href="../remote-http-oauth/">Remote HTTP with OAuth</a>)</td>
 </tr>
 <tr>
+<td><code>--no-auth</code></td>
+<td>With HTTP: no sign-in, for this machine only, and read-only unless <code>--writes definition</code> is given too. Without it, HTTP needs OAuth settings (<a href="../remote-http-oauth/#on-your-own-machine-without-sign-in">On your own machine</a>)</td>
+</tr>
+<tr>
 <td><code>--port &lt;n&gt;</code></td>
 <td>HTTP port</td>
 </tr>
@@ -1546,7 +1550,7 @@ is how MCP clients end a stdio server, so no Java process is left holding the da
 </tr>
 <tr>
 <td><code>--writes none\|definition</code></td>
-<td><code>none</code> serves the definition read-only, even if it enables writes. The default is <code>definition</code></td>
+<td><code>none</code> serves the definition read-only, even if it enables writes. The default is <code>definition</code>, or <code>none</code> with <code>--no-auth</code></td>
 </tr>
 <tr>
 <td><code>--allow-changes true\|false</code></td>

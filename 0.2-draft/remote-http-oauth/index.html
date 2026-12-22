@@ -988,6 +988,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#on-your-own-machine-without-sign-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        On your own machine, without sign-in
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#behind-a-load-balancer" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1275,6 +1286,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#on-your-own-machine-without-sign-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        On your own machine, without sign-in
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#behind-a-load-balancer" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1398,23 +1420,25 @@ one <code>docker compose up</code> starts the server, PostgreSQL and Keycloak wi
 <li><strong>No token passthrough.</strong> The token is never sent to the database. The server connects with its own account.</li>
 </ul>
 <h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
-<p>Two settings make a working setup: the URL clients use, and the issuer.</p>
+<p>Two settings make a working setup: the URL clients use, and the issuer. Both are required: without them the server
+refuses to start on HTTP.</p>
 <div class="highlight"><pre><span></span><code><span class="nt">transport</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http</span>
 <span class="w">  </span><span class="nt">http</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">publicUrl</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://mcp.example.com/mcp</span><span class="w">           </span><span class="c1"># the URL clients reach, and the token audience</span>
-<span class="w">    </span><span class="c1"># host: 0.0.0.0                                  # default 0.0.0.0 with auth, 127.0.0.1 without</span>
+<span class="w">    </span><span class="c1"># host: 0.0.0.0                                  # default 0.0.0.0</span>
 <span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8080</span><span class="w">                                       </span><span class="c1"># default 8080</span>
 <span class="w">    </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/mcp</span><span class="w">                                       </span><span class="c1"># default /mcp</span>
 <span class="w">    </span><span class="nt">allowedOrigins</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span><span class="w">                               </span><span class="c1"># browser origins allowed to call it. Default: none</span>
 <span class="w">    </span><span class="c1"># trustedProxies: [10.0.0.0/8]                   # your load balancer's addresses (below). Default: none</span>
+<span class="w">    </span><span class="c1"># allowPlainHttp: false                          # accept http:// addresses other than localhost (below)</span>
 <span class="w">    </span><span class="c1"># rateLimits:                                    # request limits (below)</span>
 <span class="w">    </span><span class="c1">#   failedSignIns: 10/min                        # default 10/min per address</span>
 <span class="w">    </span><span class="c1">#   perSource: 100/s                             # default off</span>
 <span class="w">    </span><span class="c1">#   perCaller: 20/s                              # default off</span>
 <span class="w">    </span><span class="nt">auth</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">issuer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://login.example.com/realms/acme</span><span class="w">  </span><span class="c1"># required. Signing keys are found through discovery</span>
-<span class="w">      </span><span class="c1"># jwksUri: http://keycloak:8080/realms/acme/protocol/openid-connect/certs   # when the server reaches the</span>
+<span class="w">      </span><span class="c1"># jwksUri: https://sso.internal/realms/acme/protocol/openid-connect/certs   # when the server reaches the</span>
 <span class="w">      </span><span class="c1">#                                              #   issuer at a different address than clients do</span>
 <span class="w">      </span><span class="c1"># audience: &lt;publicUrl&gt;                        # default: publicUrl</span>
 <span class="w">      </span><span class="c1"># readScope: sales:read                        # default: none, any signed-in caller may read</span>
@@ -1423,13 +1447,33 @@ one <code>docker compose up</code> starts the server, PostgreSQL and Keycloak wi
 </code></pre></div>
 <ul>
 <li>Every value accepts <code>${env:...}</code> and <code>${file:...}</code> references, so one definition serves several environments.</li>
-<li>An <code>issuer</code> that resolves to empty (<code>${env:ISSUER:-}</code>) means no OAuth. Without OAuth, the server binds only to
-  <code>127.0.0.1</code> and logs a warning, for local testing with MCP Inspector. It refuses to start on any other address.</li>
+<li>An <code>issuer</code> that resolves to empty (<code>${env:ISSUER:-}</code>) counts as missing. Over stdio that is fine, since OAuth is
+  not used there. Over HTTP the server doesn't start, and <code>--validate</code> fails, so a forgotten variable never opens the
+  server.</li>
+<li><code>publicUrl</code>, <code>issuer</code> and <code>jwksUri</code> must be <code>https://</code> addresses. Only localhost may use <code>http://</code>. On a private
+  container network, such as a Compose file where the server fetches keys from <code>http://keycloak:8080</code>, set
+  <code>allowPlainHttp: true</code>. The server then logs a warning at each start, because anyone on that network could read
+  tokens or replace the signing keys.</li>
 <li>No secret is needed to validate tokens: the issuer's keys are public. The only secret is still the database
   password.</li>
 <li><code>--transport http</code> and <code>--port</code> on the command line override the descriptor.</li>
 <li>TLS is terminated by your ingress or load balancer.</li>
 </ul>
+<h3 id="on-your-own-machine-without-sign-in">On your own machine, without sign-in<a class="headerlink" href="#on-your-own-machine-without-sign-in" title="Permanent link">&para;</a></h3>
+<p>To try HTTP before you have an identity provider, turn sign-in off on the command line:</p>
+<div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>--definition<span class="w"> </span>defs/sales<span class="w"> </span>--transport<span class="w"> </span>http<span class="w"> </span>--no-auth
+</code></pre></div>
+<p><code>--no-auth</code> is the only way to run HTTP without OAuth. It is an argument and never a setting in the definition, so a
+definition can't be deployed open by mistake. With it, the server:</p>
+<ul>
+<li>turns off OAuth even if the definition configures it, and listens on <code>127.0.0.1</code> only, whatever <code>host</code> says;</li>
+<li>refuses, with <code>403</code>, a request that came through a proxy or a tunnel;</li>
+<li>is read-only, unless you also pass <code>--writes definition</code>;</li>
+<li>logs a warning, since every program on the machine can call it.</li>
+</ul>
+<p>It is for trying things out, never for shared data. It doesn't work inside a container, where nothing outside can reach
+<code>127.0.0.1</code>. A client that starts the server itself, over stdio, needs neither OAuth nor <code>--no-auth</code>:
+see <a href="../connecting-clients/">Connecting agents and clients</a>.</p>
 <h3 id="behind-a-load-balancer">Behind a load balancer<a class="headerlink" href="#behind-a-load-balancer" title="Permanent link">&para;</a></h3>
 <p>Behind an ingress or load balancer, every request reaches the server from the balancer's address. To have
 <a href="../audit/#security-events">security events</a> name the real client, list the balancer's addresses or ranges in

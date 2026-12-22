@@ -1527,7 +1527,7 @@ can connect to a database anywhere the laptop can reach.</p>
 <td>Works. Tried end to end with the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/adventureworks/http/README.md">AdventureWorks HTTP sample</a></td>
 </tr>
 <tr>
-<td>Hosted server, local, no sign-in</td>
+<td>Local server over HTTP, no sign-in (<code>--no-auth</code>)</td>
 <td>Streamable HTTP</td>
 <td>Nothing: the server listens on <code>127.0.0.1</code> only</td>
 <td>MCP Inspector or Claude Code on the same machine</td>
@@ -1630,9 +1630,10 @@ team shares it. Keep the password out of that file: read it from an environment 
 or from a <code>${file:...}</code> secret in the descriptor. Add <code>--writes none</code> after the JAR for a read-only view of a
 definition that has writes.</p>
 <p>Claude Code does not install <code>.mcpb</code> bundles, so use the bundled JAR or the runtime JAR with <code>--definition</code>.</p>
-<p><strong>Local HTTP without sign-in.</strong> For testing on one machine, a server started with <code>--transport http</code> and no
-<code>auth.issuer</code> listens on <code>127.0.0.1</code> only, and Claude Code or MCP Inspector can call
-<code>http://127.0.0.1:8080/mcp</code> with no token. Don't use this for shared data.</p>
+<p><strong>Local HTTP without sign-in.</strong> For testing on one machine, a server started with
+<code>--transport http --no-auth</code> listens on <code>127.0.0.1</code> only, and Claude Code or MCP Inspector can call
+<code>http://127.0.0.1:8080/mcp</code> with no token. It is read-only unless you add <code>--writes definition</code>. Don't use this for
+shared data. See <a href="../remote-http-oauth/#on-your-own-machine-without-sign-in">On your own machine, without sign-in</a>.</p>
 <p><strong>The design-time skill.</strong> Claude Code is also where we build definitions: the
 <a href="https://github.com/djclarke/Persidom-MCP/blob/main/skills/configure-server-from-schema/SKILL.md">configure-server-from-schema</a> skill runs in a clone of this
 repository. It is in the open Agent Skills format, so other coding agents can run it too

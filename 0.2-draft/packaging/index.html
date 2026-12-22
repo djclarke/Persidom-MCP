@@ -1548,8 +1548,8 @@ docker<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </sp
 </code></pre></div>
 <p>The image runs the server over streamable HTTP with OAuth on Eclipse Jetty
 (<a href="../remote-http-oauth/">Remote HTTP with OAuth</a>), as the <code>mcp</code> system user, from <code>/opt/persidom</code> on the
-<code>eclipse-temurin:21-jre</code> base image. The definition must have <code>transport.http.auth</code>: without OAuth the server only
-listens on loopback, which nothing outside the container can reach.</p>
+<code>eclipse-temurin:21-jre</code> base image. The definition must have <code>transport.http.auth</code>: without its issuer and
+<code>publicUrl</code> the server does not start.</p>
 <p>The image sets <code>JDK_JAVA_OPTIONS</code> to <code>-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError</code>: the heap may take three
 quarters of the container's memory, since nothing else runs there, and a server that runs out of memory stops so the
 orchestrator starts a fresh one. Give the container 512 MB or more. <code>--jvm-options</code> sets other options in the image,

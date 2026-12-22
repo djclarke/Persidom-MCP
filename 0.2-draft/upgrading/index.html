@@ -1356,6 +1356,35 @@ unchanged. <code>upgrade</code> with the 0.2.0 runtime adds <code>runtime: 0.2.0
 a 0.1.0 runtime refuses it rather than running it without what it now uses.</p>
 <p>From 0.2.0, every tool's description starts with the server's <code>title</code>, or its <code>name</code> without one. <code>init</code> in 0.1.0 wrote
 no title, so add one that says what the data is (<a href="../building-a-definition/#the-descriptor">the descriptor</a>).</p>
+<p>0.2.0 is stricter about security. Some setups that started on 0.1.0 stop with a message until you change them:</p>
+<table>
+<thead>
+<tr>
+<th>On 0.1.0</th>
+<th>On 0.2.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HTTP without <code>transport.http.auth.issuer</code> started, open to every program on the machine</td>
+<td>It doesn't start. Set the issuer and <code>publicUrl</code>, or add <code>--no-auth</code> to try it on your own machine</td>
+</tr>
+<tr>
+<td>Without OAuth, the write tools were on</td>
+<td>With <code>--no-auth</code> they are off, unless you add <code>--writes definition</code></td>
+</tr>
+<tr>
+<td><code>http://</code> was accepted in <code>publicUrl</code>, <code>issuer</code> and <code>jwksUri</code></td>
+<td>Only for localhost. Use <code>https://</code>, or set <code>allowPlainHttp: true</code> on a private container network</td>
+</tr>
+<tr>
+<td>A password inside <code>connection.url</code> was accepted</td>
+<td>It is refused. Move it to <code>connection.password</code> as a <a href="../connections-and-monitoring/">reference</a></td>
+</tr>
+</tbody>
+</table>
+<p>Desktop bundles and clients that start the server over stdio need no change for the first three. See
+<a href="../remote-http-oauth/#configuration">Remote HTTP with OAuth</a>.</p>
 <p>A build file written by 0.1.0 packages only the JAR, and <code>upgrade</code> changes only its pin. To build the desktop bundle
 (<code>.mcpb</code>) on every <code>mvn package</code> as well, run <code>repo build-file</code> again after upgrading. It rewrites the whole file, so
 put back any change you made by hand
