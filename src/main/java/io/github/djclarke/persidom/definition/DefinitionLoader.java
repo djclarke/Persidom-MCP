@@ -354,6 +354,24 @@ public final class DefinitionLoader {
                         + "${env:DB_PASSWORD} or ${file:/run/secrets/db-password}, not a literal");
             }
         }
+        JsonNode url = tree.path("connection").path("url");
+        if (url.isString() && hasLiteralPassword(url.asString())) {
+            throw new DefinitionException("connection.url holds a password. Take it out of the URL and set "
+                    + "connection.password to a secret reference such as ${env:DB_PASSWORD} or "
+                    + "${file:/run/secrets/db-password}");
+        }
+    }
+
+    /** {@code ?password=x} and {@code ;PASSWORD=x}, also {@code sslpassword} and the like, but not a reference. */
+    private static final Pattern URL_PASSWORD_PARAMETER =
+            Pattern.compile("(?i)[?&;][a-z_.]*(?:password|passwd|pwd)=(?!\\$\\{)[^&;}\\s]");
+    /** {@code //user:x@host}, and Oracle's {@code thin:user/x@host}. */
+    private static final Pattern URL_USER_PASSWORD =
+            Pattern.compile("(?i)//[^/@:?;{}\\s]+:(?!\\$\\{)[^/@{}\\s]+@|:(?:thin|oci):[^/@:{}\\s]+/(?!\\$\\{)[^/@{}\\s]+@");
+
+    /** Whether a JDBC URL, as written in a file, holds a password rather than a reference to one. */
+    public static boolean hasLiteralPassword(String url) {
+        return URL_PASSWORD_PARAMETER.matcher(url).find() || URL_USER_PASSWORD.matcher(url).find();
     }
 
     private void substitute(JsonNode node, Path dir) {

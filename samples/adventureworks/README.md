@@ -119,7 +119,7 @@ Without the Compose plugin, the same with plain Docker:
 
 ```sh
 docker build -t persidom-mcp/adventureworks-db:0.1.0 samples/adventureworks/db
-docker run -d --name adventureworks -p 5432:5432 persidom-mcp/adventureworks-db:0.1.0
+docker run -d --name adventureworks -p 127.0.0.1:5432:5432 persidom-mcp/adventureworks-db:0.1.0
 ```
 
 ### 3b. The database, on your own PostgreSQL
@@ -252,7 +252,7 @@ After a demo that committed changes, or after the database tests (see [Tests](#t
 
 ```sh
 (cd samples/adventureworks && docker compose up -d --force-recreate)    # 3a: every new container starts clean
-docker rm -f adventureworks && docker run -d --name adventureworks -p 5432:5432 \
+docker rm -f adventureworks && docker run -d --name adventureworks -p 127.0.0.1:5432:5432 \
     persidom-mcp/adventureworks-db:0.1.0                              # 3a without Compose
 dropdb adventureworks && PGHOST=localhost samples/adventureworks/db/install.sh   # 3b
 ```

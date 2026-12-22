@@ -84,7 +84,7 @@ for write tools.
 | `missing_read_scope` | 403 | A valid token without `readScope` |
 | `write_not_allowed` | 403 | A valid token called a write tool without the write scope or role |
 | `origin_not_allowed` | 403 | A browser page from an origin not in `allowedOrigins` |
-| `not_local` | 403 | An [embedded server](embedding.md) that allows only local callers got a request from another machine, or through a proxy |
+| `not_local` | 403 | A server without sign-in (`--no-auth`, or an [embedded server](embedding.md) that allows only local callers) got a request from another machine, or through a proxy or tunnel |
 | `sign_in_limit` | 429 | The address presented too many failing tokens (`failedSignIns`), so its requests are refused unchecked for a while. Someone is guessing |
 | `source_limit` | 429 | The address sent more requests than `perSource` allows |
 | `caller_limit` | 429 | One caller sent more requests than `perCaller` allows: a runaway agent, or a stolen token |

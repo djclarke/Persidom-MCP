@@ -1469,7 +1469,7 @@ startup script or CI.
 - MCP **streamable HTTP** at `/mcp` (configurable), served by embedded **Eclipse Jetty** (12.1, Servlet 6.1) through the MCP Java SDK's servlet transport (`HttpServletStatelessServerTransport`). `GET` on the endpoint answers `405`, as the spec allows for a server that opens no event stream.
 - **Stateless only** (*decided 2026-11-25*): the SDK's stateless servlet transport, with no MCP session and no sticky sessions. Paging cursors and optimistic lock versions already travel in the JSON (4.9), so any instance can serve any call. Server-to-client notifications (4.7) are not offered over HTTP for now.
 - TLS is terminated by the host's ingress or load balancer. The runtime can also serve TLS from a configured keystore, for small deployments without an ingress.
-- Transport security per the MCP guidance: `Origin` validated against `allowedOrigins` (default: none, so browsers cannot call it directly), and the server binds to the configured interface (default `127.0.0.1` when `auth` is not configured, so an unauthenticated server is never reachable from the network).
+- Transport security per the MCP guidance: `Origin` validated against `allowedOrigins` (default: none, so browsers cannot call it directly), and the server binds to the configured interface (default `0.0.0.0`; always `127.0.0.1` with `--no-auth`, so an unauthenticated server is never reachable from the network).
 - Request limits: max body size, max concurrent calls, and per-caller rate limit (configurable, off by default).
 
 #### 5.4.2 OAuth 2.1 resource server
@@ -1507,6 +1507,7 @@ transport:
     allowedOrigins: []                               # default: none
     trustedProxies: []                               # default: none; ingress addresses or CIDR ranges whose
                                                      #   X-Forwarded-For names the source of security events (5.5.2)
+    allowPlainHttp: false                            # default false; true accepts http:// for hosts other than localhost
     rateLimits:                                      # request limits (5.4.6)
       failedSignIns: 10/min                          # default 10/min per source address
       perSource: off                                 # default off; e.g. 100/s
@@ -1522,8 +1523,10 @@ transport:
 
 - Every value accepts `${env:...}` and `${file:...}` references (5.3), so one image serves several environments.
 - Validating JWTs needs no secret: the issuer's keys are public. The only secret stays the database password.
-- `--transport http` and `--port` override the descriptor (3.2). Starting with `type: http` and no `auth` is allowed only on a loopback address (the default host then is `127.0.0.1`), for local testing with MCP Inspector, and logs a warning; startup fails if `host` is anything else. With `auth`, the default host is `0.0.0.0`.
-- An `issuer` that resolves to an empty value (`${env:ISSUER:-}`) means no `auth`, so one definition can carry the settings and switch OAuth on per environment.
+- `--transport http` and `--port` override the descriptor (3.2). HTTP requires `auth.issuer` and `publicUrl`: without them startup and `--validate` fail, naming what is missing ([S45](decisions.md#s45-secure-by-default), roadmap H11).
+- **`--no-auth`** (*built 2026-12-22*) is the only way to serve HTTP without OAuth, and only a command-line argument. It ignores `auth`, `host` and `publicUrl`, binds to `127.0.0.1`, turns writes off unless `--writes definition` is given, and logs a warning. A request with a forwarding header, or a `Host` that is not this machine, is refused with `403` (`not_local`), because a proxy or tunnel on the same machine connects from loopback for callers anywhere. With stdio it is a usage error.
+- An `issuer` that resolves to an empty value (`${env:ISSUER:-}`) counts as missing: ignored on stdio, refused on HTTP. So one definition can carry the settings for both transports, and an unset variable never turns OAuth off.
+- `publicUrl`, `auth.issuer` and `auth.jwksUri` must be `https://`, except for localhost and loopback addresses. `transport.http.allowPlainHttp: true` lifts this for a private container network, with a warning at startup (*built 2026-12-22*, roadmap H12).
 - *Built:* `allowedOrigins`, `maxBodyBytes` (default 1 MiB), `trustedProxies` (5.5.2), `rateLimits` (5.4.6). *Not yet:* TLS from a keystore and max concurrent calls.
 
 #### 5.4.5 Minimal OAuth setup

@@ -48,8 +48,13 @@ connection:
 | `${openbao:MOUNT/PATH#FIELD}` | A field of a secret in OpenBao, or HashiCorp Vault ([below](#a-secrets-server-openbao)) |
 | `${definition.dir}` | The definition folder |
 
-A literal password fails validation. References are substituted into parsed values, so an environment value can't
+A literal password fails validation, and so does one inside `connection.url` (`?password=...` or `user:password@host`).
+References are substituted into parsed values, so an environment value can't
 change the YAML's structure.
+
+Give the server an account with only the rights the definition needs: `SELECT`, plus the grants its writes use. The server
+logs a warning at startup when the account is a PostgreSQL superuser, or when it can change a mapped table and the
+definition has no writes. It can't see rights the account holds through a role, so check those yourself.
 
 On a desktop, keep the password in your computer's keychain with `${keychain:...}`, or in a file only you can read
 with `${file:...}`, rather than in the MCP client's `env` block, which stores it in plain text.

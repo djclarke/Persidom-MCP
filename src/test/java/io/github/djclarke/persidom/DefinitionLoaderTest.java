@@ -120,7 +120,7 @@ class DefinitionLoaderTest {
                 .replace("logging:\n", "logging:\n  refusals:\n    linesPerSource: 3\n    windowSeconds: 30\n");
         Files.writeString(dir.resolve("persidom.yaml"), yaml);
         ServerDefinition def = new DefinitionLoader(TestDatabase.environment()).load(dir);
-        McpHttpServer.Settings settings = McpHttpServer.Settings.of(def.descriptor(), null);
+        McpHttpServer.Settings settings = McpHttpServer.Settings.of(def.descriptor(), null, true);
         assertEquals(new Descriptor.Rate(5, Duration.ofMinutes(1)), settings.failedSignIns());
         assertEquals(null, settings.perSource());
         assertEquals(new Descriptor.Rate(20, Duration.ofSeconds(1)), settings.perCaller());

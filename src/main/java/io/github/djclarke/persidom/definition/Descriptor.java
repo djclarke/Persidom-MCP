@@ -210,7 +210,7 @@ public record Descriptor(
     public record Transport(String type, Http http) {
         public Transport {
             type = type == null ? "stdio" : type;
-            http = http == null ? new Http(null, null, null, null, null, null, null, null, null) : http;
+            http = http == null ? new Http(null, null, null, null, null, null, null, null, null, null) : http;
         }
 
         public Transport(String type) {
@@ -224,21 +224,26 @@ public record Descriptor(
      * @param publicUrl      the MCP endpoint's URL as clients reach it, such as https://mcp.example.com/mcp: the
      *                       OAuth resource and the token audience. Required with auth; default
      *                       http://localhost:&lt;port&gt;&lt;path&gt;
-     * @param host           interface to bind; default 127.0.0.1 without auth, 0.0.0.0 with it
+     * @param host           interface to bind; default 0.0.0.0; always 127.0.0.1 with --no-auth
      * @param port           default 8080
      * @param path           default /mcp
      * @param allowedOrigins browser origins allowed to call (the Origin header); default none
      * @param maxBodyBytes   largest request body; default 1 MiB
-     * @param auth           OAuth resource server settings; without them the server only binds to loopback
+     * @param auth           OAuth resource server settings. Without them the server refuses to start on HTTP, unless
+     *                       it is given --no-auth
      * @param trustedProxies addresses or CIDR ranges of the ingress or load balancer in front of the server; only
      *                       from these is {@code X-Forwarded-For} believed, for the source address of security
      *                       events and request limits. Default none
      * @param rateLimits     request limits per source address and per caller (5.4.6); default: failed sign-ins
      *                       limited, the rest off
+     * @param allowPlainHttp accept http:// in publicUrl, issuer and jwksUri for hosts other than localhost, for a
+     *                       private container network; default false
      */
     public record Http(String publicUrl, String host, Integer port, String path, List<String> allowedOrigins,
-                       Integer maxBodyBytes, Auth auth, List<String> trustedProxies, RateLimits rateLimits) {
+                       Integer maxBodyBytes, Auth auth, List<String> trustedProxies, RateLimits rateLimits,
+                       Boolean allowPlainHttp) {
         public Http {
+            allowPlainHttp = allowPlainHttp != null && allowPlainHttp;
             rateLimits = rateLimits == null ? new RateLimits(null, null, null) : rateLimits;
             trustedProxies = trustedProxies == null ? List.of()
                     : trustedProxies.stream().filter(o -> o != null && !o.isBlank()).map(String::trim).toList();

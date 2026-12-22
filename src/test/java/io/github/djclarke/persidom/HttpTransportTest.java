@@ -48,7 +48,6 @@ import com.nimbusds.jwt.SignedJWT;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
-import io.github.djclarke.persidom.definition.Descriptor;
 import io.github.djclarke.persidom.http.Caller;
 import io.github.djclarke.persidom.http.InvalidTokenException;
 import io.github.djclarke.persidom.http.McpHttpServer;
@@ -338,22 +337,6 @@ class HttpTransportTest {
             server2.close();
             model2.close();
         }
-    }
-
-    @Test
-    void withoutAuthTheServerOnlyBindsToLoopback() {
-        Descriptor d = model.definition().descriptor();
-        Descriptor open = new Descriptor(d.apiVersion(), d.server(), d.connection(), d.model(), d.tools(), d.limits(),
-                new Descriptor.Transport("http", new Descriptor.Http(null, "0.0.0.0", null, null, null, null, null, null, null)),
-                d.logging());
-        DefinitionException e = assertThrows(DefinitionException.class, () -> McpHttpServer.Settings.of(open, null));
-        assertTrue(e.getMessage().contains("loopback"), e.getMessage());
-        Descriptor local = new Descriptor(d.apiVersion(), d.server(), d.connection(), d.model(), d.tools(),
-                d.limits(), new Descriptor.Transport("http"), d.logging());
-        McpHttpServer.Settings s = McpHttpServer.Settings.of(local, 9090);
-        assertEquals("127.0.0.1", s.host());
-        assertEquals("http://localhost:9090/mcp", s.publicUrl());
-        assertFalse(s.auth());
     }
 
     /**
