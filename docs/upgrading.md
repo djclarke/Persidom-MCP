@@ -96,6 +96,9 @@ A definition made with 0.1.0 has no `runtime:`; its build file's `persidom-mcp.v
 unchanged. `upgrade` with the 0.2.0 runtime adds `runtime: 0.2.0` and moves the build file to 0.2.0, so from then on
 a 0.1.0 runtime refuses it rather than running it without what it now uses.
 
+From 0.2.0, every tool's description starts with the server's `title`, or its `name` without one. `init` in 0.1.0 wrote
+no title, so add one that says what the data is ([the descriptor](building-a-definition.md#the-descriptor)).
+
 Tools such as Renovate can open the same change for each new release: a regex manager on the `runtime:` line, with
 GitHub Releases as the data source. Whether to use one is your choice; review each change as above.
 

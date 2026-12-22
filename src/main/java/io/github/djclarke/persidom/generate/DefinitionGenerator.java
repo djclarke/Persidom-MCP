@@ -42,11 +42,16 @@ public final class DefinitionGenerator {
 
     /**
      * @param name server name ({@code server.name}); also the package of the dynamic entity classes
+     * @param title what the data is, for agents ({@code server.title}), or null for none
      * @param url JDBC URL, written as the default of an environment reference
      * @param user database user, written as the default of an environment reference
      * @param passwordEnv environment variable holding the password, or null for none
      */
-    public record Options(String name, String url, String user, String passwordEnv) {
+    public record Options(String name, String title, String url, String user, String passwordEnv) {
+
+        public Options(String name, String url, String user, String passwordEnv) {
+            this(name, null, url, user, passwordEnv);
+        }
     }
 
     /** What was written, for the command's summary. */
@@ -537,7 +542,12 @@ public final class DefinitionGenerator {
             y.append("runtime: ").append(runtime)
                     .append("   # the Persidom MCP release this definition was tested with\n");
         }
-        y.append("server:\n  name: ").append(options.name()).append("\n  version: 0.1.0\n");
+        y.append("server:\n  name: ").append(options.name()).append('\n');
+        if (options.title() != null && !options.title().isBlank()) {
+            y.append("  title: \"").append(options.title().strip().replaceAll("\\s+", " ").replace("\\", "\\\\")
+                    .replace("\"", "\\\"")).append("\"\n");
+        }
+        y.append("  version: 0.1.0\n");
         y.append("connection:\n");
         y.append("  url: ").append(envWithDefault(prefix + "_DB_URL", options.url())).append('\n');
         y.append("  user: ").append(envWithDefault(prefix + "_DB_USER", options.user())).append('\n');

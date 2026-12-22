@@ -123,7 +123,7 @@ java -jar persidom-mcp-server.jar init \
   --url "jdbc:postgresql://localhost:5432/sales" --user mcp_reader --password-env DB_PW \
   --drivers ~/jdbc/postgresql \
   --table orders --follow-fks 1 --fk-direction both \
-  --name sales --out defs/sales
+  --name sales --title "Acme online store" --out defs/sales
 ```
 
 `init` reads only the metadata of the tables you select, writes a definition, and then starts it against the same
@@ -432,7 +432,7 @@ working one. The settings you are most likely to change:
 ```yaml
 server:
   name: sales                       # also the default write scope over HTTP (sales:write)
-  title: Sales database
+  title: Acme online store          # what the data is; starts every tool's description
   instructions: |                   # added to the instructions agents get
     Sales and order data for North America. Amounts are in USD.
 connection:
@@ -446,6 +446,10 @@ limits:
   queryTimeoutSeconds: 30
 ```
 
+- `title` says what the data is, in a few words. Every tool's description starts with it, so an agent with several
+  servers connected can tell whose customers a tool returns ([Several servers](connecting-clients.md#several-servers-at-once)).
+  Name the business and the data ("Acme online store"), not the database ("sales_db"). Without a title, the tools use `name`.
+  `init --title "Acme online store"` sets it.
 - Passwords are references only, never literal values. See [Credentials](connections-and-monitoring.md#credentials).
 - Relative paths resolve against the definition folder.
 - Unknown keys fail validation, so a typo is caught at startup.

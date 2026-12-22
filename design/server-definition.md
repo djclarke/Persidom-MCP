@@ -51,7 +51,7 @@ runtime: 1.0.0                      # the Persidom MCP release this definition w
 target: standalone                  # where it is served: standalone (default) or spring-boot (3.6.3)
 server:
   name: sales-db                    # MCP serverInfo.name; also the default tool prefix scope
-  title: Sales database             # MCP serverInfo.title
+  title: Sales database             # MCP serverInfo.title; starts every tool's description (4.2)
   version: 1.0.0                    # version of this definition, not the runtime
   instructions: |                   # optional; prepended to generated instructions (4.1)
     Sales and order data for North America. Amounts are in USD.
@@ -973,6 +973,7 @@ steps:
 ### 4.2 Common conventions
 
 - Read tools carry annotations `readOnlyHint: true`, `idempotentHint: true`, `destructiveHint: false`, `openWorldHint: false`. Write tools (2.7) carry `readOnlyHint: false`, `idempotentHint: false`, `openWorldHint: false`, and `destructiveHint: true` for update and delete (`false` for create), so clients can ask the user first.
+- Every tool's `description` starts with the server's `title` and a colon (its `name` when there is no title): "Chinook music store: Query one entity...". Tool names have no prefix; clients already keep servers apart by name ([decision S9](decisions.md#s9-tools-say-which-server-they-belong-to)).
 - Every tool declares an `inputSchema` and an `outputSchema`, and returns `structuredContent` matching it plus a short text summary in `content` (FR-12).
 - Paging: input `pageSize` (default and max from `limits`) and `cursor` (opaque, from a previous result). Output `nextCursor` is present only when more rows exist.
 - Errors are tool results with `isError: true` and `structuredContent: { "error": { "code": ..., "message": ..., "details": ... } }`. Codes: `UNKNOWN_ENTITY`, `UNKNOWN_ATTRIBUTE`, `INVALID_FILTER`, `INVALID_PARAMETER`, `NOT_FOUND`, `LIMIT_EXCEEDED`, `TIMEOUT`, `DATABASE_ERROR` (message sanitized; no SQL or credentials). Write tools add `CONFLICT`, `PRECONDITION_FAILED`, `ALREADY_EXISTS`, `CONSTRAINT_VIOLATION` and `PERMISSION_DENIED` (4.9). Any tool that reads the database can return `BUSY` when every pooled connection stayed in use for `pool.waitSeconds`, or at once when `pool.queue` calls are already waiting (5.6); nothing was read or changed, and `details` carries `retryAfterSeconds`, `poolMax` and `reason` (`wait_timeout` or `queue_full`).
@@ -1666,7 +1667,7 @@ The design-time skill (requirements 4.8) does not write mappings freehand. It ca
 
 ```
 java -jar persidom-mcp-server.jar init --url <jdbc-url> --user <name> --password-env <VAR> \
-     --out <dir> [--name <server>] [--selection selection.yaml] [selection flags] [--drivers <dir|jar>] [--force]
+     --out <dir> [--name <server>] [--title <text>] [--selection selection.yaml] [selection flags] [--drivers <dir|jar>] [--force]
 ```
 
 The password is read from the environment variable named by `--password-env`, never from an argument, so it stays out of process listings and shell history. The connection is set read-only. With `--drivers`, the driver JARs are copied into `<out>/drivers/` (3.3) and the generated `README.md` says so. After writing, `init` loads the new definition, with the copied drivers, and starts it against the same database, so it only reports success for a definition that runs.

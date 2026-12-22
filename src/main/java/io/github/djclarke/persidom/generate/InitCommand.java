@@ -54,6 +54,8 @@ public final class InitCommand {
         out.println("  --user <name>           database user");
         out.println("  --password-env <VAR>    environment variable holding the password");
         out.println("  --name <name>           server name (default: the --out directory name)");
+        out.println("  --title <text>          what the data is, in a few words, such as \"Acme online store\"; starts every");
+        out.println("                          tool's description, so agents with several servers pick the right one");
         out.println("  --selection <file>      selection.yaml with the options below (flags add to it)");
         out.println("  --schema <s>            schema to search (repeatable; default: the connection's schema)");
         out.println("  --catalog <c>           catalog to search");
@@ -74,6 +76,7 @@ public final class InitCommand {
         String user = null;
         String passwordEnv = null;
         String name = null;
+        String title = null;
         Path outDir = null;
         Path selectionFile = null;
         Path drivers = null;
@@ -107,6 +110,7 @@ public final class InitCommand {
                     case "--user" -> user = v;
                     case "--password-env" -> passwordEnv = v;
                     case "--name" -> name = v;
+                    case "--title" -> title = v;
                     case "--out" -> outDir = Path.of(v);
                     case "--selection" -> selectionFile = Path.of(v);
                     case "--drivers" -> drivers = Path.of(v);
@@ -165,7 +169,7 @@ public final class InitCommand {
                 schema = reader.read();
             }
             DefinitionGenerator.Result result = new DefinitionGenerator(schema, selection,
-                    new DefinitionGenerator.Options(serverName, url, user, passwordEnv)).write(dir, force);
+                    new DefinitionGenerator.Options(serverName, title, url, user, passwordEnv)).write(dir, force);
 
             // Keep a copy of the driver beside the definition (spec 3.3: drivers/ is the default folder), so edit,
             // call and the server find it without --drivers.

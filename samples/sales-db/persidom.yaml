@@ -13,7 +13,7 @@
 apiVersion: persidom/v1
 server:
   name: sales-db
-  title: Sales database (sample)
+  title: Sales database
   version: 0.1.0
   instructions: |
     Sample sales and order data. Amounts are in USD.
