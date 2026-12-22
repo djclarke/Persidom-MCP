@@ -155,8 +155,8 @@ definition that has writes with a read-only account.
 table's columns with a condition that is never true, and looks rights up in the database's catalog. The one
 exception is an entity whose keys come from a counter table, where it reads the counter and the highest key.
 
-`edit` and `init` report the same mismatches as warnings, so you can design with an account that may not read the
-rows, and repair a model one edit at a time after the database changed.
+`edit` reports the same mismatches as warnings, and so does `init` for rights that are missing, so you can design with
+an account that may not read the rows, and repair a model one edit at a time after the database changed.
 
 ## Run it
 

@@ -13,9 +13,23 @@
 package io.github.djclarke.persidom.generate;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
-/** The part of a database schema a {@link TableSelection} selected, as read from JDBC metadata. */
-public record SchemaModel(List<Table> tables, List<Sequence> sequences, List<String> warnings) {
+/**
+ * The part of a database schema a {@link TableSelection} selected, as read from JDBC metadata.
+ *
+ * @param identifiers how the database reads names, so the mapping quotes those that need it
+ * @param replacedKeys the declared primary key (empty for none) of each table whose key here is instead the unique
+ *                     columns that every foreign key to it uses, by {@link Table#qualifiedName()}
+ * @param currentSchema the connection's schema, whose tables are found without naming it, or null when not known
+ */
+public record SchemaModel(List<Table> tables, List<Sequence> sequences, List<String> warnings,
+                          Identifiers identifiers, Map<String, List<String>> replacedKeys, String currentSchema) {
+
+    public SchemaModel(List<Table> tables, List<Sequence> sequences, List<String> warnings) {
+        this(tables, sequences, warnings, new Identifiers(Identifiers.Folding.NONE, Set.of()), Map.of(), null);
+    }
 
     public SchemaModel(List<Table> tables, List<String> warnings) {
         this(tables, List.of(), warnings);
@@ -23,7 +37,7 @@ public record SchemaModel(List<Table> tables, List<Sequence> sequences, List<Str
 
     /** The sequence named {@code name} (optionally {@code schema.name}), compared case-insensitively, or null. */
     public Sequence sequence(String name) {
-        String n = name.toLowerCase(java.util.Locale.ROOT);
+        String n = name.replace("\"", "");
         for (Sequence s : sequences) {
             String qualified = s.schema() == null ? s.name() : s.schema() + "." + s.name();
             if (s.name().equalsIgnoreCase(n) || qualified.equalsIgnoreCase(n)) {
@@ -63,6 +77,11 @@ public record SchemaModel(List<Table> tables, List<Sequence> sequences, List<Str
             java.util.Set<String> set = new java.util.HashSet<>(cols);
             return set.equals(new java.util.HashSet<>(primaryKey))
                     || uniqueKeys.stream().anyMatch(k -> set.equals(new java.util.HashSet<>(k)));
+        }
+
+        /** The same table with another key. */
+        public Table withKey(List<String> key) {
+            return new Table(catalog, schema, name, type, remarks, columns, key, foreignKeys, uniqueKeys);
         }
 
         public Column column(String columnName) {

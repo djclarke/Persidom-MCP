@@ -838,6 +838,20 @@ ask.
 
 Why: one statement fewer per to-one, with no row lost where the target is optional.
 
+### S50. The key is the one the foreign keys use
+
+*Built 2026-12-22 (roadmap SK14, [#264](https://github.com/djclarke/Persidom-MCP/issues/264)), as the default the issue
+asked to consider.* When every foreign key between the selected tables that refers to a table uses the same unique,
+`NOT NULL` columns, and those are not its primary key, `init` maps them as the entity's key. It says so in its output
+and the README, and writes the key to `selection.yaml`. In every other case the declared key stays, and a warning gives
+the `keys:` line that would map the rest. A key named in the selection always wins.
+
+Why: a relationship needs the target's key, so with the declared key these foreign keys become plain numbers. In
+LedgerSMB that was 124 of 251, and an invoice had no customer; with this default 5 are left. Printing the line alone
+would leave a new user to find it among the warnings, for a choice with one sensible answer. When the foreign keys
+differ there isn't one, so the user chooses. Recording the key keeps it when tables are added later, since an entity's
+key is what agents pass to `find_entity`.
+
 ## Releases
 
 ### B. Releases start as GitHub drafts

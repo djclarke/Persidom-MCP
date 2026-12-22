@@ -61,6 +61,7 @@ public final class DefinitionGenerator {
 
     private final SchemaModel schema;
     private final TableSelection selection;
+    private final Identifiers names;
     private final Options options;
     private final List<String> warnings = new ArrayList<>();
     private final List<String> versionNotes = new ArrayList<>();
@@ -73,7 +74,12 @@ public final class DefinitionGenerator {
 
     public DefinitionGenerator(SchemaModel schema, TableSelection selection, Options options) {
         this.schema = schema;
-        this.selection = selection;
+        this.names = schema.identifiers();
+        // A key chosen from the foreign keys is written down, so generating again with more tables keeps it.
+        Map<String, List<String>> chosen = new LinkedHashMap<>();
+        schema.tables().stream().filter(t -> schema.replacedKeys().containsKey(t.qualifiedName()))
+                .forEach(t -> chosen.put(selectionName(selection, t), t.primaryKey().stream().map(names::sql).toList()));
+        this.selection = selection.withKeys(chosen);
         this.options = options;
         warnings.addAll(schema.warnings());
     }
@@ -112,6 +118,11 @@ public final class DefinitionGenerator {
         }
     }
 
+    /** How a selection's {@code keys} names a table. */
+    private static String selectionName(TableSelection selection, SchemaModel.Table t) {
+        return selection.schemas().isEmpty() ? t.name() : t.qualifiedName();
+    }
+
     // ---- mapping ---------------------------------------------------------------------------------------------
 
     private record Attr(String name, String xml) {
@@ -148,11 +159,20 @@ public final class DefinitionGenerator {
         List<String[]> inverse = new ArrayList<>(); // target table, source entity, mapped-by, reason
         Map<String, List<Attr>> toOneAttrs = new LinkedHashMap<>();
         Map<String, List<Attr>> oneToOneAttrs = new LinkedHashMap<>();
+        // Foreign keys to unique columns that are not the target's key: target, columns, the foreign keys.
+        Map<SchemaModel.Table, Map<List<String>, List<String>>> toUnique = new LinkedHashMap<>();
         for (EntityPlan p : byTable.values()) {
             for (SchemaModel.ForeignKey fk : p.table().foreignKeys()) {
                 EntityPlan target = byTable.get(fk.targetSchema() == null ? fk.targetTable()
                         : fk.targetSchema() + "." + fk.targetTable());
-                if (target == null || !new HashSet<>(fk.targetColumns()).equals(new HashSet<>(target.table().primaryKey()))) {
+                if (target != null && !Set.copyOf(fk.targetColumns()).equals(Set.copyOf(target.table().primaryKey()))
+                        && target.table().isUnique(fk.targetColumns())) {
+                    toUnique.computeIfAbsent(target.table(), k -> new LinkedHashMap<>())
+                            .computeIfAbsent(fk.targetColumns(), k -> new ArrayList<>())
+                            .add(p.table().qualifiedName() + "." + String.join("+", fk.columns()));
+                    continue;
+                }
+                if (target == null || !Set.copyOf(fk.targetColumns()).equals(Set.copyOf(target.table().primaryKey()))) {
                     warnings.add(p.table().qualifiedName() + " foreign key " + fk.columns() + " -> " + fk.targetTable()
                             + " is not to a selected table's primary key; its columns stay basic attributes");
                     continue;
@@ -162,14 +182,17 @@ public final class DefinitionGenerator {
                 String element = oneToOne ? "one-to-one" : "many-to-one";
                 String attr = relationName(fk, target.entity());
                 attr = unique(attr, p.names(), "Ref");
+                // A column that two foreign keys share is written by the first relationship only.
+                Set<String> written = fkColumnsUsed.getOrDefault(p.table().qualifiedName(), Set.of());
                 StringBuilder xml = new StringBuilder();
                 xml.append("            <").append(element).append(" name=\"").append(attr).append("\" target-entity=\"")
                         .append(pkg).append('.').append(target.entity()).append("\" fetch=\"LAZY\">\n");
                 for (int i = 0; i < fk.columns().size(); i++) {
-                    xml.append("                <join-column name=\"").append(esc(identifier(fk.columns().get(i))))
-                            .append("\" referenced-column-name=\"").append(esc(identifier(fk.targetColumns().get(i))))
+                    xml.append("                <join-column name=\"").append(esc(names.sql(fk.columns().get(i))))
+                            .append("\" referenced-column-name=\"").append(esc(names.sql(fk.targetColumns().get(i))))
                             .append('"')
-                            .append(overlapsKey ? " insertable=\"false\" updatable=\"false\"" : "")
+                            .append(overlapsKey || written.contains(fk.columns().get(i))
+                                    ? " insertable=\"false\" updatable=\"false\"" : "")
                             // NOT NULL: the target is always there, so it is read with an inner join (spec 4.8).
                             .append(isNullable(p.table(), fk.columns().get(i)) ? "" : " nullable=\"false\"")
                             .append("/>\n");
@@ -193,6 +216,8 @@ public final class DefinitionGenerator {
             }
         }
 
+        toUnique.forEach((t, byColumns) -> warnings.add(otherKey(t, byColumns, byTable)));
+
         String header = """
                 <?xml version="1.0" encoding="UTF-8"?>
                 <!-- Generated by persidom init from the tables in selection.yaml. Review and edit:
@@ -206,7 +231,6 @@ public final class DefinitionGenerator {
         // One ORM XML file per entity, model/<Entity>.xml (spec 7.4), so each entity's changes stay in its file.
         Map<String, String> files = new LinkedHashMap<>();
         Map<String, String> entityTables = new LinkedHashMap<>();
-        boolean qualify = !selection.schemas().isEmpty();
         for (EntityPlan p : byTable.values()) {
             SchemaModel.Table t = p.table();
             entityTables.put(p.entity(), t.qualifiedName());
@@ -215,9 +239,9 @@ public final class DefinitionGenerator {
             // shows the EclipseLink settings that edit set-kind changes.
             orm.append("\n    <entity class=\"").append(p.entity()).append("\" access=\"VIRTUAL\"")
                     .append(KindXml.readOnlyText(EntityKind.EXTERNAL)).append(">\n");
-            orm.append("        <table name=\"").append(esc(identifier(t.name()))).append('"');
-            if (qualify && t.schema() != null) {
-                orm.append(" schema=\"").append(esc(t.schema())).append('"');
+            orm.append("        <table name=\"").append(esc(names.sql(t.name()))).append('"');
+            if (qualify(t)) {
+                orm.append(" schema=\"").append(esc(names.sql(t.schema()))).append('"');
             }
             orm.append("/>\n");
             orm.append("        ").append(KindXml.cacheText(EntityKind.EXTERNAL, null)).append('\n');
@@ -253,7 +277,7 @@ public final class DefinitionGenerator {
                 String name = unique(lowerCamel(c.name()), taken, "Value");
                 StringBuilder xml = new StringBuilder("            <").append(element)
                         .append(" name=\"").append(name).append("\" attribute-type=\"").append(type).append("\">");
-                xml.append("<column name=\"").append(esc(identifier(c.name()))).append('"');
+                xml.append("<column name=\"").append(esc(names.sql(c.name()))).append('"');
                 if (!key && !c.nullable()) {
                     // NOT NULL: describe_entity and the schemas tell agents the value is always there.
                     xml.append(" nullable=\"false\"");
@@ -265,7 +289,11 @@ public final class DefinitionGenerator {
                 if (key) {
                     KeyPlan plan = keyPlan(t, c, type, p.entity());
                     xml.append(plan.xml());
-                    keyNotes.put(p.entity(), plan.note());
+                    List<String> declared = schema.replacedKeys().get(t.qualifiedName());
+                    keyNotes.put(p.entity(), plan.note() + (declared == null ? "" : ". The key here is "
+                            + String.join(", ", t.primaryKey()) + (declared.isEmpty() ? ", as the table declares none"
+                            : ", not the declared " + String.join(", ", declared))
+                            + ": every foreign key to " + t.name() + " refers to it"));
                 }
                 if (c.remarks() != null) {
                     xml.append("\n                <property name=\"mcp.description\" value=\"").append(esc(c.remarks()))
@@ -302,6 +330,45 @@ public final class DefinitionGenerator {
             throw new DefinitionException("None of the selected tables has a primary key; give keys in the selection");
         }
         return new Mapping(files, entityTables, relationships);
+    }
+
+    /**
+     * The warning for foreign keys to {@code t} that its key can't map, with the {@code keys:} line that maps the
+     * most of them. Such a line is only needed when the foreign keys differ, or the selection names another key:
+     * otherwise the reader has already made those columns the key.
+     */
+    private String otherKey(SchemaModel.Table t, Map<List<String>, List<String>> byColumns,
+                            Map<String, EntityPlan> byTable) {
+        List<String> all = byColumns.values().stream().flatMap(List::stream).toList();
+        StringBuilder w = new StringBuilder(t.qualifiedName()).append(" is mapped by its key ")
+                .append(String.join(", ", t.primaryKey())).append(", but ").append(all.size())
+                .append(all.size() == 1 ? " foreign key refers" : " foreign keys refer").append(" to other unique columns, ")
+                .append("so these stay plain values: ").append(String.join(", ", all));
+        Map.Entry<List<String>, List<String>> best = byColumns.entrySet().stream()
+                .filter(e -> SchemaReader.canBeKey(t, Set.copyOf(e.getKey())))
+                .max(java.util.Comparator.comparingInt(e -> e.getValue().size())).orElse(null);
+        if (best == null) {
+            return w.append(". Those columns can't be the key, as they allow NULL or have a type a key can't have")
+                    .toString();
+        }
+        int gained = best.getValue().size();
+        long lost = byTable.values().stream().flatMap(p -> p.table().foreignKeys().stream())
+                .filter(fk -> t.name().equals(fk.targetTable()) && java.util.Objects.equals(t.schema(), fk.targetSchema())
+                        && Set.copyOf(fk.targetColumns()).equals(Set.copyOf(t.primaryKey()))).count();
+        w.append(". To map ").append(gained == 1 ? "1 relationship" : gained + " relationships").append(", put this in ")
+                .append(TableSelection.FILE).append(" and run init again with --selection: keys: { ")
+                .append(yaml(selectionName(selection, t))).append(": [")
+                .append(String.join(", ", best.getKey().stream().map(c -> yaml(names.sql(c))).toList())).append("] }");
+        if (lost > 0) {
+            w.append(lost >= gained ? " (not recommended: the " : " (the ").append(lost == 1 ? "1 relationship" : lost + " relationships")
+                    .append(" to its key in use would become plain values instead)");
+        }
+        return w.toString();
+    }
+
+    /** A name in a YAML flow collection, in single quotes when it is not a plain word. */
+    private static String yaml(String name) {
+        return name.matches("[A-Za-z_][A-Za-z0-9_.$]*") ? name : "'" + name.replace("'", "''") + "'";
     }
 
     /** Table name endings of rows that belong to a parent row, after the parent's name (ORDER_LINE, INVOICE_ITEM). */
@@ -416,7 +483,7 @@ public final class DefinitionGenerator {
             return new KeyPlan("", note);
         }
         String sequence = KeyGeneration.sequenceInDefault(c.defaultValue());
-        if (sequence != null && !qualifySequences() && sequence.lastIndexOf('.') > 0) {
+        if (sequence != null && !qualify(t) && sequence.lastIndexOf('.') > 0) {
             // Like the tables, the sequence is found in the connection's schema unless schemas were selected.
             sequence = sequence.substring(sequence.lastIndexOf('.') + 1);
         }
@@ -443,7 +510,8 @@ public final class DefinitionGenerator {
                 + "caller supplies it on create";
         List<String> candidates = schema.sequences().stream()
                 .filter(q -> q.name().toLowerCase(Locale.ROOT).contains(t.name().toLowerCase(Locale.ROOT)))
-                .map(q -> q.schema() == null || !qualifySequences() ? q.name() : q.schema() + "." + q.name())
+                .map(q -> (q.schema() == null || !qualify(t) ? "" : names.sql(q.schema()) + ".")
+                        + names.sql(q.name()))
                 .toList();
         if (!candidates.isEmpty()) {
             note += ". Sequence " + String.join(", ", candidates) + " may be meant for it: edit key " + entity
@@ -452,8 +520,10 @@ public final class DefinitionGenerator {
         return new KeyPlan("", note);
     }
 
-    private boolean qualifySequences() {
-        return !selection.schemas().isEmpty();
+    /** Names the schema when the selection does, or when the table is outside the connection's own. */
+    private boolean qualify(SchemaModel.Table t) {
+        return t.schema() != null && (!selection.schemas().isEmpty()
+                || schema.currentSchema() != null && !schema.currentSchema().equals(t.schema()));
     }
 
     /** Column names recognized as an optimistic lock version (spec 7.4), compared case-insensitively. */
@@ -679,31 +749,6 @@ public final class DefinitionGenerator {
         String p = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
         return p.isEmpty() || !Character.isJavaIdentifierStart(p.charAt(0)) ? "model" : p;
     }
-
-    /**
-     * A table or column name as the mapping writes it: quoted when it is an SQL reserved word, such as
-     * AdventureWorks' {@code SalesTerritory.group}, so that EclipseLink's SQL is valid on every database. A quoted
-     * name keeps the exact case the database reported.
-     */
-    static String identifier(String name) {
-        return RESERVED.contains(name.toUpperCase(Locale.ROOT)) ? "\"" + name + "\"" : name;
-    }
-
-    /** SQL:2016 reserved words that are plausible table or column names. */
-    private static final Set<String> RESERVED = Set.of(
-            "ALL", "ALLOCATE", "ALTER", "AND", "ANY", "ARRAY", "AS", "ASYMMETRIC", "AT", "AUTHORIZATION", "BEGIN",
-            "BETWEEN", "BOTH", "BY", "CALL", "CASE", "CAST", "CHECK", "COLLATE", "COLUMN", "CONDITION", "CONSTRAINT",
-            "CREATE", "CROSS", "CUBE", "CURRENT", "CURRENT_DATE", "CURRENT_TIME", "CURRENT_TIMESTAMP",
-            "CURRENT_USER", "CURSOR", "CYCLE", "DATE", "DAY", "DEFAULT", "DELETE", "DESCRIBE", "DISTINCT", "DO",
-            "DROP", "EACH", "ELSE", "END", "ESCAPE", "EXCEPT", "EXEC", "EXISTS", "FALSE", "FETCH", "FILTER", "FOR",
-            "FOREIGN", "FROM", "FULL", "FUNCTION", "GET", "GRANT", "GROUP", "GROUPING", "HAVING", "HOUR",
-            "IDENTITY", "IN", "INNER", "INSERT", "INTERSECT", "INTERVAL", "INTO", "IS", "JOIN", "LATERAL",
-            "LEADING", "LEFT", "LIKE", "LIMIT", "LOCAL", "MATCH", "MERGE", "MINUTE", "MONTH", "NATURAL", "NEW",
-            "NO", "NOT", "NULL", "OF", "OFFSET", "OLD", "ON", "ONLY", "OR", "ORDER", "OUTER", "OVER", "PARTITION",
-            "PRIMARY", "RANGE", "REFERENCES", "RETURNING", "RIGHT", "ROLLUP", "ROW", "ROWS", "SECOND", "SELECT",
-            "SESSION_USER", "SET", "SOME", "SYMMETRIC", "SYSTEM_USER", "TABLE", "THEN", "TIME", "TIMESTAMP", "TO",
-            "TRAILING", "TRUE", "UNION", "UNIQUE", "UNKNOWN", "UPDATE", "USER", "USING", "VALUE", "VALUES",
-            "WHEN", "WHERE", "WINDOW", "WITH", "YEAR");
 
     private static String esc(String s) {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");

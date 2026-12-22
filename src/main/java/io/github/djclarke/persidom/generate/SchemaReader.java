@@ -20,9 +20,9 @@ import java.sql.Types;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -41,6 +41,7 @@ public final class SchemaReader {
     private final DatabaseMetaData meta;
     private final TableSelection selection;
     private final String escape;
+    private final Identifiers identifiers;
     private final List<String> warnings = new ArrayList<>();
     /** Metadata calls made, for tests that check reads stay scoped. */
     private int tableLookups;
@@ -62,17 +63,21 @@ public final class SchemaReader {
         this.meta = connection.getMetaData();
         this.selection = selection;
         this.escape = meta.getSearchStringEscape();
+        this.identifiers = Identifiers.of(meta);
         if (selection.isEmpty()) {
             throw new DefinitionException("Select tables with 'tables' or 'include' (use include: [\"*\"] "
                     + "for every table in the selected schemas); the generator never scans a whole database "
                     + "by default");
         }
+        this.catalog = selection.catalog() != null || connection.getSchema() != null ? selection.catalog()
+                : connection.getCatalog();
         // No schemas given: the connection's current schema (or any schema, for drivers without one).
-        this.schemas = selection.schemas().isEmpty() ? currentSchema(connection) : selection.schemas().stream()
-                .map(this::identifier).toList();
+        this.schemas = selection.schemas().isEmpty() ? currentSchema(connection) : schemas(selection.schemas());
     }
 
     private final List<String> schemas;
+    /** MySQL and MariaDB have catalogs in place of schemas: without one, tables of every database would match. */
+    private final String catalog;
 
     public int tableLookups() {
         return tableLookups;
@@ -84,14 +89,14 @@ public final class SchemaReader {
         for (String t : selection.tables()) {
             String schema = null;
             String name = t;
-            int dot = t.indexOf('.');
-            if (dot > 0 && !t.startsWith("\"")) {
-                schema = identifier(t.substring(0, dot));
+            int dot = t.indexOf('.', t.startsWith("\"") ? Math.max(0, t.indexOf('"', 1)) : 0);
+            if (dot > 0) {
+                schema = schemas(List.of(t.substring(0, dot))).get(0);
                 name = t.substring(dot + 1);
             }
             List<Found> found = new ArrayList<>();
             for (String s : schema != null ? List.of(schema) : schemas) {
-                found.addAll(lookup(s, identifier(name), true));
+                found.addAll(named(s, name));
             }
             if (found.isEmpty()) {
                 throw new DefinitionException("Table " + t + " not found in schema(s) " + schemaText()
@@ -102,7 +107,7 @@ public final class SchemaReader {
         // 2. Include patterns: LIKE for globs, names-only listing for regexes; excludes apply.
         for (String p : selection.include()) {
             Pattern re = TableSelection.pattern(p);
-            String like = p.startsWith("re:") ? null : TableSelection.likePattern(identifier(p), escape);
+            String like = p.startsWith("re:") ? null : TableSelection.likePattern(p, escape);
             for (String s : schemas) {
                 for (Found f : lookup(s, like == null ? "%" : like, false)) {
                     if (re.matcher(f.name()).matches() && !excluded(f.name())) {
@@ -148,16 +153,111 @@ public final class SchemaReader {
             throw new DefinitionException("The selection matched no tables in schema(s) " + schemaText());
         }
 
+        selected.values().removeIf(f -> {
+            boolean unusable = Identifiers.unusable(f.name()) || f.schema() != null && Identifiers.unusable(f.schema());
+            if (unusable) {
+                warnings.add(f.key() + " has a dot or a quote in its name, which can't be mapped; skipped");
+            }
+            return unusable;
+        });
+
         // 4. Columns, keys and foreign keys of the selected tables only.
         List<SchemaModel.Table> tables = new ArrayList<>();
         for (Found f : selected.values()) {
             List<SchemaModel.ForeignKey> fks = imported.containsKey(f.key()) ? imported.get(f.key()) : importedKeys(f);
             List<SchemaModel.ForeignKey> inside = fks.stream()
-                    .filter(fk -> selected.containsKey(new Key(fk.targetSchema(), fk.targetTable()))).toList();
+                    .filter(fk -> selected.containsKey(new Key(fk.targetSchema(), fk.targetTable())))
+                    .filter(fk -> fk.columns().stream().noneMatch(Identifiers::unusable)
+                            && fk.targetColumns().stream().noneMatch(Identifiers::unusable)).toList();
+            List<SchemaModel.Column> columns = columns(f);
             tables.add(new SchemaModel.Table(f.catalog(), f.schema(), f.name(), f.type(), blankToNull(f.remarks()),
-                    columns(f), primaryKey(f), inside, uniqueKeys(f)));
+                    columns, primaryKey(f, columns), inside, uniqueKeys(f)));
         }
-        return new SchemaModel(List.copyOf(tables), sequences(), List.copyOf(warnings));
+        Map<String, List<String>> replaced = new LinkedHashMap<>();
+        tables.replaceAll(t -> {
+            List<String> key = selectedKey(t.schema(), t.name()) != null ? null : referredKey(t, tables);
+            if (key != null) {
+                replaced.put(t.qualifiedName(), t.primaryKey());
+                return t.withKey(key);
+            }
+            if (t.primaryKey().isEmpty()) {
+                warnings.add(t.qualifiedName() + " (" + t.type() + ") has no primary key; skipped. Give one under "
+                        + "'keys' in the selection to include it.");
+            }
+            return t;
+        });
+        return new SchemaModel(List.copyOf(tables), sequences(), List.copyOf(warnings), identifiers,
+                Map.copyOf(replaced), meta.getConnection().getSchema());
+    }
+
+    /**
+     * The key that keeps every relationship to {@code t}: when all the foreign keys to it use the same unique,
+     * required columns and those are not its primary key (a table with a natural key that the others refer to by its
+     * unique id), those columns. Otherwise null, and the declared key stays.
+     */
+    private static List<String> referredKey(SchemaModel.Table t, List<SchemaModel.Table> tables) {
+        Set<Set<String>> used = new HashSet<>();
+        for (SchemaModel.Table from : tables) {
+            for (SchemaModel.ForeignKey fk : from.foreignKeys()) {
+                if (fk.targetTable().equals(t.name()) && Objects.equals(fk.targetSchema(), t.schema())) {
+                    used.add(Set.copyOf(fk.targetColumns()));
+                }
+            }
+        }
+        if (used.size() != 1) {
+            return null;
+        }
+        Set<String> columns = used.iterator().next();
+        return columns.equals(Set.copyOf(t.primaryKey())) || !canBeKey(t, columns) ? null
+                : t.columns().stream().map(SchemaModel.Column::name).filter(columns::contains).toList();
+    }
+
+    /** True when each row has its own value in these columns, of a type a key can have. */
+    static boolean canBeKey(SchemaModel.Table t, Set<String> columns) {
+        return t.isUnique(List.copyOf(columns)) && columns.stream().map(t::column)
+                .allMatch(c -> c != null && !c.nullable() && DefinitionGenerator.javaType(c) != null);
+    }
+
+    /**
+     * The table a user named: as typed, then as the database reads the name without quotes, then the only one that
+     * differs just in case, for which the schema's table names are listed. A name in double quotes is exact.
+     */
+    private List<Found> named(String schema, String name) throws SQLException {
+        String n = name.strip();
+        if (Identifiers.quoted(n)) {
+            return lookup(schema, n.substring(1, n.length() - 1), true);
+        }
+        List<Found> found = lookup(schema, n, true);
+        if (found.isEmpty() && !identifiers.fold(n).equals(n)) {
+            found = lookup(schema, identifiers.fold(n), true);
+        }
+        if (!found.isEmpty()) {
+            return found;
+        }
+        List<Found> close = lookup(schema, "%", false).stream().filter(f -> f.name().equalsIgnoreCase(n)).toList();
+        if (close.stream().map(Found::name).distinct().count() > 1) {
+            throw new DefinitionException("Table " + n + " could be " + String.join(" or ",
+                    close.stream().map(f -> "\"" + f.name() + "\"").distinct().toList())
+                    + ", which differ only in case. Name the one you mean in double quotes");
+        }
+        return close;
+    }
+
+    /** The schemas a user named, with the case they have in the database. */
+    private List<String> schemas(List<String> given) throws SQLException {
+        List<String> all = new ArrayList<>();
+        try (ResultSet rs = meta.getSchemas()) {
+            while (rs.next()) {
+                all.add(rs.getString("TABLE_SCHEM"));
+            }
+        }
+        List<String> out = new ArrayList<>();
+        for (String s : given) {
+            String found = identifiers.resolve(s, all);
+            out.add(found != null ? found : Identifiers.quoted(s.strip()) ? s.strip().substring(1, s.strip().length() - 1)
+                    : identifiers.fold(s.strip()));
+        }
+        return out;
     }
 
     private boolean excluded(String name) {
@@ -168,7 +268,7 @@ public final class SchemaReader {
         tableLookups++;
         String pattern = exact ? escapeLike(namePattern) : namePattern;
         List<Found> out = new ArrayList<>();
-        try (ResultSet rs = meta.getTables(selection.catalog(), schema == null ? null : escapeLike(schema), pattern,
+        try (ResultSet rs = meta.getTables(catalog, schema == null ? null : escapeLike(schema), pattern,
                 selection.types().toArray(String[]::new))) {
             while (rs.next()) {
                 String name = rs.getString("TABLE_NAME");
@@ -188,6 +288,11 @@ public final class SchemaReader {
         try (ResultSet rs = meta.getColumns(f.catalog(), escapeLike(f.schema()), escapeLike(f.name()), "%")) {
             while (rs.next()) {
                 if (!f.name().equals(rs.getString("TABLE_NAME"))) {
+                    continue;
+                }
+                if (Identifiers.unusable(rs.getString("COLUMN_NAME"))) {
+                    warnings.add(f.key() + " column " + rs.getString("COLUMN_NAME") + " has a dot or a quote in its "
+                            + "name, which can't be mapped; skipped");
                     continue;
                 }
                 out.add(new SchemaModel.Column(rs.getString("COLUMN_NAME"),
@@ -264,13 +369,36 @@ public final class SchemaReader {
         }
     }
 
-    private List<String> primaryKey(Found f) throws SQLException {
+    /** The columns the selection's {@code keys} names for a table, as written there, or null. */
+    private List<String> selectedKey(String schema, String table) {
+        for (Map.Entry<String, List<String>> e : selection.keys().entrySet()) {
+            String k = e.getKey().replace("\"", "");
+            boolean exact = e.getKey().contains("\"");
+            String qualified = new Key(schema, table).toString();
+            if (exact ? k.equals(table) || k.equals(qualified)
+                    : k.equalsIgnoreCase(table) || k.equalsIgnoreCase(qualified)) {
+                return e.getValue();
+            }
+        }
+        return null;
+    }
+
+    private List<String> primaryKey(Found f, List<SchemaModel.Column> columns) throws SQLException {
         // A key named in the selection wins over the declared one: a table may declare a composite key where
         // one unique column, such as an identity, is the simpler key (AdventureWorks' SalesOrderDetail).
-        for (Map.Entry<String, List<String>> e : selection.keys().entrySet()) {
-            if (e.getKey().equalsIgnoreCase(f.name()) || e.getKey().equalsIgnoreCase(f.key().toString())) {
-                return e.getValue().stream().map(this::identifier).toList();
+        List<String> given = selectedKey(f.schema(), f.name());
+        if (given != null) {
+            List<String> names = columns.stream().map(SchemaModel.Column::name).toList();
+            List<String> key = new ArrayList<>();
+            for (String c : given) {
+                String found = identifiers.resolve(c, names);
+                if (found == null) {
+                    throw new DefinitionException("keys: " + f.key() + " has no column " + c + "; its columns are "
+                            + String.join(", ", names));
+                }
+                key.add(found);
             }
+            return List.copyOf(key);
         }
         TreeMap<Short, String> byPosition = new TreeMap<>();
         try (ResultSet rs = meta.getPrimaryKeys(f.catalog(), f.schema(), f.name())) {
@@ -278,12 +406,8 @@ public final class SchemaReader {
                 byPosition.put(rs.getShort("KEY_SEQ"), rs.getString("COLUMN_NAME"));
             }
         }
-        if (!byPosition.isEmpty()) {
-            return List.copyOf(byPosition.values());
-        }
-        warnings.add(f.key() + " (" + f.type() + ") has no primary key; skipped. Give one under 'keys' in the "
-                + "selection to include it.");
-        return List.of();
+        return byPosition.values().stream().anyMatch(Identifiers::unusable) ? List.of()
+                : List.copyOf(byPosition.values());
     }
 
     /**
@@ -352,31 +476,16 @@ public final class SchemaReader {
                     rs.getString("PKTABLE_SCHEM"), rs.getString("PKTABLE_NAME"), name});
         }
         List<SchemaModel.ForeignKey> out = new ArrayList<>();
+        Set<List<Object>> seen = new HashSet<>(); // a foreign key may be declared twice, under two names
         for (List<String[]> cols : byName.values()) {
             cols.sort((a, b) -> Short.compare(Short.parseShort(a[0]), Short.parseShort(b[0])));
-            out.add(new SchemaModel.ForeignKey(cols.get(0)[5], cols.stream().map(c -> c[1]).toList(), cols.get(0)[3],
-                    cols.get(0)[4], cols.stream().map(c -> c[2]).toList()));
+            SchemaModel.ForeignKey fk = new SchemaModel.ForeignKey(cols.get(0)[5], cols.stream().map(c -> c[1]).toList(),
+                    cols.get(0)[3], cols.get(0)[4], cols.stream().map(c -> c[2]).toList());
+            if (seen.add(java.util.Arrays.asList(fk.columns(), fk.targetSchema(), fk.targetTable(), fk.targetColumns()))) {
+                out.add(fk);
+            }
         }
         return out;
-    }
-
-    /** Unquoted names follow the database's identifier case; "Quoted" names are used as written. */
-    private String identifier(String name) {
-        String n = name.strip();
-        if (n.length() > 1 && n.startsWith("\"") && n.endsWith("\"")) {
-            return n.substring(1, n.length() - 1);
-        }
-        try {
-            if (meta.storesUpperCaseIdentifiers()) {
-                return n.toUpperCase(Locale.ROOT);
-            }
-            if (meta.storesLowerCaseIdentifiers()) {
-                return n.toLowerCase(Locale.ROOT);
-            }
-        } catch (SQLException e) {
-            // keep as written
-        }
-        return n;
     }
 
     private String escapeLike(String s) {

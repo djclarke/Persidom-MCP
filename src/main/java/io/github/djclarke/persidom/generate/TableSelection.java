@@ -149,10 +149,10 @@ public record TableSelection(
                     "direction", followForeignKeys.direction()));
         }
         if (!keys.isEmpty()) {
-            m.put("keys", keys);
+            m.put("keys", new java.util.TreeMap<>(keys)); // in a fixed order, so generating again changes nothing
         }
         if (!versions.isEmpty()) {
-            m.put("versions", versions);
+            m.put("versions", new java.util.TreeMap<>(versions));
         }
         m.put("maxTables", maxTables);
         return YAMLMapper.builder().build().writeValueAsString(m);
@@ -170,6 +170,17 @@ public record TableSelection(
                 new FollowForeignKeys(depth != null ? depth : followForeignKeys.depth(),
                         direction != null ? direction : followForeignKeys.direction()),
                 keys, maxTables != null ? maxTables : this.maxTables, versions);
+    }
+
+    /** The same selection with these keys too, as the generated definition records them. */
+    public TableSelection withKeys(Map<String, List<String>> more) {
+        if (more.isEmpty()) {
+            return this;
+        }
+        Map<String, List<String>> all = new java.util.TreeMap<>(keys);
+        all.putAll(more);
+        return new TableSelection(catalog, schemas, tables, include, exclude, types, followForeignKeys, all, maxTables,
+                versions);
     }
 
     /** Is anything selected? An empty selection would mean every table, which is never assumed. */
@@ -200,7 +211,10 @@ public record TableSelection(
         return Pattern.compile(re.toString(), Pattern.CASE_INSENSITIVE);
     }
 
-    /** SQL LIKE pattern for a glob, so the database filters names; null for a regex (names are listed). */
+    /**
+     * SQL LIKE pattern for a glob, so the database filters names; null for a regex (names are listed). LIKE may tell
+     * case apart, so a letter becomes "any one character" and the caller checks the names it gets.
+     */
     static String likePattern(String p, String escape) {
         if (p.startsWith("re:")) {
             return null;
@@ -211,7 +225,7 @@ public record TableSelection(
                 case '*' -> like.append('%');
                 case '?' -> like.append('_');
                 case '%', '_' -> like.append(escape == null ? "_" : escape + c);
-                default -> like.append(c);
+                default -> like.append(Character.isLetter(c) ? '_' : c);
             }
         }
         return like.toString();

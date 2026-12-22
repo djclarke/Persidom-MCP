@@ -1704,7 +1704,7 @@ java -jar persidom-mcp-server.jar init --url <jdbc-url> --user <name> --password
      --out <dir> [--name <server>] [--title <text>] [--selection selection.yaml] [selection flags] [--drivers <dir|jar>] [--force]
 ```
 
-The password is read from the environment variable named by `--password-env`, never from an argument, so it stays out of process listings and shell history. The connection is set read-only. With `--drivers`, the driver JARs are copied into `<out>/drivers/` (3.3) and the generated `README.md` says so. After writing, `init` loads the new definition, with the copied drivers, and starts it against the same database, so it only reports success for a definition that runs.
+The password is read from the environment variable named by `--password-env`, never from an argument, so it stays out of process listings and shell history. The connection is set read-only. With `--drivers`, the driver JARs are copied into `<out>/drivers/` (3.3) and the generated `README.md` says so. After writing, `init` loads the new definition, with the copied drivers, and starts it against the same database, so it only reports success for a definition that runs. A table or column the server can't find or read makes `init` fail and name the tables to leave out (the files stay, for a look); a missing right to read is a warning.
 
 ### 7.2 Choosing tables
 
@@ -1713,14 +1713,15 @@ Large databases are never scanned wholesale. A selection must name tables or pat
 ```yaml
 catalog: null                          # optional
 schemas: [SALES]                       # default: the connection's current schema only
-tables: [ORDERS, SALES.CUSTOMER]       # exact names (seeds); unquoted names follow the database's case
+tables: [ORDERS, SALES.CUSTOMER]       # exact names (seeds), in any case; "Quoted" when two differ only in case
 include: ["ORDER*", "re:^CUST(OMER)?$"]   # glob, or regex with "re:"; case-insensitive
 exclude: ["*_AUDIT", "TMP_*"]          # removes pattern and FK matches; never removes a named table
 types: [TABLE, VIEW]                   # JDBC table types; default TABLE
 followForeignKeys: { depth: 1, direction: both }  # outgoing (default) | both; depth 0-10
 keys: { ORDER_SUMMARY_V: [ORDER_ID] }  # key for views and tables that declare none; for a table that
                                        # declares one, these columns replace it (a unique identity column
-                                       # instead of a composite key, so the database assigns new keys)
+                                       # instead of a composite key, so the database assigns new keys).
+                                       # init adds a key it chose from the foreign keys (7.4)
 versions: { LEGACY_ORDERS: REV_NO, AUDIT_LOG: none }   # version column per table, or none (7.4)
 maxTables: 200                         # fail rather than generate a huge model
 ```
@@ -1748,8 +1749,9 @@ A table with no primary key (typically a view) is skipped with a warning, unless
 
 | Step | JDBC call | Scope |
 |---|---|---|
-| Named table | `getTables(catalog, schema, exactName, types)` | One table |
-| Glob | `getTables(..., LIKE pattern, types)` | The database filters names |
+| Named table | `getTables(catalog, schema, exactName, types)`: the name as typed, then as the database folds it | One table |
+| Named table not found that way | `getTables(..., "%", types)`, compared without case | Names only |
+| Glob | `getTables(..., LIKE pattern, types)`, where each letter matches any character because LIKE tells case apart | The database filters names, the generator checks them |
 | Regex | `getTables(..., "%", types)`, filtered in the generator | Names only, selected schemas only |
 | FK expansion | `getImportedKeys` (and `getExportedKeys` for `both`), then `getTables` per related table | Seeds and their neighbours, to `depth` |
 | Details | `getColumns`, `getPrimaryKeys`, `getImportedKeys` | Selected tables only |
@@ -1768,11 +1770,13 @@ Column, key and foreign key metadata is never read for tables outside the select
 
 - **Entities:** one VIRTUAL entity per selected table with a key. Table names become `UpperCamel` (`ORDER_LINE` → `OrderLine`) and columns become `lowerCamel`. Names are not singularized: renaming `Orders` to `Order` is the skill's first suggestion. A schema is written on `<table>` only when the selection names schemas.
 - **Types** come from `java.sql.Types`: integers → `Integer`/`Long`, `DECIMAL` with scale → `BigDecimal`, `DATE`/`TIME`/`TIMESTAMP` → `java.time`, character → `String`, binary → `byte[]`. A distinct type (a PostgreSQL `DOMAIN`, such as AdventureWorks' `Phone`) maps as the type it is based on (`SOURCE_DATA_TYPE`). A column of another type (`uuid`, `xml`, ...) is skipped with a warning.
-- **Names that are SQL reserved words** (`GROUP`, `ORDER`, `USER`, ...) are written quoted in the mapping, with the case the database reported, so EclipseLink's SQL stays valid.
+- **Names the database finds only in quotes** are written quoted in the mapping, with the case the database reported: reserved words (`GROUP`, `ORDER`, `USER`, ...; on MySQL and MariaDB also those the driver lists), other characters than letters, digits, `_` and `$`, and a case other than the one the database folds unquoted names to (JDBC `storesUpperCaseIdentifiers`, `storesLowerCaseIdentifiers`), such as PostgreSQL's `"BlogPost"`. Other names stay unquoted, so a definition can move between databases that fold differently. History DDL and history reads quote the same columns; a history table's default name needs no quotes (`BlogPost_HIST`). A name with a dot or a quote in it is skipped with a warning, because EclipseLink splits names at a dot and doesn't escape quotes.
 - **Relationships:**
   - A foreign key to a selected table's primary key becomes a lazy `many-to-one`, or `one-to-one` when its columns are unique (the table's primary key, or exactly the columns of a unique index or constraint, read with `getIndexInfo`; a partial index does not count), named from the column without its `_ID`, `_KEY`, `_FK` or `ID` suffix (`CUSTOMER_ID` → `customer`), or after the whole column when it has none (`REPORTS_TO` → `reportsTo`, `MANAGER` → `manager`); a key of several columns is named after the target entity. Its columns are no longer basic attributes. When the key columns are also part of the primary key, the join columns are written read-only.
   - The target gets the inverse `one-to-many`, owned, only when the child rows belong to it (2.11): a required foreign key that is part of the child's key with another column, or a lines table (`Order.orderLines`). Others stay one way (no `Customer.orders`); the README lists them and any association tables.
   - A foreign key to an unselected table stays a basic attribute (`productId`).
+  - Foreign keys to a unique key that is not the primary key (decision S50): when all the foreign keys between selected tables that refer to a table use the same unique, `NOT NULL` columns, those become its key, reported with the key's generation and recorded under `keys` in `selection.yaml`. Otherwise they stay basic attributes, with one warning per target table that gives the `keys:` line for the most of them, the number of relationships it maps and the number it would lose. A key named in the selection always wins.
+  - A foreign key declared twice is mapped once. When two share a column, the first relationship writes it and the other's join column is read-only.
 - **Version columns** become `<version>` mappings, for optimistic locking (4.9). A column is recognized when it is an integer type, not part of the key or a foreign key, and named `VERSION`, `ROW_VERSION`, `OPT_LOCK`, `OPTLOCK`, `LOCK_VERSION` or `OBJ_VERSION` (any case). `versions:` in the selection names another column for a table, or `none` to skip detection. Entities locked through a parent are declared afterwards with `edit lock-through`.
 - **Key generation** (*built 2026-12-12*, roadmap G1): the best default for each key, reported per entity with its basis in the `init` output, the README's key generation table and `describe_entity`'s `keyGeneration`:
   - A single numeric key the driver reports as auto-increment (JDBC `IS_AUTOINCREMENT`, such as an identity column or a PostgreSQL `serial`) is `identity`: `<generated-value strategy="IDENTITY"/>`.

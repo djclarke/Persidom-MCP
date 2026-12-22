@@ -119,7 +119,7 @@ Ask what the server is for: the questions agents will answer. Then pick the smal
 - Start from a few **seed tables** the user names (`--table ORDERS,CUSTOMER`), and pull in related ones with `--follow-fks 1` (outgoing) or `--fk-direction both`. Raise the depth one step at a time.
 - Use **patterns** for families of tables: `--include 'SALES_*'`, or a regex with `--include 're:^(ORD|CUST).*'`. Remove noise with `--exclude '*_AUDIT' --exclude 'TMP_*'`.
 - Scope with `--schema` (it defaults to the connection's schema) and `--type TABLE --type VIEW`.
-- A view or keyless table needs a key under `keys:` in a selection file, or init skips it with a warning. A table that others refer to by a unique column, not by its primary key, may need one too, or those relationships are lost (step 4's corner cases).
+- A view or keyless table needs a key under `keys:` in a selection file, or init skips it with a warning.
 
 For anything beyond a couple of flags, write a `selection.yaml` (format in spec 7.2) and pass `--selection`. The generated definition keeps a copy, so it can be regenerated later.
 
@@ -190,7 +190,7 @@ Corner cases, with their defaults and the options for them:
 | A join table with other values (`PLAYLIST_TRACK.added_at`) | The same; the README says "also holds added_at" | As for a qualified join table |
 | A child table with a position column (`PLAYLIST_TRACK.position`) | A plain integer attribute; no order | `edit ordered Playlist tracks position` when the user confirms the rows have a place (step 5) |
 | A composite foreign key | One to-one relationship with a join column per key column, named after the target | Same as any other |
-| A foreign key to a unique key that is not the primary key | Stays a basic attribute holding the value (the README warns: "not to a selected table's primary key") | When agents need the relationship, name the unique column as the target's key in the selection, `keys: { entity: [id] }`, and run `init` again before any `edit`. Otherwise use the value in filters and reports |
+| Foreign keys to a unique column that is not the primary key | That column becomes the entity's key when every one to the table uses it; the output says "The key here is". Otherwise they stay plain values, and a warning gives the `keys:` line that maps them and what it costs | Before any `edit`, put the line in `selection.yaml` and run `init` again if agents need those relationships more. `keys:` with the declared key keeps that one |
 | Tables that belong together with no foreign key in the database | Nothing: `init` maps only declared foreign keys, and `edit` can't add a relationship | Join them in a report, `JOIN Queues q ON q.id = t.queue`, after the user confirms which columns match |
 | A nullable foreign key from a lines-like table | No collection (a child that can exist without its parent does not belong to it) | `add-inverse` if the user wants it |
 
