@@ -9,7 +9,7 @@ release candidate, on at least one database the skill has not met before, and it
 
 ## Results: round 1, 2026-12-22
 
-Of 31 checks, **8 pass, 22 fail and 1 was not tried**. The runtime holds up well on large, untidy schemas, and refuses bad
+Of 31 checks, **10 pass, 20 fail and 1 was not tried**, counting what was corrected since. The runtime holds up well on large, untidy schemas, and refuses bad
 changes cleanly. The failures are of two kinds: databases that `init` can't serve at all or serves incompletely
 (D2 to D5), and a first use that asks too much of someone new (F1 to F5).
 
@@ -39,10 +39,10 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 | D2 | Relationships are found where the database declares them | ❌ | LedgerSMB: 124 of 251 foreign keys point at a unique column that is not the primary key, and become plain values. | [SK14](https://github.com/djclarke/Persidom-MCP/issues/264) |
 | D3 | Any table or column name the database allows works | ❌ | Mixed-case names on PostgreSQL and a hyphen on MariaDB give a definition that does not start. | [SK11](https://github.com/djclarke/Persidom-MCP/issues/261) |
 | D4 | Common key and column types work, and one that does not leaves the other tables usable | ❌ | A `uuid` key stops `init` altogether. `jsonb`, arrays and `uuid` columns are skipped. | [SK12](https://github.com/djclarke/Persidom-MCP/issues/262) |
-| D5 | No value comes back different from what is stored | ❌ | Large unsigned numbers on MariaDB (driver 2.7.6) come back negative. | [SK13](https://github.com/djclarke/Persidom-MCP/issues/263) |
+| D5 | No value comes back different from what is stored | ✅ | Failed at first: large unsigned numbers on MariaDB (driver 2.7.6) came back negative. Corrected and tested on MariaDB and MySQL after the review. | [SK13](https://github.com/djclarke/Persidom-MCP/issues/263) |
 | D6 | Without foreign keys, agents can still answer questions across tables | ✅ | Request Tracker declares none. A report that joins on the columns works. The skill did not say so, and now does. |  |
 | D7 | Views, keyless tables, composite keys and reserved words are served, or skipped with the reason | ✅ | All four tried on LedgerSMB and test tables. A view is served once it is given a key. |  |
-| D8 | The databases the user guide names are tested in CI | ❌ | Only H2 and PostgreSQL are. | [SK13](https://github.com/djclarke/Persidom-MCP/issues/263) |
+| D8 | The databases the user guide names are tested in CI | ✅ | Failed at first: only H2 and PostgreSQL were. MariaDB and MySQL now are, and the guide says which are only expected to work. | [SK13](https://github.com/djclarke/Persidom-MCP/issues/263) |
 
 ### Agents and platforms
 

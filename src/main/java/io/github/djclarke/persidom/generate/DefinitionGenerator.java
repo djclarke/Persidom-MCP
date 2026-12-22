@@ -238,7 +238,8 @@ public final class DefinitionGenerator {
                 if (skip.contains(c.name())) {
                     continue;
                 }
-                String type = javaType(c);
+                boolean version = c.name().equals(versionColumn);
+                String type = version ? versionType(c) : javaType(c);
                 if (type == null) {
                     warnings.add(t.qualifiedName() + "." + c.name() + " has unsupported type " + c.typeName() + "; skipped");
                     if (t.primaryKey().contains(c.name())) {
@@ -248,7 +249,6 @@ public final class DefinitionGenerator {
                     continue;
                 }
                 boolean key = t.primaryKey().contains(c.name());
-                boolean version = c.name().equals(versionColumn);
                 String element = key ? "id" : version ? "version" : "basic";
                 String name = unique(lowerCamel(c.name()), taken, "Value");
                 StringBuilder xml = new StringBuilder("            <").append(element)
@@ -406,7 +406,8 @@ public final class DefinitionGenerator {
             return new KeyPlan("", "caller: composite key (" + String.join(", ", t.primaryKey())
                     + "), so the caller supplies every part on create");
         }
-        boolean number = "Integer".equals(type) || "Long".equals(type) || "java.math.BigDecimal".equals(type);
+        boolean number = "Integer".equals(type) || "Long".equals(type) || "java.math.BigDecimal".equals(type)
+                || "java.math.BigInteger".equals(type);
         if (!number) {
             String note = "caller: " + c.typeName() + " key " + column + " is not a number, so no sequence or "
                     + "identity column applies; the caller supplies it on create";
@@ -491,8 +492,17 @@ public final class DefinitionGenerator {
     }
 
     private static boolean isInteger(SchemaModel.Column c) {
-        String type = javaType(c);
+        String type = versionType(c);
         return "Integer".equals(type) || "Long".equals(type);
+    }
+
+    /**
+     * The type of a version column: as {@link #javaType}, but a {@code BIGINT UNSIGNED} version is a {@code Long}.
+     * Versions count up one change at a time, so they never pass what a {@code Long} holds.
+     */
+    private static String versionType(SchemaModel.Column c) {
+        String type = javaType(c);
+        return "java.math.BigInteger".equals(type) ? "Long" : type;
     }
 
     private static String relationName(SchemaModel.ForeignKey fk, String targetEntity) {
@@ -511,12 +521,20 @@ public final class DefinitionGenerator {
         return lowerCamel(targetEntity);
     }
 
-    /** Java type for a column, or null when unsupported. */
+    /**
+     * Java type for a column, or null when unsupported. MySQL and MariaDB report an unsigned integer under the JDBC
+     * type of the signed one, with {@code UNSIGNED} in the type name; it gets the next larger type, since its upper
+     * half would otherwise come back negative.
+     */
     public static String javaType(SchemaModel.Column c) {
         return switch (c.jdbcType()) {
-            case Types.BIT, Types.BOOLEAN -> "Boolean";
-            case Types.TINYINT, Types.SMALLINT, Types.INTEGER -> "Integer";
-            case Types.BIGINT -> "Long";
+            // A string of bits, BIT(8), is not a true or false. Size 3 is how older MariaDB drivers report TINYINT(1).
+            case Types.BIT -> c.size() <= 1 || c.size() == 3 ? "Boolean" : null;
+            case Types.BOOLEAN -> "Boolean";
+            case Types.TINYINT, Types.SMALLINT -> "Integer";
+            // MEDIUMINT is reported as INTEGER, and its unsigned values (24 bits) fit one.
+            case Types.INTEGER -> isUnsigned(c) && !typeName(c).startsWith("MEDIUMINT") ? "Long" : "Integer";
+            case Types.BIGINT -> isUnsigned(c) ? "java.math.BigInteger" : "Long";
             case Types.REAL -> "Float";
             case Types.FLOAT, Types.DOUBLE -> "Double";
             case Types.NUMERIC, Types.DECIMAL -> c.scale() > 0 ? "java.math.BigDecimal"
@@ -524,7 +542,8 @@ public final class DefinitionGenerator {
                     : c.size() > 0 && c.size() <= 18 ? "Long" : "java.math.BigDecimal";
             case Types.CHAR, Types.VARCHAR, Types.LONGVARCHAR, Types.NCHAR, Types.NVARCHAR, Types.LONGNVARCHAR,
                     Types.CLOB, Types.NCLOB -> "String";
-            case Types.DATE -> "java.time.LocalDate";
+            // MySQL and MariaDB report YEAR as a date, which would turn 2026 into 2026-01-01.
+            case Types.DATE -> typeName(c).equals("YEAR") ? "Integer" : "java.time.LocalDate";
             case Types.TIME -> "java.time.LocalTime";
             case Types.TIMESTAMP -> "java.time.LocalDateTime";
             case Types.TIMESTAMP_WITH_TIMEZONE -> "java.time.OffsetDateTime";
@@ -532,6 +551,14 @@ public final class DefinitionGenerator {
             case Types.BINARY, Types.VARBINARY, Types.LONGVARBINARY, Types.BLOB -> "byte[]";
             default -> null;
         };
+    }
+
+    private static boolean isUnsigned(SchemaModel.Column c) {
+        return typeName(c).contains("UNSIGNED");
+    }
+
+    private static String typeName(SchemaModel.Column c) {
+        return c.typeName() == null ? "" : c.typeName().toUpperCase(Locale.ROOT);
     }
 
     // ---- descriptor and README -----------------------------------------------------------------------------

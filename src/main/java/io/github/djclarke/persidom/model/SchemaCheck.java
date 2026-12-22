@@ -598,13 +598,17 @@ public final class SchemaCheck {
         if (is == Family.NUMBER) {
             int precision = r.precision();
             boolean exact = mappedType.equals("java.math.BigDecimal") || mappedType.equals("Integer")
-                    || mappedType.equals("Long");
+                    || mappedType.equals("Long") || mappedType.equals("java.math.BigInteger");
             String size = exact && mappedType.equals("java.math.BigDecimal") && precision > 0
                     ? "(" + precision + "," + r.scale() + ")" : "";
             if (whole(attribute) && (!exact || r.scale() > 0)) {
                 return column + size + ", whose fractions do not fit " + attribute.getSimpleName();
             }
-            if (whole(attribute) && digits(mappedType) > digits(attribute.getSimpleName())) {
+            // init maps a BIGINT UNSIGNED version as a Long: it counts changes, and never gets that far.
+            boolean version = f.equals(m.getDescriptor().getOptimisticLockingPolicy() == null ? null
+                    : m.getDescriptor().getOptimisticLockingPolicy().getWriteLockField());
+            if (whole(attribute) && digits(mappedType) > digits(attribute.getSimpleName())
+                    && !(version && mappedType.equals("java.math.BigInteger") && digits(attribute.getSimpleName()) == 18)) {
                 return column + size + ", which holds larger numbers than " + attribute.getSimpleName();
             }
             if (attribute == BigDecimal.class && f.getPrecision() > 0 && !size.isEmpty()

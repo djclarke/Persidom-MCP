@@ -178,6 +178,8 @@ defs/sales/
   was based on. See [Keys on create](#keys-on-create).
 - Table and column comments become descriptions that agents see.
 - Columns of types the server can't represent (`uuid`, `xml` and similar) are skipped with a warning in the README.
+- On MariaDB and MySQL, unsigned integers get a type that holds every value. See
+  [MariaDB and MySQL](connections-and-monitoring.md#mariadb-and-mysql).
 
 ### The model folder
 
