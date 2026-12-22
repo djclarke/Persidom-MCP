@@ -20,6 +20,8 @@ your own git repository, one commit per step, with a Maven build that tests and 
   ([Connecting agents and clients](connecting-clients.md)).
 - To generate a server for your own database: a coding agent that supports Agent Skills, such as Claude Code, or
   nothing at all if you run the commands yourself ([Building a server definition](building-a-definition.md)).
+- To generate a server for your own database: one your machine can reach with the same tables as production, not
+  production itself ([Choosing a database to design against](design-database.md)).
 - For your own database, or the PostgreSQL samples: the database's JDBC driver JAR. Only H2's is bundled.
 
 ## Clone and build the runtime

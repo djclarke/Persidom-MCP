@@ -4,6 +4,9 @@ A server definition is generated from your database, then shaped with you until 
 a form they understand. This page covers the three commands that do that, `init`, `edit` and `call`, and the design-time
 skill that drives them with you. The precise rules are in [server definition section 7](../design/server-definition.md#7-generating-a-starter-definition-init).
 
+You need a database to design against: a test copy with production's tables, not production itself
+([Choosing a database to design against](design-database.md)).
+
 The loop is:
 
 1. **Select** the tables the server is for, and generate a starter definition with `init`.
