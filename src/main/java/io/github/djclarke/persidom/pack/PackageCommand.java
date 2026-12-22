@@ -308,6 +308,11 @@ public final class PackageCommand {
         return new JavaRuntimes.Runtime(target, vendor, version, null, null, home);
     }
 
+    /** The definition's {@code ${file:...}} references, for which {@code --as mcpb} is refused. */
+    public static List<String> secretFiles(Path definitionDir) {
+        return InstallSettings.of(definitionDir.resolve(DefinitionLoader.DESCRIPTOR_FILE)).fileReferences();
+    }
+
     /** The JAR this class runs from: the server that goes into the package. */
     static Path runningJar() {
         try {

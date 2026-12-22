@@ -30,6 +30,8 @@ import io.github.djclarke.persidom.definition.Descriptor;
 import io.github.djclarke.persidom.definition.RuntimeVersion;
 import io.github.djclarke.persidom.definition.ServerDefinition;
 import io.github.djclarke.persidom.model.JdbcDrivers;
+import io.github.djclarke.persidom.pack.PackageCommand;
+import io.github.djclarke.persidom.pack.Target;
 import io.github.djclarke.persidom.repo.RepoCommand.RepoException;
 
 /**
@@ -42,7 +44,9 @@ import io.github.djclarke.persidom.repo.RepoCommand.RepoException;
  *       </li>
  *   <li>{@code test} (so {@code mvn verify}) runs {@code --validate} against the database, then the definition's
  *       tests with {@code --test} (spec 3.7), writing JUnit XML to {@code target/persidom-tests/};</li>
- *   <li>{@code package} runs {@code package --as jar}.</li>
+ *   <li>{@code package} runs {@code package --as jar}, then {@code package --as mcpb} for the platforms in
+ *       {@code mcpb.targets} (the platform the build runs on when none is named; {@code mcpb.skip} leaves the desktop
+ *       bundle out).</li>
  * </ul>
  * The runtime is not in any Maven repository, so it is fetched as a release asset rather than as a dependency.
  */
@@ -65,12 +69,14 @@ final class BuildFile {
         String runtime = null;
         String driver = null;
         String groupId = "local.mcp";
+        List<Target> targets = List.of();
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--definition" -> definitionDir = Path.of(RepoCommand.value(args, ++i, "--definition"));
                 case "--out" -> pom = Path.of(RepoCommand.value(args, ++i, "--out"));
                 case "--runtime" -> runtime = RepoCommand.value(args, ++i, "--runtime");
                 case "--driver" -> driver = RepoCommand.value(args, ++i, "--driver");
+                case "--target" -> targets = Target.list(RepoCommand.value(args, ++i, "--target"));
                 case "--group-id" -> groupId = RepoCommand.value(args, ++i, "--group-id");
                 default -> throw new IllegalArgumentException("Unexpected argument " + args[i]);
             }
@@ -139,8 +145,11 @@ final class BuildFile {
         String name = definition.descriptor().server().name();
         String version = definition.descriptor().server().version() == null ? "0.1.0"
                 : definition.descriptor().server().version();
+        // A desktop bundle cannot read secret files, so package refuses one; the rest of the build still works.
+        List<String> secretFiles = PackageCommand.secretFiles(dir);
+        String bundleTargets = String.join(",", targets.stream().map(Target::id).toList());
         String xml = pom(groupId, name.replaceAll("[^A-Za-z0-9_.-]+", "-"), version, runtime, driver,
-                basedirRelative.isEmpty() ? "." : basedirRelative);
+                basedirRelative.isEmpty() ? "." : basedirRelative, bundleTargets, !secretFiles.isEmpty());
         try {
             Files.createDirectories(pom.getParent());
             Files.writeString(pom, xml);
@@ -169,7 +178,12 @@ final class BuildFile {
         out.println("  driver:  " + (driver == null ? "none (H2 is bundled)" : driver + " (from Maven Central)"));
         out.println("  mvn verify   fetches the runtime and driver, validates " + basedirRelative
                 + " against its database, runs its tests/, and packages it");
-        out.println("  mvn package  the same: the package is target/packages/<name>-<version>.jar");
+        out.println("  mvn package  the same: the packages are target/packages/<name>-<version>.jar"
+                + (secretFiles.isEmpty() ? " and <name>-<version>-<platform>.mcpb" : ""));
+        out.println("  desktop bundle (.mcpb): " + (!secretFiles.isEmpty()
+                ? "left out (mcpb.skip), because it cannot read secret files: " + String.join(", ", secretFiles)
+                : (bundleTargets.isEmpty() ? "for the platform the build runs on; --target names others"
+                        : "for " + bundleTargets) + ". -Dmcpb.skip=true leaves it out"));
         out.println("Commit it with: repo commit --definition " + dir + " --step build"
                 + include.stream().map(i -> " --include " + i).reduce("", String::concat)
                 + " --subject 'validate and package with Maven'");
@@ -233,7 +247,7 @@ final class BuildFile {
     }
 
     static String pom(String groupId, String artifactId, String version, String runtime, String driver,
-                      String definition) {
+                      String definition, String bundleTargets, boolean skipBundle) {
         String[] d = driver == null ? null : driver.split(":");
         StringBuilder x = new StringBuilder();
         x.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
@@ -245,7 +259,11 @@ final class BuildFile {
                                         (checked against the release's SHA256SUMS)%s
                     test                validate the definition against its database, then run its tests/ (each
                                         rolled back; JUnit XML in target/persidom-tests/); -DskipTests skips both
-                    package             package it as one runnable JAR in target/packages/
+                    package             package it in target/packages/ as one runnable JAR, and as a desktop bundle
+                                        (.mcpb) with its own Java runtime, for Claude Desktop and other clients
+                                        that install MCP Bundles
+                  The bundle is built for the platform this build runs on. For others, set the mcpb.targets property,
+                  such as macos-aarch64,windows-x64; -Dmcpb.skip=true leaves the bundle out.
                   The database settings come from the environment, as the descriptor says.
                   Change the runtime in its own commit (step "runtime"). To use a JAR you built yourself, pass
                   -Dpersidom-mcp.jar=<path>. Behind a proxy, give Maven -Dhttps.proxyHost and -Dhttps.proxyPort.
@@ -270,6 +288,14 @@ final class BuildFile {
                 """.formatted(groupId, artifactId, version, runtime));
         if (d != null) {
             x.append("        <jdbc-driver.version>").append(d[2]).append("</jdbc-driver.version>\n");
+        }
+        if (!bundleTargets.isEmpty()) {
+            x.append("        <!-- The platforms the desktop bundle is built for. -->\n");
+            x.append("        <mcpb.targets>").append(bundleTargets).append("</mcpb.targets>\n");
+        }
+        if (skipBundle) {
+            x.append("        <!-- A desktop bundle cannot read the secret files this definition refers to. -->\n");
+            x.append("        <mcpb.skip>true</mcpb.skip>\n");
         }
         x.append("""
                         <definition>${project.basedir}/%s</definition>
@@ -322,6 +348,26 @@ final class BuildFile {
                                                 </condition>
                                                 <delete if:set="checksum.bad" file="${dir}/${name}"/>
                                                 <fail if:set="checksum.bad" message="${name} does not match the SHA256SUMS of release v${persidom-mcp.version}; it was deleted and not used."/>
+                                            </target>
+                                        </configuration>
+                                    </execution>
+                                    <execution>
+                                        <!-- Sets mcpb.targets and mcpb.skip where neither this file nor -D does. -->
+                                        <id>desktop-bundle-platform</id>
+                                        <phase>prepare-package</phase>
+                                        <goals>
+                                            <goal>run</goal>
+                                        </goals>
+                                        <configuration>
+                                            <exportAntProperties>true</exportAntProperties>
+                                            <target>
+                                                <condition property="mcpb.targets" value="macos-aarch64"><os family="mac" arch="aarch64"/></condition>
+                                                <condition property="mcpb.targets" value="macos-x64"><os family="mac" arch="x86_64"/></condition>
+                                                <condition property="mcpb.targets" value="windows-x64"><os family="windows" arch="amd64"/></condition>
+                                                <condition property="mcpb.targets" value="linux-x64"><os name="linux" arch="amd64"/></condition>
+                                                <condition property="mcpb.targets" value="linux-aarch64"><os name="linux" arch="aarch64"/></condition>
+                                                <condition property="mcpb.skip" value="false" else="true"><isset property="mcpb.targets"/></condition>
+                                                <echo level="info" message="Desktop bundle (.mcpb): targets ${mcpb.targets}, skip ${mcpb.skip}"/>
                                             </target>
                                         </configuration>
                                     </execution>
@@ -417,6 +463,29 @@ final class BuildFile {
                                                 <argument>${definition}</argument>
                                                 <argument>--as</argument>
                                                 <argument>jar</argument>
+                                                <argument>--out</argument>
+                                                <argument>${project.build.directory}/packages</argument>
+                                            </arguments>
+                                        </configuration>
+                                    </execution>
+                                    <execution>
+                                        <id>package-desktop-bundle</id>
+                                        <phase>package</phase>
+                                        <goals>
+                                            <goal>exec</goal>
+                                        </goals>
+                                        <configuration>
+                                            <skip>${mcpb.skip}</skip>
+                                            <arguments>
+                                                <argument>-jar</argument>
+                                                <argument>${persidom-mcp.jar}</argument>
+                                                <argument>package</argument>
+                                                <argument>--definition</argument>
+                                                <argument>${definition}</argument>
+                                                <argument>--as</argument>
+                                                <argument>mcpb</argument>
+                                                <argument>--target</argument>
+                                                <argument>${mcpb.targets}</argument>
                                                 <argument>--out</argument>
                                                 <argument>${project.build.directory}/packages</argument>
                                             </arguments>

@@ -710,7 +710,9 @@ repository the user chooses:
   build. The build file's `persidom-mcp.version` property follows the descriptor's `runtime` (3.6.2), or for a
   definition with none, the runtime that wrote it: `generate-resources` downloads that release's JAR and `SHA256SUMS` from GitHub Releases into `~/.persidom-mcp/runtime/`
   (the skill's cache), refuses and deletes a JAR whose SHA-256 does not match, and copies the JDBC driver from Maven
-  Central; `-Dpersidom-mcp.jar=<path>` uses another JAR. A repository whose root already has a `pom.xml` keeps it: the
+  Central; `-Dpersidom-mcp.jar=<path>` uses another JAR. `mvn package` writes the JAR and a desktop bundle (`.mcpb`), the
+  bundle for the targets in `mcpb.targets` (`repo build-file --target`), else for the platform the build runs on
+  ([decision S44](decisions.md#s44-the-build-file-always-builds-the-desktop-bundle)). A repository whose root already has a `pom.xml` keeps it: the
   command writes elsewhere with `--out`.
 - **Runtime version.** The definition names the runtime release it was built and tested with (3.6.2), so the
   repository says which Persidom MCP it needs, and CI and `package` use exactly that release.

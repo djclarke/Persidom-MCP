@@ -99,6 +99,11 @@ a 0.1.0 runtime refuses it rather than running it without what it now uses.
 From 0.2.0, every tool's description starts with the server's `title`, or its `name` without one. `init` in 0.1.0 wrote
 no title, so add one that says what the data is ([the descriptor](building-a-definition.md#the-descriptor)).
 
+A build file written by 0.1.0 packages only the JAR, and `upgrade` changes only its pin. To build the desktop bundle
+(`.mcpb`) on every `mvn package` as well, run `repo build-file` again after upgrading. It rewrites the whole file, so
+put back any change you made by hand
+([Test and package with Maven](your-repository.md#4-test-and-package-with-maven)).
+
 Tools such as Renovate can open the same change for each new release: a regex manager on the `runtime:` line, with
 GitHub Releases as the data source. Whether to use one is your choice; review each change as above.
 
