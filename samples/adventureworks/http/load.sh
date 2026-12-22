@@ -59,7 +59,7 @@ call() {
   local body
   body=$(jq -cn --arg n "$2" --argjson a "$3" '{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:$n,arguments:$a}}')
   curl -s -X POST "$MCP_URL" -H "Authorization: Bearer $1" -H 'Content-Type: application/json' \
-    -H 'Accept: application/json, text/event-stream' -d "$body" | jq -c '.result.structuredContent // .result // .'
+    -H 'Accept: application/json, text/event-stream' -d "$body" | jq -c '.result.structuredContent // (.result.content[1].text? // empty | fromjson?) // .result // .'
 }
 # code: the error code of a call's result; REFUSED when the arguments failed the tool's input schema; "ok" for a
 # result without an error; "?" when there was no result at all

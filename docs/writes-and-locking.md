@@ -168,11 +168,16 @@ written to stderr after the transaction ends, outside it.
 ## When a write conflicts
 
 A `CONFLICT` means someone else changed the row since the agent read it. **Nothing was changed, and the agent must
-not retry blindly.** The error tells it what to do, in words and with the exact call to make:
+not retry blindly.** The error tells it what to do, in words and with the exact call to make. The message:
+
+```text
+CONFLICT: Order 1002 has changed since you read it (version 1, you sent 7). Nothing was changed. Do not retry straight away. First call find_entity with {...,\"refresh\":true} to get the current Order 1002 with all of its lines, then compare it with the change you meant to make and decide which case applies: (1) duplicate ... (2) conflict ... (3) still applies: retry with version 1. If you are not sure which, ask the user before retrying.
+```
+
+The details, in the result's second text block:
 
 ```json
 { "error": { "code": "CONFLICT",
-    "message": "Order 1002 has changed since you read it (version 1, you sent 7). Nothing was changed. Do not retry straight away. First call find_entity with {...,\"refresh\":true} to get the current Order 1002 with all of its lines, then compare it with the change you meant to make and decide which case applies: (1) duplicate ... (2) conflict ... (3) still applies: retry with version 1. If you are not sure which, ask the user before retrying.",
     "details": { "entity": "Order", "id": 1002, "expectedVersion": 7, "currentVersion": 1,
                  "refresh": { "tool": "find_entity",
                               "arguments": { "entity": "Order", "id": 1002, "select": ["...", "lines"], "refresh": true } } } } }

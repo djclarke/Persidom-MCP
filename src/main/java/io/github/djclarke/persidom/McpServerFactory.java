@@ -13,6 +13,9 @@
 package io.github.djclarke.persidom;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,6 +33,8 @@ import io.github.djclarke.persidom.tools.Json;
 import io.github.djclarke.persidom.tools.ToolException;
 import io.github.djclarke.persidom.tools.ToolService;
 import io.github.djclarke.persidom.views.ResultViews;
+import io.modelcontextprotocol.json.McpJsonDefaults;
+import io.modelcontextprotocol.json.schema.JsonSchemaValidator;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.server.McpServerFeatures;
@@ -61,6 +66,7 @@ public final class McpServerFactory {
                     .title(t.title())
                     .description(t.description())
                     .inputSchema(t.inputSchema())
+                    .outputSchema(t.outputSchema())
                     .annotations(annotations(t.kind()))
                     .meta(tools.hasView(t.name()) ? ResultViews.toolMeta() : null)
                     .build();
@@ -73,6 +79,7 @@ public final class McpServerFactory {
         List<McpServerFeatures.SyncResourceSpecification> resources = resources(model, tools);
 
         return McpServer.sync(transport)
+                .jsonSchemaValidator(new InputsOnly(toolSpecs.stream().map(s -> s.tool().outputSchema()).toList()))
                 .serverInfo(new McpSchema.Implementation(info.name(), info.title(), versionOf(info)))
                 .instructions(instructions(model, tools))
                 .capabilities(McpSchema.ServerCapabilities.builder()
@@ -104,6 +111,7 @@ public final class McpServerFactory {
                     .title(t.title())
                     .description(t.description())
                     .inputSchema(t.inputSchema())
+                    .outputSchema(t.outputSchema())
                     .annotations(annotations(t.kind()))
                     .meta(tools.hasView(t.name()) ? ResultViews.toolMeta() : null)
                     .build();
@@ -133,6 +141,7 @@ public final class McpServerFactory {
                 // cannot see them, so an overloaded server queued them for seconds instead of answering BUSY
                 // (roadmap M14). The pool admission bounds how many request threads tool calls can hold.
                 .immediateExecution(true)
+                .jsonSchemaValidator(new InputsOnly(toolSpecs.stream().map(s -> s.tool().outputSchema()).toList()))
                 .serverInfo(new McpSchema.Implementation(info.name(), info.title(), versionOf(info)))
                 .instructions(instructions(model, tools) + (writeTools.isEmpty() ? ""
                         : "\nWrite tools are listed only for callers whose access allows changes."))
@@ -219,12 +228,44 @@ public final class McpServerFactory {
                     .meta(tools.resultMeta(request.name()))
                     .build();
         } catch (ToolException e) {
-            Map<String, Object> error = e.toError();
+            // No structuredContent: it must match the tool's output schema, and the MCP TypeScript client checks that
+            // on errors too, which would hide the message. The second text block carries the code and details for
+            // programs, without the message, which the model has already read (spec 4.2).
+            Map<String, Object> error = new LinkedHashMap<>();
+            error.put("code", e.code().name());
+            if (e.details() != null && !e.details().isEmpty()) {
+                error.put("details", e.details());
+            }
             return McpSchema.CallToolResult.builder()
                     .addTextContent(e.code() + ": " + e.getMessage())
-                    .structuredContent(error)
+                    .addTextContent(Json.write(Map.of("error", error)))
                     .isError(true)
                     .build();
+        }
+    }
+
+    /**
+     * The SDK's validator for tool arguments, but not for results. The SDK would replace a result that does not match
+     * its output schema with an error, and for a write that error would arrive after the change was committed, inviting
+     * the agent to make it again. Definition tests check results against the schemas instead (spec 4.2.2).
+     */
+    private static final class InputsOnly implements JsonSchemaValidator {
+
+        private final JsonSchemaValidator inputs = McpJsonDefaults.getSchemaValidator();
+        private final Set<Object> outputSchemas = Collections.newSetFromMap(new IdentityHashMap<>());
+
+        InputsOnly(List<Map<String, Object>> outputSchemas) {
+            this.outputSchemas.addAll(outputSchemas);
+        }
+
+        @Override
+        public ValidationResponse validate(Map<String, Object> schema, Object content) {
+            return outputSchemas.contains(schema) ? ValidationResponse.asValid(null) : inputs.validate(schema, content);
+        }
+
+        @Override
+        public ValidationResponse validateSchema(Map<String, Object> schema) {
+            return inputs.validateSchema(schema);
         }
     }
 
@@ -265,9 +306,17 @@ public final class McpServerFactory {
                     + "write returns the new version, so you can make a follow-up change without reading again.\n");
         }
         sb.append("Use list_entities and describe_entity to learn the model, query_entities with a structured "
-                + "filter to find rows, and page with nextCursor. Results only include what the server's database "
-                + "account can read.");
+                + "filter to find rows, and page with nextCursor. When you need related rows for many items, ask for "
+                + "them in the same call with select paths through the relationship, not with one call per item. "
+                + "When you call these tools from code, run at most "
+                + atOnce(model) + " calls at a time, and on BUSY wait before you retry. Results only include what "
+                + "the server's database account can read.");
         return sb.toString();
+    }
+
+    /** How many calls a program should run at once: few enough to leave connections for other callers. */
+    private static int atOnce(ModelRuntime model) {
+        return Math.max(1, Math.min(3, model.definition().descriptor().connection().pool().max() - 1));
     }
 
     private static String overview(ModelRuntime model, ToolService tools) {

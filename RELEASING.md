@@ -55,6 +55,8 @@ This is how to rehearse the whole release, including the install journey from a 
 ### 1. Build the draft
 
 1. Make sure `main` has what the release needs, including the user guide pages, and that its last docs run passed.
+   Check that "What's new" in [`etc/release/release-notes.md`](etc/release/release-notes.md) covers the milestone's
+   finished issues, and after a final release start it again for the next one.
    Pages that name a release write `{{ release }}`, which the docs build fills in: the tag's version in the docs
    frozen at a tag, and the last published release (the skill's `runtime-version` on `main`) in the draft docs.
 2. Under **Actions → release → Run workflow**, pick `main` and enter the version (for example `0.1.0-alpha.3`). From

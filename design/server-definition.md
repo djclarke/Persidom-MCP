@@ -980,7 +980,7 @@ steps:
 ### 4.1 Server metadata
 
 - `serverInfo`: `name`, `title`, `version` from the descriptor.
-- `instructions`: the descriptor's `instructions`, then a generated summary: entity names with one-line descriptions, report tool names, and the rules agents should know (read-only; use paging; prefer report tools for aggregates; results are limited to what the server's database account can read).
+- `instructions`: the descriptor's `instructions`, then a generated summary: entity names with one-line descriptions, report tool names, and the rules agents should know (read-only; use paging; prefer report tools for aggregates; select related rows in one call instead of one call per item; from code, make at most three calls at a time, or fewer when `pool.max` is below four; results are limited to what the server's database account can read).
 - Capabilities declared: `tools`, `resources`, `prompts`, `logging`, `completions`. Not used: `sampling`, `elicitation`, `roots` (no client file access; write approval is left to the client's confirmation of destructive tools for now).
 - With write tools exposed, the generated summary says so, lists them, and gives the locking rules in 4.9 (send back the version you read; on `CONFLICT`, read again before retrying).
 
@@ -988,9 +988,9 @@ steps:
 
 - Read tools carry annotations `readOnlyHint: true`, `idempotentHint: true`, `destructiveHint: false`, `openWorldHint: false`. Write tools (2.7) carry `readOnlyHint: false`, `idempotentHint: false`, `openWorldHint: false`, and `destructiveHint: true` for update and delete (`false` for create), so clients can ask the user first.
 - Every tool's `description` starts with the server's `title` and a colon (its `name` when there is no title): "Chinook music store: Query one entity...". Tool names have no prefix; clients already keep servers apart by name ([decision S9](decisions.md#s9-tools-say-which-server-they-belong-to)).
-- Every tool declares an `inputSchema` and an `outputSchema`, and returns `structuredContent` matching it plus a short text summary in `content` (FR-12).
+- Every tool declares an `inputSchema` and an `outputSchema` (4.2.2), and returns `structuredContent` matching it plus the same JSON as text in `content` (FR-12).
 - Paging: input `pageSize` (default and max from `limits`) and `cursor` (opaque, from a previous result). Output `nextCursor` is present only when more rows exist.
-- Errors are tool results with `isError: true` and `structuredContent: { "error": { "code": ..., "message": ..., "details": ... } }`. Codes: `UNKNOWN_ENTITY`, `UNKNOWN_ATTRIBUTE`, `INVALID_FILTER`, `INVALID_PARAMETER`, `NOT_FOUND`, `LIMIT_EXCEEDED`, `TIMEOUT`, `DATABASE_ERROR` (message sanitized; no SQL or credentials). Write tools add `CONFLICT`, `PRECONDITION_FAILED`, `ALREADY_EXISTS`, `CONSTRAINT_VIOLATION` and `PERMISSION_DENIED` (4.9). Any tool that reads the database can return `BUSY` when every pooled connection stayed in use for `pool.waitSeconds`, or at once when `pool.queue` calls are already waiting (5.6); nothing was read or changed, and `details` carries `retryAfterSeconds`, `poolMax` and `reason` (`wait_timeout` or `queue_full`).
+- Errors are tool results with `isError: true` and two text blocks in `content`: `CODE: message` for the model, then `{ "error": { "code": ..., "details": ... } }` for programs (`details` only when there are any). They have no `structuredContent`, because clients check it against the output schema ([decision S48](decisions.md#s48-code-mode-runs-in-the-client-not-in-the-server)). Arguments that fail the input schema give one text block, without a code. Codes: `UNKNOWN_ENTITY`, `UNKNOWN_ATTRIBUTE`, `INVALID_FILTER`, `INVALID_PARAMETER`, `NOT_FOUND`, `LIMIT_EXCEEDED`, `TIMEOUT`, `DATABASE_ERROR` (message sanitized; no SQL or credentials). Write tools add `CONFLICT`, `PRECONDITION_FAILED`, `ALREADY_EXISTS`, `CONSTRAINT_VIOLATION` and `PERMISSION_DENIED` (4.9). Any tool that reads the database can return `BUSY` when every pooled connection stayed in use for `pool.waitSeconds`, or at once when `pool.queue` calls are already waiting (5.6); nothing was read or changed, and `details` carries `retryAfterSeconds`, `poolMax` and `reason` (`wait_timeout` or `queue_full`).
 - Entity JSON is produced by MOXy from the model's bindings, so tool output and `describe_entity` schemas always agree.
 - Numbers, dates and times follow one fixed contract (4.2.1).
 
@@ -1024,6 +1024,14 @@ Rules:
   - A value in another format is rejected with `INVALID_FILTER` and an example of the right one. It is never guessed: there is no `"23/11/2026"` or date-only value for a timestamp.
 - Report and query parameter types are `string`, `integer`, `decimal`, `date`, `timestamp` (local), `timestamptz` (with offset) and `boolean`. Their input schemas use the formats above. A parameter compared with a date or time attribute must have that attribute's type (`timestamp` for a `TIMESTAMP` column, even when it only ever holds midnights), and a `date`, `timestamp` or `timestamptz` parameter must be compared with an attribute of the same kind. Startup and `--validate` check this and name the type to declare, rather than failing on the first call.
 - `describe_entity` lists each attribute's `type` (the format name above), `scale` for decimals, and an `example`.
+
+#### 4.2.2 Output schemas
+
+- A report's schema types its columns, and a named query's its graph. A write's types the item it returns, in the default shape.
+- `find_entity`, `query_entities` and `entity_history` return whatever `entity` and `select` ask for, so their items are plain objects, and the schema points to `describe_entity`.
+- What is always present is `required`. Anything but a key may be `null`, also when the column is `NOT NULL`: a schema states only what holds for every row, since a client refuses a result that does not match. A report column whose type is not known, such as a database function's, has no type.
+- Decimals, dates and times are strings described in words. The `format` keyword is left out: some clients check it strictly, and a date-time without a zone (4.2.1) is not a JSON Schema `date-time`. Floating-point values are a number or a string, for `NaN` and the infinities.
+- Results are not checked while serving. The runtime's tests check every result they get, and a definition test (3.7) fails a step whose result does not match.
 
 ### 4.3 Tools
 

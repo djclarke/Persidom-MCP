@@ -57,6 +57,7 @@ import io.github.djclarke.persidom.model.Ownership;
 import io.github.djclarke.persidom.query.AttributePath;
 import io.github.djclarke.persidom.query.Filters;
 import io.github.djclarke.persidom.query.Mappings;
+import io.github.djclarke.persidom.tools.OutputSchemas;
 import io.github.djclarke.persidom.tools.ToolException;
 import io.github.djclarke.persidom.tools.ToolException.Code;
 
@@ -1186,6 +1187,37 @@ public final class NamedWrite {
     public Map<String, Object> run(EntityManager em, Map<String, Object> args, EntityJson json, boolean dryRun,
             boolean canFind) {
         return run(em, args, json, dryRun, canFind, (e, c) -> { });
+    }
+
+    /** JSON Schema of the tool's result, in the shape {@link #run} returns (spec 4.2.2). */
+    public Map<String, Object> outputSchema() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("operation", OutputSchemas.type("string"));
+        out.put("action", OutputSchemas.type("string"));
+        out.put("entity", OutputSchemas.type("string"));
+        if (action == Action.DELETE) {
+            out.put("id", EntityJson.keySchema(root));
+            out.put("deleted", OutputSchemas.type("boolean"));
+        } else {
+            out.put("item", EntityJson.schema(root, null));
+        }
+        if (action == Action.CREATE) {
+            items.forEach(i -> out.put(i.name(),
+                    OutputSchemas.list(EntityJson.schema(i.part().descriptor(), null))));
+        }
+        if (lock != null && lock.through() != null) {
+            ClassDescriptor holder = lock.holder();
+            Map<String, Object> locked = new LinkedHashMap<>();
+            locked.put("entity", OutputSchemas.type("string"));
+            locked.put("id", EntityJson.keySchema(holder));
+            locked.put(lock.versionAttribute(), EntityJson.valueSchema(holder,
+                    holder.getMappingForAttributeName(lock.versionAttribute())));
+            Map<String, Object> schema = OutputSchemas.object(locked);
+            schema.put("description", "The entity this change is locked through, at its new version");
+            out.put("locked?", schema);
+        }
+        out.put("dryRun?", OutputSchemas.type("boolean"));
+        return OutputSchemas.object(out);
     }
 
     /**

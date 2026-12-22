@@ -35,6 +35,7 @@ import org.eclipse.persistence.queries.FetchGroupTracker;
 
 import io.github.djclarke.persidom.query.AttributePath;
 import io.github.djclarke.persidom.query.Mappings;
+import io.github.djclarke.persidom.tools.OutputSchemas;
 
 /**
  * Converts dynamic entities to JSON-ready maps using the model's mapping metadata (the default JSON binding).
@@ -164,6 +165,67 @@ public final class EntityJson {
             }
         }
         return json;
+    }
+
+    /**
+     * The output schema of what {@link #render} returns for this selection at depth 0: every attribute shown is
+     * present, and any but a key may be null.
+     */
+    public static Map<String, Object> schema(ClassDescriptor descriptor, Selection selection) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        if (selection == null) {
+            for (DatabaseMapping m : Mappings.of(descriptor)) {
+                if (m.isDirectToFieldMapping()) {
+                    properties.put(m.getAttributeName(), valueSchema(descriptor, m));
+                } else if (!m.isCollectionMapping()) {
+                    properties.put(m.getAttributeName(),
+                            OutputSchemas.nullable(OutputSchemas.object(keySchemas(m.getReferenceDescriptor()))));
+                }
+            }
+            return OutputSchemas.object(properties);
+        }
+        properties.putAll(keySchemas(descriptor));
+        String version = Mappings.versionAttribute(descriptor);
+        if (version != null) {
+            properties.put(version, valueSchema(descriptor, descriptor.getMappingForAttributeName(version)));
+        }
+        for (Map.Entry<String, Selection> e : selection.children.entrySet()) {
+            DatabaseMapping m = descriptor.getMappingForAttributeName(e.getKey());
+            if (m.isDirectToFieldMapping()) {
+                properties.put(m.getAttributeName(), valueSchema(descriptor, m));
+                continue;
+            }
+            Map<String, Object> target = schema(m.getReferenceDescriptor(),
+                    e.getValue().children.isEmpty() ? null : e.getValue());
+            properties.put(m.getAttributeName(), m.isCollectionMapping() ? OutputSchemas.list(target)
+                    : OutputSchemas.nullable(target));
+        }
+        return OutputSchemas.object(properties);
+    }
+
+    private static Map<String, Object> keySchemas(ClassDescriptor d) {
+        Map<String, Object> keys = new LinkedHashMap<>();
+        for (String key : Mappings.keyAttributes(d)) {
+            keys.put(key, valueSchema(d, d.getMappingForAttributeName(key)));
+        }
+        return keys;
+    }
+
+    /** The output schema of a basic attribute; only a key is never null. */
+    public static Map<String, Object> valueSchema(ClassDescriptor d, DatabaseMapping m) {
+        Map<String, Object> schema = OutputSchemas.value(Mappings.jsonSchema(m));
+        return Mappings.isKey(d, m) ? schema : OutputSchemas.nullable(schema);
+    }
+
+    /** The output schema of an entity's key as {@link Mappings#keyValue} gives it: one value, or an object. */
+    public static Map<String, Object> keySchema(ClassDescriptor d) {
+        Map<String, Object> keys = keySchemas(d);
+        return keys.size() == 1 ? cast(keys.values().iterator().next()) : OutputSchemas.object(keys);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> cast(Object schema) {
+        return (Map<String, Object>) schema;
     }
 
     /**

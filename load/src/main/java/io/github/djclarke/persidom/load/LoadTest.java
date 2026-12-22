@@ -217,7 +217,7 @@ public final class LoadTest implements AgentLoadGenerator.Requests {
                     message = null;
                 }
                 outcome = Json.outcome(message);
-                result = message == null ? null : message.path("result").path("structuredContent");
+                result = message == null ? null : Json.answer(message);
             }
             agent.answered(sent, outcome, result);
             recorder.end(sent.tool(), outcome, System.nanoTime() - begin[0]);

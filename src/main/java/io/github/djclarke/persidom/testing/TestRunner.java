@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
 import io.github.djclarke.persidom.model.ModelRuntime;
 import io.github.djclarke.persidom.tools.Json;
 import io.github.djclarke.persidom.tools.SharedTransaction;
+import io.github.djclarke.persidom.tools.OutputSchemas;
 import io.github.djclarke.persidom.tools.ToolException;
 import io.github.djclarke.persidom.tools.ToolService;
 
@@ -134,6 +135,9 @@ public final class TestRunner {
                             .get("error")).get("message")) + ")", null, millis(start));
                 }
                 String failure = Expectation.evaluate(expect, json, errorCode);
+                if (failure == null && errorCode == null) {
+                    failure = schemaMismatch(step.call(), json);
+                }
                 if (failure != null) {
                     return new Result(test, kind, Status.FAILED, where + failure, Json.writePretty(json), millis(start));
                 }
@@ -179,6 +183,18 @@ public final class TestRunner {
             tx.close();
             model.entityManagerFactory().getCache().evictAll();
         }
+    }
+
+    /** Why a result does not match its tool's output schema, which would make clients refuse it (spec 4.2.2). */
+    private String schemaMismatch(String call, Object json) {
+        Map<String, Object> schema = tools.tools().stream().filter(t -> t.name().equals(call)).findFirst()
+                .map(ToolService.Tool::outputSchema).orElse(null);
+        if (schema == null) {
+            return null;
+        }
+        String mismatch = OutputSchemas.mismatch(schema, json);
+        return mismatch == null ? null
+                : "the result does not match the tool's output schema, so clients may refuse it: " + mismatch;
     }
 
     private static long millis(long start) {

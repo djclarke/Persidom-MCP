@@ -57,7 +57,7 @@ status() { tail -n1 <<< "$1"; }
 body() { sed '$d' <<< "$1"; }
 # call <token> <tool> <arguments-json>: the tool's structured result (or its error)
 call() { body "$(mcp "$1" tools/call "$(jq -cn --arg n "$2" --argjson a "$3" '{name:$n,arguments:$a}')")" \
-  | jq '.result.structuredContent // .result // .'; }
+  | jq '.result.structuredContent // (.result.content[1].text? // empty | fromjson?) // .result // .'; }
 
 curl -sf "${MCP_URL%/mcp}/health/ready" > /dev/null || {
   echo "The MCP server is not ready at ${MCP_URL%/mcp}/health/ready. Start it with: docker compose up -d --build"

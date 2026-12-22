@@ -80,6 +80,10 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
   ~~[H11](#http-and-oauth-spec-server-definition-54) ([#229](https://github.com/djclarke/Persidom-MCP/issues/229), HTTP requires OAuth, `--no-auth`) and
   [H12](#http-and-oauth-spec-server-definition-54) ([#230](https://github.com/djclarke/Persidom-MCP/issues/230), safe defaults)~~ (done:
   [Remote HTTP with OAuth](../docs/remote-http-oauth.md#configuration)),
+  Code Mode clients ([below](#code-mode), added 2026-12-22):
+  ~~[CM1](#code-mode) ([#255](https://github.com/djclarke/Persidom-MCP/issues/255), output schemas) and
+  [CM2](#code-mode) ([#256](https://github.com/djclarke/Persidom-MCP/issues/256), clients tried and documented)~~ (done:
+  [Clients that write code](../docs/connecting-clients.md#clients-that-write-code-code-mode)),
   and database access at design time ([below](#database-access-at-design-time), proposed 2026-12-22):
   [Z1](#database-access-at-design-time) ([#234](https://github.com/djclarke/Persidom-MCP/issues/234), which database to design against),
   ~~[Z2](#database-access-at-design-time) ([#235](https://github.com/djclarke/Persidom-MCP/issues/235), `--validate` checks the tables, columns and grants)~~ (done) and
@@ -456,7 +460,7 @@ open questions [S39](open-questions.md#s39-caller-identity-in-the-database),
 | F5 | 🔜 | Supply chain for every release: a CycloneDX SBOM of the runtime JAR attached to the release, and build provenance attestations for the JAR, the skills zip and the SBOM, verifiable with `gh attestation verify`; images Persidom publishes later (S4, the public demo) get the same ([#204](https://github.com/djclarke/Persidom-MCP/issues/204)) | Next (0.2.0) | The first things enterprise security reviews ask for, and the "Signing and build provenance" line under "Not done yet" in [RELEASING.md](../RELEASING.md). Build tools only, nothing in the JAR. Proposed tools, which need Doug's yes (S41): the [CycloneDX Maven plugin](https://github.com/CycloneDX/cyclonedx-maven-plugin) (Apache-2.0) and GitHub's [artifact attestations](https://docs.github.com/actions/security-guides/using-artifact-attestations-to-establish-provenance-for-builds) (Sigstore-backed, free for public repositories). Maven Central signing is part of I4. |
 | F6 | ⏳ | SBOM and provenance for generated servers: `package` writes an SBOM of what it bundles (runtime, JDBC driver, JRE), and the CI template (D4) attests the image and bundle it publishes | Later, after F5 and D4 | Each generated server is its own product with its own security review. Ties in with D5 (the definition's commit in `package.json`). |
 | F7 | ⏳ | [Enterprise-Managed Authorization](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization) (EMA): the company's identity provider decides which agents may reach which MCP servers, with no consent screen per user. Setup pages and a smoke test with a provider that supports it | Later, with H5 and H8 | The MCP extension was declared stable in 2026 ([announcement](https://blog.modelcontextprotocol.io/posts/enterprise-managed-auth/)). The client exchanges an identity assertion (ID-JAG, an IETF OAuth draft) at the authorization server, and the MCP server still receives an ordinary access token, so Persidom as a resource server (H2) should need no change; the item proves that. Okta calls it Cross App Access (H8). |
-| F8 | ⏳ | MCP gateways and private registries: test and document Persidom behind common MCP gateways (Azure API Management, Kong, the open-source Docker MCP Gateway), covering token pass-through or a gateway-issued token, `trustedProxies` for source addresses, and tool filtering at the gateway; list generated servers in a company's private registry with the `server.json` from P13 | Later, after P13 | Gateways are where many companies put central policy, logging and rate limits for every MCP server. Free tiers or open-source gateways only for any sample. |
+| F8 | ⏳ | MCP gateways and private registries: test and document Persidom behind common MCP gateways (Azure API Management, Kong, the open-source Docker MCP Gateway, Cloudflare MCP server portals with their Code Mode), covering token pass-through or a gateway-issued token, `trustedProxies` for source addresses, and tool filtering at the gateway; list generated servers in a company's private registry with the `server.json` from P13 | Later, after P13 | Gateways are where many companies put central policy, logging and rate limits for every MCP server. Free tiers or open-source gateways only for any sample. |
 | F9 | ⏳ | Kubernetes: a Helm chart for a generated server's image, with liveness and readiness probes on the health endpoints, the database password from a Kubernetes Secret (`${file:}`) or OpenBao's Kubernetes login (C14), and autoscaling on the `BUSY` count (M14) | Later | Each instance is stateless, so scaling out is safe; writes across instances are W7 and caching is H9. Helm (Apache-2.0) is a new tool to agree with Doug when scheduled. |
 | F10 | ⏳ | Data catalog sensitivity tags: read column classifications (PII, confidential) from a catalog such as [OpenMetadata](https://open-metadata.org) (Apache-2.0) to suggest `confidential` (E4) while shaping a definition, and mask such values in results, not only in the audit (SR-9) | Later | The skill proposes; the user confirms each flag. Result masking is new behaviour and needs its own design. |
 | F11 | ⏳ | Change feed: publish committed writes from the change-record table (E2) to Kafka or another bus with [Debezium](https://debezium.io) (Apache-2.0), reading the table like an outbox, so other systems react to agent writes | Later | Persidom needs no change: the change table is already written in the write's own transaction. A sample and a docs page. Related to clustering (H9) and event-driven agents. No broker in the server. |
@@ -638,6 +642,18 @@ library later, Eclipse projects are considered first.
 
 Possible later: an entity relationship view of a definition, where Eclipse Sprotty (EPL-2.0) fits better than a chart
 library.
+
+## Code Mode
+
+In Code Mode the model writes a small program that calls the MCP tools, and only what the program returns goes back
+to the model. The client or a gateway runs the program, so it works on top of MCP and needs no new protocol here
+([decision S48](decisions.md#s48-code-mode-runs-in-the-client-not-in-the-server)). The server's part is to say what
+each tool returns.
+
+| # | | Item | Milestone | Notes |
+|---|:-:|---|---|---|
+| CM1 | ✅ | ~~Every tool declares an output schema, and every result matches it; errors carry no `structuredContent`~~ | 0.2.0 ([#255](https://github.com/djclarke/Persidom-MCP/issues/255)) | **Done** (2026-12-22), spec [4.2.2](server-definition.md#422-output-schemas). The tests check every result they get, and `--test` fails a step whose result does not match. |
+| CM2 | ✅ | ~~Try Code Mode clients, document them, and tell agents how to avoid bursts~~ | 0.2.0 ([#256](https://github.com/djclarke/Persidom-MCP/issues/256)) | **Done** (2026-12-22) with OpenCode 1.19 and the type generator of Cloudflare's `@cloudflare/codemode`, on Chinook. Cloudflare MCP portals are part of F8. |
 
 ## Other later milestones
 

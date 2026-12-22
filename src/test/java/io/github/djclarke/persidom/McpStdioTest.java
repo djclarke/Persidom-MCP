@@ -94,6 +94,9 @@ class McpStdioTest {
                 .filter(t -> t.get("name").asString().equals("query_entities")).findFirst().orElseThrow();
         assertTrue(query.at("/annotations/readOnlyHint").asBoolean());
         assertEquals("Customer", query.at("/inputSchema/properties/entity/enum/0").asString());
+        for (JsonNode t : tools.at("/result/tools")) {
+            assertEquals("object", t.at("/outputSchema/type").asString(""), t.get("name").asString());
+        }
     }
 
     /** The MCP Apps link travels as the extension defines it, and tools without a view carry no _meta. */
@@ -124,7 +127,11 @@ class McpStdioTest {
         JsonNode result = request("tools/call", Map.of("name", "find_entity",
                 "arguments", Map.of("entity", "Order", "id", 424242)));
         assertTrue(result.at("/result/isError").asBoolean());
-        assertEquals("NOT_FOUND", result.at("/result/structuredContent/error/code").asString());
+        assertTrue(result.at("/result/content/0/text").asString().startsWith("NOT_FOUND: "), result.toString());
+        assertEquals("NOT_FOUND", JSON.readTree(result.at("/result/content/1/text").asString())
+                .at("/error/code").asString());
+        // It would have to match the output schema, which TypeScript clients check on errors too
+        assertTrue(result.at("/result/structuredContent").isMissingNode(), result.toString());
     }
 
     @Test

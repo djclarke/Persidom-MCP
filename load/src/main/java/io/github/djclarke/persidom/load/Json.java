@@ -78,7 +78,17 @@ final class Json {
         if (!result.path("isError").asBoolean(false)) {
             return "ok";
         }
-        String code = result.path("structuredContent").path("error").path("code").asString("");
+        String code = answer(message).path("error").path("code").asString("");
         return code.isEmpty() ? "REFUSED" : code;
+    }
+
+    /** What a tool call returned: the structured result, or the error object, which is the second text block. */
+    static JsonNode answer(JsonNode message) {
+        JsonNode result = message.path("result");
+        if (!result.path("isError").asBoolean(false)) {
+            return result.path("structuredContent");
+        }
+        String error = result.path("content").path(1).path("text").asString("");
+        return error.startsWith("{") ? read(error) : result.path("structuredContent");
     }
 }
