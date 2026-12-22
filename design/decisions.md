@@ -756,6 +756,21 @@ public").* Releases are GitHub Releases on this repository, built by a manually 
 Why: it rehearses the real process, on the real repository, with nothing to move later; a private releases
 repository would need a token for every download and a move at the first public release.
 
+### W. Public listings wait for 1.0
+
+*Decided 2026-12-22 (Doug).* The skill and its plugin are not submitted to any public registry or directory (the
+Eclipse AI Registry, Anthropic's plugin directory, community lists) before the final 1.0.0 release. Until then the
+skill is reviewed critically, so that it is acceptable to users in general and not only to people who know this project.
+
+- The gate is the acceptance bar of roadmap [SK7](roadmap.md#factory-skills-easier-to-use-and-to-find) ([#249](https://github.com/djclarke/Persidom-MCP/issues/249)) and trials with outside users
+  (SK8, [#250](https://github.com/djclarke/Persidom-MCP/issues/250)). The listings are SK6 ([#247](https://github.com/djclarke/Persidom-MCP/issues/247)), in milestone 1.0.0.
+- What exists stays: the skills zip on each release and the plugin marketplace in this repository
+  ([decision K](#k-skills-ship-without-a-clone)) serve people who come to the project themselves.
+- A user listing their own generated server (P13) is that user's choice, and is not covered.
+
+Why: a listing puts the skill in front of people with no other contact with the project, and a first impression is
+hard to undo. The commands and formats can also still change before 1.0.
+
 ### S30. Finals and release candidates go to Maven Central
 
 *Decided 2026-12-21 (Doug, roadmap I4). Amends [decision B](#b-releases-start-as-github-drafts), which left Maven
