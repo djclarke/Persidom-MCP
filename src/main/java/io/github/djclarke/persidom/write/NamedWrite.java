@@ -20,6 +20,7 @@ import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -37,12 +38,16 @@ import org.eclipse.persistence.expressions.Expression;
 import org.eclipse.persistence.expressions.ExpressionBuilder;
 import org.eclipse.persistence.internal.helper.DatabaseField;
 import org.eclipse.persistence.internal.helper.DatabaseTable;
+import org.eclipse.persistence.internal.sessions.AbstractSession;
 import org.eclipse.persistence.jpa.JpaHelper;
 import org.eclipse.persistence.mappings.DatabaseMapping;
+import org.eclipse.persistence.mappings.ForeignReferenceMapping;
 import org.eclipse.persistence.mappings.ManyToManyMapping;
 import org.eclipse.persistence.mappings.OneToManyMapping;
 import org.eclipse.persistence.mappings.OneToOneMapping;
 import org.eclipse.persistence.queries.ReadAllQuery;
+import org.eclipse.persistence.queries.ReportQuery;
+import org.eclipse.persistence.sessions.DatabaseRecord;
 
 import io.github.djclarke.persidom.audit.AttributeAudit;
 import io.github.djclarke.persidom.audit.Change;
@@ -56,6 +61,7 @@ import io.github.djclarke.persidom.model.OrderedCollections;
 import io.github.djclarke.persidom.model.Ownership;
 import io.github.djclarke.persidom.query.AttributePath;
 import io.github.djclarke.persidom.query.Filters;
+import io.github.djclarke.persidom.query.LoadGraph;
 import io.github.djclarke.persidom.query.Mappings;
 import io.github.djclarke.persidom.tools.OutputSchemas;
 import io.github.djclarke.persidom.tools.ToolException;
@@ -126,19 +132,19 @@ public final class NamedWrite {
                         Map<DatabaseMapping, AttributePath> copy, String position) {
 
         /** Sets the caller's attributes that are present, then the fixed values, then the snapshots. */
-        void apply(EntityManager em, DynamicEntity entity, Map<String, Object> args, Action action) {
+        void apply(Targets targets, DynamicEntity entity, Map<String, Object> args, Action action) {
             for (Map.Entry<String, Field> e : set.entrySet()) {
                 if (!args.containsKey(e.getKey()) || e.getKey().equals(position)) {
                     continue;
                 }
                 Field f = e.getValue();
-                entity.set(e.getKey(), resolve(em, f.mapping(), args.get(e.getKey()), f.allowed(), e.getKey()));
+                entity.set(e.getKey(), resolve(targets, f.mapping(), args.get(e.getKey()), f.allowed(), e.getKey()));
             }
             for (Map.Entry<DatabaseMapping, Object> e : fixed.entrySet()) {
                 DatabaseMapping m = e.getKey();
                 Object v = e.getValue();
                 entity.set(m.getAttributeName(), v instanceof Clock c ? c.value(Mappings.attributeType(m))
-                        : m.isDirectToFieldMapping() ? v : resolve(em, m, v, null, m.getAttributeName()));
+                        : m.isDirectToFieldMapping() ? v : resolve(targets, m, v, null, m.getAttributeName()));
             }
             // Snapshots: copied when the relationship is set (always on create), never refreshed afterwards. A
             // copy target that is also a set attribute is a default: the caller's value wins.
@@ -709,7 +715,7 @@ public final class NamedWrite {
         switch (action) {
             case CREATE -> created().forEach(c -> insert(c.entity(), out));
             case UPDATE -> {
-                Set<DatabaseField> fields = new java.util.LinkedHashSet<>();
+                Set<DatabaseField> fields = new LinkedHashSet<>();
                 part.set().values().forEach(f -> fields.addAll(f.mapping().getFields()));
                 part.fixed().keySet().forEach(m -> fields.addAll(m.getFields()));
                 part.copy().keySet().forEach(m -> fields.addAll(m.getFields()));
@@ -727,7 +733,7 @@ public final class NamedWrite {
             }
         }
         if (lock != null && lock.through() != null) {
-            Set<DatabaseField> fields = new java.util.LinkedHashSet<>();
+            Set<DatabaseField> fields = new LinkedHashSet<>();
             fields.add(field(lock.holder(), lock.versionAttribute()));
             recompute.forEach(r -> fields.addAll(r.target().getFields()));
             update(lock.holder(), fields, out);
@@ -745,7 +751,7 @@ public final class NamedWrite {
 
     private static void insert(ClassDescriptor d, List<Grant> out) {
         boolean keyFromDatabase = KeyGeneration.of(d).strategy() == KeyGeneration.Strategy.IDENTITY;
-        Set<DatabaseField> fields = new java.util.LinkedHashSet<>();
+        Set<DatabaseField> fields = new LinkedHashSet<>();
         for (DatabaseMapping m : d.getMappings()) {
             if (!m.isReadOnly() && !m.isCollectionMapping()
                     && !(keyFromDatabase && Mappings.isKey(d, m))) {
@@ -788,10 +794,10 @@ public final class NamedWrite {
 
     private static Map<DatabaseTable, Set<DatabaseField>> byTable(ClassDescriptor d, Set<DatabaseField> fields) {
         Map<DatabaseTable, Set<DatabaseField>> out = new LinkedHashMap<>();
-        d.getTables().forEach(t -> out.put(t, new java.util.LinkedHashSet<>()));
+        d.getTables().forEach(t -> out.put(t, new LinkedHashSet<>()));
         for (DatabaseField f : fields) {
             out.computeIfAbsent(f.hasTableName() ? f.getTable() : d.getTables().get(0),
-                    t -> new java.util.LinkedHashSet<>()).add(f);
+                    t -> new LinkedHashSet<>()).add(f);
         }
         return out;
     }
@@ -830,8 +836,8 @@ public final class NamedWrite {
     }
 
     private static Created created(Part part) {
-        Set<DatabaseField> given = new java.util.LinkedHashSet<>();
-        Set<DatabaseField> optional = new java.util.LinkedHashSet<>();
+        Set<DatabaseField> given = new LinkedHashSet<>();
+        Set<DatabaseField> optional = new LinkedHashSet<>();
         part.set().values().forEach(f -> (f.required() ? given : optional).addAll(f.mapping().getFields()));
         part.fixed().keySet().forEach(m -> given.addAll(m.getFields()));
         part.copy().keySet().forEach(m -> given.addAll(m.getFields()));
@@ -996,7 +1002,7 @@ public final class NamedWrite {
                 Expression x = eb.get(f.getAttributeName());
                 product = product == null ? x : org.eclipse.persistence.expressions.ExpressionMath.multiply(product, x);
             }
-            org.eclipse.persistence.queries.ReportQuery q = new org.eclipse.persistence.queries.ReportQuery(
+            ReportQuery q = new ReportQuery(
                     root.getJavaClass(), eb);
             q.setSelectionCriteria(eb.get(lock.through().getAttributeName()).equal(holder));
             q.addSum("sum", product);
@@ -1265,13 +1271,13 @@ public final class NamedWrite {
                             versionOf(holder), names, recordedValues(names, null, after));
                 }
                 case UPDATE -> {
-                    DynamicEntity entity = find(em, root, args.get("id"), "id");
+                    DynamicEntity entity = findLocked(em, args, false);
                     holder = lockHolderOf(entity);
                     checkVersion(em, holder, args, canFind);
                     checkCondition(em, args.get("id"));
                     Long before = versionOf(holder);
                     Map<String, Object> old = auditValues(entity);
-                    part.apply(em, entity, args, action);
+                    part.apply(new Targets(em), entity, args, action);
                     place(entity, args, true);
                     forceIncrement(em, holder);
                     em.flush();
@@ -1285,7 +1291,7 @@ public final class NamedWrite {
                 default -> {
                     // Changed-attributes locking puts no old values in a DELETE, so the row is locked while its
                     // expected values are compared and it is deleted.
-                    DynamicEntity entity = find(em, root, args.get("id"), "id",
+                    DynamicEntity entity = findLocked(em, args,
                             lock != null && lock.changedAttributes());
                     holder = lockHolderOf(entity);
                     checkVersion(em, holder, args, canFind);
@@ -1384,13 +1390,9 @@ public final class NamedWrite {
             if (!Mappings.isSupported(m) || m.isCollectionMapping() || Mappings.isKey(root, m) || name.equals(version)) {
                 continue;
             }
-            Object v = entity.get(name);
-            if (m.isDirectToFieldMapping()) {
-                values.put(name, EntityJson.value(v));
-            } else {
-                values.put(name, v instanceof DynamicEntity target
-                        ? Mappings.keyValue(m.getReferenceDescriptor(), target) : null);
-            }
+            // A target's key comes from the row's foreign key: recording a change does not read what it points to.
+            values.put(name, m.isDirectToFieldMapping() ? EntityJson.value(entity.get(name))
+                    : EntityJson.targetKey(entity, m));
         }
         return values;
     }
@@ -1505,11 +1507,11 @@ public final class NamedWrite {
                 id.put(k, args.get(k));
             }
             Object key = keyInputs.size() == 1 ? args.get(keyInputs.get(0)) : id;
-            if (!query(em, root, key, null).isEmpty()) {
+            if (exists(em, root, key, null)) {
                 throw new ToolException(Code.ALREADY_EXISTS, root.getAlias() + " " + key + " already exists");
             }
         }
-        part.apply(em, entity, args, action);
+        part.apply(new Targets(em), entity, args, action);
         // A to-one relationship whose foreign key is part of the key (a join table's playlist and track) is
         // read-only in the mapping: the key inputs name its target, which must exist. Linking it lets the lock
         // through it find its holder, and the result show it.
@@ -1554,13 +1556,21 @@ public final class NamedWrite {
         for (ItemsPart i : items) {
             List<DynamicEntity> rows = new ArrayList<>();
             Object v = args.get(i.name());
-            for (Object o : v == null ? List.of() : (List<?>) v) {
+            List<?> given = v == null ? List.of() : (List<?>) v;
+            Targets targets = new Targets(em);
+            i.part().set().forEach((name, f) -> {
+                if (!f.mapping().isDirectToFieldMapping()) {
+                    targets.read(f.mapping().getReferenceDescriptor(),
+                            given.stream().map(o -> ((Map<?, ?>) o).get(name)).toList());
+                }
+            });
+            for (Object o : given) {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> rowArgs = (Map<String, Object>) o;
                 DynamicEntity row = (DynamicEntity) i.part().descriptor().getObjectBuilder().buildNewInstance();
                 row.set(i.back().getAttributeName(), entity);
                 try {
-                    i.part().apply(em, row, rowArgs, Action.CREATE);
+                    i.part().apply(targets, row, rowArgs, Action.CREATE);
                 } catch (ToolException e) {
                     throw new ToolException(e.code(), i.name() + "[" + rows.size() + "]: " + e.getMessage());
                 }
@@ -1595,13 +1605,13 @@ public final class NamedWrite {
         return created;
     }
 
-    private static Object resolve(EntityManager em, DatabaseMapping m, Object raw, List<Object> allowed,
+    private static Object resolve(Targets targets, DatabaseMapping m, Object raw, List<Object> allowed,
                                   String name) {
         if (raw == null) {
             return null;
         }
         if (!m.isDirectToFieldMapping()) {
-            return find(em, m.getReferenceDescriptor(), raw, name);
+            return targets.find(m.getReferenceDescriptor(), raw, name);
         }
         Object value = Mappings.convert(raw, Mappings.attributeType(m), name);
         if (allowed != null && !allowed.contains(value)) {
@@ -1655,7 +1665,9 @@ public final class NamedWrite {
         List<String> changed = new ArrayList<>();
         for (Map.Entry<?, ?> e : expected.entrySet()) {
             String name = String.valueOf(e.getKey());
-            if (!sameValue(expectedInputs.get(name), entity.get(name), e.getValue(), name)) {
+            DatabaseMapping m = expectedInputs.get(name);
+            Object current = m.isDirectToFieldMapping() ? entity.get(name) : EntityJson.targetKey(entity, m);
+            if (!sameValue(m, current, e.getValue(), name)) {
                 changed.add(name);
             }
         }
@@ -1695,13 +1707,13 @@ public final class NamedWrite {
                 canFind ? refreshArguments(id) : null, children(), retryWith), details);
     }
 
-    /** Whether an expected JSON value equals the attribute's current value. */
+    /** Whether an expected JSON value equals the attribute's current value; for a to-one, its target's key. */
     private static boolean sameValue(DatabaseMapping m, Object current, Object expected, String name) {
         if (expected == null || current == null) {
             return expected == null && current == null;
         }
         if (!m.isDirectToFieldMapping()) {
-            return jsonEquals(Mappings.keyValue(m.getReferenceDescriptor(), (DynamicEntity) current), expected);
+            return jsonEquals(current, expected);
         }
         Object want = Mappings.convert(expected, Mappings.attributeType(m), Lock.EXPECTED + "." + name);
         if (want instanceof BigDecimal a && current instanceof BigDecimal b) {
@@ -1795,14 +1807,14 @@ public final class NamedWrite {
             return null;
         }
         if (action != Action.CREATE) {
-            return !query(em, root, args.get("id"), definition.condition()).isEmpty();
+            return exists(em, root, args.get("id"), definition.condition());
         }
         if (lock.through() == null) {
             return null;
         }
         Object onHolder = onHolder(definition.condition(), lock.through().getAttributeName() + ".");
         return onHolder == null ? null
-                : !query(em, lock.holder(), Mappings.keyValue(lock.holder(), holder), onHolder).isEmpty();
+                : exists(em, lock.holder(), Mappings.keyValue(lock.holder(), holder), onHolder);
     }
 
     /** The condition with every path's {@code order.} prefix removed, or null if any path does not have it. */
@@ -1867,20 +1879,58 @@ public final class NamedWrite {
         if (definition.condition() == null) {
             return;
         }
-        if (query(em, root, id, definition.condition()).isEmpty()) {
+        if (!exists(em, root, id, definition.condition())) {
             throw new ToolException(Code.PRECONDITION_FAILED, root.getAlias() + " " + id
                     + " does not meet this operation's condition "
                     + io.github.djclarke.persidom.tools.Json.write(definition.condition()));
         }
     }
 
-    private static DynamicEntity find(EntityManager em, ClassDescriptor d, Object id, String what) {
-        return find(em, d, id, what, false);
+    /**
+     * The row an update or delete changes, read in one statement with what is needed next: the lock holder it is
+     * locked through, whose version is checked, and the current target of each to-one relationship the call sets,
+     * which EclipseLink reads to compare with the new one.
+     *
+     * @param forUpdate lock the row ({@code SELECT ... FOR UPDATE}) until the transaction ends
+     */
+    private DynamicEntity findLocked(EntityManager em, Map<String, Object> args, boolean forUpdate) {
+        Object id = args.get("id");
+        ReadAllQuery q = byKey(em, root, id);
+        List<?> found;
+        if (forUpdate) {
+            // By key, so at most one row: no row limit, which some platforms cannot combine with FOR UPDATE.
+            q.acquireLocks();
+            found = JpaHelper.createQuery(q, em).getResultList();
+        } else {
+            Set<DatabaseMapping> joined = new LinkedHashSet<>();
+            if (lock != null && lock.through() != null) {
+                joined.add(lock.through());
+            }
+            part.set().forEach((name, f) -> {
+                if (args.containsKey(name) && !f.mapping().isDirectToFieldMapping()) {
+                    joined.add(f.mapping());
+                }
+            });
+            for (DatabaseMapping m : joined) {
+                ClassDescriptor target = m.getReferenceDescriptor();
+                // A shared target is usually cached already.
+                if (!target.isSharedIsolation() && !target.hasInheritance()) {
+                    boolean always = Mappings.alwaysPresent((ForeignReferenceMapping) m)
+                            && !Mappings.mayBeHidden(target);
+                    q.addJoinedAttribute(always ? q.getExpressionBuilder().get(m.getAttributeName())
+                            : q.getExpressionBuilder().getAllowingNull(m.getAttributeName()));
+                }
+            }
+            found = JpaHelper.createQuery(q, em).setMaxResults(1).getResultList();
+        }
+        return only(found, root, id, "id");
     }
 
-    /** @param forUpdate lock the row ({@code SELECT ... FOR UPDATE}) until the transaction ends */
-    private static DynamicEntity find(EntityManager em, ClassDescriptor d, Object id, String what, boolean forUpdate) {
-        List<?> found = query(em, d, id, null, forUpdate);
+    private static DynamicEntity find(EntityManager em, ClassDescriptor d, Object id, String what) {
+        return only(JpaHelper.createQuery(byKey(em, d, id), em).setMaxResults(1).getResultList(), d, id, what);
+    }
+
+    private static DynamicEntity only(List<?> found, ClassDescriptor d, Object id, String what) {
         if (found.isEmpty()) {
             throw new ToolException(Code.NOT_FOUND, d.getAlias() + " " + id + " not found"
                     + (what.equals("id") ? "" : " (for '" + what + "')"));
@@ -1888,31 +1938,133 @@ public final class NamedWrite {
         return (DynamicEntity) found.get(0);
     }
 
-    private static List<?> query(EntityManager em, ClassDescriptor d, Object id, Object condition) {
-        return query(em, d, id, condition, false);
+    /**
+     * The entities a call's to-one arguments name, each read once: an order's lines name their products, and one
+     * statement reads them all.
+     */
+    private static final class Targets {
+
+        private final EntityManager em;
+        private final Map<ClassDescriptor, Map<Object, DynamicEntity>> found = new LinkedHashMap<>();
+
+        Targets(EntityManager em) {
+            this.em = em;
+        }
+
+        /** Reads the rows with these keys ahead of {@link #find}, which reports a missing or malformed one. */
+        void read(ClassDescriptor d, List<?> ids) {
+            List<String> keys = Mappings.keyAttributes(d);
+            if (keys.size() > 1) {
+                return; // each distinct key is read by find
+            }
+            Set<Object> values = new LinkedHashSet<>();
+            for (Object id : ids) {
+                Object key = key(d, id);
+                if (key != null) {
+                    values.add(key);
+                }
+            }
+            List<Object> all = new ArrayList<>(values);
+            for (int from = 0; from < all.size(); from += LoadGraph.BATCH_SIZE) {
+                List<Object> some = all.subList(from, Math.min(all.size(), from + LoadGraph.BATCH_SIZE));
+                ExpressionBuilder eb = new ExpressionBuilder();
+                ReadAllQuery q = new ReadAllQuery(d.getJavaClass(), eb);
+                q.setSelectionCriteria(eb.get(keys.get(0)).in(some));
+                refreshCached(q, some.stream().anyMatch(id -> cached(em, d, id)));
+                for (Object o : JpaHelper.createQuery(q, em).getResultList()) {
+                    DynamicEntity e = (DynamicEntity) o;
+                    found.computeIfAbsent(d, x -> new LinkedHashMap<>()).put(e.get(keys.get(0)), e);
+                }
+            }
+        }
+
+        DynamicEntity find(ClassDescriptor d, Object id, String what) {
+            Object key = key(d, id);
+            Map<Object, DynamicEntity> known = found.computeIfAbsent(d, x -> new LinkedHashMap<>());
+            DynamicEntity e = key == null ? null : known.get(key);
+            if (e == null) {
+                e = NamedWrite.find(em, d, id, what);
+                if (key != null) {
+                    known.put(key, e);
+                }
+            }
+            return e;
+        }
+
+        /** The id as the entity holds it; null when it is not one, which reading it by key reports. */
+        private static Object key(ClassDescriptor d, Object id) {
+            List<String> keys = Mappings.keyAttributes(d);
+            try {
+                if (keys.size() == 1) {
+                    return Mappings.convert(id, Mappings.attributeType(d.getMappingForAttributeName(keys.get(0))),
+                            keys.get(0));
+                }
+                if (!(id instanceof Map<?, ?> given) || !given.keySet().containsAll(keys)) {
+                    return null;
+                }
+                List<Object> values = new ArrayList<>();
+                for (String k : keys) {
+                    values.add(Mappings.convert(given.get(k), Mappings.attributeType(d.getMappingForAttributeName(k)),
+                            k));
+                }
+                return values;
+            } catch (ToolException e) {
+                return null;
+            }
+        }
     }
 
-    private static List<?> query(EntityManager em, ClassDescriptor d, Object id, Object condition, boolean forUpdate) {
+    /** Whether the row exists and, with a condition, meets it. Reads its key only. */
+    private static boolean exists(EntityManager em, ClassDescriptor d, Object id, Object condition) {
         ExpressionBuilder eb = new ExpressionBuilder();
         Expression where = Mappings.keyExpression(d, eb, id);
         if (condition != null) {
-            List<AttributePath> used = new ArrayList<>();
-            where = where.and(Filters.toExpression(condition, d, eb, Set.of(), null, used));
+            where = where.and(Filters.toExpression(condition, d, eb, Set.of(), null, new ArrayList<>()));
         }
-        ReadAllQuery q = new ReadAllQuery(d.getJavaClass(), eb);
+        ReportQuery q = new ReportQuery(
+                d.getJavaClass(), eb);
         q.setSelectionCriteria(where);
-        // The version check compares against the database, never a cached copy. Only this row is refreshed:
-        // cascading the refresh would walk every relationship reachable from it, which on a large schema
-        // (AdventureWorks: an order's territory, its sales people, their stores' customers and all of their
-        // orders) reads much of the database for one write.
-        q.refreshIdentityMapResult();
-        q.dontCascadeParts();
-        if (forUpdate) {
-            // By key, so at most one row: no row limit, which some platforms cannot combine with FOR UPDATE.
-            q.acquireLocks();
-            return JpaHelper.createQuery(q, em).getResultList();
+        q.addAttribute("key", eb.get(Mappings.keyAttributes(d).get(0)));
+        return !JpaHelper.createQuery(q, em).setMaxResults(1).getResultList().isEmpty();
+    }
+
+    private static ReadAllQuery byKey(EntityManager em, ClassDescriptor d, Object id) {
+        ExpressionBuilder eb = new ExpressionBuilder();
+        ReadAllQuery q = new ReadAllQuery(d.getJavaClass(), eb);
+        q.setSelectionCriteria(Mappings.keyExpression(d, eb, id));
+        refreshCached(q, cached(em, d, id));
+        return q;
+    }
+
+    /**
+     * Makes a read show the database's state, never a cached copy: the version check compares against the database.
+     * Only the rows read are refreshed: cascading the refresh would walk every relationship reachable from them, which
+     * on a large schema (AdventureWorks: an order's territory, its sales people, their stores' customers and all of
+     * their orders) reads much of the database for one write. A row that is not cached comes from the database anyway
+     * and is not refreshed: EclipseLink would then load each of its relationships, such as all of a customer's
+     * invoices.
+     */
+    private static void refreshCached(ReadAllQuery q, boolean cached) {
+        if (cached) {
+            q.refreshIdentityMapResult();
         }
-        return JpaHelper.createQuery(q, em).setMaxResults(1).getResultList();
+        q.dontCascadeParts();
+    }
+
+    /** Whether this transaction or the shared cache already holds the entity. */
+    private static boolean cached(EntityManager em, ClassDescriptor d, Object id) {
+        AbstractSession session = (AbstractSession) em.unwrap(org.eclipse.persistence.sessions.UnitOfWork.class);
+        DatabaseRecord row = new DatabaseRecord();
+        for (DatabaseMapping m : d.getObjectBuilder().getPrimaryKeyMappings()) {
+            String name = m.getAttributeName();
+            Object value = Mappings.convert(id instanceof Map<?, ?> keys ? keys.get(name) : id,
+                    Mappings.attributeType(m), name);
+            row.put(m.getField(), ((org.eclipse.persistence.mappings.foundation.AbstractDirectMapping) m)
+                    .getFieldValue(value, session));
+        }
+        Object key = d.getObjectBuilder().extractPrimaryKeyFromRow(row, session);
+        return key == null || session.getIdentityMapAccessorInstance().containsObjectInIdentityMap(key,
+                d.getJavaClass(), d);
     }
 
     /** Database failures as agent-facing codes, without SQL (spec 4.9). Unknown ones go to DATABASE_ERROR. */

@@ -77,8 +77,7 @@ public final class NamedQuery {
         List<String> paths = def.graph() == null ? List.of() : def.graph();
         try {
             EntityJson.Selection graph = EntityJson.Selection.parse(root, paths);
-            LoadGraph loadGraph = LoadGraph.of(root, paths);
-            int batchSize = model.definition().descriptor().limits().maxPageSize() + 1;
+            LoadGraph loadGraph = LoadGraph.of(root, graph);
             JpqlQuery customized = q.customized(query -> {
                 ReadAllQuery r = (ReadAllQuery) query;
                 ExpressionBuilder eb = r.getExpressionBuilder();
@@ -86,7 +85,7 @@ public final class NamedQuery {
                     r.addOrdering(eb.get(key).ascending()); // stable paging
                 }
                 r.setIsReadOnly(true);
-                loadGraph.applyTo(r, eb, batchSize);
+                loadGraph.applyTo(r, eb);
             });
             return new NamedQuery(customized, root, paths, graph, loadGraph);
         } catch (ToolException e) {
@@ -122,7 +121,7 @@ public final class NamedQuery {
         return graph;
     }
 
-    /** The relationships batch read for each page. */
+    /** The relationships read for each page. */
     public LoadGraph loadGraph() {
         return loadGraph;
     }

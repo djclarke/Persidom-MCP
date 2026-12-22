@@ -85,12 +85,12 @@ class GraphLoadingTest {
     }
 
     @Test
-    void aPageCostsOneStatementPerGraphLevelNotPerRow() {
-        // Orders joined with their customer, then one IN batch each for lines and lines.product.
+    void aPageCostsOneStatementPerCollectionNotPerRow() {
+        // Orders joined with their customer, then one IN batch for the lines, joined with their products.
         tools.call("query_order_details", Map.of("region", "EAST"));
-        assertEquals(3, statements.getAndSet(0));
+        assertEquals(2, statements.getAndSet(0));
         tools.call("query_order_details", Map.of("region", "WEST"));
-        assertEquals(3, statements.getAndSet(0));
+        assertEquals(2, statements.getAndSet(0));
     }
 
     @Test
@@ -102,7 +102,7 @@ class GraphLoadingTest {
         Map<String, Object> page = tools.call("query_order_details", Map.of("region", "WEST", "pageSize", 2));
         assertEquals(2, ((List<?>) page.get("items")).size());
         assertNotNull(page.get("nextCursor"));
-        assertEquals(3, statements.get());
+        assertEquals(2, statements.get());
     }
 
     @Test
@@ -124,7 +124,7 @@ class GraphLoadingTest {
         List<?> items = (List<?>) tools.call("query_entities", Map.of("entity", "Order",
                 "select", List.of("total", "customer.name", "lines.product.name"))).get("items");
         assertEquals(7, items.size());
-        assertEquals(3, statements.get(), "orders with customer + lines + lines.product");
+        assertEquals(2, statements.get(), "orders with customer, then lines with product");
     }
 
     @Test

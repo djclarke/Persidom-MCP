@@ -70,9 +70,11 @@ The result is `{ "entity": "Order", "items": [ ... ], "nextCursor": "...", "coun
 only when you ask for it, because it costs a second query.
 
 Without `select`, items hold the entity's basic attributes and the keys of its to-one relationships. With `select`,
-related data is loaded for the whole page at once, never one row at a time: to-one targets, such as an order's
-customer, in the same statement, and each collection, such as its lines, in one more. The server works this out from
-the mapping, so an agent only names the attributes it wants.
+related data is loaded for the whole page at once: to-one targets, such as an order's customer, in the same statement,
+and each collection, such as its lines with their products, in one more. A row without a target or without lines is
+still returned, with no value or an empty list. The server works this out from the mapping, so an agent only names the
+attributes it wants. A `select` that comes back to an entity it already shows, such as an invoice line, its invoice and
+that invoice's lines again, can cost more statements.
 
 ## Filters
 

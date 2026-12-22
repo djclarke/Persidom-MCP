@@ -74,7 +74,9 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 - **Fewer SQL statements** ([#257](https://github.com/djclarke/Persidom-MCP/issues/257)). When a result shows a to-one target, such as an order's customer, the server
   reads it with a join: an inner join when the foreign key is `NOT NULL`, an outer join otherwise. New definitions
   record which it is. For an existing one, `edit required <Entity>.<relationship>` does; without it the server uses
-  outer joins, with the same results.
+  outer joins, with the same results. The rows of a collection, such as an order's lines, are read together with their
+  own to-one targets, in one statement for the page. Writes no longer read relationships they don't need, such as all of
+  a customer's invoices to change an address, and a create reads what its items refer to in one statement.
 
 ## Files
 

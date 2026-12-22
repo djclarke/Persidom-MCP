@@ -958,8 +958,8 @@ public final class ToolService {
             q.refreshIdentityMapResult();
             q.cascadeAllParts();
         }
-        LoadGraph graph = LoadGraph.of(d, selection != null ? selection.paths() : LoadGraph.toOnePaths(d, depth, view));
-        graph.applyTo(q, eb, limits.maxPageSize());
+        LoadGraph graph = selection != null ? LoadGraph.of(d, selection) : LoadGraph.ofDepth(d, depth, view);
+        graph.applyTo(q, eb);
         EntityManager em = entityManager();
         try {
             List<?> found = read(em, q, asOf, 0, 1);
@@ -1043,8 +1043,7 @@ public final class ToolService {
             q.addOrdering(eb.get(key).ascending()); // stable paging
         }
         q.setIsReadOnly(true);
-        LoadGraph graph = LoadGraph.of(d, selection != null ? selection.paths() : List.of());
-        graph.applyTo(q, eb, pageSize + 1);
+        LoadGraph.of(d, selection).applyTo(q, eb);
 
         EntityManager em = entityManager();
         try {

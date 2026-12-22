@@ -158,6 +158,8 @@ public final class EntityJson {
                     }
                 }
                 json.put(m.getAttributeName(), list);
+            } else if (keyOnly(m, child)) {
+                json.put(m.getAttributeName(), reference(entity, m));
             } else {
                 DynamicEntity target = (DynamicEntity) get(entity, m);
                 json.put(m.getAttributeName(),
@@ -165,6 +167,63 @@ public final class EntityJson {
             }
         }
         return json;
+    }
+
+    /**
+     * Whether a selected to-one target shows only its key ({@code order.id}), which the parent row's foreign key
+     * holds. A target with a version also shows that, so it is read.
+     */
+    private static boolean keyOnly(DatabaseMapping m, Selection child) {
+        ClassDescriptor target = m.getReferenceDescriptor();
+        return child != null && Mappings.keyInForeignKey(m) && Mappings.versionAttribute(target) == null
+                && !Mappings.mayBeHidden(target) && Mappings.keyAttributes(target).containsAll(child.children.keySet());
+    }
+
+    /**
+     * The relationships {@link #render} reads for this selection at depth 0, by path, parents first. The others are
+     * not in the output, or are shown as a key that the parent row holds.
+     */
+    public static List<String> relationships(ClassDescriptor root, Selection selection) {
+        List<String> out = new ArrayList<>();
+        collect(root, selection, "", out);
+        return out;
+    }
+
+    private static void collect(ClassDescriptor d, Selection selection, String prefix, List<String> out) {
+        if (selection == null) {
+            collect(d, 0, View.CURRENT, prefix, out);
+            return;
+        }
+        selection.children.forEach((name, s) -> {
+            DatabaseMapping m = d.getMappingForAttributeName(name);
+            Selection child = s.children.isEmpty() ? null : s;
+            if (m.isForeignReferenceMapping() && (m.isCollectionMapping() || !keyOnly(m, child))) {
+                out.add(prefix + name);
+                collect(m.getReferenceDescriptor(), child, prefix + name + ".", out);
+            }
+        });
+    }
+
+    /** As {@link #relationships(ClassDescriptor, Selection)}, for the default shape at {@code depth}. */
+    public static List<String> relationships(ClassDescriptor root, int depth, View view) {
+        List<String> out = new ArrayList<>();
+        collect(root, depth, view, "", out);
+        return out;
+    }
+
+    private static void collect(ClassDescriptor d, int depth, View view, String prefix, List<String> out) {
+        for (DatabaseMapping m : Mappings.of(d)) {
+            if (!m.isForeignReferenceMapping() || m.isCollectionMapping() || !view.shows(d, m)) {
+                continue;
+            }
+            String path = prefix + m.getAttributeName();
+            if (depth > 0 && view.nests(m.getReferenceDescriptor())) {
+                out.add(path);
+                collect(m.getReferenceDescriptor(), depth - 1, view, path + ".", out);
+            } else if (!Mappings.keyInForeignKey(m)) {
+                out.add(path);
+            }
+        }
     }
 
     /**
@@ -245,7 +304,7 @@ public final class EntityJson {
      * The target's key, as {@code {"id": 7}}, or null. Read from the foreign key in the source row when the
      * relationship has not been loaded, so a reference never costs a lazy-load query (one per row otherwise).
      */
-    private Map<String, Object> reference(DynamicEntity entity, DatabaseMapping m) {
+    private static Map<String, Object> reference(DynamicEntity entity, DatabaseMapping m) {
         Map<String, Object> fromRow = foreignKeyReference(m.getAttributeValueFromObject(entity), m);
         if (fromRow != NOT_AVAILABLE) {
             return fromRow;
@@ -259,6 +318,15 @@ public final class EntityJson {
             ref.put(key, value(get(target, m.getReferenceDescriptor().getMappingForAttributeName(key))));
         }
         return ref;
+    }
+
+    /**
+     * The key of a to-one relationship's target as {@link Mappings#keyValue} gives it, or null; like a reference, it
+     * costs no SQL when the row's foreign key holds it.
+     */
+    public static Object targetKey(DynamicEntity entity, DatabaseMapping m) {
+        Map<String, Object> ref = reference(entity, m);
+        return ref == null || ref.size() > 1 ? ref : ref.values().iterator().next();
     }
 
     private static final Map<String, Object> NOT_AVAILABLE = java.util.Collections.unmodifiableMap(new LinkedHashMap<>());

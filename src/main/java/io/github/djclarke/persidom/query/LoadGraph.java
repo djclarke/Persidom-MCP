@@ -23,32 +23,49 @@ import org.eclipse.persistence.annotations.BatchFetchType;
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.expressions.Expression;
 import org.eclipse.persistence.expressions.ExpressionBuilder;
+import org.eclipse.persistence.internal.expressions.ObjectExpression;
 import org.eclipse.persistence.mappings.ForeignReferenceMapping;
+import org.eclipse.persistence.queries.BatchFetchPolicy;
 import org.eclipse.persistence.queries.ObjectLevelReadQuery;
+import org.eclipse.persistence.queries.ReadAllQuery;
+import org.eclipse.persistence.sessions.Session;
+import org.eclipse.persistence.sessions.SessionEvent;
+import org.eclipse.persistence.sessions.SessionEventAdapter;
 
 import io.github.djclarke.persidom.json.EntityJson;
 
 /**
- * The relationships a set of attribute paths needs loaded, and how the query reads each one
- * (design/server-definition.md 4.8). The caller never chooses: it follows from the mapping.
+ * The relationships a result's shape needs loaded, and how each one is read (design/server-definition.md 4.8). The
+ * caller never chooses: it follows from the mapping.
  *
  * <ul>
- * <li>A to-one relationship is read with a join in the query's own statement: an inner join when its foreign key is
- * NOT NULL ({@link Mappings#alwaysPresent}), otherwise an outer join, so a row without a target is still returned.
- * A to-one join never adds rows, so paging stays correct.</li>
- * <li>A collection, and everything below it, is batch read. With {@link BatchFetchType#IN} each relationship level
- * costs one extra SQL statement for the whole page, whatever the page size, and it stays correct with paging (unlike
- * a join, which repeats the root row, or JOIN batch fetching, which repeats the root query without its row
- * limits).</li>
- * <li>A to-one target in the shared cache is batch read too: targets already in the cache cost no SQL.</li>
+ * <li>A to-one relationship is read with a join in the statement that reads its parent: an inner join when its
+ * foreign key is NOT NULL ({@link Mappings#alwaysPresent}), otherwise an outer join, so a row without a target is
+ * still returned. A to-one join never adds rows, so paging stays correct.</li>
+ * <li>A collection is batch read. With {@link BatchFetchType#IN} it costs one more SQL statement for the whole page,
+ * whatever the page size, and it stays correct with paging (unlike a join, which repeats the root row, or JOIN batch
+ * fetching, which repeats the root query without its row limits). That statement joins its own to-one targets.</li>
+ * <li>A to-one target in the shared cache is batch read too: targets already in the cache cost no SQL. So is one with
+ * subclasses, one with a collection of its own to read, and one that could be another row of a page that batch reads
+ * ({@link #planStatement}). Below a joined target, a shared one is joined.</li>
  * </ul>
  *
  * <p>Example: paths {@code customer.name}, {@code lines.quantity}, {@code lines.product.name} give the
- * relationships {@code customer}, {@code lines}, {@code lines.product}: three statements per page in all.
+ * relationships {@code customer}, {@code lines}, {@code lines.product}: two statements per page in all, orders with
+ * their customers and lines with their products.
  */
 public final class LoadGraph {
 
     private static final LoadGraph EMPTY = new LoadGraph(Map.of());
+
+    /**
+     * Ids per IN list. A batch must hold every parent at its level, not only the page's rows: two customers can have
+     * hundreds of invoice lines. 1000 is the most Oracle accepts in one list; beyond it there is another statement.
+     */
+    public static final int BATCH_SIZE = 1000;
+
+    /** Marks a query this class has planned, to tell it from the batch queries EclipseLink derives from it. */
+    private static final String PLANNED = "persidom.load-graph";
 
     /** How a relationship is read. */
     public enum Read { INNER_JOIN, OUTER_JOIN, BATCH }
@@ -59,42 +76,107 @@ public final class LoadGraph {
         this.reads = reads;
     }
 
-    /** Every relationship prefix of the given paths, in order. Paths are validated against {@code root}. */
-    public static LoadGraph of(ClassDescriptor root, Collection<String> paths) {
-        if (paths == null || paths.isEmpty()) {
-            return EMPTY;
-        }
-        Map<String, Read> reads = new LinkedHashMap<>();
-        for (String text : paths) {
-            AttributePath path = AttributePath.resolve(root, text);
-            String[] segments = text.split("\\.");
-            StringBuilder prefix = new StringBuilder();
-            Read parent = Read.INNER_JOIN; // the root itself is always there
-            for (int i = 0; i < path.mappings().size(); i++) {
-                if (i > 0) {
-                    prefix.append('.');
-                }
-                prefix.append(segments[i]);
-                if (path.mappings().get(i).isForeignReferenceMapping()) {
-                    parent = read((ForeignReferenceMapping) path.mappings().get(i), parent);
-                    reads.put(prefix.toString(), parent);
-                }
-            }
-        }
-        return new LoadGraph(reads);
+    /** What the shape needs: the selection, or the entity's default shape when it is null. */
+    public static LoadGraph of(ClassDescriptor root, EntityJson.Selection selection) {
+        return plan(root, EntityJson.relationships(root, selection));
     }
 
-    private static Read read(ForeignReferenceMapping m, Read parent) {
-        ClassDescriptor target = m.getReferenceDescriptor();
-        // EclipseLink reads what is below a batch read relationship with further batches, not joins.
-        if (parent == Read.BATCH || m.isCollectionMapping() || target.isSharedIsolation() || target.hasInheritance()) {
-            return Read.BATCH;
+    /** What {@code find_entity}'s default shape needs, with to-one targets nested to {@code depth}. */
+    public static LoadGraph ofDepth(ClassDescriptor root, int depth, EntityJson.View view) {
+        return plan(root, EntityJson.relationships(root, depth, view));
+    }
+
+    /** Plans the given relationship paths; each path's prefixes are read too. */
+    private static LoadGraph plan(ClassDescriptor root, Collection<String> relationships) {
+        if (relationships.isEmpty()) {
+            return EMPTY;
         }
-        // Below an outer join the parent may be missing. A target with conditions of its own, such as a tenant, may
-        // be hidden from this caller although the key is set.
-        boolean always = parent == Read.INNER_JOIN && Mappings.alwaysPresent(m) && !target.hasMultitenantPolicy()
-                && target.getQueryManager().getAdditionalJoinExpression() == null;
-        return always ? Read.INNER_JOIN : Read.OUTER_JOIN;
+        Node top = new Node("", root, null);
+        for (String path : relationships) {
+            Node node = top;
+            for (String segment : path.split("\\.")) {
+                node = node.child(segment);
+            }
+        }
+        Map<String, Read> reads = new LinkedHashMap<>();
+        planStatement(top, reads);
+        // In the order given, parents first
+        Map<String, Read> ordered = new LinkedHashMap<>();
+        top.paths(new ArrayList<>()).forEach(p -> ordered.put(p, reads.get(p)));
+        return new LoadGraph(ordered);
+    }
+
+    /** A place in the graph: the root, or a relationship reached by a path. */
+    private static final class Node {
+        final String path;
+        final ClassDescriptor entity;
+        final ForeignReferenceMapping mapping;
+        final Map<String, Node> children = new LinkedHashMap<>();
+
+        Node(String path, ClassDescriptor entity, ForeignReferenceMapping mapping) {
+            this.path = path;
+            this.entity = entity;
+            this.mapping = mapping;
+        }
+
+        Node child(String name) {
+            return children.computeIfAbsent(name, n -> {
+                ForeignReferenceMapping m = (ForeignReferenceMapping) entity.getMappingForAttributeName(n);
+                return new Node(path.isEmpty() ? n : path + "." + n, m.getReferenceDescriptor(), m);
+            });
+        }
+
+        /** Whether anything of its shape is read by a statement of its own. */
+        boolean hasBatchChild(boolean topIsBatching, Node top) {
+            return children.values().stream().anyMatch(c -> !c.joins(topIsBatching, top));
+        }
+
+        /**
+         * Whether the statement reading {@code top} joins it. Everything below it is then joined too: EclipseLink
+         * batch reads below a joined target one parent at a time, so a target with a collection is batch read itself.
+         */
+        boolean joins(boolean topIsBatching, Node top) {
+            return !mapping.isCollectionMapping() && !entity.hasInheritance()
+                    && !(entity.isSharedIsolation() && top.children.containsValue(this))
+                    && !(topIsBatching && entity == top.entity)
+                    && !hasBatchChild(topIsBatching, top);
+        }
+
+        List<String> paths(List<String> out) {
+            children.values().forEach(c -> {
+                out.add(c.path);
+                c.paths(out);
+            });
+            return out;
+        }
+    }
+
+    /**
+     * Plans what the statement reading {@code top} joins, then each statement that follows it.
+     *
+     * <p>A to-one target of the same entity as {@code top} can be a row of the page itself: an employee's manager,
+     * where each employee's direct reports are read. EclipseLink builds one object for both. Built first as the
+     * joined target, it would read its collections alone, one statement per manager. It is batch read when
+     * {@code top} batch reads anything, and targets already in the page then cost no SQL.
+     */
+    private static void planStatement(Node top, Map<String, Read> reads) {
+        join(top, true, top.hasBatchChild(false, top), top, reads);
+    }
+
+    private static void join(Node parent, boolean parentAlways, boolean topIsBatching, Node top,
+                             Map<String, Read> reads) {
+        for (Node c : parent.children.values()) {
+            if (!c.joins(topIsBatching, top)) {
+                reads.put(c.path, Read.BATCH);
+                planStatement(c, reads);
+                continue;
+            }
+            // Below an outer join the parent may be missing. A target with conditions of its own, such as a tenant,
+            // may be hidden from this caller although the key is set.
+            boolean always = parentAlways && Mappings.alwaysPresent(c.mapping) && !Mappings.mayBeHidden(c.entity);
+            reads.put(c.path, always ? Read.INNER_JOIN : Read.OUTER_JOIN);
+            join(c, always, topIsBatching, top, reads);
+        }
     }
 
     /** Relationship paths that will be read, e.g. {@code [customer, lines, lines.product]}. */
@@ -111,61 +193,101 @@ public final class LoadGraph {
         return reads.isEmpty();
     }
 
-    /**
-     * Adds joins and batch reading for every relationship to a query whose base is {@code builder}.
-     *
-     * @param batchSize ids per IN list; use at least the page size so each level is one statement
-     */
-    public void applyTo(ObjectLevelReadQuery query, ExpressionBuilder builder, int batchSize) {
+    /** Adds the joins and batch reads to a query whose base is {@code builder}. */
+    public void applyTo(ObjectLevelReadQuery query, ExpressionBuilder builder) {
+        query.setProperty(PLANNED, Boolean.TRUE);
         if (reads.isEmpty()) {
             return;
         }
+        query.setBatchFetchType(BatchFetchType.IN);
+        query.setBatchFetchSize(BATCH_SIZE);
         // DISTINCT compares every selected column, and a joined target can have one that can't be compared, such as
         // JSON or a large object, so its targets are batch read.
         boolean join = !query.shouldDistinctBeUsed();
-        query.setBatchFetchType(BatchFetchType.IN);
-        query.setBatchFetchSize(batchSize);
+        // Batch reads have a builder of their own: on the query's, a filter through the same relationship may have
+        // made it an inner join already, which the batch's statement would then use and lose rows by.
+        ExpressionBuilder batches = new ExpressionBuilder(query.getReferenceClass());
         reads.forEach((path, read) -> {
-            Expression e = builder;
-            StringBuilder prefix = new StringBuilder();
-            for (String segment : path.split("\\.")) {
-                prefix.append(prefix.isEmpty() ? "" : ".").append(segment);
+            if (join && joined(path)) {
                 // A filter or order through the same relationship has its join already, which this then shares.
-                e = join && reads.get(prefix.toString()) == Read.OUTER_JOIN ? e.getAllowingNull(segment)
-                        : e.get(segment);
+                query.addJoinedAttribute(expression(builder, path));
+            } else {
+                query.addBatchReadAttribute(expression(batches, path));
             }
-            if (join && read != Read.BATCH) {
+        });
+    }
+
+    /** Whether the root's own statement reads it: nothing on the way to it is batch read. */
+    private boolean joined(String path) {
+        for (int i = path.length(); i >= 0; i = path.lastIndexOf('.', i - 1)) {
+            if (reads.get(path.substring(0, i)) == Read.BATCH) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private Expression expression(ExpressionBuilder builder, String path) {
+        Expression e = builder;
+        StringBuilder prefix = new StringBuilder();
+        for (String segment : path.split("\\.")) {
+            prefix.append(prefix.isEmpty() ? "" : ".").append(segment);
+            e = reads.get(prefix.toString()) == Read.OUTER_JOIN ? e.getAllowingNull(segment) : e.get(segment);
+        }
+        return e;
+    }
+
+    /**
+     * Lets the statements of batch reads join too. EclipseLink derives a query for each batch read relationship and
+     * gives it what lies below as further batches, one statement each. This plans that query as if it were the root,
+     * just before it runs: order lines are read with their products.
+     */
+    public static void joinInBatches(Session session) {
+        session.getEventManager().addListener(BATCHES);
+    }
+
+    private static final SessionEventAdapter BATCHES = new SessionEventAdapter() {
+        @Override
+        public void preExecuteQuery(SessionEvent event) {
+            if (event.getQuery() instanceof ObjectLevelReadQuery q && q.hasBatchReadAttributes()
+                    && q.getBatchFetchPolicy().isIN() && q.getProperty(PLANNED) == null) {
+                planBatch(q);
+            }
+        }
+    };
+
+    private static void planBatch(ObjectLevelReadQuery query) {
+        // Its expressions are shared with other executions, so they are used as they are: applyTo made each one an
+        // outer join where the join must be.
+        Map<String, Expression> paths = new LinkedHashMap<>();
+        for (Expression e : query.getBatchReadAttributeExpressions()) {
+            StringBuilder path = new StringBuilder();
+            for (Expression x = e; !x.isExpressionBuilder(); x = ((ObjectExpression) x).getBaseExpression()) {
+                path.insert(0, path.isEmpty() ? x.getName() : x.getName() + ".");
+            }
+            paths.put(path.toString(), e);
+        }
+        LoadGraph graph = plan(query.getDescriptor(), paths.keySet());
+        // This query is EclipseLink's copy for one execution, but its policy's lists are the original's.
+        BatchFetchPolicy policy = new BatchFetchPolicy(BatchFetchType.IN);
+        policy.setSize(query.getBatchFetchPolicy().getSize());
+        query.setBatchFetchPolicy(policy);
+        // Its rows are distinct by key; the root's DISTINCT, for a filter through a collection, is copied to it.
+        query.dontUseDistinct();
+        query.setProperty(PLANNED, Boolean.TRUE);
+        // A join can change the order the database happens to return a collection without an order in.
+        if (query instanceof ReadAllQuery all && !all.hasOrderByExpressions()
+                && paths.keySet().stream().anyMatch(graph::joined)) {
+            Mappings.keyAttributes(query.getDescriptor())
+                    .forEach(k -> all.addOrdering(all.getExpressionBuilder().get(k)));
+        }
+        paths.forEach((path, e) -> {
+            if (graph.joined(path)) {
                 query.addJoinedAttribute(e);
             } else {
                 query.addBatchReadAttribute(e);
             }
         });
-    }
-
-    /** All paths from a list plus nested to-one relationships, used for depth-based default output. */
-    public static List<String> toOnePaths(ClassDescriptor root, int depth) {
-        return toOnePaths(root, depth, EntityJson.View.CURRENT);
-    }
-
-    /** As {@link #toOnePaths(ClassDescriptor, int)}, through the relationships the view shows and nests. */
-    public static List<String> toOnePaths(ClassDescriptor root, int depth, EntityJson.View view) {
-        List<String> out = new ArrayList<>();
-        collectToOne(root, "", depth, view, out);
-        return out;
-    }
-
-    private static void collectToOne(ClassDescriptor d, String prefix, int depth, EntityJson.View view,
-                                     List<String> out) {
-        if (depth <= 0) {
-            return;
-        }
-        for (var m : Mappings.of(d)) {
-            if (m.isForeignReferenceMapping() && !m.isCollectionMapping() && view.shows(d, m)
-                    && view.nests(m.getReferenceDescriptor())) {
-                String p = prefix + m.getAttributeName();
-                out.add(p);
-                collectToOne(m.getReferenceDescriptor(), p + ".", depth - 1, view, out);
-            }
-        }
+        query.setIsPrepared(false);
     }
 }

@@ -50,6 +50,7 @@ import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.Descriptor;
 import io.github.djclarke.persidom.definition.ServerDefinition;
 import io.github.djclarke.persidom.monitoring.Telemetry;
+import io.github.djclarke.persidom.query.LoadGraph;
 
 /**
  * Builds and owns the EclipseLink persistence unit for one server definition: dynamic (VIRTUAL) entities from
@@ -250,6 +251,7 @@ public final class ModelRuntime implements AutoCloseable {
         }
 
         Server session = JpaHelper.getServerSession(emf);
+        LoadGraph.joinInBatches(session);
         session.getSessionLog().setLevel(org.eclipse.persistence.logging.SessionLog.WARNING);
         Map<String, ClassDescriptor> entities = new TreeMap<>();
         for (ClassDescriptor descriptor : session.getDescriptors().values()) {

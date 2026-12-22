@@ -76,10 +76,11 @@ You rarely write the graph by hand: `edit add-query` builds it from attribute pa
 - **The graph is the shape.** It lists attributes and relationship paths. Every object also carries its key, and
   its version if it has one, so an agent can go on to `find_entity` or a write tool. A query with no graph returns
   the entity's default shape, as `find_entity` does.
-- **The graph is the load plan.** To-one targets are read with a join in the same statement, and each collection
-  level in one batch statement for the whole page. The query above costs three statements per page (orders with their
-  customers, lines, products), whether the page has 3 rows or 500. The join is inner when the foreign key is
-  `NOT NULL` and outer when it isn't, so an order without a customer would still be returned.
+- **The graph is the load plan.** To-one targets are read with a join in the same statement, and each collection in
+  one batch statement for the whole page, which joins its own to-one targets. The query above costs two statements per
+  page (orders with their customers, then lines with their products), whether the page has 3 rows or 500. The join is
+  inner when the foreign key is `NOT NULL` and outer when it isn't, so an order without a customer would still be
+  returned. An order without lines has an empty list.
 - **References are free.** A to-one relationship outside the graph is returned as its key (`"customer": { "id": 3 }`),
   read from the row's foreign key without another query.
 - The graph is found by name: the one named like the query, or the one a `mcp.graph` hint names, so several queries
