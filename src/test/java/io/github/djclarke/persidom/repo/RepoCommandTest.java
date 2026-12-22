@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.djclarke.persidom.TestDatabase;
+import io.github.djclarke.persidom.pack.Target;
 
 /**
  * {@code repo start}, {@code repo commit} and {@code repo build-file} (roadmap D1, D2, D10) against real git
@@ -256,6 +257,44 @@ class RepoCommandTest {
         assertEquals(0, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0-alpha.5",
                 "--out", app.resolve("mcp/pom.xml").toString()), output());
         assertTrue(Files.readString(app.resolve("mcp/pom.xml")).contains("${project.basedir}/sales<"));
+    }
+
+    @Test
+    void buildFileAlsoBuildsTheDesktopBundle() throws Exception {
+        assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"));
+        Path dir = definition();
+        Path pom = app.resolve("pom.xml");
+
+        // No targets named: the build works out its own platform, and the pom sets neither property.
+        assertEquals(0, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0"), output());
+        String xml = Files.readString(pom);
+        assertTrue(xml.contains("<id>package-desktop-bundle</id>") && xml.contains("<argument>mcpb</argument>"), xml);
+        assertTrue(xml.contains("<argument>${mcpb.targets}</argument>"), xml);
+        for (Target t : Target.values()) {
+            assertTrue(xml.contains("<condition property=\"mcpb.targets\" value=\"" + t.id() + "\">"), t.id());
+        }
+        assertFalse(xml.contains("<mcpb.targets>") || xml.contains("<mcpb.skip>"), xml);
+        assertTrue(output().contains("for the platform the build runs on"), output());
+
+        assertEquals(0, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0",
+                "--target", "macos-aarch64,windows-x64"), output());
+        assertTrue(Files.readString(pom).contains("<mcpb.targets>macos-aarch64,windows-x64</mcpb.targets>"));
+        assertEquals(2, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0",
+                "--target", "amiga"));
+        assertTrue(output().contains("Unknown target 'amiga'"), output());
+
+        // package refuses a bundle that would need a secret file, so the build leaves it out and says why.
+        Path yaml = dir.resolve("persidom.yaml");
+        Path file = Files.writeString(app.resolve("db-password"), "x");
+        assertTrue(file.toFile().setReadable(false, false) && file.toFile().setReadable(true, true));
+        String text = Files.readString(yaml);
+        String secret = text.replaceFirst("(?m)^  password:.*$", "  password: \"\\${file:" + file + "}\"");
+        assertFalse(secret.equals(text), text);
+        Files.writeString(yaml, secret);
+        assertEquals(0, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0"), output());
+        assertTrue(Files.readString(pom).contains("<mcpb.skip>true</mcpb.skip>"));
+        assertTrue(output().contains("cannot read secret files: connection.password (${file:" + file + "})"), output());
+        DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(pom.toFile());
     }
 
     @Test

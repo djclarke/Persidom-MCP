@@ -141,7 +141,9 @@ persidom repo commit --definition mcp/sales --step build --include pom.xml --inc
 2. copies the JDBC driver from Maven Central into the definition's `drivers/`;
 3. validates the definition against its database, then runs its [tests](testing-a-definition.md) with `--test`
    (each rolled back), with a JUnit report in `target/persidom-tests/`;
-4. [packages](packaging.md) the server as one runnable JAR in `target/packages/`.
+4. [packages](packaging.md) the server in `target/packages/`, in two forms: one runnable JAR, and a
+   [desktop bundle](packaging.md#desktop-bundle-mcpb) (`.mcpb`) with its own Java runtime, which Claude Desktop installs
+   as an extension.
 
 - **The runtime is pinned** in the `persidom-mcp.version` property: the definition's `runtime:` release (see
   [Upgrading a definition](upgrading.md)), or for a definition with none, the release that wrote the build file. A
@@ -149,6 +151,16 @@ persidom repo commit --definition mcp/sales --step build --include pom.xml --inc
   step `runtime`; `repo build-file --runtime` refuses a release other than the definition's.
 - **The database settings** come from the environment, as the descriptor says, so the same build runs on your
   machine and in CI with the CI system's secrets. `-DskipTests` skips the database check and the tests.
+- **The desktop bundle is for one platform.** By default that is the platform the build runs on, so the file you build
+  installs on your own machine. To build for other people, name their platforms with
+  `repo build-file --target macos-aarch64,windows-x64`, which sets the `mcpb.targets` property in the `pom.xml`, or
+  for one build with `-Dmcpb.targets=...`. Each platform is its own file, larger than the JAR because of the Java
+  runtime in it. The first build for a platform downloads that runtime from Eclipse Adoptium; later ones use the copy
+  in `~/.persidom/runtimes`.
+- **Without the bundle:** `mvn package -Dmcpb.skip=true`, or set `mcpb.skip` to `true` in the `pom.xml`, for example
+  on a CI machine that cannot reach `api.adoptium.net`. The build file sets it for a definition with `${file:...}`
+  secrets, which a bundle cannot read, and the bundle is also left out on a platform that has no bundle (for example
+  Windows on ARM) unless you name targets.
 - **Your own runtime build:** `mvn verify -Dpersidom-mcp.jar=<path to the JAR>`.
 - **A repository that already has a `pom.xml`** (a Java application) keeps it: `repo build-file` never overwrites a
   build file it did not write. Give `--out mcp/pom.xml` to write it beside the definition instead. If that application is

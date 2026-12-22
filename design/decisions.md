@@ -644,6 +644,21 @@ Why: a definition in its own repository needs to say which runtime it was tested
 definition that may use features it lacks rather than fail later in a tool call. A minimum keeps patch and minor
 releases free to run existing definitions, so users are not pushed to upgrade the pin for every fix.
 
+### S44. The build file always builds the desktop bundle
+
+*Proposed 2026-12-22 (roadmap D11, [#227](https://github.com/djclarke/Persidom-MCP/issues/227)), after Doug asked for the
+build of a target repository to always make the `.mcpb`; decided when its pull request merges.* `mvn package` with the
+build file from `repo build-file` writes the JAR and a `.mcpb`. The bundle is for the platforms in the `mcpb.targets`
+property, which `repo build-file --target` writes, and without it for the platform the build runs on. `mcpb.skip` leaves
+it out.
+
+Why: for a data owner on Claude Desktop the bundle is the form they install, and it keeps the password in the system's
+credential store rather than in a config file. `package` itself still never guesses a target, because the people it
+packages for are usually on other machines; a build in the user's own repository is first tried on the user's own
+machine, so there the guess is right, and a property names the rest. The costs are a download of a Java runtime the
+first time and a larger file per platform, so the default is one platform, not all five. A build that cannot get the
+runtime fails and doesn't quietly leave the bundle out.
+
 ### I. Spring Boot starter on an embedding API
 
 *Decided 2026-12-20 (Doug).* Persidom MCP gets a Spring Boot starter, `persidom-spring-boot-starter`, so a Spring

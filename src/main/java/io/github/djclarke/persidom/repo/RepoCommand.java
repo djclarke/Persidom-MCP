@@ -103,9 +103,10 @@ public final class RepoCommand {
         out.println("      Definition-Fingerprint trailers.");
         out.println("      Steps: " + String.join(", ", STEPS));
         out.println("  repo build-file --definition <dir> [--out <pom.xml>] [--runtime <version>]");
-        out.println("           [--driver <group:artifact:version>]");
+        out.println("           [--driver <group:artifact:version>] [--target <platforms>]");
         out.println("      write a Maven build (no code) that fetches the pinned runtime and the JDBC driver,");
-        out.println("      validates in 'mvn verify' and packages in 'mvn package'");
+        out.println("      validates in 'mvn verify' and packages in 'mvn package': one JAR, and a desktop bundle");
+        out.println("      (.mcpb) for the platform the build runs on, or for --target macos-aarch64,windows-x64,...");
     }
 
     /** @return the process exit code */

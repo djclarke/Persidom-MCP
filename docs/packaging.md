@@ -79,7 +79,9 @@ java -jar persidom-mcp-server.jar package --definition <dir> --as jar|mcpb|image
 `--as` can be repeated or given a list (`--as jar,mcpb`). Packages are named `<name>-<version>[-<target>]`.
 
 **You name the targets.** `package` never guesses them from your machine, because the people installing a bundle
-are usually on other machines. One machine builds every target.
+are usually on other machines. One machine builds every target. The one exception is the Maven build in
+[your own repository](your-repository.md#4-test-and-package-with-maven): `mvn package` always builds a bundle too, for
+the machine it runs on unless the build file names targets.
 
 ## Bundled JAR
 
