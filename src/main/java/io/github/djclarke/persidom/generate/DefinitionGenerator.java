@@ -522,19 +522,32 @@ public final class DefinitionGenerator {
     }
 
     /**
-     * Java type for a column, or null when unsupported. MySQL and MariaDB report an unsigned integer under the JDBC
-     * type of the signed one, with {@code UNSIGNED} in the type name; it gets the next larger type, since its upper
-     * half would otherwise come back negative.
+     * Java type for a column, or null when unsupported. An unsigned integer (MySQL, MariaDB) is known by its type
+     * name: most drivers report it under the JDBC type of the signed one, which would bring the upper half back
+     * negative, and some (MariaDB's 3.5.1, for a result set) under a larger one.
      */
     public static String javaType(SchemaModel.Column c) {
+        String name = typeName(c);
+        if (name.contains("UNSIGNED")) {
+            switch (name.split("[ (]")[0]) {
+                case "TINYINT", "SMALLINT", "MEDIUMINT" -> {
+                    return "Integer";
+                }
+                case "INT", "INTEGER" -> {
+                    return "Long";
+                }
+                case "BIGINT" -> {
+                    return "java.math.BigInteger";
+                }
+                default -> { } // DECIMAL, FLOAT and DOUBLE hold the same values signed or not
+            }
+        }
         return switch (c.jdbcType()) {
             // A string of bits, BIT(8), is not a true or false. Size 3 is how older MariaDB drivers report TINYINT(1).
             case Types.BIT -> c.size() <= 1 || c.size() == 3 ? "Boolean" : null;
             case Types.BOOLEAN -> "Boolean";
-            case Types.TINYINT, Types.SMALLINT -> "Integer";
-            // MEDIUMINT is reported as INTEGER, and its unsigned values (24 bits) fit one.
-            case Types.INTEGER -> isUnsigned(c) && !typeName(c).startsWith("MEDIUMINT") ? "Long" : "Integer";
-            case Types.BIGINT -> isUnsigned(c) ? "java.math.BigInteger" : "Long";
+            case Types.TINYINT, Types.SMALLINT, Types.INTEGER -> "Integer";
+            case Types.BIGINT -> "Long";
             case Types.REAL -> "Float";
             case Types.FLOAT, Types.DOUBLE -> "Double";
             case Types.NUMERIC, Types.DECIMAL -> c.scale() > 0 ? "java.math.BigDecimal"
@@ -543,7 +556,7 @@ public final class DefinitionGenerator {
             case Types.CHAR, Types.VARCHAR, Types.LONGVARCHAR, Types.NCHAR, Types.NVARCHAR, Types.LONGNVARCHAR,
                     Types.CLOB, Types.NCLOB -> "String";
             // MySQL and MariaDB report YEAR as a date, which would turn 2026 into 2026-01-01.
-            case Types.DATE -> typeName(c).equals("YEAR") ? "Integer" : "java.time.LocalDate";
+            case Types.DATE -> name.equals("YEAR") ? "Integer" : "java.time.LocalDate";
             case Types.TIME -> "java.time.LocalTime";
             case Types.TIMESTAMP -> "java.time.LocalDateTime";
             case Types.TIMESTAMP_WITH_TIMEZONE -> "java.time.OffsetDateTime";
@@ -551,10 +564,6 @@ public final class DefinitionGenerator {
             case Types.BINARY, Types.VARBINARY, Types.LONGVARBINARY, Types.BLOB -> "byte[]";
             default -> null;
         };
-    }
-
-    private static boolean isUnsigned(SchemaModel.Column c) {
-        return typeName(c).contains("UNSIGNED");
     }
 
     private static String typeName(SchemaModel.Column c) {

@@ -208,6 +208,10 @@ class GeneratorTest {
         assertEquals("Long", javaType(java.sql.Types.INTEGER, "INT UNSIGNED ZEROFILL", 10));
         assertEquals("Long", javaType(java.sql.Types.INTEGER, "INTEGER UNSIGNED", 10), "as a result set reports it");
         assertEquals("java.math.BigInteger", javaType(java.sql.Types.BIGINT, "BIGINT UNSIGNED", 20));
+        // MariaDB's driver 3.5.1 already reports the larger JDBC type for a result set.
+        assertEquals("Integer", javaType(java.sql.Types.INTEGER, "SMALLINT UNSIGNED", 5));
+        assertEquals("Long", javaType(java.sql.Types.BIGINT, "INTEGER UNSIGNED", 10));
+        assertEquals("java.math.BigInteger", javaType(java.sql.Types.DECIMAL, "BIGINT UNSIGNED", 20));
         assertEquals("Integer", javaType(java.sql.Types.INTEGER, "INT", 10));
         assertEquals("Long", javaType(java.sql.Types.BIGINT, "BIGINT", 19));
         assertEquals("Integer", javaType(java.sql.Types.INTEGER, null, 10));
