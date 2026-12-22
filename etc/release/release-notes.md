@@ -5,19 +5,76 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 
 ## What's new since 0.1
 
-- **Code Mode clients** ([#255](https://github.com/djclarke/Persidom-MCP/issues/255), [#256](https://github.com/djclarke/Persidom-MCP/issues/256)). Clients and gateways in which the model writes a program that
-  calls the tools, such as OpenCode's Code Mode, now know what every tool returns: each one declares an output schema.
-  [Clients that write code](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connecting-clients.md#clients-that-write-code-code-mode)
-  shows how to set one up. The server's instructions also tell agents to read related rows, such as customers with
-  their invoices, in one call.
-- **Fewer SQL statements** ([#257](https://github.com/djclarke/Persidom-MCP/issues/257)). When a result shows a to-one target, such as an order's customer, the
-  server reads it with a join instead of a second statement: an inner join when the foreign key is `NOT NULL`, an
-  outer join otherwise. New definitions record which it is. For an existing one, `edit required
-  <Entity>.<relationship>` does; without it the server uses outer joins, with the same results.
-- **Changed: error results.** A failed call no longer has `structuredContent`. Its text still starts with the code and
-  message, and a second text block holds the code and details as JSON. Change a program that read
-  `structuredContent.error`
+[Upgrading from 0.1.0](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/upgrading.md#from-010) has the steps for an existing definition.
+
+### Breaking changes
+
+- **HTTP requires OAuth.** The server refuses to start on HTTP without `publicUrl` and an issuer. To try it on your own
+  machine, add `--no-auth` on the command line: it serves that machine only, and only reads unless you also add
+  `--writes definition`. Clients that start the server themselves (stdio, desktop bundles) need no change
+  ([Remote HTTP with OAuth](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/remote-http-oauth.md#configuration)).
+- **`https://` is required** for `publicUrl`, `issuer` and `jwksUri`, except on localhost. For a private container
+  network, set `transport.http.allowPlainHttp: true`.
+- **Database passwords.** A password inside `connection.url` is refused; use `connection.password`. A `${file:...}`
+  secret that the file's group or other users can read is refused too; make it readable by the server's account only
+  ([Secret file permissions](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connections-and-monitoring.md#secret-file-permissions)).
+- **The database must fit the model.** The server refuses to start when a mapped table or column is missing or
+  unreadable, and lists every one. In 0.1.0 it started, and only calls that used them failed.
+- **Error results.** A failed call no longer has `structuredContent`. Its text still starts with the code and message,
+  and a second text block holds the code and details as JSON. Change a program that read `structuredContent.error`
   ([Errors](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/reading-data.md#errors)).
+- **Required values on create.** A value for a `NOT NULL` column is now required in a create tool's input, unless the
+  definition fills it or says `required: false`.
+
+### Hosting a server
+
+- **A hosted setup to start from.** `repo hosted` adds OAuth to a definition and writes a Docker Compose file that runs
+  the server beside Keycloak ([Host it, and try it in Docker](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/your-repository.md#5-host-it-and-try-it-in-docker)).
+- **Inside your application.** A [Spring Boot](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/spring-boot.md) starter, in a repository of its own, serves a
+  definition from a Spring Boot application. Other Java applications can use the
+  [embedding API](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/embedding.md).
+- **Security events and request limits.** Every refused request is a [security event](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/audit.md#security-events) in
+  the audit log and is counted in a metric. Repeated failed sign-ins get `429`, and you can limit requests per address
+  and per caller ([Request limits](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/remote-http-oauth.md#request-limits)).
+- **Steadier under load.** An overloaded server answers `BUSY` at once and keeps answering health checks. Over HTTP it
+  now keeps all `pool.max` connections open, unless you set `min`
+  ([Connection pool](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connections-and-monitoring.md#connection-pool)).
+- **JVM settings.** Desktop bundles and container images come with memory settings, and
+  [Running the JVM](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/running-the-jvm.md) helps you size your own.
+- **Fixed:** a container image packaged with `metrics: none` could not start.
+
+### Building and maintaining a definition
+
+- **The Claude Code plugin works again.** The 0.1.0 plugin couldn't start its skill. This is fixed from
+  0.2.0: run `/plugin update persidom-mcp@persidom`. Pre-releases don't change the plugin.
+- **Tests for your tools.** `--test` runs the tests in a definition and rolls back their writes. The skill writes one
+  for each query, report and write you accept ([Testing a definition](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/testing-a-definition.md)).
+- **Runtime pin and `upgrade`.** A definition names the release it was built with, and `upgrade` moves it to a newer one
+  ([Upgrading a definition](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/upgrading.md)).
+- **A check against the real database.** `--validate` reports missing tables, columns and rights without reading a row,
+  so it is safe to run against production. A new page helps you
+  [choose a database to design against](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/design-database.md).
+- **Passwords from a keychain or OpenBao.** `${keychain:...}` reads your computer's keychain and `${openbao:...}` a
+  secrets server. `secret check` lists what is missing ([Credentials](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connections-and-monitoring.md#credentials)).
+- **Desktop bundle on every build.** `mvn package` also writes the `.mcpb`. Run `repo build-file` again to get this in
+  an existing repository.
+- **Fixed:** a named query that selects by primary key stopped the server from starting.
+
+### What agents and people see
+
+- **Tables and charts.** In clients that support MCP Apps, query and report results open as a table or a chart
+  ([Interactive results](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/interactive-results.md)).
+- **Tools say whose data they serve.** Every tool's description starts with the server's title, which helps when several
+  servers are connected. A definition made with 0.1.0 has no title, so add one.
+- **Required values.** `describe_entity` lists every `NOT NULL` attribute as required.
+- **Code Mode clients** ([#255](https://github.com/djclarke/Persidom-MCP/issues/255), [#256](https://github.com/djclarke/Persidom-MCP/issues/256)). Every tool now declares what it returns, so clients in which the model
+  writes a program that calls the tools can use the results
+  ([Clients that write code](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connecting-clients.md#clients-that-write-code-code-mode)). The server also tells
+  agents to read related rows, such as customers with their invoices, in one call.
+- **Fewer SQL statements** ([#257](https://github.com/djclarke/Persidom-MCP/issues/257)). When a result shows a to-one target, such as an order's customer, the server
+  reads it with a join: an inner join when the foreign key is `NOT NULL`, an outer join otherwise. New definitions
+  record which it is. For an existing one, `edit required <Entity>.<relationship>` does; without it the server uses
+  outer joins, with the same results.
 
 ## Files
 
