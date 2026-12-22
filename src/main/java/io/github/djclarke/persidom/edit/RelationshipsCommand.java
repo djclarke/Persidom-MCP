@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.internal.databaseaccess.DatasourcePlatform;
@@ -82,6 +83,11 @@ public final class RelationshipsCommand {
         public double average() {
             return parents == 0 ? 0 : (double) children / parents;
         }
+
+        /** Whether no row has the relationship, as on a copy of the structure only: that says nothing of the size. */
+        public boolean unknown() {
+            return children == 0;
+        }
     }
 
     /** @return the process exit code */
@@ -129,6 +135,11 @@ public final class RelationshipsCommand {
                 out.println();
                 out.println("A collection is small when no parent has more than " + max + " children (--max). Map "
                         + "one only when it is small and agents need the children with the parent.");
+                if (found.stream().anyMatch(r -> r.counts() != null && r.counts().unknown())) {
+                    out.println("Size unknown means this database has no rows to count, which is not evidence that a "
+                            + "collection is small. Ask someone who knows the real data how many children a parent "
+                            + "usually has, and the most it can have.");
+                }
             }
             return 0;
         } catch (DefinitionException e) {
@@ -149,14 +160,21 @@ public final class RelationshipsCommand {
                 + (r.owned() ? " (owned: deleted with its " + r.target() + ")" : ""));
         if (r.counts() != null) {
             Counts c = r.counts();
-            s.append(String.format(Locale.ROOT, "\n    per %s: max %d, average %.1f (%d of them have any, %d rows)",
-                    r.target(), c.max(), c.average(), c.parents(), c.children()));
-            s.append(c.max() <= max ? " -> small" : " -> large: use a query or report with a filter instead");
+            if (c.unknown()) {
+                s.append("\n    per ").append(r.target()).append(": no ").append(r.entity()).append(" rows with ")
+                        .append(r.name()).append(" set -> size unknown");
+            } else {
+                s.append(String.format(Locale.ROOT,
+                        "\n    per %s: max %d, average %.1f (%d of them have any, %d rows)",
+                        r.target(), c.max(), c.average(), c.parents(), c.children()));
+                s.append(c.max() <= max ? " -> small" : " -> large: use a query or report with a filter instead");
+            }
         }
         if (r.notAllowed() != null) {
             s.append("\n    a collection is not allowed: ").append(r.notAllowed());
         } else if (r.inverse() == null && (r.counts() == null || r.counts().max() <= max)) {
-            s.append("\n    to add it: edit add-inverse ").append(r.entity()).append(' ').append(r.name());
+            s.append(r.counts() != null && r.counts().unknown() ? "\n    to add it, once you know it stays small: "
+                    : "\n    to add it: ").append("edit add-inverse ").append(r.entity()).append(' ').append(r.name());
         }
         return s.toString();
     }
@@ -215,11 +233,15 @@ public final class RelationshipsCommand {
     }
 
     /**
-     * The relationship whose target should hold the many-to-many, or null when neither side is small: the side
-     * with fewer links per parent, and on a tie the side the table's name starts with ({@code PRODUCT_TAG}: a
-     * product's tags). Agents use a collection from the entity they start at, so the user confirms it.
+     * The relationship whose target should hold the many-to-many, or null when neither side is small or
+     * the table has no rows to count: the side with fewer links per parent, and on a tie the side the table's name
+     * starts with ({@code PRODUCT_TAG}: a product's tags). Agents use a collection from the entity they start at, so
+     * the user confirms it.
      */
     public static Relationship recommended(Link l, int max) {
+        if (unknown(l)) {
+            return null;
+        }
         boolean aSmall = l.aNotAllowed() == null && (l.a().counts() == null || l.a().counts().max() <= max);
         boolean bSmall = l.bNotAllowed() == null && (l.b().counts() == null || l.b().counts().max() <= max);
         if (aSmall != bSmall) {
@@ -237,6 +259,10 @@ public final class RelationshipsCommand {
         return table.startsWith(bName) && !table.startsWith(aName) ? l.b() : l.a();
     }
 
+    private static boolean unknown(Link l) {
+        return l.a().counts() != null && l.a().counts().unknown() || l.b().counts() != null && l.b().counts().unknown();
+    }
+
     static String format(Link l, int max, boolean counts) {
         StringBuilder s = new StringBuilder(l.entity()).append(" links ").append(l.a().target()).append(" and ")
                 .append(l.b().target()).append(" (").append(l.table()).append(", foreign keys only): a many-to-many "
@@ -246,6 +272,8 @@ public final class RelationshipsCommand {
             s.append("\n    ").append(r.target()).append('.').append(collectionName(other.target())).append(": ");
             if (r.counts() == null) {
                 s.append("not counted");
+            } else if (r.counts().unknown()) {
+                s.append("no ").append(l.entity()).append(" rows -> size unknown");
             } else {
                 s.append(String.format(Locale.ROOT, "per %s max %d, average %.1f", r.target(), r.counts().max(),
                         r.counts().average())).append(r.counts().max() <= max ? " -> small" : " -> large");
@@ -256,7 +284,17 @@ public final class RelationshipsCommand {
             }
         }
         Relationship pick = recommended(l, max);
-        if (pick == null) {
+        List<Relationship> allowed = Stream.of(l.a(), l.b()).filter(r -> l.notAllowed(r) == null).toList();
+        if (unknown(l) && !allowed.isEmpty()) {
+            s.append("\n    no recommendation without rows. Ask how many links each side has, then map a side that "
+                    + "stays small:");
+            for (Relationship r : allowed) {
+                s.append("\n        edit many-to-many ").append(l.entity()).append(' ').append(r.name()).append("   (")
+                        .append(r.target()).append('.')
+                        .append(collectionName((r == l.a() ? l.b() : l.a()).target())).append(')');
+            }
+            s.append("\n    Keep the entity if neither side does, or if agents add or remove links");
+        } else if (pick == null) {
             s.append("\n    neither side can hold it: keep ").append(l.entity()).append(" as an entity, and query it "
                     + "with a filter");
         } else {

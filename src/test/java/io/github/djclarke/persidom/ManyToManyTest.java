@@ -119,6 +119,22 @@ class ManyToManyTest {
     }
 
     @Test
+    void anEmptyLinkTableIsNoReasonToPickASide() throws SQLException {
+        try (Statement s = keepAlive.createStatement()) {
+            s.execute("DELETE FROM PRODUCT_TAG");
+        }
+        String text = relationships("ProductTag");
+        assertTrue(text.contains("    Product.tags: no ProductTag rows -> size unknown\n"
+                + "    Tag.products: no ProductTag rows -> size unknown\n"
+                + "    no recommendation without rows. Ask how many links each side has, then map a side that "
+                + "stays small:\n"
+                + "        edit many-to-many ProductTag product   (Product.tags)\n"
+                + "        edit many-to-many ProductTag tag   (Tag.products)\n"), text);
+        assertFalse(text.contains("recommended:"), text);
+        assertFalse(text.contains("-> small"), text);
+    }
+
+    @Test
     void relationshipsRecommendsTheSideWithFewerLinksPerParent() {
         String text = relationships();
         assertTrue(text.contains("ProductTag links Product and Tag (PRODUCT_TAG, foreign keys only): a many-to-many "
