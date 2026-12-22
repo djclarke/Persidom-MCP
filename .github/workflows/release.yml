@@ -84,6 +84,20 @@ jobs:
           java-version: "21"
           cache: maven
 
+      # The tag must hold files that name this release: the Claude Code plugin and anything else that installs from
+      # the tag runs the skill with the runtime in its runtime-version file, which on main is still the last
+      # published release (#240). So the release is one commit on top of main's. It is built from that commit, whose
+      # date goes into the JAR (build-release.sh), so central.yml can rebuild the same JAR from the tag.
+      - name: Commit the release's own version in the skills
+        run: |
+          sh etc/release/stamp-skills.sh "$VERSION" skills
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -am "Release $VERSION: the skills use this release's runtime"
+          fi
+          echo "COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
       - name: Build and test at the release version
         run: sh etc/release/build-release.sh "$VERSION"
 
@@ -91,7 +105,7 @@ jobs:
         run: |
           # A version with a suffix (-alpha.N, -beta.N, -rc.N) is a pre-release; one without is a release.
           case "$VERSION" in *-*) KIND=Pre-release ;; *) KIND=Release ;; esac
-          sed -e "s/@VERSION@/$VERSION/g" -e "s/@COMMIT@/$GITHUB_SHA/g" -e "s/@KIND@/$KIND/g" \
+          sed -e "s/@VERSION@/$VERSION/g" -e "s/@COMMIT@/$COMMIT/g" -e "s/@KIND@/$KIND/g" \
               -e "s/@JAVA_TESTED@/$JAVA_TESTED/g" -e "s|@REPOSITORY@|$GITHUB_REPOSITORY|g" etc/release/release-notes.md > target/release-notes.md
           if grep -n '@[A-Z][A-Z]*' target/release-notes.md; then
             echo "::error::Placeholders left in the release notes (above): use @VERSION@, @COMMIT@, @REPOSITORY@, @KIND@ or @JAVA_TESTED@." >&2
@@ -111,17 +125,22 @@ jobs:
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
           done
 
+      # The draft's target must exist on GitHub. The branch keeps the commit until publishing creates the tag; then
+      # the pin-release workflow deletes it.
+      - name: Push the release commit
+        run: git push --force origin "$COMMIT:refs/heads/release/draft-$TAG"
+
       - name: Create the draft release
         run: |
           prerelease=""
           case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft $prerelease \
-              --target "$GITHUB_SHA" --title "Persidom MCP $VERSION" \
+              --target "$COMMIT" --title "Persidom MCP $VERSION" \
               --notes-file target/release-notes.md target/release/*
           {
             echo "### Draft release $TAG"
             echo
-            echo "Built from \`$GITHUB_SHA\`. Review and publish it under **Releases** (drafts are visible only to"
+            echo "Built from \`$COMMIT\` (\`$GITHUB_SHA\` on the branch, plus the skills' runtime version). Review and publish it under **Releases** (drafts are visible only to"
             echo "people with write access). Publishing creates the tag and publishes the docs for $VERSION."
             echo
             echo '```'

@@ -21,7 +21,7 @@ import io.github.djclarke.persidom.tools.CallContext;
 
 /**
  * The caller of an HTTP request: the claims of a validated access token, or an anonymous local caller when the
- * server runs without OAuth on loopback. The token itself is not kept.
+ * server runs with {@code --no-auth}. The token itself is not kept.
  *
  * <p>A host application that embeds Persidom MCP ({@link io.github.djclarke.persidom.embed.PersidomServer}) makes
  * one for each request it has authenticated, with {@link #ofClaims} or {@link #ofScopes}.

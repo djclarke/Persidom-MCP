@@ -499,7 +499,7 @@ model/
 | **Definition directory + runtime JAR** | `java -jar persidom-mcp-server.jar --definition ./sales-db` | Yes | Design time, development, CI. |
 | **Bundled JAR** | One executable JAR with runtime, definition and JDBC drivers (`package --as jar`, 3.5) | Yes | A single file for a client config or a server that already has Java. |
 | **Desktop bundle (`.mcpb`)** | An [MCP Bundle](https://github.com/modelcontextprotocol/mcpb) with runtime, definition, drivers and a Java runtime for one platform (`package --as mcpb`, 3.5) | No | Installing in Claude Desktop and other MCPB clients with a double click. |
-| **Container image** | Runtime and definition on an `eclipse-temurin` base image (`package --as image`, 3.5) | No | HTTP hosting (later milestone, 5.2). |
+| **Container image** | Runtime and definition on an `eclipse-temurin` base image (`package --as image`, 3.5) | No | HTTP hosting with OAuth (5.2): the recommended form for anyone but the data owner ([decision H](decisions.md#h-hosted-first-direct-as-the-fallback)). |
 
 All forms read the same definition format, so a definition moves between them unchanged. Packaging never changes the model, tools or writes.
 
@@ -547,7 +547,7 @@ Claude Desktop / Claude Code (`mcpServers`), stdio. Other clients take the same 
 }
 ```
 
-HTTP (later milestone): `{ "type": "http", "url": "https://host/mcp" }`.
+HTTP, for a hosted server: `{ "type": "http", "url": "https://host/mcp" }`.
 
 The client's `env` block keeps the password in clear text in the client's config file. A desktop user can set the descriptor's password to `${keychain:sales-db}` (5.3.1) and store it once with `persidom secret set keychain:sales-db`, or to `${file:/Users/me/.secrets/sales-db.pw}`, and leave the password out of `env`. A secret file should be readable by the user alone; the server refuses to start when its group or other users can read it (C10). Use an absolute path, because `~` is not expanded.
 
@@ -714,6 +714,18 @@ repository the user chooses:
   bundle for the targets in `mcpb.targets` (`repo build-file --target`), else for the platform the build runs on
   ([decision S44](decisions.md#s44-the-build-file-always-builds-the-desktop-bundle)). A repository whose root already has a `pom.xml` keeps it: the
   command writes elsewhere with `--out`.
+- **Hosting.** *Built (D12, `repo hosted`).* The recommended way to serve the definition is hosted, over HTTP with OAuth;
+  running it directly is the fallback ([decision H](decisions.md#h-hosted-first-direct-as-the-fallback)). The command
+  gives the descriptor `transport.http` with `publicUrl: ${env:MCP_PUBLIC_URL:-}`, `auth.issuer: ${env:MCP_OAUTH_ISSUER:-}`,
+  the write scope `<name>:write` and `auth.writeClaim: ${env:MCP_OAUTH_WRITE_CLAIM:-scope}`, in place of a transport that
+  is absent or only `type: stdio`; any other transport without OAuth is refused with the block to use. `type: stdio` stays.
+  Beside the definition it writes `hosted/<name>/` (`--out`): `compose.yaml`, which builds the image files under
+  `target/packages/` and runs them in Keycloak's network namespace, so `localhost:8180` is the issuer for the browser and
+  the server alike; and the realm, with a public client `mcp-client` (PKCE, loopback redirects on any port, the public URL
+  as audience, `offline_access` allowed), a `reader` user and, with writes, a `writer`, who alone gets the write scope.
+  Ports are published on `127.0.0.1` only, and database settings are passed through, never written. `repo build-file
+  --hosted` adds `package --as image --no-build` to the build, beside the JAR and the desktop bundle.
+  With `target: spring-boot` only the Keycloak part is written. A desktop bundle doesn't ask for `transport.*` settings.
 - **Runtime version.** The definition names the runtime release it was built and tested with (3.6.2), so the
   repository says which Persidom MCP it needs, and CI and `package` use exactly that release.
 
@@ -1310,7 +1322,7 @@ What a host needs to run one deployment.
 |---|---|---|---|
 | **Local process** | stdio | The MCP client launches `java -jar ...` (3.4); one process per client session | POC, development, DB reachable from the laptop |
 | **Desktop bundle** | stdio | Installed from a `.mcpb` (3.5); the client launches its bundled runtime | Colleagues of a data owner, DB reachable from the laptop |
-| **Container** | HTTP | `docker run -e SALES_DB_PASSWORD=... -p 8080:8080 order-desk:0.1.0` (image from `package --as image`), or the generic image with the definition mounted at `/definition` | Shared team server, later milestone |
+| **Container** | HTTP | `docker run -e SALES_DB_PASSWORD=... -p 8080:8080 order-desk:0.1.0` (image from `package --as image`), or the generic image with the definition mounted at `/definition` | Shared team server; the recommended option |
 | **Kubernetes / cloud container service** | HTTP | Deployment + Service + Ingress; secrets from a Secret or cloud secret manager | Production, several definitions side by side |
 
 Each definition is its own process or pod, covering one database and one mapped model (requirements 2). Several definitions are hosted by running several instances, not by loading them into one process; this keeps one account per trust boundary. Hosting several definitions in one runtime is future work (requirements 4.6).
@@ -1457,7 +1469,7 @@ startup script or CI.
 - MCP **streamable HTTP** at `/mcp` (configurable), served by embedded **Eclipse Jetty** (12.1, Servlet 6.1) through the MCP Java SDK's servlet transport (`HttpServletStatelessServerTransport`). `GET` on the endpoint answers `405`, as the spec allows for a server that opens no event stream.
 - **Stateless only** (*decided 2026-11-25*): the SDK's stateless servlet transport, with no MCP session and no sticky sessions. Paging cursors and optimistic lock versions already travel in the JSON (4.9), so any instance can serve any call. Server-to-client notifications (4.7) are not offered over HTTP for now.
 - TLS is terminated by the host's ingress or load balancer. The runtime can also serve TLS from a configured keystore, for small deployments without an ingress.
-- Transport security per the MCP guidance: `Origin` validated against `allowedOrigins` (default: none, so browsers cannot call it directly), and the server binds to the configured interface (default `127.0.0.1` when `auth` is not configured, so an unauthenticated server is never reachable from the network).
+- Transport security per the MCP guidance: `Origin` validated against `allowedOrigins` (default: none, so browsers cannot call it directly), and the server binds to the configured interface (default `0.0.0.0`; always `127.0.0.1` with `--no-auth`, so an unauthenticated server is never reachable from the network).
 - Request limits: max body size, max concurrent calls, and per-caller rate limit (configurable, off by default).
 
 #### 5.4.2 OAuth 2.1 resource server
@@ -1495,6 +1507,7 @@ transport:
     allowedOrigins: []                               # default: none
     trustedProxies: []                               # default: none; ingress addresses or CIDR ranges whose
                                                      #   X-Forwarded-For names the source of security events (5.5.2)
+    allowPlainHttp: false                            # default false; true accepts http:// for hosts other than localhost
     rateLimits:                                      # request limits (5.4.6)
       failedSignIns: 10/min                          # default 10/min per source address
       perSource: off                                 # default off; e.g. 100/s
@@ -1510,8 +1523,10 @@ transport:
 
 - Every value accepts `${env:...}` and `${file:...}` references (5.3), so one image serves several environments.
 - Validating JWTs needs no secret: the issuer's keys are public. The only secret stays the database password.
-- `--transport http` and `--port` override the descriptor (3.2). Starting with `type: http` and no `auth` is allowed only on a loopback address (the default host then is `127.0.0.1`), for local testing with MCP Inspector, and logs a warning; startup fails if `host` is anything else. With `auth`, the default host is `0.0.0.0`.
-- An `issuer` that resolves to an empty value (`${env:ISSUER:-}`) means no `auth`, so one definition can carry the settings and switch OAuth on per environment.
+- `--transport http` and `--port` override the descriptor (3.2). HTTP requires `auth.issuer` and `publicUrl`: without them startup and `--validate` fail, naming what is missing ([S45](decisions.md#s45-secure-by-default), roadmap H11).
+- **`--no-auth`** (*built 2026-12-22*) is the only way to serve HTTP without OAuth, and only a command-line argument. It ignores `auth`, `host` and `publicUrl`, binds to `127.0.0.1`, turns writes off unless `--writes definition` is given, and logs a warning. A request with a forwarding header, or a `Host` that is not this machine, is refused with `403` (`not_local`), because a proxy or tunnel on the same machine connects from loopback for callers anywhere. With stdio it is a usage error.
+- An `issuer` that resolves to an empty value (`${env:ISSUER:-}`) counts as missing: ignored on stdio, refused on HTTP. So one definition can carry the settings for both transports, and an unset variable never turns OAuth off.
+- `publicUrl`, `auth.issuer` and `auth.jwksUri` must be `https://`, except for localhost and loopback addresses. `transport.http.allowPlainHttp: true` lifts this for a private container network, with a warning at startup (*built 2026-12-22*, roadmap H12).
 - *Built:* `allowedOrigins`, `maxBodyBytes` (default 1 MiB), `trustedProxies` (5.5.2), `rateLimits` (5.4.6). *Not yet:* TLS from a keystore and max concurrent calls.
 
 #### 5.4.5 Minimal OAuth setup
@@ -1652,7 +1667,7 @@ The runtime refuses to start, with a clear message, if any of these fail:
 
 1. Descriptor schema (`apiVersion`, unknown keys, literal secrets).
 2. Database connection with the configured account.
-3. ORM XML loads and every mapped table and column exists and is readable. *The table and column check is not built yet: roadmap [Z2](roadmap.md#database-access-at-design-time).*
+3. ORM XML loads and every mapped table and column exists and is readable (*built 2026-12-22*, roadmap [Z2](roadmap.md#database-access-at-design-time)). Each table is asked for its mapped columns, join columns included, with `WHERE 1 = 0`, so no rows are read and every problem is listed at once. `edit` and `init` report a mismatch as a warning. A right an enabled write needs is a warning at startup and a failure of `--validate`, which also warns about types, lengths and nullability that differ ([decision S47](decisions.md#s47-the-database-must-fit-the-model)).
 4. OXM bindings refer only to mapped entities and attributes.
 5. Every report: paths, joins, aggregates, parameter types and uses.
 5a. Every named query: graph and orderBy paths, filter, parameter types and uses; per-query bindings refer only to mapped attributes.

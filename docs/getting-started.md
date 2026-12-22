@@ -125,6 +125,39 @@ and where metrics go. The server checks the same things every time it starts, an
 message, if anything is wrong. Typical causes are a column that no longer exists, a report path that doesn't
 resolve, or a write tool on an entity with no optimistic lock.
 
+### Check that a database fits the definition
+
+A definition is usually designed on one database and served from another. Run `--validate` with the settings of the
+database it will serve, and the account the server will use, as the last step before you deploy. It compares the
+model with that database and lists every problem at once, by entity and attribute:
+
+```
+Invalid server definition: The database does not fit the model:
+  - Customer.phone: column phone does not exist in customer
+  - Employee: mcp_store may not read table employee (grant SELECT)
+  - Genre: table genre does not exist, or mcp_store cannot see it
+  - mcp_store lacks UPDATE (name, version) on artist (needed by update_artist)
+```
+
+| What it finds | `--validate` | When the server starts |
+|---|---|---|
+| A mapped table or column that is missing (join columns too), or that the account may not read | Fails | Refuses to start |
+| A right that an enabled write needs: `INSERT`, `UPDATE` or `DELETE`, on history and change tables too, and `USAGE` on a key's sequence | Fails on PostgreSQL; a warning on other databases, whose JDBC drivers don't show rights held through a role | Warns; reads are served |
+| A column whose type, or decimal size, no longer fits the attribute | Warns | Not checked |
+| A column shorter or longer than the `length` in its mapping (`init` writes none) | Warns | Not checked |
+| A column that allows `NULL` where the model says every row has a value | Warns | Not checked |
+| A `NOT NULL` column that an enabled create leaves empty | Warns | Not checked |
+
+Warnings don't change the exit code. With `--writes none` the rights and creates are not checked, so you can check a
+definition that has writes with a read-only account.
+
+**It is safe to run against production.** It changes nothing and reads no rows of your tables: it asks for each
+table's columns with a condition that is never true, and looks rights up in the database's catalog. The one
+exception is an entity whose keys come from a counter table, where it reads the counter and the highest key.
+
+`edit` and `init` report the same mismatches as warnings, so you can design with an account that may not read the
+rows, and repair a model one edit at a time after the database changed.
+
 ## Run it
 
 ```sh
@@ -141,12 +174,17 @@ is how MCP clients end a stdio server, so no Java process is left holding the da
 | `--validate` | Check and exit |
 | `--test [<test>...]` | Run the definition's tests and exit; `--test-report <dir>` writes JUnit XML, and `--writes none` runs only the read tests ([Testing a definition](testing-a-definition.md)) |
 | `--transport stdio\|http` | Overrides the descriptor's transport ([Remote HTTP with OAuth](remote-http-oauth.md)) |
+| `--no-auth` | With HTTP: no sign-in, for this machine only, and read-only unless `--writes definition` is given too. Without it, HTTP needs OAuth settings ([On your own machine](remote-http-oauth.md#on-your-own-machine-without-sign-in)) |
 | `--port <n>` | HTTP port |
 | `--drivers <dir\|jar>` | JDBC driver JAR, or a folder of them, when the definition has no `drivers/` folder ([Connections](connections-and-monitoring.md#jdbc-drivers)) |
-| `--writes none\|definition` | `none` serves the definition read-only, even if it enables writes. The default is `definition` |
+| `--writes none\|definition` | `none` serves the definition read-only, even if it enables writes. The default is `definition`, or `none` with `--no-auth` |
 | `--allow-changes true\|false` | The same as `--writes definition` or `none`: what a desktop bundle's *Allow changes* setting passes ([packaging](packaging.md)) |
 
 ## Connect an MCP client
+
+This page connects the client directly: it starts the server on your machine, which is the quickest way to see one work.
+To serve other people, [host the server](connecting-clients.md#which-one-to-choose) instead, so that they need no
+database access: clients then get a URL and sign in with OAuth.
 
 An MCP client starts the server with `java`, the JAR and the definition, and passes the connection settings as
 environment variables. In Claude Desktop and Claude Code, that is an entry in the `mcpServers` section of their
@@ -199,4 +237,6 @@ To try writes, run `samples/order-desk` the same way, with the order desk accoun
 
 - [Build a definition for your own database](building-a-definition.md), or follow the
   [Chinook walkthrough](../samples/chinook/from-scratch/README.md) first.
+- Host it for others, after trying that in Docker on your machine:
+  [Host it, and try it in Docker](your-repository.md#5-host-it-and-try-it-in-docker).
 - Read the [user guide index](README.md) for the rest of the features.

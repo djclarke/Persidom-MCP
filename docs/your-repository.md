@@ -15,7 +15,9 @@ The journey, from the user's side ([decision J](../design/decisions.md#j-the-new
 3. [Choose or create the repository](#2-choose-or-create-the-repository).
 4. [Build the server, one commit per step](#3-one-commit-per-step) ([Building a server definition](building-a-definition.md)).
 5. [Test and package it with your own build](#4-test-and-package-with-maven).
-6. Later, [move it to a newer runtime release](upgrading.md) in one reviewed commit.
+6. [Host it, and try that on your machine first](#5-host-it-and-try-it-in-docker) (recommended), or run it directly from
+   the JAR or the desktop bundle.
+7. Later, [move it to a newer runtime release](upgrading.md) in one reviewed commit.
 
 Below, `persidom` stands for `java -jar persidom-mcp-server.jar`; the skill finds the JAR with its
 `scripts/persidom-runtime.sh`.
@@ -85,8 +87,9 @@ without your sign-in asks you to create the repository yourself.
 Each step you accept is one commit: `init`, each `edit`, the entity kinds, queries, reports and writes. `repo commit`
 first validates the whole definition against the database, as `--validate` does, then runs its
 [tests](testing-a-definition.md), as `--test` does, and commits only if both pass, so every commit in the history is
-a working definition. A query, report or write is committed together with
-[the test the skill writes for it](testing-a-definition.md#tests-the-skill-writes).
+a working definition. A right that only a write needs doesn't stop a commit, because the account you design with often
+has none. The Maven build below runs `--validate` itself, which does check them. A query, report or write is committed
+together with [the test the skill writes for it](testing-a-definition.md#tests-the-skill-writes).
 
 ```sh
 persidom repo commit --definition mcp/sales --step kinds --subject "Country and Currency are reference data" \
@@ -141,9 +144,12 @@ persidom repo commit --definition mcp/sales --step build --include pom.xml --inc
 2. copies the JDBC driver from Maven Central into the definition's `drivers/`;
 3. validates the definition against its database, then runs its [tests](testing-a-definition.md) with `--test`
    (each rolled back), with a JUnit report in `target/persidom-tests/`;
-4. [packages](packaging.md) the server in `target/packages/`, in two forms: one runnable JAR, and a
-   [desktop bundle](packaging.md#desktop-bundle-mcpb) (`.mcpb`) with its own Java runtime, which Claude Desktop installs
-   as an extension.
+4. [packages](packaging.md) the server in `target/packages/`:
+   - as one runnable JAR;
+   - as a [desktop bundle](packaging.md#desktop-bundle-mcpb) (`.mcpb`) with its own Java runtime, which Claude Desktop
+     installs as an extension and which connects straight to the database;
+   - with `repo build-file --hosted`, also as the files of a [container image](packaging.md#container-image), which
+     `docker build` turns into the hosted server ([section 5](#5-host-it-and-try-it-in-docker)).
 
 - **The runtime is pinned** in the `persidom-mcp.version` property: the definition's `runtime:` release (see
   [Upgrading a definition](upgrading.md)), or for a definition with none, the release that wrote the build file. A
@@ -170,6 +176,57 @@ persidom repo commit --definition mcp/sales --step build --include pom.xml --inc
   `--driver groupId:artifactId:version` for another. H2 needs none, since the runtime bundles it.
 
 The runtime must be a release: in a development build of the runtime, give `--runtime <release>`.
+
+## 5. Host it, and try it in Docker
+
+The recommended way to run a server for others is one hosted server that clients reach over HTTP, each caller signed in
+with OAuth: nobody else needs access to the database or its password
+([Which one to choose](connecting-clients.md#which-one-to-choose)). One command prepares the repository for it:
+
+```sh
+persidom repo hosted --definition mcp/sales
+persidom repo build-file --definition mcp/sales --hosted
+mvn package
+docker compose -f hosted/sales/compose.yaml up -d --build
+```
+
+`repo hosted` needs `server.version` in the descriptor, and does two things:
+
+- **It adds `transport.http` with OAuth to `persidom.yaml`.** The public URL and the identity provider come from the
+  environment (`MCP_PUBLIC_URL`, `MCP_OAUTH_ISSUER`), so your machine and production run the same package. Callers who
+  may write need the scope `<name>:write`; `MCP_OAUTH_WRITE_CLAIM` names another claim, such as a role. `type: stdio`
+  stays the default, so the same definition still runs directly. A transport with settings of its own is not changed:
+  the command prints what to put there.
+- **It writes `hosted/<name>/`**, a local test: a Compose file that runs your packaged server beside
+  [Keycloak](https://www.keycloak.org), an open source identity provider, with a realm made for this definition. Both
+  listen on `127.0.0.1` only. `--out` names another folder, outside the definition.
+
+The realm has a user `reader` (password `reader`), and `writer` (password `writer`) when the definition has writes. They,
+and Keycloak's development mode, are for this test only. Run the command again after you add writes.
+
+**The database.** The Compose file passes on the variables your descriptor reads, so set them as for `mvn package`, or
+keep them in `hosted/<name>/.env`, which git ignores. Inside a container `localhost` is the container, so a database on
+your own machine is `host.docker.internal`. The Compose file makes that change to the default URL in the descriptor; for
+any other URL, set `DOCKER_DB_URL`. The database must also accept connections from Docker's network.
+
+**Connect a client.** With Claude Code, for example:
+
+```sh
+claude mcp add --transport http --client-id mcp-client sales http://localhost:8080/mcp
+claude mcp login sales          # opens the browser: sign in as reader / reader
+```
+
+Other clients on your machine take the same URL and client ID ([Connecting agents and clients](connecting-clients.md)).
+Claude's custom connectors can't reach this test, because they call from Anthropic's servers. If the server doesn't
+start, `docker compose -f hosted/sales/compose.yaml logs mcp` says why. `docker compose -f hosted/sales/compose.yaml down`
+stops both.
+
+**In production** you run the same image with your own `MCP_PUBLIC_URL` (an HTTPS address), `MCP_OAUTH_ISSUER` and
+database settings, and register your clients at your identity provider ([Remote HTTP with OAuth](remote-http-oauth.md)).
+
+**In a Spring Boot application** (`target: spring-boot`), the application is the server, so `repo hosted` writes only the
+Keycloak part and prints the Spring Security settings that go with it ([Spring Boot](spring-boot.md)). Signing in to a
+Spring Boot application with this Keycloak has not been tried yet.
 
 ## Not yet
 

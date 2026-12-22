@@ -254,3 +254,14 @@ non-production database with the same structure as production, and `--validate` 
   read-only account. Nothing reliably tells a production database apart (S20), so the runtime cannot refuse.
 - **Real values and the coding agent.** Proposed: the guide recommends masked or made-up data, and results stay
   unmasked by default, because seeing the JSON is how the user judges each step. Masking (Z6) would be opt-in.
+
+### S47. The skill's name, and who vouches for it
+
+*Raised 2026-12-22 (roadmap [SK5 and SK6](roadmap.md#factory-skills-easier-to-use-and-to-find)).* To settle before the
+skill is listed at 1.0 ([decision W](decisions.md#w-public-listings-wait-for-10)):
+
+- **The name.** `configure-server-from-schema` mentions neither MCP nor a database. Proposed: rename it in 0.2.0, while
+  few people have it installed, to a name that says what the user gets, for example `database-mcp-server`. A rename
+  changes the command users type and the folder they installed.
+- **Who approves it in the Eclipse AI Registry.** Proposed: ask an organization already there, Eclipse Theia first,
+  since approval by someone else says more. Joining the registry and approving our own skill is the fallback.

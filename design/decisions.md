@@ -343,6 +343,22 @@ counters would need shared state. The summary line is named for every refusal, n
 counts every refusal. No new library: Jetty's `DoSHandler` for the per-source limit, and one small leaky bucket that
 also serves as its tracker, because failed sign-ins and callers are only known after the servlet has read the token.
 
+### S45. Secure by default
+
+*Decided 2026-12-22 (Doug), [#229](https://github.com/djclarke/Persidom-MCP/issues/229) and [#230](https://github.com/djclarke/Persidom-MCP/issues/230), spec 5.4.4.* HTTP always assumes OAuth: the server
+refuses to start, and `--validate` fails, when the issuer or `publicUrl` is missing. `--no-auth` on the command line
+forces it off, for this machine only. A client that starts the server itself over stdio (a packaged JAR or a desktop
+bundle) needs no sign-in. The same rule, safe unless someone says otherwise, applies around it: `https://` for every
+OAuth address but localhost (`allowPlainHttp` for a private container network), no password inside a JDBC URL, a warning
+for a database account with more rights than the definition needs, and sample ports published on `127.0.0.1` only.
+
+Why: an unauthenticated server by default is a bad habit to teach, and an empty environment variable must not open one.
+Before this, HTTP without an issuer started on loopback, where any local process could call the write tools, and a
+tunnel or proxy on the machine would have published it. `--no-auth` is an argument and not a setting, so a definition
+in git can't carry it into a deployment. It is read-only by default because no caller can be told from another;
+`--writes definition` turns writes on. Considered and not chosen: a random local token printed at startup (always
+authenticated, but every demo needs a paste), and OAuth with no way out (a quick test would need an identity provider).
+
 ### Q13a. Multi-caller database identity
 
 *Decided for now, 2026-11-23.* One shared database account; any authenticated user can read whatever that account can
@@ -659,6 +675,48 @@ machine, so there the guess is right, and a property names the rest. The costs a
 first time and a larger file per platform, so the default is one platform, not all five. A build that cannot get the
 runtime fails and doesn't quietly leave the bundle out.
 
+### H. Hosted first, direct as the fallback
+
+*Decided 2026-12-22 (Doug), roadmap D12 ([#231](https://github.com/djclarke/Persidom-MCP/issues/231)).* A generated server is mainly hosted, on its own on Jetty or in a
+Spring Boot application, and clients reach it over HTTP with OAuth. Running it directly, from the JAR or a desktop bundle
+that connects to the database from the user's machine, stays supported as the way to start or to work alone.
+
+- When the skill generates into a repository it recommends hosting, and takes direct as the answer without arguing when
+  the user prefers to start that way.
+- The hosted server is tried in Docker from the target repository: `repo hosted` writes a Compose file with the packaged
+  server and a Keycloak made for the definition. Keycloak was already the samples' identity provider.
+- One definition serves both. The transport the command adds keeps `type: stdio`, and takes the public URL and the issuer
+  from the environment, so going from direct to hosted changes no entity, query or write.
+- The local test signs in with a client registered beforehand, not by dynamic client registration or client ID metadata
+  documents, whose support in Keycloak is still experimental.
+
+Why: with a bundle every user needs a database account and a network path to the database, and access is managed in as
+many places as there are users. A hosted server keeps the database's account in one place, decides read and write access
+per caller, and gives one audit log.
+
+With `repo build-file --hosted` the build makes the image's files beside the JAR and the desktop bundle. Leaving the bundle
+out of a hosted repository was considered; Doug chose to always build both (2026-12-22), so
+[S44](#s44-the-build-file-always-builds-the-desktop-bundle) holds for every repository.
+
+### S47. The database must fit the model
+
+*Proposed 2026-12-22 (roadmap Z2, [#235](https://github.com/djclarke/Persidom-MCP/issues/235)); decided when its pull
+request merges.*
+
+- **A normal start refuses a missing or unreadable table or column**, as `--validate` does, naming every one. The
+  server does not start with the entities that do fit.
+- **A missing right for a write is a warning at startup** and a failure of `--validate`. Reads work without it, and a
+  database set read-only for maintenance should not stop a restart.
+- **Differences that do not break reads are warnings of `--validate` only**: types, lengths, nullability.
+- **No probe writes.** Rights are looked up, not tried with an `UPDATE ... WHERE 1 = 0`, which would fire statement
+  triggers. PostgreSQL answers exactly, roles included. JDBC metadata elsewhere does not show roles, so there a gap is
+  only a warning.
+- **`edit` and `init` only warn**, so a model with several mismatches can be repaired one edit at a time, and a
+  design account needs no `SELECT`.
+
+Why: a definition is designed on one database and served from another, and an agent should not be the one to find that
+they differ. Refusing at startup is what the spec already said, and a partly working server hides the problem.
+
 ### I. Spring Boot starter on an embedding API
 
 *Decided 2026-12-20 (Doug).* Persidom MCP gets a Spring Boot starter, `persidom-spring-boot-starter`, so a Spring
@@ -756,6 +814,21 @@ public").* Releases are GitHub Releases on this repository, built by a manually 
 Why: it rehearses the real process, on the real repository, with nothing to move later; a private releases
 repository would need a token for every download and a move at the first public release.
 
+### W. Public listings wait for 1.0
+
+*Decided 2026-12-22 (Doug).* The skill and its plugin are not submitted to any public registry or directory (the
+Eclipse AI Registry, Anthropic's plugin directory, community lists) before the final 1.0.0 release. Until then the
+skill is reviewed critically, so that it is acceptable to users in general and not only to people who know this project.
+
+- The gate is the acceptance bar of roadmap [SK7](roadmap.md#factory-skills-easier-to-use-and-to-find) ([#249](https://github.com/djclarke/Persidom-MCP/issues/249)) and trials with outside users
+  (SK8, [#250](https://github.com/djclarke/Persidom-MCP/issues/250)). The listings are SK6 ([#247](https://github.com/djclarke/Persidom-MCP/issues/247)), in milestone 1.0.0.
+- What exists stays: the skills zip on each release and the plugin marketplace in this repository
+  ([decision K](#k-skills-ship-without-a-clone)) serve people who come to the project themselves.
+- A user listing their own generated server (P13) is that user's choice, and is not covered.
+
+Why: a listing puts the skill in front of people with no other contact with the project, and a first impression is
+hard to undo. The commands and formats can also still change before 1.0.
+
 ### S30. Finals and release candidates go to Maven Central
 
 *Decided 2026-12-21 (Doug, roadmap I4). Amends [decision B](#b-releases-start-as-github-drafts), which left Maven
@@ -800,12 +873,15 @@ the marketplace has room for more plugins later.
   release's `SHA256SUMS`. JDBC drivers come from Maven Central the same way, checked against Central's SHA-1.
 - The release is named in the skill's `runtime-version` file. The release build writes its own version there in the
   skills zip, so a skill from a release always uses that release's runtime. On `main` the file names the last
-  published release.
+  published release. *Changed 2026-12-22 ([#240](https://github.com/djclarke/Persidom-MCP/issues/240)):* the release tag carries its own version there
+  too, in one commit on top of `main`'s, because the plugin installs from the tag. The branch `latest-release` follows
+  the last final release. The script no longer takes an installed plugin for a clone, and warns when the runtime is
+  older than the skill (`skill-version`).
 - The plugin is versioned per release (Doug, 2026-12-18, [#125](https://github.com/djclarke/Persidom-MCP/issues/125)):
   the marketplace entry on `main` names the latest published release as a `github` source pinned to its tag
   `v<version>`, with that `version`, so an install gets a release build and each release shows as an update. The
-  manifest itself carries no `version`, because `main` keeps a `-SNAPSHOT` version and the tag is an ordinary `main`
-  commit. The tag exists only once a draft is published, so the pin is made after publishing:
+  manifest itself carries no `version`, because `main` keeps a `-SNAPSHOT` version and the tag's commit differs from
+  `main` only in `runtime-version`. The tag exists only once a draft is published, so the pin is made after publishing:
   `etc/release/pin-release.sh <version>`, run by the `pin-release` workflow when a release is published, updates the
   entry and `runtime-version` and opens a PR. Until the first release that contains the plugin, the entry serves it
   from `main` (a relative source).

@@ -520,7 +520,10 @@ public final class PackageCommand {
                 ServerDefinition withUrl = new ServerDefinition(real.directory(), against, real.namedQueries(),
                         real.writes());
                 try (ModelRuntime model = ModelRuntime.start(withUrl, driversDir)) {
-                    new ToolService(model, false, true);
+                    ToolService service = new ToolService(model, false, true);
+                    List<String> differences = service.validate();
+                    service.warnings().forEach(w -> out.println("  warning:  " + w));
+                    differences.forEach(w -> out.println("  warning:  " + w));
                 }
                 out.println("  database: OK against " + validateAgainst);
             }
@@ -629,6 +632,9 @@ public final class PackageCommand {
             Map<String, Object> userConfig = new LinkedHashMap<>();
             Map<String, String> env = new LinkedHashMap<>();
             for (InstallSettings.Setting s : settings.settings()) {
+                if (!s.overStdio()) {
+                    continue; // the client starts a bundle over stdio, so it never asks for the HTTP settings
+                }
                 Map<String, Object> field = new LinkedHashMap<>();
                 field.put("type", "string");
                 field.put("title", s.title());
@@ -700,13 +706,13 @@ public final class PackageCommand {
         void image(List<Target> targets, boolean build) throws IOException {
             Descriptor.Http http = definition.descriptor().transport().http();
             if (!settings.has("transport.http.auth.issuer")) {
-                throw new DefinitionException("--as image serves streamable HTTP, and without transport.http.auth "
-                        + "the server listens on loopback only, which nothing outside the container can reach. "
+                throw new DefinitionException("--as image serves streamable HTTP, which needs transport.http.auth: "
+                        + "without it the server does not start. "
                         + "Add transport.http.auth (OAuth, docs 5.4) to the definition");
             }
             if (http.auth() == null) {
                 out.println("  note:     transport.http.auth.issuer comes from the environment: set it when running the "
-                        + "image, or the server stays on loopback inside the container");
+                        + "image, or the server does not start");
             }
             for (String ref : settings.fileReferences()) {
                 out.println("  secret:   " + ref + " must be mounted into the container");
@@ -724,6 +730,7 @@ public final class PackageCommand {
             Files.write(context.resolve(EmbeddedPackage.METADATA), metadata("image", null));
             Files.writeString(context.resolve("NOTICE.md"), notice(null));
             Files.writeString(context.resolve("Dockerfile"), dockerfile(http));
+            Archives.readableByAll(context);
             out.println("Wrote " + context + " (image build context)");
             out.println("  jvm:      " + jvmDescription("image") + "; JDK_JAVA_OPTIONS at docker run replaces them");
 

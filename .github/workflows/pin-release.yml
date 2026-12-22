@@ -53,6 +53,10 @@ jobs:
           echo "VERSION=$v" >> "$GITHUB_ENV"
           echo "BRANCH=release/pin-v$v" >> "$GITHUB_ENV"
 
+      - name: Delete the draft's branch
+        if: github.event_name == 'release'
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/release/draft-v$VERSION" || echo "No draft branch to delete."
+
       - name: Keep users on the last final release
         if: github.event_name == 'release'
         run: |
@@ -73,6 +77,20 @@ jobs:
       - name: Pin the plugin and the skills
         if: env.SKIP != 'true'
         run: PERSIDOM_REPOSITORY="$GITHUB_REPOSITORY" sh etc/release/pin-release.sh "$VERSION"
+
+      # latest-release always holds the last final release's files, for anything that installs the skill from a branch
+      # rather than from a tag. Pre-releases never move it.
+      - name: Move the latest-release branch
+        if: env.SKIP != 'true'
+        run: |
+          case "$VERSION" in *-*) echo "$VERSION is a pre-release: latest-release stays."; exit 0 ;; esac
+          git fetch --depth 1 origin "refs/tags/v$VERSION:refs/tags/v$VERSION"
+          named=$(git show "v$VERSION:skills/configure-server-from-schema/runtime-version" | grep -v '^#' | tr -d '[:space:]')
+          if [ "$named" != "$VERSION" ]; then
+            echo "::error::The skill at v$VERSION names runtime $named, so latest-release was not moved (#240)." >&2
+            exit 1
+          fi
+          git push --force origin "v$VERSION^{commit}:refs/heads/latest-release"
 
       - name: Push a branch and open the PR
         if: env.SKIP != 'true'

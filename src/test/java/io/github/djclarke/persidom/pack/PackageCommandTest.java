@@ -27,6 +27,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -377,6 +378,29 @@ class PackageCommandTest {
     }
 
     @Test
+    void imageFilesAreReadableByTheServersUser(@TempDir Path out) throws IOException {
+        // metrics: none makes a server JAR without the monitoring libraries, first written to a private temporary file.
+        Path dir = TestDatabase.copyOf(ORDER_DESK);
+        Files.writeString(dir.resolve("persidom.yaml"), Files.readString(dir.resolve("persidom.yaml"))
+                + "\ntransport:\n  http:\n    publicUrl: https://mcp.example.com/mcp\n    auth:\n"
+                + "      issuer: ${env:MCP_ISSUER:-}\n");
+        List<String> log = new ArrayList<>();
+        assertEquals(0, pack(out, log, env(out.resolve("cache")), "--definition", dir.toString(), "--as", "image",
+                "--target", "linux-x64", "--no-build"), log.toString());
+        try (var files = Files.walk(out.resolve("order-desk-0.1.0-image"))) {
+            for (Path p : files.toList()) {
+                assertTrue(Files.getPosixFilePermissions(p).contains(PosixFilePermission.OTHERS_READ), p.toString());
+            }
+        }
+
+        // The HTTP settings are the deployment's, so a desktop bundle of the same definition doesn't ask for them.
+        InstallSettings settings = InstallSettings.of(dir.resolve("persidom.yaml"));
+        assertTrue(settings.settings().stream().anyMatch(s -> s.name().equals("MCP_ISSUER") && !s.overStdio()));
+        assertTrue(settings.settings().stream().filter(s -> s.where().startsWith("connection."))
+                .allMatch(InstallSettings.Setting::overStdio));
+    }
+
+    @Test
     void jvmOptionsReplaceTheDefaults(@TempDir Path out) throws IOException {
         List<String> log = new ArrayList<>();
         assertEquals(0, pack(out, log, env(out.resolve("cache")), "--definition", ADVENTUREWORKS.toString(),
@@ -443,7 +467,7 @@ class PackageCommandTest {
         List<String> log = new ArrayList<>();
         assertEquals(1, pack(out, log, env(out.resolve("cache")), "--definition", SALES_DB.toString(),
                 "--as", "image", "--target", "linux-x64", "--no-build"));
-        assertTrue(log.get(0).contains("without transport.http.auth"), log.get(0));
+        assertTrue(log.get(0).contains("needs transport.http.auth"), log.get(0));
     }
 
     @Test
@@ -501,6 +525,13 @@ class PackageCommandTest {
         log.clear();
         assertEquals(1, pack(out, log, env, "--definition", SALES_DB.toString(), "--as", "jar",
                 "--validate-against", "jdbc:h2:mem:missing-" + System.nanoTime() + ";IFEXISTS=TRUE"));
+        // Another database, where a mapped column is missing.
+        Function<String, String> other = TestDatabase.freshCopy("package-other");
+        TestDatabase.execute(other, "ALTER TABLE CUSTOMER ALTER COLUMN EMAIL RENAME TO MAIL");
+        log.clear();
+        assertEquals(1, pack(out, log, env, "--definition", SALES_DB.toString(), "--as", "jar",
+                "--validate-against", other.apply("SALES_DB_URL")));
+        assertTrue(log.toString().contains("Customer.email: column EMAIL does not exist in CUSTOMER"), log.toString());
     }
 
     @Test

@@ -6,9 +6,9 @@ are in [server definition 3.5](../design/server-definition.md#35-building-packag
 
 | Form | What you get | Java on the user's machine | Use it for |
 |---|---|---|---|
+| `--as image` | A container image on `eclipse-temurin:21-jre`, serving streamable HTTP with OAuth | Not needed | **Recommended for others:** hosting one server that clients reach over HTTP ([Remote HTTP with OAuth](remote-http-oauth.md)) |
 | `--as jar` | One executable JAR with the server, the definition and its JDBC drivers | Java 21 or later | A client config or a host that already has Java |
 | `--as mcpb` | A desktop bundle (`.mcpb`) for one platform, with its own Java runtime | Not needed | Claude Desktop, where it installs as an extension, and other [MCP Bundle](https://github.com/modelcontextprotocol/mcpb) clients |
-| `--as image` | A container image on `eclipse-temurin:21-jre`, serving streamable HTTP with OAuth | Not needed | Hosting one server for many people ([Remote HTTP with OAuth](remote-http-oauth.md)) |
 
 ```sh
 java -jar target/persidom-mcp-server-*.jar package --definition my-server \
@@ -29,20 +29,23 @@ Wrote target/packages/my-server-1.0.0-macos-aarch64.mcpb (52.3 MB, Java jdk-21.0
 
 ## Bundle or remote server?
 
-A desktop bundle and a container image serve the same definition in two different places.
+A container image and a desktop bundle serve the same definition in two different places. **For anyone but yourself, host
+it.**
 
+- **Container image: one server for many users (recommended).** It serves streamable HTTP and checks each caller's OAuth
+  token, so read and write access can differ per caller ([Remote HTTP with OAuth](remote-http-oauth.md)). The database
+  account and password stay with the deployment, not with the users, who install nothing. Any MCP client that can sign in
+  or send a token can call it ([Connecting agents and clients](connecting-clients.md)). You can
+  [try it in Docker on your own machine](your-repository.md#5-host-it-and-try-it-in-docker) first. To use it from Claude as
+  a custom connector, it must be reachable at a public HTTPS address; that has not been tried end to end yet (roadmap H5).
 - **Desktop bundle (`.mcpb`): the server runs on each user's machine.** Claude Desktop starts it as a local
   extension and talks to it over stdio, which is the only kind of server the bundle format carries. "Local" means
-  where the server process runs. The database can be anywhere the user's machine can reach. Each user enters their own
-  connection settings, and the password stays on their machine. Nothing needs to be hosted, and no OAuth setup is
-  needed. Use it when a few people, often the data owner, use the server from Claude Desktop or another client that
-  installs MCP Bundles. For other stdio clients, such as an IDE, hand out the bundled JAR (`--as jar`) instead.
-- **Container image: one server for many users.** It serves streamable HTTP and checks each caller's OAuth token, so
-  read and write access can differ per caller ([Remote HTTP with OAuth](remote-http-oauth.md)). The database
-  account and password stay with the deployment, not with the users. Any MCP client that can send a token can call
-  it ([Connecting agents and clients](connecting-clients.md)). To use it from Claude as a custom connector, it
-  must be reachable at a public HTTPS address. Testing it end to end as a Claude connector is not done yet (roadmap
-  H5).
+  where the server process runs. The database can be anywhere the user's machine can reach, but every user must reach it
+  and have an account on it. Each user enters their own connection settings, and the password stays on their machine.
+  Nothing needs to be hosted, and no OAuth setup is needed, so it is the simple way to start, above all for the data
+  owner alone. For other stdio clients, such as an IDE, use the bundled JAR (`--as jar`) instead.
+
+A Spring Boot application can also host the definition itself, with no package at all ([Spring Boot](spring-boot.md)).
 
 ## Before you package
 
@@ -60,7 +63,9 @@ A desktop bundle and a container image serve the same definition in two differen
 `package` checks the definition without its database, because the build machine often cannot reach it: the files,
 the mappings, entity kinds, locks, queries, reports and writes, against an empty in-memory database. Tables are
 checked when the server starts. To check against the real database as well, add
-`--validate-against <jdbc-url>`; the account and password come from the definition's environment variables.
+`--validate-against <jdbc-url>`; the account and password come from the definition's environment variables. This is
+the [check of `--validate`](getting-started.md#check-that-a-database-fits-the-definition): it finds missing tables,
+columns and rights, reads no rows, and is safe to run against production. No package is built when it fails.
 
 ## Options
 
@@ -176,8 +181,8 @@ docker run -p 8080:8080 -e DB_URL=... -e DB_PASSWORD=... my-server:1.0.0
 
 The image runs the server over streamable HTTP with OAuth on Eclipse Jetty
 ([Remote HTTP with OAuth](remote-http-oauth.md)), as the `mcp` system user, from `/opt/persidom` on the
-`eclipse-temurin:21-jre` base image. The definition must have `transport.http.auth`: without OAuth the server only
-listens on loopback, which nothing outside the container can reach.
+`eclipse-temurin:21-jre` base image. The definition must have `transport.http.auth`: without its issuer and
+`publicUrl` the server does not start.
 
 The image sets `JDK_JAVA_OPTIONS` to `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError`: the heap may take three
 quarters of the container's memory, since nothing else runs there, and a server that runs out of memory stops so the

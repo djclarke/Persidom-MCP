@@ -21,9 +21,12 @@
 #
 # The runtime JAR is, in this order:
 #   1. $PERSIDOM_MCP_JAR, if set (for example a JAR you built or downloaded yourself);
-#   2. in a clone of the Persidom-MCP repository, the JAR `mvn package` built in its target/ folder;
+#   2. in a clone of the Persidom-MCP repository, the JAR `mvn package` built in its target/ folder (an installed
+#      Claude Code plugin holds the repository's files too, but is no clone: it goes on to 3);
 #   3. otherwise the release named by $PERSIDOM_MCP_VERSION or by the skill's runtime-version file, downloaded once
 #      from GitHub Releases into the cache and checked against the release's SHA256SUMS.
+# A release older than the skill (its skill-version file) is used, with a warning: some of the skill's commands may be
+# missing in it.
 # Drivers are downloaded once from Maven Central into the cache and checked against Central's SHA-1.
 #
 # The cache is $PERSIDOM_MCP_HOME (default ~/.persidom-mcp). Needs curl (or wget), and sha256sum or shasum.
@@ -77,7 +80,18 @@ clone_jar() { # prints the JAR built in a clone, if this skill is in one
         case "$j" in *-sources.jar|*-javadoc.jar|*original-*) continue ;; esac
         [ -f "$j" ] && { printf '%s\n' "$j"; return 0; }
     done
+    [ -e "$root/.git" ] || return 1 # the repository's files, but not a clone: an installed plugin
     die "this skill is in a clone of Persidom-MCP, but the runtime is not built: run 'mvn -q package -DskipTests' in $root, or set PERSIDOM_MCP_VERSION to use a release instead"
+}
+
+warn_if_older() { # version: says so when that runtime release is older than the skill
+    [ -f "$skill_dir/skill-version" ] || return 0
+    skill=$(grep -v '^[[:space:]]*#' "$skill_dir/skill-version" | tr -d '[:space:]')
+    if awk -v r="$1" -v s="$skill" 'BEGIN { split(r, a, "."); split(s, b, ".")
+            exit !(a[1] + 0 < b[1] + 0 || (a[1] + 0 == b[1] + 0 && a[2] + 0 < b[2] + 0)) }'; then
+        say "WARNING: runtime $1 is older than this skill, which is written for $skill. Some of its commands may be missing" \
+            "(\"Unknown argument\"). The skill that fits is in https://github.com/$repo/releases/tag/v$1"
+    fi
 }
 
 runtime_jar() {
@@ -90,6 +104,7 @@ runtime_jar() {
         return
     fi
     v=$(release_version)
+    warn_if_older "$v"
     dir="$home/runtime/$v"
     jar="$dir/persidom-mcp-server-$v.jar"
     if [ -f "$jar" ]; then
@@ -143,6 +158,6 @@ case "${1:-jar}" in
     jar) runtime_jar ;;
     driver) driver_jar "${2:-}" ;;
     version) release_version ;;
-    -h|--help) sed -n '14,29p' "$0" | sed 's/^# \{0,1\}//' >&2 ;;
+    -h|--help) sed -n '14,32p' "$0" | sed 's/^# \{0,1\}//' >&2 ;;
     *) die "unknown command '$1' (jar, driver, version)" ;;
 esac

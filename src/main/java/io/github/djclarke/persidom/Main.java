@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import io.github.djclarke.persidom.audit.AccountPrivileges;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
 import io.github.djclarke.persidom.definition.Descriptor;
@@ -44,7 +45,7 @@ import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
  * Command line entry point.
  *
  * <pre>
- * java -jar persidom-mcp-server.jar --definition &lt;dir&gt; [--drivers &lt;dir&gt;] [--transport http] [--validate]
+ * java -jar persidom-mcp-server.jar --definition &lt;dir&gt; [--drivers &lt;dir&gt;] [--transport http [--no-auth]] [--validate]
  * java -jar persidom-mcp-server.jar --definition &lt;dir&gt; --test [&lt;test&gt;...] [--test-report &lt;dir&gt;]
  * java -jar persidom-mcp-server.jar init --url &lt;jdbc-url&gt; --out &lt;dir&gt; [selection options]
  * java -jar persidom-mcp-server.jar edit --definition &lt;dir&gt; &lt;operation&gt; ...
@@ -52,7 +53,7 @@ import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
  * java -jar persidom-mcp-server.jar test add --definition &lt;dir&gt; &lt;tool&gt; ['&lt;json&gt;']
  * java -jar persidom-mcp-server.jar package --definition &lt;dir&gt; --as jar|mcpb|image [--target ...]
  * java -jar persidom-mcp-server.jar check [--definition &lt;dir&gt; | --url &lt;jdbc-url&gt; ...]
- * java -jar persidom-mcp-server.jar repo create|start|commit|build-file ...
+ * java -jar persidom-mcp-server.jar repo create|start|commit|build-file|hosted ...
  * java -jar persidom-mcp-server.jar upgrade --definition &lt;dir&gt; [--check]
  * java -jar &lt;name&gt;-&lt;version&gt;.jar [--writes none] [--transport http]   (a bundled JAR, no --definition)
  * </pre>
@@ -112,7 +113,8 @@ public final class Main {
         Path definitionDir = null;
         Path driversDir = null;
         boolean validate = false;
-        boolean writes = true;
+        Boolean writesAsked = null;
+        boolean noAuth = false;
         String transportType = null;
         Integer port = null;
         for (int i = 0; i < args.length; i++) {
@@ -126,6 +128,7 @@ public final class Main {
                     driversDir = Path.of(args[++i]);
                 }
                 case "--validate" -> validate = true;
+                case "--no-auth" -> noAuth = true;
                 case "--transport" -> {
                     transportType = i + 1 < args.length ? args[++i] : "";
                     if (!transportType.equals("stdio") && !transportType.equals("http")) {
@@ -150,7 +153,7 @@ public final class Main {
                         usage(System.err);
                         System.exit(2);
                     }
-                    writes = mode.equals("definition");
+                    writesAsked = mode.equals("definition");
                 }
                 case "--allow-changes" -> {
                     // The desktop bundle's Allow changes setting (docs 3.5.5): true is --writes definition.
@@ -160,7 +163,7 @@ public final class Main {
                         usage(System.err);
                         System.exit(2);
                     }
-                    writes = allow.equals("true");
+                    writesAsked = allow.equals("true");
                 }
                 case "--help", "-h" -> {
                     usage(System.out);
@@ -196,6 +199,8 @@ public final class Main {
         ModelRuntime model;
         ToolService tools;
         McpHttpServer.Settings http = null;
+        // Without sign-in nobody can be told apart, so writes are off unless the command line asks for them.
+        boolean writes = writesAsked != null ? writesAsked : !noAuth;
         try {
             definition = new DefinitionLoader().load(definitionDir);
             configureLogging(definition.descriptor().logging().level());
@@ -203,11 +208,25 @@ public final class Main {
                 transportType = definition.descriptor().transport().type();
             }
             if (transportType.equals("http")) {
-                http = McpHttpServer.Settings.of(definition.descriptor(), port);
+                http = McpHttpServer.Settings.of(definition.descriptor(), port, noAuth);
+            } else if (noAuth) {
+                System.err.println("--no-auth is for --transport http; on stdio the client starts the server, and "
+                        + "there is no sign-in to turn off");
+                System.exit(2);
             }
             model = ModelRuntime.start(definition, driversDir, transportType);
             tools = new ToolService(model, false, writes);
+            List<String> differences = validate ? tools.validate() : List.of();
             tools.warnings().forEach(w -> System.err.println("WARNING: " + w));
+            differences.forEach(w -> System.err.println("WARNING: " + w));
+            String account = AccountPrivileges.warning(model);
+            if (account != null) {
+                System.err.println("WARNING: " + account);
+            }
+            if (http != null && http.auth() && definition.descriptor().transport().http().allowPlainHttp()) {
+                System.err.println("WARNING: transport.http.allowPlainHttp is on: tokens and signing keys may cross the "
+                        + "network unencrypted. Use it only on a private network");
+            }
         } catch (DefinitionException e) {
             System.err.println("Invalid server definition: " + e.getMessage());
             System.exit(1);
@@ -266,7 +285,7 @@ public final class Main {
                 out.println("  http:     " + http.publicUrl() + " (bind " + http.host() + ":" + http.port() + ")");
                 out.println("  oauth:    " + (http.auth() ? "issuer " + http.validator().issuer() + ", audience "
                         + http.validator().audience() + ", writes need " + http.writeScope() + " in "
-                        + http.writeClaim() : "none (loopback only)"));
+                        + http.writeClaim() : "OFF (--no-auth): this machine only, writes " + (writes ? "on" : "off")));
             }
             model.close();
             return;
@@ -290,14 +309,16 @@ public final class Main {
                     + "' listening on " + http.host() + ":" + server.port() + http.path() + " as " + http.publicUrl()
                     + " with " + tools.tools().size() + " tools; "
                     + (http.auth() ? "OAuth issuer " + http.validator().issuer() + ", writes need "
-                    + http.writeScope() : "no OAuth (loopback only)"));
+                    + http.writeScope() : "no sign-in (--no-auth)"));
             System.err.println("Runtime: Persidom MCP " + RuntimeVersion.describe(definition.descriptor().runtime(),
                     RuntimeVersion.current()));
             System.err.println("Connection pool: " + pool(model) + "; the database sees up to instances x "
                     + model.connections().settings().max() + " connections");
             System.err.println("Metrics: " + metrics(definition));
             if (!http.auth()) {
-                System.err.println("WARNING: no transport.http.auth: any local process can call this server");
+                System.err.println("WARNING: --no-auth: every program on this machine can call this server without "
+                        + "signing in, writes " + (writes ? "included" : "excluded (--writes definition allows them)")
+                        + ". Use it for trying things out, never for shared data");
             }
             try {
                 server.join();
@@ -354,12 +375,14 @@ public final class Main {
 
     private static void usage(PrintStream out) {
         out.println("Usage: java -jar persidom-mcp-server.jar --definition <dir> [--drivers <dir>] [--writes none|definition]");
-        out.println("           [--transport stdio|http] [--port <n>] [--validate | --test [<test>...] [--test-report <dir>]]");
+        out.println("           [--transport stdio|http [--no-auth]] [--port <n>] [--validate | --test [<test>...] [--test-report <dir>]]");
         out.println("  --definition <dir>  server definition directory (contains persidom.yaml)");
         out.println("  --drivers <dir>     JDBC driver JARs to load (default: connection.drivers, or <definition>/drivers)");
         out.println("  --writes <mode>     definition (default): the write tools the definition enables; none: read-only");
         out.println("  --allow-changes <b> true or false: --writes definition or none (a desktop bundle's setting)");
         out.println("  --transport <type>  stdio (default) or http: streamable HTTP with OAuth (transport.http)");
+        out.println("  --no-auth           with http: no sign-in, for this machine only (127.0.0.1). Read-only unless");
+        out.println("                      --writes definition is given too. Without it, http requires OAuth settings");
         out.println("  --port <n>          HTTP port (default transport.http.port, 8080)");
         out.println("  --validate          load and check the definition against the database, then exit");
         out.println("  --test [<test>...]  run the definition's tests/*.yaml, each rolled back; exits 1 on a failure");
@@ -370,7 +393,7 @@ public final class Main {
         out.println("package (JAR, desktop bundle or container image to hand to others):");
         out.println("  ... init --help | edit --help | relationships --help | call --definition <dir> <tool> '<json>' | package --help");
         out.println("Tests: test add --definition <dir> <tool> '<json>' writes tests/<name>.yaml from an accepted call");
-        out.println("Your repository: check (prerequisites), repo create|start|commit|build-file (repo --help)");
+        out.println("Your repository: check (prerequisites), repo create|start|commit|build-file|hosted (repo --help)");
         out.println("Spring Boot: spring-boot --definition <dir> serves it from inside your application (spring-boot --help)");
         out.println("Secrets: secret set keychain:<name> (store a password), secret check <dir> (secret --help)");
         out.println("Upgrade: upgrade --definition <dir> moves a definition to this runtime release (upgrade --help);");

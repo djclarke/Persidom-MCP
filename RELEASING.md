@@ -30,8 +30,9 @@ The same files can be built locally, without GitHub, with `etc/release/build-rel
   any other form.
 - A version with a suffix is marked **pre-release** on GitHub, so it never becomes the repository's "Latest" release.
 - **`main` always keeps a `-SNAPSHOT` version** (now `0.2.0-SNAPSHOT`). The release build sets the version only in
-  its own checkout (`versions:set`), so no release commit or version bump lands on `main`, and the tag points at an
-  ordinary `main` commit. The JAR built from that commit at the release version is the release.
+  its own checkout (`versions:set`), so no release commit or version bump lands on `main`. The tag points at one
+  commit on top of an ordinary `main` commit: it only sets the skill's `runtime-version` to the release, so an install from the tag
+  uses the release's own runtime. The JAR built from that commit at the release version is the release.
 - Move `main` to the next snapshot (`0.3.0-SNAPSHOT` after `0.2.0`) in an ordinary PR when the next release's scope changes the
   minor version. Pre-releases of the same version (`0.1.0-alpha.1`, `-alpha.2`, `-rc.1`, then `0.1.0`) don't need a
   bump.
@@ -62,11 +63,13 @@ This is how to rehearse the whole release, including the install journey from a 
    1. runs the whole suite on the other supported Java versions (Eclipse Temurin 25), and stops if it fails there;
       everything after this runs on Eclipse Temurin 21;
    2. refuses the version if its tag already exists;
-   3. runs `etc/release/build-release.sh`, which sets the version, runs `mvn clean verify` (all tests), and builds
+   3. commits the release's version in the skill's `runtime-version`, on top of the `main` commit, and pushes that commit to
+      the branch `release/draft-v<version>` (deleted after publishing);
+   4. runs `etc/release/build-release.sh`, which sets the version, runs `mvn clean verify` (all tests), and builds
       the files above into `target/release/`;
-   4. writes the release notes from [`etc/release/release-notes.md`](etc/release/release-notes.md), naming the Java
+   5. writes the release notes from [`etc/release/release-notes.md`](etc/release/release-notes.md), naming the Java
       versions it was tested on ([Tested Java versions](docs/running-the-jvm.md#tested-java-versions));
-   5. deletes any earlier **draft** for the same tag (it refuses if a published release exists), and creates a new
+   6. deletes any earlier **draft** for the same tag (it refuses if a published release exists), and creates a new
       draft, targeting the exact commit it built, with the files attached. The run summary lists the checksums.
 
 Running it again for the same version replaces the draft, including any notes edited by hand, so edit the notes
@@ -114,10 +117,21 @@ When the rehearsal passes:
    the PR (Actions may not be allowed to create PRs), its summary links to the pushed branch; or run the script
    yourself and open the PR. It refuses a version with no tag: a draft's files can't be downloaded. Once a final
    release exists, publishing a pre-release opens no PR, so plugin and skill users stay on that final release (decision
-   F); to pin a pre-release anyway, run **pin-release** by hand with its version.
+   F); to pin a pre-release anyway, run **pin-release** by hand with its version. For a final release the workflow also
+   moves the branch `latest-release` to the tag; nothing else is ever committed there.
+   After merging, check a fresh plugin install in an empty home folder. The script must print the path of this
+   release's JAR, with no warning:
+
+   ```sh
+   export HOME=$(mktemp -d)
+   claude plugin marketplace add djclarke/Persidom-MCP && claude plugin install persidom-mcp@persidom
+   sh "$(find "$HOME/.claude/plugins/cache" -name persidom-runtime.sh)"
+   ```
+
 6. For a final release or a release candidate, publish it on [Maven Central](#maven-central) too.
 7. After a final release (no suffix), start the next docs draft as described in
-   [CONTRIBUTING.md](CONTRIBUTING.md#the-published-site), and move `main` to the next snapshot if it isn't already.
+   [CONTRIBUTING.md](CONTRIBUTING.md#the-published-site), and move `main` to the next snapshot if it isn't already
+   (`pom.xml`, and the skill's `skill-version`, which a test keeps in step).
 
 A draft that is no longer wanted can be deleted under **Releases**; it leaves nothing behind.
 

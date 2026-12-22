@@ -35,32 +35,9 @@ public final class TrailPrivileges {
 
     /** A warning for the table, or null when the account holds none of the privileges that could alter it. */
     public static String warning(Connection c, String table, boolean history) {
-        Set<String> found = new TreeSet<>();
+        Set<String> found;
         try {
-            DatabaseMetaData md = c.getMetaData();
-            String user = md.getUserName();
-            int dot = table.indexOf('.');
-            String schema = dot < 0 ? null : table.substring(0, dot);
-            String name = dot < 0 ? table : table.substring(dot + 1);
-            String schemaPattern = schema == null ? null
-                    : md.storesUpperCaseIdentifiers() ? schema.toUpperCase(Locale.ROOT)
-                    : md.storesLowerCaseIdentifiers() ? schema.toLowerCase(Locale.ROOT) : schema;
-            for (String n : new TreeSet<>(List.of(name, name.toUpperCase(Locale.ROOT), name.toLowerCase(Locale.ROOT)))) {
-                try (ResultSet rs = md.getTablePrivileges(null, schemaPattern, n)) {
-                    while (rs.next()) {
-                        String grantee = rs.getString("GRANTEE");
-                        String privilege = rs.getString("PRIVILEGE");
-                        if (grantee == null || privilege == null) {
-                            continue;
-                        }
-                        boolean mine = grantee.equalsIgnoreCase(user) || grantee.equalsIgnoreCase("PUBLIC");
-                        String p = privilege.toUpperCase(Locale.ROOT);
-                        if (mine && (p.equals("DELETE") || p.equals("TRUNCATE") || p.equals("UPDATE"))) {
-                            found.add(p);
-                        }
-                    }
-                }
-            }
+            found = held(c, table, Set.of("DELETE", "TRUNCATE", "UPDATE"));
         } catch (SQLException e) {
             return null;
         }
@@ -72,5 +49,35 @@ public final class TrailPrivileges {
                 + "database has column grants (PostgreSQL: GRANT UPDATE (row_end) ON " + table + ")" : "")
                 + (found.contains("UPDATE") && history && found.size() == 1
                 ? ". H2 has no column grants, so on H2 this warning is expected" : "");
+    }
+
+    /** Which of these privileges the account, or PUBLIC, holds on a table ({@code schema.table} or {@code table}). */
+    static Set<String> held(Connection c, String table, Set<String> privileges) throws SQLException {
+        Set<String> found = new TreeSet<>();
+        DatabaseMetaData md = c.getMetaData();
+        String user = md.getUserName();
+        int dot = table.indexOf('.');
+        String schema = dot < 0 ? null : table.substring(0, dot);
+        String name = dot < 0 ? table : table.substring(dot + 1);
+        String schemaPattern = schema == null ? null
+                : md.storesUpperCaseIdentifiers() ? schema.toUpperCase(Locale.ROOT)
+                : md.storesLowerCaseIdentifiers() ? schema.toLowerCase(Locale.ROOT) : schema;
+        for (String n : new TreeSet<>(List.of(name, name.toUpperCase(Locale.ROOT), name.toLowerCase(Locale.ROOT)))) {
+            try (ResultSet rs = md.getTablePrivileges(null, schemaPattern, n)) {
+                while (rs.next()) {
+                    String grantee = rs.getString("GRANTEE");
+                    String privilege = rs.getString("PRIVILEGE");
+                    if (grantee == null || privilege == null) {
+                        continue;
+                    }
+                    boolean mine = grantee.equalsIgnoreCase(user) || grantee.equalsIgnoreCase("PUBLIC");
+                    String p = privilege.toUpperCase(Locale.ROOT);
+                    if (mine && privileges.contains(p)) {
+                        found.add(p);
+                    }
+                }
+            }
+        }
+        return found;
     }
 }

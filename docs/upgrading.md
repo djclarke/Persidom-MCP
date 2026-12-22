@@ -99,6 +99,18 @@ a 0.1.0 runtime refuses it rather than running it without what it now uses.
 From 0.2.0, every tool's description starts with the server's `title`, or its `name` without one. `init` in 0.1.0 wrote
 no title, so add one that says what the data is ([the descriptor](building-a-definition.md#the-descriptor)).
 
+0.2.0 is stricter about security. Some setups that started on 0.1.0 stop with a message until you change them:
+
+| On 0.1.0 | On 0.2.0 |
+|---|---|
+| HTTP without `transport.http.auth.issuer` started, open to every program on the machine | It doesn't start. Set the issuer and `publicUrl`, or add `--no-auth` to try it on your own machine |
+| Without OAuth, the write tools were on | With `--no-auth` they are off, unless you add `--writes definition` |
+| `http://` was accepted in `publicUrl`, `issuer` and `jwksUri` | Only for localhost. Use `https://`, or set `allowPlainHttp: true` on a private container network |
+| A password inside `connection.url` was accepted | It is refused. Move it to `connection.password` as a [reference](connections-and-monitoring.md) |
+
+Desktop bundles and clients that start the server over stdio need no change for the first three. See
+[Remote HTTP with OAuth](remote-http-oauth.md#configuration).
+
 A build file written by 0.1.0 packages only the JAR, and `upgrade` changes only its pin. To build the desktop bundle
 (`.mcpb`) on every `mvn package` as well, run `repo build-file` again after upgrading. It rewrites the whole file, so
 put back any change you made by hand

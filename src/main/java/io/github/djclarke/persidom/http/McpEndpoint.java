@@ -180,7 +180,7 @@ public final class McpEndpoint implements AutoCloseable {
                 return;
             }
             Caller caller = hostCallers != null ? hostCaller(req, res)
-                    : settings.auth() ? tokenCaller(req, res) : Caller.LOCAL;
+                    : settings.auth() ? tokenCaller(req, res) : localCaller(req, res);
             if (caller == null) {
                 return; // refused, and answered
             }
@@ -259,17 +259,23 @@ public final class McpEndpoint implements AutoCloseable {
                 error(res, 401, "invalid_token", "This server needs a signed-in caller");
                 return null;
             }
-            if (!caller.authenticated() && !local(req)) {
+            return caller.authenticated() ? caller : localCaller(req, res);
+        }
+
+        /** The caller of a server without sign-in, or null when the request came from elsewhere and was refused. */
+        private Caller localCaller(HttpServletRequest req, HttpServletResponse res) throws IOException {
+            if (!local(req)) {
                 events.refused(req, Refusal.NOT_LOCAL, null, null, "not from this machine");
                 error(res, 403, "not_local", "Without sign-in, this server answers only requests from its own machine");
                 return null;
             }
-            return caller;
+            return Caller.LOCAL;
         }
 
         /**
          * Whether a request comes from this machine and through no proxy. A proxy on the same machine connects from
-         * loopback for callers anywhere, so any forwarding header counts as not local.
+         * loopback for callers anywhere, so any forwarding header counts as not local, and so does a {@code Host}
+         * other than this machine, which is what a tunnel passes on.
          */
         static boolean local(HttpServletRequest req) {
             for (String h : FORWARDING_HEADERS) {
@@ -277,7 +283,7 @@ public final class McpEndpoint implements AutoCloseable {
                     return false;
                 }
             }
-            return McpHttpServer.isLoopback(req.getRemoteAddr());
+            return McpHttpServer.isLoopback(req.getRemoteAddr()) && McpHttpServer.isLocalName(req.getServerName());
         }
 
         private boolean mayWrite(Caller caller) {
