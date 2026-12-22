@@ -47,11 +47,7 @@ cp "target/persidom-mcp-server-$version.jar" "$out/"
 stage=target/release-skills
 rm -rf "$stage"
 cp -R skills "$stage"
-for rv in "$stage"/*/runtime-version; do
-    [ -f "$rv" ] || continue
-    sed -E "s/^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?\$/$version/" "$rv" > "$rv.new" && mv "$rv.new" "$rv"
-    grep -qx "$version" "$rv" || { echo "Could not set the version in $rv" >&2; exit 1; }
-done
+sh etc/release/stamp-skills.sh "$version" "$stage"
 (cd "$stage" && zip -q -r -X "../../$out/persidom-mcp-skills-$version.zip" . -x '.*')
 cp LICENSE.md NOTICE.md "$out/"
 (cd "$out" && sha256sum -- * > SHA256SUMS)

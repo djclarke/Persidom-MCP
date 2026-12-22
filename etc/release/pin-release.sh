@@ -39,11 +39,7 @@ jq --arg repo "$repo" --arg v "$version" '
         else . end)' "$market" > "$market.new"
 mv "$market.new" "$market"
 
-for rv in skills/*/runtime-version; do
-    [ -f "$rv" ] || continue
-    sed -E "s/^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?\$/$version/" "$rv" > "$rv.new" && mv "$rv.new" "$rv"
-    grep -qx "$version" "$rv" || { echo "Could not set the version in $rv" >&2; exit 1; }
-done
+sh etc/release/stamp-skills.sh "$version" skills
 
 echo "Pinned the plugin and the skills to $version:"
 git --no-pager diff --stat
