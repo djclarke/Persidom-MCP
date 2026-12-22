@@ -1379,12 +1379,12 @@ same commit. With a build file, <code>mvn verify</code> runs both on the pinned 
 <p>The skill does all of this as its <code>upgrade</code> step when you ask it to move a definition to a newer release: it reads the
 release notes with you, asks before it changes anything, and commits only a definition that passes.</p>
 <h2 id="from-010">From 0.1.0<a class="headerlink" href="#from-010" title="Permanent link">&para;</a></h2>
-<p>A definition made with 0.1.0 has no <code>runtime:</code>; its build file's <code>persidom-mcp.version</code> names 0.1.0. It runs on 0.2.0
+<p>A definition made with 0.1.0 has no <code>runtime:</code>; its build file's <code>persidom-mcp.version</code> names 0.1.0. Its format is
 unchanged. <code>upgrade</code> with the 0.2.0 runtime adds <code>runtime: 0.2.0</code> and moves the build file to 0.2.0, so from then on
 a 0.1.0 runtime refuses it rather than running it without what it now uses.</p>
 <p>From 0.2.0, every tool's description starts with the server's <code>title</code>, or its <code>name</code> without one. <code>init</code> in 0.1.0 wrote
 no title, so add one that says what the data is (<a href="../building-a-definition/#the-descriptor">the descriptor</a>).</p>
-<p>0.2.0 is stricter about security. Some setups that started on 0.1.0 stop with a message until you change them:</p>
+<p>0.2.0 is stricter, mostly about security. Some setups that started on 0.1.0 stop with a message until you change them:</p>
 <table>
 <thead>
 <tr>
@@ -1409,10 +1409,22 @@ no title, so add one that says what the data is (<a href="../building-a-definiti
 <td>A password inside <code>connection.url</code> was accepted</td>
 <td>It is refused. Move it to <code>connection.password</code> as a <a href="../connections-and-monitoring/">reference</a></td>
 </tr>
+<tr>
+<td>A <code>${file:...}</code> secret that its group or other users could read was accepted</td>
+<td>It is refused, on Linux and macOS. Run <code>chmod 600</code> on the file (<a href="../connections-and-monitoring/#secret-file-permissions">Secret file permissions</a>)</td>
+</tr>
+<tr>
+<td>The server started with a mapped table or column missing or unreadable, and only calls that used it failed</td>
+<td>It doesn't start, and lists each one. Run <code>--validate</code> against the database before you deploy</td>
+</tr>
 </tbody>
 </table>
 <p>Desktop bundles and clients that start the server over stdio need no change for the first three. See
 <a href="../remote-http-oauth/#configuration">Remote HTTP with OAuth</a>.</p>
+<p>Two changes affect programs and agents that call the tools. A failed call no longer has <code>structuredContent</code>; its code
+and details are JSON in the second text block (<a href="../reading-data/#errors">Errors</a>). A create tool now requires a value for
+each <code>NOT NULL</code> column, unless the definition fills it or says <code>required: false</code>
+(<a href="../writes-and-locking/#writing-an-operation">Writing an operation</a>).</p>
 <p>A build file written by 0.1.0 packages only the JAR, and <code>upgrade</code> changes only its pin. To build the desktop bundle
 (<code>.mcpb</code>) on every <code>mvn package</code> as well, run <code>repo build-file</code> again after upgrading. It rewrites the whole file, so
 put back any change you made by hand
