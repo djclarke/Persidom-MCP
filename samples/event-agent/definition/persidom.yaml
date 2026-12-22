@@ -13,7 +13,7 @@
 apiVersion: persidom/v1
 server:
   name: order-watch
-  title: Order watch (event agent sample)
+  title: Order watch
   version: 0.1.0
   instructions: |
     Customers, products, orders and order lines for a small Canadian distributor. Amounts are in CAD.

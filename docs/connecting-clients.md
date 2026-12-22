@@ -240,6 +240,20 @@ call tools by hand. Use the stdio transport with the same command as a client co
 the server's URL and an `Authorization: Bearer <token>` header. For a quick look without any client, the
 `call` command runs one tool from the command line ([Building a server definition](building-a-definition.md)).
 
+## Several servers at once
+
+A client can have several servers connected that all have customers and products. Each tool's description starts with
+its server's title, for example "Chinook music store: Invoice count and total sales (USD) per year", so the agent can
+tell them apart even in a client that doesn't pass on the server's own instructions. To help it choose:
+
+- **Give each definition a title that names the business and the data**, such as "Acme online store"
+  ([the descriptor](building-a-definition.md#the-descriptor)).
+- **Give each server a clear name in the client's settings**, such as `acme-store` rather than `db1`. Clients show that
+  name with the tools.
+- **Name the source at the start of a chat:** "Using the Chinook music store, how have our sales changed?" A question
+  about "our customers" fits every server that has customers.
+- **Switch off servers you don't need** for that chat, above all ones that can write.
+
 ## Read and write access on each route
 
 Servers are read-only unless the definition enables writes in `tools.writes` ([Writes](writes-and-locking.md)).

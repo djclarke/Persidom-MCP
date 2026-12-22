@@ -154,4 +154,5 @@ only. Data is always reached through tools.
 When an agent connects, the server sends instructions: the descriptor's own `server.instructions`, then a
 generated summary of the entities, the queries and reports, and the rules to follow (use paging, prefer reports for
 totals, and, when writes are on, how locking works). Every tool is annotated read-only or destructive, so clients
-can ask the user before a change.
+can ask the user before a change. Every tool's description starts with the server's title, so agents also know which
+database a tool reads when several servers are connected.

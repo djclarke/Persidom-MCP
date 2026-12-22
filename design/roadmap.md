@@ -69,6 +69,7 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
   [B4](#interactive-results-mcp-apps) ([#218](https://github.com/djclarke/Persidom-MCP/issues/218), report charts)~~ (done:
   [Interactive results](../docs/interactive-results.md)), and
   ~~[B7](#interactive-results-mcp-apps) ([#219](https://github.com/djclarke/Persidom-MCP/issues/219), demo)~~ (Chinook part done),
+  ~~[N5](#agent-neutral) ([#225](https://github.com/djclarke/Persidom-MCP/issues/225), tools say which server they belong to, added 2026-12-22)~~ (done),
   and request limits and flood control (added 2026-12-21):
   ~~[H10 and X7](#security-events-and-attack-detection) ([#209](https://github.com/djclarke/Persidom-MCP/issues/209), `429` with `Retry-After`) and
   [X3](#security-events-and-attack-detection) ([#211](https://github.com/djclarke/Persidom-MCP/issues/211), summary lines)~~ (done:
@@ -114,6 +115,7 @@ items keep the docs and the skill that way, and check them in other agents, Ecli
 | N2 | ✅ | ~~The skill uses only the portable Agent Skills fields (`name`, `description`, `license`, `compatibility`) and keeps its logic in the runtime's commands; the clone links it from `.agents/skills/` as well as `.claude/skills/`~~ | Docs | **Done** (2026-12-16). `.agents/skills/` is read by OpenAI Codex and by VS Code's local agent. The skill says it needs a shell and Java, and how to proceed when the agent cannot run commands. |
 | N3 | ⏳ | Try end to end and document: the skill in the Eclipse Theia IDE (Agent Skills are alpha in Theia AI), VS Code (GitHub Copilot) and OpenAI Codex; the server from VS Code over stdio and streamable HTTP | Later | Theia first. Record what each agent needs (skill folder, command approvals) in [building a definition](../docs/building-a-definition.md#use-the-skill), and any change to the skill's wording that one agent needs. Theia over streamable HTTP is in S7. |
 | N4 | ⏳ | Keep the skill portable: validate it in CI with the Agent Skills reference validator (`skills-ref validate`), and move detailed reference material out of `SKILL.md` into `references/` files | Later | The [specification](https://agentskills.io/specification) recommends a `SKILL.md` under 500 lines and about 5,000 tokens; ours is under 500 lines but about 10,000 tokens, which costs more context in agents with smaller windows. |
+| N5 | ✅ | ~~Every tool's description starts with the server's title, so an agent with several servers connected can tell which business a tool belongs to; `init --title`, and the skill asks for the title~~ | 0.2.0 ([#225](https://github.com/djclarke/Persidom-MCP/issues/225)) | **Done** (2026-12-22), [decision S9](decisions.md#s9-tools-say-which-server-they-belong-to). Raised by Doug after the Chinook demo in Claude Desktop. |
 
 ## Credentials (spec: [server-definition 5.3](server-definition.md#53-secrets-and-credentials))
 

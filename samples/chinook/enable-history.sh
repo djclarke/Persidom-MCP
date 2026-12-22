@@ -53,7 +53,7 @@ awk '/^limits:/ {
   print ""
 }
 { print }' "$HERE/music-store/persidom.yaml" \
-  | sed 's/^  title: Chinook music store (sample, read-write)$/  title: Chinook music store (sample, read-write, with history)/' \
+  | sed 's/^  title: Chinook music store$/  title: Chinook music store (with history)/' \
   > "$OUT/persidom.yaml"
 
 java -jar "$JAR" --definition "$OUT" ${DRIVERS:+--drivers "$DRIVERS"} --validate

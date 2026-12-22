@@ -58,6 +58,13 @@ class ToolServiceTest {
     }
 
     @Test
+    void everyToolDescriptionStartsWithTheServersTitle() {
+        for (ToolService.Tool t : tools.tools()) {
+            assertTrue(t.description().startsWith("Sales database: "), t.name() + ": " + t.description());
+        }
+    }
+
+    @Test
     void listEntities() {
         List<?> entities = (List<?>) tools.call("list_entities", Map.of()).get("entities");
         assertEquals(4, entities.size());

@@ -306,6 +306,38 @@ class GeneratorTest {
     }
 
     @Test
+    void initWritesTheTitleAndEveryToolSaysIt() throws Exception {
+        TestDatabase.environment(); // creates the database
+        Path out = dir.resolve("gen-title");
+        String title = "Acme \"online\" store: orders \\ stock";
+        assertEquals(0, init(Map.of("GEN_PW", TestDatabase.READER_PASSWORD), "--url", TestDatabase.URL,
+                "--user", TestDatabase.READER_USER, "--password-env", "GEN_PW", "--table", "CUSTOMER",
+                "--name", "acme", "--title", title, "--out", out.toString()));
+        var definition = new DefinitionLoader(Map.of("GEN_PW", TestDatabase.READER_PASSWORD)::get).load(out);
+        assertEquals(title, definition.descriptor().server().title());
+        try (ModelRuntime model = ModelRuntime.start(definition)) {
+            for (ToolService.Tool t : new ToolService(model).tools()) {
+                assertTrue(t.description().startsWith(title + ": "), t.name() + ": " + t.description());
+            }
+        }
+    }
+
+    @Test
+    void withoutATitleToolsSayTheServersName() throws Exception {
+        TestDatabase.environment(); // creates the database
+        Path out = dir.resolve("gen-name");
+        assertEquals(0, init(Map.of("GEN_PW", TestDatabase.READER_PASSWORD), "--url", TestDatabase.URL,
+                "--user", TestDatabase.READER_USER, "--password-env", "GEN_PW", "--table", "CUSTOMER",
+                "--name", "acme", "--out", out.toString()));
+        var definition = new DefinitionLoader(Map.of("GEN_PW", TestDatabase.READER_PASSWORD)::get).load(out);
+        try (ModelRuntime model = ModelRuntime.start(definition)) {
+            for (ToolService.Tool t : new ToolService(model).tools()) {
+                assertTrue(t.description().startsWith("acme: "), t.name() + ": " + t.description());
+            }
+        }
+    }
+
+    @Test
     void roundTripAllTablesOfTheSampleDatabase() throws Exception {
         TestDatabase.environment(); // creates the database
         Path out = dir.resolve("gen-sales");

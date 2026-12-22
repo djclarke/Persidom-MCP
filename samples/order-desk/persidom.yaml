@@ -13,7 +13,7 @@
 apiVersion: persidom/v1
 server:
   name: order-desk
-  title: Order desk (sample with writes)
+  title: Order desk
   version: 0.1.0
   instructions: |
     Sample order desk. Amounts are in USD. Create orders with their lines, ship or cancel open orders, and

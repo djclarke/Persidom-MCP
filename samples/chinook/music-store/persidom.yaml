@@ -13,7 +13,7 @@
 apiVersion: persidom/v1
 server:
   name: chinook-music-store
-  title: Chinook music store (sample, read-write)
+  title: Chinook music store
   version: 0.1.0
   instructions: |
     The Chinook digital music store: artists, albums and tracks; customers and their invoices; employees;

@@ -571,6 +571,19 @@ Why: for general Eclipse use, people work in many agents and IDEs. The server al
 only the docs, the skill's discovery and the distribution were tied to Claude. Following the project's rule to
 default to Eclipse technologies, Eclipse Theia comes first among the other agents.
 
+### S9. Tools say which server they belong to
+
+*Decided 2026-12-22, by merging the pull request for [#225](https://github.com/djclarke/Persidom-MCP/issues/225).* Doug
+raised it after the Chinook demo in Claude Desktop. Every tool's description starts with the server's `title` and a
+colon, or its `name` when there is no title. Tool names get no prefix. `init --title` sets the title, and the skill asks
+for one that names the business and the data. There is no setting to turn it off.
+
+Why: with several servers connected, "our customers" fits all of them, and the built-in tools read the same on every
+server. The title and instructions in `initialize` don't reach the model in every client (Theia doesn't pass them), but
+tool descriptions do. Clients already keep tools apart by the server name the user chose, so a prefix on names would
+repeat it. The cost is a few words per tool.
+<!--RESULT-->
+
 ### J. The new-user journey
 
 *Decided 2026-12-16 (Doug).* A user who wants a new MCP server for their database, without cloning this project:

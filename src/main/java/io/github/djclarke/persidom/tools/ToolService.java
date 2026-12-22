@@ -1117,9 +1117,26 @@ public final class ToolService {
     // ---- helpers -------------------------------------------------------------------------------------------
 
     private void add(Tool tool) {
-        if (tools.putIfAbsent(tool.name(), tool) != null) {
+        Tool described = new Tool(tool.name(), tool.title(),
+                describeFor(model.definition().descriptor().server(), tool.description()), tool.inputSchema(),
+                tool.handler(), tool.kind());
+        if (tools.putIfAbsent(tool.name(), described) != null) {
             throw new DefinitionException("Two tools are named '" + tool.name() + "'");
         }
+    }
+
+    /**
+     * The description with the server's title (or name) in front, so that an agent connected to several servers can
+     * tell whose customers a tool returns. Not every client passes the server's title or instructions to the model,
+     * but all pass tool descriptions (spec 4.2).
+     */
+    static String describeFor(Descriptor.Server server, String description) {
+        String subject = server.title() == null || server.title().isBlank() ? server.name() : server.title();
+        if (subject == null || subject.isBlank()) {
+            return description;
+        }
+        subject = subject.strip().replaceAll("\\s+", " ");
+        return description == null || description.isBlank() ? subject : subject + ": " + description;
     }
 
     private Map<String, Object> entityParam() {

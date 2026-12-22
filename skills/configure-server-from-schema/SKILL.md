@@ -89,6 +89,8 @@ Then confirm the driver and the database answer: `java -jar $JAR check --url <jd
 
 ## 2. Choose the tables
 
+Ask what the data is, in a few words, and whose: "Acme online store", "Payroll for the Ottawa office". That is the server's title, passed to `init` with `--title` (step 3). Every tool's description starts with it, and it is how an agent with several servers connected picks the right one, so it should name the business and the data, not the database. If the user gives a database name (`sales_db`), suggest a better title and let them choose.
+
 Ask what the server is for: the questions agents will answer. Then pick the smallest set of tables that answers them. For a large database, explore by name before generating anything:
 
 - Start from a few **seed tables** the user names (`--table ORDERS,CUSTOMER`), and pull in related ones with `--follow-fks 1` (outgoing) or `--fk-direction both`. Raise the depth one step at a time.
@@ -101,7 +103,7 @@ For anything beyond a couple of flags, write a `selection.yaml` (format in spec 
 ## 3. Generate
 
 ```sh
-java -jar $JAR init --url ... --user ... --password-env DB_PW --name sales --out defs/sales --selection selection.yaml
+java -jar $JAR init --url ... --user ... --password-env DB_PW --name sales --title "Acme online store" --out defs/sales --selection selection.yaml
 ```
 
 `init` starts the generated server before it reports success, and pins the definition to this runtime release (`runtime:` in `persidom.yaml`; a development build in a clone writes none). Read the generated `README.md`, which lists entities, tables, relationships, each key's generation and warnings, and summarize it for the user. Tell them how foreign keys were mapped: each one from the table that holds it (`OrderLine.order`), as one-to-one when its columns are unique, and a collection on the other side (`Order.orderLines`) only where the rows belong to their parent. The README names the relationships it mapped one way only; step 4 settles them. Mention key generation only briefly here; it matters when a create is enabled (step 8c). Also run one sample call so they see the shape:
