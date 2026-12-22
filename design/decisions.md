@@ -815,12 +815,15 @@ the marketplace has room for more plugins later.
   release's `SHA256SUMS`. JDBC drivers come from Maven Central the same way, checked against Central's SHA-1.
 - The release is named in the skill's `runtime-version` file. The release build writes its own version there in the
   skills zip, so a skill from a release always uses that release's runtime. On `main` the file names the last
-  published release.
+  published release. *Changed 2026-12-22 ([#240](https://github.com/djclarke/Persidom-MCP/issues/240)):* the release tag carries its own version there
+  too, in one commit on top of `main`'s, because the plugin installs from the tag. The branch `latest-release` follows
+  the last final release. The script no longer takes an installed plugin for a clone, and warns when the runtime is
+  older than the skill (`skill-version`).
 - The plugin is versioned per release (Doug, 2026-12-18, [#125](https://github.com/djclarke/Persidom-MCP/issues/125)):
   the marketplace entry on `main` names the latest published release as a `github` source pinned to its tag
   `v<version>`, with that `version`, so an install gets a release build and each release shows as an update. The
-  manifest itself carries no `version`, because `main` keeps a `-SNAPSHOT` version and the tag is an ordinary `main`
-  commit. The tag exists only once a draft is published, so the pin is made after publishing:
+  manifest itself carries no `version`, because `main` keeps a `-SNAPSHOT` version and the tag's commit differs from
+  `main` only in `runtime-version`. The tag exists only once a draft is published, so the pin is made after publishing:
   `etc/release/pin-release.sh <version>`, run by the `pin-release` workflow when a release is published, updates the
   entry and `runtime-version` and opens a PR. Until the first release that contains the plugin, the entry serves it
   from `main` (a relative source).
