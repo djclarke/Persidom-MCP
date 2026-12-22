@@ -540,6 +540,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#empty-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Empty tables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#ownership-what-a-delete-takes-with-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1404,6 +1415,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#empty-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Empty tables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#ownership-what-a-delete-takes-with-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1722,7 +1744,8 @@ generated definition keeps a copy, so you can regenerate it later.</p>
 the attribute shows <code>"nullable": false</code> and is listed under <code>required</code> in the entity's JSON Schema. Write tools
 use it too: a create requires it, and an update can't clear it (see <a href="../writes-and-locking/">writes</a>).
 You can go further than the database: <code>edit required Customer.email</code> makes a nullable column required in the same
-way, once every row has a value for it (see <a href="#refine-it-edit"><code>edit</code></a>).
+way, once every row has a value for it (see <a href="#refine-it-edit"><code>edit</code></a>). When the table has no rows, the edit is made
+with a warning, because nothing was checked: see <a href="#empty-tables">Empty tables</a>.
 <code>init</code> writes the files in the same layout <code>edit</code> does, so the first edit of a file changes only the lines it means to.</p>
 <p>The mappings are standard EclipseLink ORM XML, one file per entity, so a change to an entity shows up in a review as
 a change to its own file:</p>
@@ -1770,6 +1793,28 @@ database:</p>
 <code>edit add-inverse &lt;Entity&gt; &lt;relationship&gt; [&lt;name&gt;]</code> when it is small and agents need the children with the
 parent. Name entities or relationships after the options (<code>relationships --definition defs/sales Orders.customer</code>) to
 count only those, and use <code>--no-counts</code> to skip the database.</p>
+<h4 id="empty-tables">Empty tables<a class="headerlink" href="#empty-tables" title="Permanent link">&para;</a></h4>
+<p>A development database often has the structure of production but no rows. Empty tables say nothing about the real
+data, so the commands that look at rows say that instead of giving advice:</p>
+<ul>
+<li>
+<p><code>relationships</code> reports <code>size unknown</code> where there is nothing to count:</p>
+<div class="highlight"><pre><span></span><code>Orders.customer -&gt; Customer (many-to-one)
+    collection: none
+    per Customer: no Orders rows with customer set -&gt; size unknown
+    to add it, once you know it stays small: edit add-inverse Orders customer
+</code></pre></div>
+</li>
+<li>
+<p>For a link table with no rows, <code>relationships</code> recommends no side, and lists the command for each side you can
+  choose.</p>
+</li>
+<li><code>edit required Customer.email</code> makes the change, but warns that nothing was checked. If some customers have no
+  email in production, undo it with <code>edit required Customer.email none</code>.</li>
+</ul>
+<p>Ask someone who knows the real data how many children a parent usually has, the most it can have, and whether every
+row has a value. Or run the same commands against a database that has realistic data. A database with only a few test
+rows is counted as usual, so treat its numbers with the same care.</p>
 <p>Cases <code>init</code> handles with a default, and what you can change:</p>
 <table>
 <thead>
