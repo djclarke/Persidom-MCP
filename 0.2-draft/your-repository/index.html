@@ -555,6 +555,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#5-host-it-and-try-it-in-docker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Host it, and try it in Docker
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#not-yet" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1246,6 +1257,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#5-host-it-and-try-it-in-docker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Host it, and try it in Docker
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#not-yet" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1290,6 +1312,8 @@ test and package the server from your own code base. You need no clone of Persid
 <li><a href="#2-choose-or-create-the-repository">Choose or create the repository</a>.</li>
 <li><a href="#3-one-commit-per-step">Build the server, one commit per step</a> (<a href="../building-a-definition/">Building a server definition</a>).</li>
 <li><a href="#4-test-and-package-with-maven">Test and package it with your own build</a>.</li>
+<li><a href="#5-host-it-and-try-it-in-docker">Host it, and try that on your machine first</a> (recommended), or run it directly from
+   the JAR or the desktop bundle.</li>
 <li>Later, <a href="../upgrading/">move it to a newer runtime release</a> in one reviewed commit.</li>
 </ol>
 <p>Below, <code>persidom</code> stands for <code>java -jar persidom-mcp-server.jar</code>; the skill finds the JAR with its
@@ -1387,10 +1411,13 @@ persidom<span class="w"> </span>repo<span class="w"> </span>commit<span class="w
 <li>copies the JDBC driver from Maven Central into the definition's <code>drivers/</code>;</li>
 <li>validates the definition against its database, then runs its <a href="../testing-a-definition/">tests</a> with <code>--test</code>
    (each rolled back), with a JUnit report in <code>target/persidom-tests/</code>;</li>
+<li><a href="../packaging/">packages</a> the server in <code>target/packages/</code>:</li>
+<li>as one runnable JAR;</li>
+<li>as a <a href="../packaging/#desktop-bundle-mcpb">desktop bundle</a> (<code>.mcpb</code>) with its own Java runtime, which Claude Desktop
+     installs as an extension and which connects straight to the database;</li>
 <li>
-<p><a href="../packaging/">packages</a> the server in <code>target/packages/</code>, in two forms: one runnable JAR, and a
-   <a href="../packaging/#desktop-bundle-mcpb">desktop bundle</a> (<code>.mcpb</code>) with its own Java runtime, which Claude Desktop installs
-   as an extension.</p>
+<p>with <code>repo build-file --hosted</code>, also as the files of a <a href="../packaging/#container-image">container image</a>, which
+     <code>docker build</code> turns into the hosted server (<a href="#5-host-it-and-try-it-in-docker">section 5</a>).</p>
 </li>
 <li>
 <p><strong>The runtime is pinned</strong> in the <code>persidom-mcp.version</code> property: the definition's <code>runtime:</code> release (see
@@ -1419,6 +1446,45 @@ persidom<span class="w"> </span>repo<span class="w"> </span>commit<span class="w
   <code>--driver groupId:artifactId:version</code> for another. H2 needs none, since the runtime bundles it.</li>
 </ol>
 <p>The runtime must be a release: in a development build of the runtime, give <code>--runtime &lt;release&gt;</code>.</p>
+<h2 id="5-host-it-and-try-it-in-docker">5. Host it, and try it in Docker<a class="headerlink" href="#5-host-it-and-try-it-in-docker" title="Permanent link">&para;</a></h2>
+<p>The recommended way to run a server for others is one hosted server that clients reach over HTTP, each caller signed in
+with OAuth: nobody else needs access to the database or its password
+(<a href="../connecting-clients/#which-one-to-choose">Which one to choose</a>). One command prepares the repository for it:</p>
+<div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>repo<span class="w"> </span>hosted<span class="w"> </span>--definition<span class="w"> </span>mcp/sales
+persidom<span class="w"> </span>repo<span class="w"> </span>build-file<span class="w"> </span>--definition<span class="w"> </span>mcp/sales<span class="w"> </span>--hosted
+mvn<span class="w"> </span>package
+docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>hosted/sales/compose.yaml<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--build
+</code></pre></div>
+<p><code>repo hosted</code> needs <code>server.version</code> in the descriptor, and does two things:</p>
+<ul>
+<li><strong>It adds <code>transport.http</code> with OAuth to <code>persidom.yaml</code>.</strong> The public URL and the identity provider come from the
+  environment (<code>MCP_PUBLIC_URL</code>, <code>MCP_OAUTH_ISSUER</code>), so your machine and production run the same package. Callers who
+  may write need the scope <code>&lt;name&gt;:write</code>; <code>MCP_OAUTH_WRITE_CLAIM</code> names another claim, such as a role. <code>type: stdio</code>
+  stays the default, so the same definition still runs directly. A transport with settings of its own is not changed:
+  the command prints what to put there.</li>
+<li><strong>It writes <code>hosted/&lt;name&gt;/</code></strong>, a local test: a Compose file that runs your packaged server beside
+  <a href="https://www.keycloak.org">Keycloak</a>, an open source identity provider, with a realm made for this definition. Both
+  listen on <code>127.0.0.1</code> only. <code>--out</code> names another folder, outside the definition.</li>
+</ul>
+<p>The realm has a user <code>reader</code> (password <code>reader</code>), and <code>writer</code> (password <code>writer</code>) when the definition has writes. They,
+and Keycloak's development mode, are for this test only. Run the command again after you add writes.</p>
+<p><strong>The database.</strong> The Compose file passes on the variables your descriptor reads, so set them as for <code>mvn package</code>, or
+keep them in <code>hosted/&lt;name&gt;/.env</code>, which git ignores. Inside a container <code>localhost</code> is the container, so a database on
+your own machine is <code>host.docker.internal</code>. The Compose file makes that change to the default URL in the descriptor; for
+any other URL, set <code>DOCKER_DB_URL</code>. The database must also accept connections from Docker's network.</p>
+<p><strong>Connect a client.</strong> With Claude Code, for example:</p>
+<div class="highlight"><pre><span></span><code>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>--transport<span class="w"> </span>http<span class="w"> </span>--client-id<span class="w"> </span>mcp-client<span class="w"> </span>sales<span class="w"> </span>http://localhost:8080/mcp
+claude<span class="w"> </span>mcp<span class="w"> </span>login<span class="w"> </span>sales<span class="w">          </span><span class="c1"># opens the browser: sign in as reader / reader</span>
+</code></pre></div>
+<p>Other clients on your machine take the same URL and client ID (<a href="../connecting-clients/">Connecting agents and clients</a>).
+Claude's custom connectors can't reach this test, because they call from Anthropic's servers. If the server doesn't
+start, <code>docker compose -f hosted/sales/compose.yaml logs mcp</code> says why. <code>docker compose -f hosted/sales/compose.yaml down</code>
+stops both.</p>
+<p><strong>In production</strong> you run the same image with your own <code>MCP_PUBLIC_URL</code> (an HTTPS address), <code>MCP_OAUTH_ISSUER</code> and
+database settings, and register your clients at your identity provider (<a href="../remote-http-oauth/">Remote HTTP with OAuth</a>).</p>
+<p><strong>In a Spring Boot application</strong> (<code>target: spring-boot</code>), the application is the server, so <code>repo hosted</code> writes only the
+Keycloak part and prints the Spring Security settings that go with it (<a href="../spring-boot/">Spring Boot</a>). Signing in to a
+Spring Boot application with this Keycloak has not been tried yet.</p>
 <h2 id="not-yet">Not yet<a class="headerlink" href="#not-yet" title="Permanent link">&para;</a></h2>
 <p>These are on the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#definition-repositories-spec-server-definition-36">roadmap</a>:</p>
 <ul>

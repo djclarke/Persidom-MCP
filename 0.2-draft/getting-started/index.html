@@ -1555,6 +1555,9 @@ is how MCP clients end a stdio server, so no Java process is left holding the da
 </tbody>
 </table>
 <h2 id="connect-an-mcp-client">Connect an MCP client<a class="headerlink" href="#connect-an-mcp-client" title="Permanent link">&para;</a></h2>
+<p>This page connects the client directly: it starts the server on your machine, which is the quickest way to see one work.
+To serve other people, <a href="../connecting-clients/#which-one-to-choose">host the server</a> instead, so that they need no
+database access: clients then get a URL and sign in with OAuth.</p>
 <p>An MCP client starts the server with <code>java</code>, the JAR and the definition, and passes the connection settings as
 environment variables. In Claude Desktop and Claude Code, that is an entry in the <code>mcpServers</code> section of their
 configuration:</p>
@@ -1601,6 +1604,8 @@ reports exist and how to use them.</p>
 <ul>
 <li><a href="../building-a-definition/">Build a definition for your own database</a>, or follow the
   <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/chinook/from-scratch/README.md">Chinook walkthrough</a> first.</li>
+<li>Host it for others, after trying that in Docker on your machine:
+  <a href="../your-repository/#5-host-it-and-try-it-in-docker">Host it, and try it in Docker</a>.</li>
 <li>Read the <a href="../">user guide index</a> for the rest of the features.</li>
 </ul>
 

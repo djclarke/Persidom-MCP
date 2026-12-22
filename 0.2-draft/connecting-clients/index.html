@@ -1482,12 +1482,14 @@ server, which <a href="../packaging/">package</a> fits each way, and what works 
 the client we test with; the same commands, arguments and URLs work in the others.</p>
 <p>There are two transports, and the choice between them decides most of the rest:</p>
 <ul>
-<li><strong>stdio: the client starts the server.</strong> The client runs <code>java -jar ...</code> as a child process on the user's machine
-  and talks to it over standard input and output. Each user has their own copy of the server, with their own
-  database settings. Nothing is hosted. This is the default.</li>
 <li><strong>Streamable HTTP: the client calls a hosted server.</strong> You deploy one server, and every client calls its URL.
   Each caller signs in with OAuth, and their token decides whether they may write
-  (<a href="../remote-http-oauth/">Remote HTTP with OAuth</a>).</li>
+  (<a href="../remote-http-oauth/">Remote HTTP with OAuth</a>). The people who use it need no database access, no database
+  password and no Java. <strong>This is the recommended way to serve anyone but yourself.</strong></li>
+<li><strong>stdio: the client starts the server.</strong> The client runs <code>java -jar ...</code> as a child process on the user's machine
+  and talks to it over standard input and output. Each user has their own copy of the server, connected straight to
+  the database with their own settings. Nothing is hosted, which makes it the quickest way to start, and the server's
+  default when no transport is named.</li>
 </ul>
 <p>"Local" means where the server process runs, not where the database is. A server started over stdio on a laptop
 can connect to a database anywhere the laptop can reach.</p>
@@ -1504,18 +1506,18 @@ can connect to a database anywhere the laptop can reach.</p>
 </thead>
 <tbody>
 <tr>
-<td>Desktop bundle (Claude Desktop extension)</td>
-<td>stdio</td>
-<td>A <code>.mcpb</code> per platform, with its own Java runtime (<code>package --as mcpb</code>)</td>
-<td>Claude Desktop and other <a href="https://github.com/modelcontextprotocol/mcpb">MCP Bundle</a> clients</td>
-<td>Works</td>
+<td>Hosted server, browser sign-in</td>
+<td>Streamable HTTP</td>
+<td>A URL, and a client ID unless your identity provider registers clients itself</td>
+<td>Claude Code; other clients with OAuth support, such as VS Code and MCP Inspector, take the same settings</td>
+<td>Works. Tried with Claude Code and Keycloak, using the <a href="../your-repository/#5-host-it-and-try-it-in-docker">local Docker test</a></td>
 </tr>
 <tr>
-<td>Client config with a JAR</td>
-<td>stdio</td>
-<td>The bundled JAR (<code>package --as jar</code>), or the runtime JAR plus a definition folder</td>
-<td>Eclipse Theia, VS Code, Claude Code, Claude Desktop, MCP Inspector, your own agent, any stdio client</td>
-<td>Works. Needs Java 21 on the user's machine</td>
+<td>Claude custom connector</td>
+<td>Streamable HTTP</td>
+<td>A public HTTPS URL; users sign in through the browser</td>
+<td>Claude on the web, Claude Desktop, Claude mobile</td>
+<td>Not tried end to end yet (roadmap H5)</td>
 </tr>
 <tr>
 <td>Hosted server, token in a header</td>
@@ -1532,24 +1534,33 @@ can connect to a database anywhere the laptop can reach.</p>
 <td>Works, for testing only</td>
 </tr>
 <tr>
-<td>Claude custom connector</td>
-<td>Streamable HTTP</td>
-<td>A public HTTPS URL; users sign in through the browser</td>
-<td>Claude on the web, Claude Desktop, Claude mobile</td>
-<td>Not tried yet (roadmap H5)</td>
+<td>Client config with a JAR</td>
+<td>stdio</td>
+<td>The bundled JAR (<code>package --as jar</code>), or the runtime JAR plus a definition folder</td>
+<td>Eclipse Theia, VS Code, Claude Code, Claude Desktop, MCP Inspector, your own agent, any stdio client</td>
+<td>Works. Needs Java 21 on the user's machine</td>
+</tr>
+<tr>
+<td>Desktop bundle (Claude Desktop extension)</td>
+<td>stdio</td>
+<td>A <code>.mcpb</code> per platform, with its own Java runtime (<code>package --as mcpb</code>)</td>
+<td>Claude Desktop and other <a href="https://github.com/modelcontextprotocol/mcpb">MCP Bundle</a> clients</td>
+<td>Works</td>
 </tr>
 </tbody>
 </table>
 <h2 id="which-one-to-choose">Which one to choose<a class="headerlink" href="#which-one-to-choose" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>A few people, often the data owner, using Claude Desktop:</strong> the desktop bundle. Each person installs it as a
-  Claude Desktop extension and enters their own database settings. The password stays in their system's credential store.
-  No hosting and no identity provider.</li>
-<li><strong>Developers using an IDE such as Eclipse Theia or VS Code, Claude Code, or their own agent:</strong> a client config that starts the bundled JAR. It is
-  one file to share, and the config can be checked into a project.</li>
-<li><strong>Many people, or different read and write rights per person:</strong> one hosted server from the container image,
-  behind your identity provider. The database password stays with the deployment, and nothing is installed on
-  users' machines.</li>
+<li><strong>Several people, or anyone who should not have the database password:</strong> one hosted server, from the container image or
+  <a href="../spring-boot/">inside your Spring Boot application</a>, behind your identity provider. The database account stays with
+  the deployment, each caller gets read or write access through their own sign-in, and a new version is deployed once
+  for everyone. <a href="../your-repository/#5-host-it-and-try-it-in-docker">Your own repository</a> sets it up and tries it in
+  Docker on your machine first.</li>
+<li><strong>Just you, or a start without anything to host:</strong> run the server directly. In Claude Desktop that is the desktop
+  bundle, which installs as an extension, asks for your database settings and keeps the password in your system's
+  credential store. In an IDE such as Eclipse Theia or VS Code, in Claude Code or in your own agent, it is a client
+  config that starts the bundled JAR. Everyone who runs it this way needs a database account and a network path to
+  the database. The same definition can be hosted later.</li>
 </ul>
 <p>The <a href="../packaging/">packaging guide</a> compares the bundle and the hosted server in its section "Bundle or remote
 server?", and shows how to build each package.</p>
@@ -1564,8 +1575,10 @@ without asking and the write tools set to ask first. Theia does not pass the ser
 (<a href="../building-a-definition/#use-the-skill">Building a server definition</a>).</p>
 <h2 id="vs-code">VS Code<a class="headerlink" href="#vs-code" title="Permanent link">&para;</a></h2>
 <p>VS Code's chat (GitHub Copilot) uses MCP servers too. Run <strong>MCP: Add Server</strong> from the Command Palette and choose
-<em>Command (stdio)</em> with the same <code>java -jar ...</code> command and environment as a client config, or <em>HTTP</em> with the
-server's URL and an <code>Authorization: Bearer &lt;token&gt;</code> header. VS Code can prompt for a password or token and keep it
+<em>HTTP</em> with the hosted server's URL, or <em>Command (stdio)</em> with the same <code>java -jar ...</code> command and environment as a client
+config. Over HTTP, VS Code can sign in through the browser: register the redirect URIs <code>http://127.0.0.1:33418/</code> and
+<code>https://vscode.dev/redirect</code> for its client at your identity provider. It can also send an <code>Authorization: Bearer
+&lt;token&gt;</code> header. VS Code can prompt for a password or token and keep it
 in its secret storage instead of the config file. VS Code's <a href="https://code.visualstudio.com/docs/agents/reference/mcp-configuration">MCP configuration reference</a>
 has the file formats. This has not been tried with Persidom MCP yet (<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#agent-neutral">roadmap N3</a>).</p>
 <h2 id="claude-desktop">Claude Desktop<a class="headerlink" href="#claude-desktop" title="Permanent link">&para;</a></h2>
@@ -1587,6 +1600,27 @@ such as PostgreSQL needs nothing for this; an embedded H2 file needs <code>;AUTO
 <p><strong>Hosted server.</strong> Claude Desktop reaches a hosted server as a custom connector, the same as Claude on the web,
 not through its config file. See <a href="#claude-custom-connector">Claude custom connector</a> below.</p>
 <h2 id="claude-code">Claude Code<a class="headerlink" href="#claude-code" title="Permanent link">&para;</a></h2>
+<p><strong>Hosted server, signing in through the browser.</strong> Add the URL, then sign in:</p>
+<div class="highlight"><pre><span></span><code>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>--transport<span class="w"> </span>http<span class="w"> </span>--client-id<span class="w"> </span>&lt;client<span class="w"> </span>ID&gt;<span class="w"> </span>sales<span class="w"> </span>https://mcp.example.com/mcp
+claude<span class="w"> </span>mcp<span class="w"> </span>login<span class="w"> </span>sales
+</code></pre></div>
+<p><code>/mcp</code> inside Claude Code signs in too. Claude Code renews its token by itself. It is a public OAuth client with PKCE and
+a redirect to <code>http://localhost:&lt;port&gt;/callback</code> on any free port, so the client at your identity provider must:</p>
+<ul>
+<li>have no secret, and allow <code>http://localhost:*</code> as a redirect;</li>
+<li>give its tokens the server's public URL as audience;</li>
+<li>allow the scope <code>offline_access</code> when the identity provider advertises it, because Claude Code then asks for it.
+  Without it Keycloak refuses the sign-in with <code>invalid_scope</code>.</li>
+</ul>
+<p>Leave <code>--client-id</code> out when your identity provider supports dynamic client registration or client ID metadata
+documents. The <a href="../your-repository/#5-host-it-and-try-it-in-docker">local Docker test</a> sets up a Keycloak client like this
+one, and is how this was tried. See also Claude Code's own <a href="https://code.claude.com/docs/en/mcp">MCP page</a>.</p>
+<p><strong>Streamable HTTP with a token.</strong> For a script, or an identity provider that can't register Claude Code, point Claude Code at the server's URL and send an access token in a header:</p>
+<div class="highlight"><pre><span></span><code>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>--transport<span class="w"> </span>http<span class="w"> </span>sales<span class="w"> </span>https://mcp.example.com/mcp<span class="w"> </span>--header<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN</span><span class="s2">"</span>
+</code></pre></div>
+<p>The <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/adventureworks/http/README.md#connect-an-mcp-client">AdventureWorks HTTP sample</a> gets the token
+from its Keycloak realm with a demo-only password grant. A token expires (an hour in the sample), and then the
+server answers <code>401</code> until you add the server again with a new one. Prefer the browser sign-in for people.</p>
 <p><strong>stdio.</strong> Add the server with <code>claude mcp add</code>. Everything after <code>--</code> is the command that starts it:</p>
 <div class="highlight"><pre><span></span><code>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>sales<span class="w"> </span>-e<span class="w"> </span><span class="nv">DB_URL</span><span class="o">=</span>jdbc:postgresql://db:5432/sales<span class="w"> </span>-e<span class="w"> </span><span class="nv">DB_USER</span><span class="o">=</span>mcp_reader<span class="w"> </span>-e<span class="w"> </span><span class="nv">DB_PASSWORD</span><span class="o">=</span>...<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--<span class="w"> </span>java<span class="w"> </span>-jar<span class="w"> </span>/path/to/sales-1.0.0.jar
@@ -1596,16 +1630,6 @@ team shares it. Keep the password out of that file: read it from an environment 
 or from a <code>${file:...}</code> secret in the descriptor. Add <code>--writes none</code> after the JAR for a read-only view of a
 definition that has writes.</p>
 <p>Claude Code does not install <code>.mcpb</code> bundles, so use the bundled JAR or the runtime JAR with <code>--definition</code>.</p>
-<p><strong>Streamable HTTP with a token.</strong> Point Claude Code at the server's URL and send an access token in a header:</p>
-<div class="highlight"><pre><span></span><code>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>--transport<span class="w"> </span>http<span class="w"> </span>sales<span class="w"> </span>https://mcp.example.com/mcp<span class="w"> </span>--header<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN</span><span class="s2">"</span>
-</code></pre></div>
-<p>The <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/adventureworks/http/README.md#connect-an-mcp-client">AdventureWorks HTTP sample</a> gets the token
-from its Keycloak realm with a demo-only password grant. A token expires (an hour in the sample), and then the
-server answers <code>401</code> until you add the server again with a new one.</p>
-<p>Claude Code can also sign in through the browser for itself, using OAuth with a loopback redirect. That needs the
-identity provider to register Claude Code as a client, by dynamic client registration, a client ID metadata
-document, or a client you create and pass with <code>--client-id</code>. The sample realm is not set up for this yet, and it
-has not been tried (roadmap H7).</p>
 <p><strong>Local HTTP without sign-in.</strong> For testing on one machine, a server started with <code>--transport http</code> and no
 <code>auth.issuer</code> listens on <code>127.0.0.1</code> only, and Claude Code or MCP Inspector can call
 <code>http://127.0.0.1:8080/mcp</code> with no token. Don't use this for shared data.</p>
@@ -1694,8 +1718,8 @@ write, but whose model should not, can also filter on the hint that Persidom set
 </code></pre></div>
 <h2 id="mcp-inspector">MCP Inspector<a class="headerlink" href="#mcp-inspector" title="Permanent link">&para;</a></h2>
 <p><a href="https://github.com/modelcontextprotocol/inspector">MCP Inspector</a> (<code>npx @modelcontextprotocol/inspector</code>) lets you
-call tools by hand. Use the stdio transport with the same command as a client config, or <em>Streamable HTTP</em> with
-the server's URL and an <code>Authorization: Bearer &lt;token&gt;</code> header. For a quick look without any client, the
+call tools by hand. Use <em>Streamable HTTP</em> with the server's URL and an <code>Authorization: Bearer &lt;token&gt;</code> header, or the
+stdio transport with the same command as a client config. For a quick look without any client, the
 <code>call</code> command runs one tool from the command line (<a href="../building-a-definition/">Building a server definition</a>).</p>
 <h2 id="several-servers-at-once">Several servers at once<a class="headerlink" href="#several-servers-at-once" title="Permanent link">&para;</a></h2>
 <p>A client can have several servers connected that all have customers and products. Each tool's description starts with
@@ -1764,8 +1788,8 @@ rights through the identity provider, not through separate servers.</p>
 <ul>
 <li><strong>A Claude custom connector end to end</strong> (roadmap H5): the server side is built, but it hasn't been tried
   against Claude, and the sample realm has no dynamic client registration.</li>
-<li><strong>Browser sign-in from Claude Code and other native clients</strong> (roadmap H7): today the HTTP sample passes a token
-  in a header.</li>
+<li><strong>Browser sign-in in the AdventureWorks HTTP sample</strong> (roadmap H7): it passes a token in a header. The
+  <a href="../your-repository/#5-host-it-and-try-it-in-docker">local Docker test</a> of a generated repository does have it.</li>
 <li><strong>The skill without a clone</strong> (roadmap P9): the design-time skill as a Claude Code plugin, and a skill that no
   longer assumes a clone. The runtime JAR and a skills zip are released (<a href="../getting-started/#from-a-release">From a release</a>).</li>
 <li><strong>The retrieval agent and Theia over streamable HTTP</strong> (roadmap S7). Both use stdio today.</li>
