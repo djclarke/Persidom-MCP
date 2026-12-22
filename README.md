@@ -136,7 +136,7 @@ java -jar target/persidom-mcp-server-0.2.0-SNAPSHOT.jar --definition ./hr-db --d
 
 ### Credentials
 
-The definition never holds a password. It refers to one: `${env:SALES_DB_PASSWORD}`, or `${file:/run/secrets/sales-db-password}` for a mounted secret. A literal password fails validation. It can also refer to your computer's keychain (`${keychain:sales-db}`) or an OpenBao server. Cloud secret managers are planned as optional resolver plugins. See [spec 5.3](design/server-definition.md#53-secrets-and-credentials) and the [roadmap](design/roadmap.md).
+The definition never holds a password. It refers to one: `${env:SALES_DB_PASSWORD}`, or `${file:/run/secrets/sales-db-password}` for a mounted secret. A literal password fails validation. It can also refer to your computer's keychain (`${keychain:sales-db}`) or a secrets server with the Vault API, such as OpenBao. Cloud secret managers are planned as optional resolver plugins. See [spec 5.3](design/server-definition.md#53-secrets-and-credentials) and the [roadmap](design/roadmap.md).
 
 ### Generate a definition from a database
 
