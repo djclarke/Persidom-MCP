@@ -180,7 +180,8 @@ A `NOT NULL` column is mapped with `nullable="false"`, so `describe_entity` tell
 the attribute shows `"nullable": false` and is listed under `required` in the entity's JSON Schema. Write tools
 use it too: a create requires it, and an update can't clear it (see [writes](writes-and-locking.md)).
 You can go further than the database: `edit required Customer.email` makes a nullable column required in the same
-way, once every row has a value for it (see [`edit`](#refine-it-edit)).
+way, once every row has a value for it (see [`edit`](#refine-it-edit)). When the table has no rows, the edit is made
+with a warning, because nothing was checked: see [Empty tables](#empty-tables).
 `init` writes the files in the same layout `edit` does, so the first edit of a file changes only the lines it means to.
 
 The mappings are standard EclipseLink ORM XML, one file per entity, so a change to an entity shows up in a review as
@@ -243,6 +244,29 @@ A collection is called small when no parent has more than 100 children (`--max <
 `edit add-inverse <Entity> <relationship> [<name>]` when it is small and agents need the children with the
 parent. Name entities or relationships after the options (`relationships --definition defs/sales Orders.customer`) to
 count only those, and use `--no-counts` to skip the database.
+
+#### Empty tables
+
+A development database often has the structure of production but no rows. Empty tables say nothing about the real
+data, so the commands that look at rows say that instead of giving advice:
+
+- `relationships` reports `size unknown` where there is nothing to count:
+
+    ```text
+    Orders.customer -> Customer (many-to-one)
+        collection: none
+        per Customer: no Orders rows with customer set -> size unknown
+        to add it, once you know it stays small: edit add-inverse Orders customer
+    ```
+
+- For a link table with no rows, `relationships` recommends no side, and lists the command for each side you can
+  choose.
+- `edit required Customer.email` makes the change, but warns that nothing was checked. If some customers have no
+  email in production, undo it with `edit required Customer.email none`.
+
+Ask someone who knows the real data how many children a parent usually has, the most it can have, and whether every
+row has a value. Or run the same commands against a database that has realistic data. A database with only a few test
+rows is counted as usual, so treat its numbers with the same care.
 
 Cases `init` handles with a default, and what you can change:
 
