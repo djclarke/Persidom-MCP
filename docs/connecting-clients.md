@@ -33,6 +33,8 @@ can connect to a database anywhere the laptop can reach.
 
 ## Which one to choose
 
+![Where it runs: hosted (recommended), MCP clients sign in through an identity provider such as Keycloak and call over MCP and HTTPS with an OAuth token a Persidom MCP server that runs in your network or cloud as a container image or inside your Spring Boot app, reaching the database over JDBC with credentials from vaults and wallets; or local, an MCP client starts the .mcpb or JAR on the user's machine over stdio, connected to the database over JDBC](media/where-it-runs.png)
+
 - **Several people, or anyone who should not have the database password:** one hosted server, from the container image or
   [inside your Spring Boot application](spring-boot.md), behind your identity provider. The database account stays with
   the deployment, each caller gets read or write access through their own sign-in, and a new version is deployed once

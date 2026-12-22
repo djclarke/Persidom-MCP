@@ -29,6 +29,8 @@ Wrote target/packages/my-server-1.0.0-macos-aarch64.mcpb (52.3 MB, Java jdk-21.0
 
 ## Bundle or remote server?
 
+![Where it runs: hosted (recommended), MCP clients sign in through an identity provider such as Keycloak and call over MCP and HTTPS with an OAuth token a Persidom MCP server that runs in your network or cloud as a container image or inside your Spring Boot app, reaching the database over JDBC with credentials from vaults and wallets; or local, an MCP client starts the .mcpb or JAR on the user's machine over stdio, connected to the database over JDBC](media/where-it-runs.png)
+
 A container image and a desktop bundle serve the same definition in two different places. **For anyone but yourself, host
 it.**
 
