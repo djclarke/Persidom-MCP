@@ -1550,6 +1550,7 @@ can connect to a database anywhere the laptop can reach.</p>
 </tbody>
 </table>
 <h2 id="which-one-to-choose">Which one to choose<a class="headerlink" href="#which-one-to-choose" title="Permanent link">&para;</a></h2>
+<p><img alt="Where it runs: hosted (recommended), MCP clients sign in through an identity provider such as Keycloak and call over MCP and HTTPS with an OAuth token a Persidom MCP server that runs in your network or cloud as a container image or inside your Spring Boot app, reaching the database over JDBC with credentials from vaults and wallets; or local, an MCP client starts the .mcpb or JAR on the user's machine over stdio, connected to the database over JDBC" src="../media/where-it-runs.png" /></p>
 <ul>
 <li><strong>Several people, or anyone who should not have the database password:</strong> one hosted server, from the container image or
   <a href="../spring-boot/">inside your Spring Boot application</a>, behind your identity provider. The database account stays with
