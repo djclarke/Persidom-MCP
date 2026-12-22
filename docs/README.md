@@ -23,7 +23,7 @@ to know what an agent can and cannot do with it. The precise rules for implement
 | [Getting started](getting-started.md) | Clone and build, then run a sample or generate your own server; connect an MCP client, and check a definition with `--validate` |
 | [Building a server definition](building-a-definition.md) | Generate a definition from a database with `init`, refine it with `edit`, choose how creates get keys, preview tools with `call`, and the design-time skill that drives the loop |
 | [Testing a definition](testing-a-definition.md) | Tests in `tests/*.yaml` that call tools and check the JSON agents get, run with `--test` (each rolled back), with JUnit XML for CI |
-| [Your own repository](your-repository.md) | Check what your machine needs (`check`), generate into your own git repository on its own branch with one commit per accepted step (`repo start`, `repo commit`, `repo create`), and test and package with Maven (`repo build-file`) |
+| [Your own repository](your-repository.md) | Check what your machine needs (`check`), generate into your own git repository on its own branch with one commit per accepted step (`repo start`, `repo commit`, `repo create`), test and package with Maven (`repo build-file`), and host it with OAuth, tried in Docker first (`repo hosted`) |
 | [Upgrading a definition](upgrading.md) | The runtime release a definition is pinned to (`runtime:`), what an older or newer runtime does with it, and moving it to a newer release with `upgrade`, including from 0.1.0 |
 
 ## Using a server
@@ -43,14 +43,17 @@ to know what an agent can and cannot do with it. The precise rules for implement
 
 ![Runtime architecture: any MCP client (an agent and its LLM) calls Persidom MCP over stdio or streamable HTTP with an OAuth token; the server, built on EclipseLink, reads and writes your relational database over JDBC; it emits OpenTelemetry metrics to Prometheus or an OTLP backend, and audit lines and 401/403 security events on stderr that a log collector forwards to any SIEM](media/runtime-architecture.png)
 
+The recommended setup is one hosted server, on its own or inside a Spring Boot application, that clients reach over HTTP
+and sign in to with OAuth, so that only the server needs the database's account.
+
 At run time a server sits between any MCP client and your database, and reports to the tools you already run:
 [metrics](connections-and-monitoring.md#metrics-with-opentelemetry) to Prometheus or any OpenTelemetry backend, and
 [audit lines and security events](audit.md#security-events) to your log collector and SIEM.
 
 | Page | What it covers |
 |---|---|
-| [Packaging a server for others](packaging.md) | `package`: a bundled JAR, a desktop bundle (`.mcpb`) with its own Java runtime, or a container image; install-time settings and what a package holds |
-| [Connecting agents and clients](connecting-clients.md) | stdio or streamable HTTP; which package fits Claude Desktop, Claude Code, a Claude custom connector, VS Code, Eclipse Theia or your own agent; and what works today |
+| [Packaging a server for others](packaging.md) | `package`: a container image for a hosted server (recommended for others), a bundled JAR, or a desktop bundle (`.mcpb`) with its own Java runtime; install-time settings and what a package holds |
+| [Connecting agents and clients](connecting-clients.md) | A hosted server over HTTP (recommended) or one the client starts; which package fits Claude Desktop, Claude Code, a Claude custom connector, VS Code, Eclipse Theia or your own agent; and what works today |
 | [Remote HTTP with OAuth](remote-http-oauth.md) | Streamable HTTP on Jetty, JWT access tokens, read and write access by token, and the Keycloak sample |
 | [Embedding a server](embedding.md) | A definition served from inside your own Java application, on its `DataSource` and for its signed-in users |
 | [Spring Boot](spring-boot.md) | The starter: a definition served from inside a Spring Boot application, with Spring Security deciding who writes, and the `spring-boot` command that adds it |

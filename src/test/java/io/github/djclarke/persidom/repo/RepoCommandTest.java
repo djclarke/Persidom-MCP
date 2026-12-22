@@ -31,7 +31,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.djclarke.persidom.TestDatabase;
+import io.github.djclarke.persidom.definition.DefinitionLoader;
+import io.github.djclarke.persidom.definition.Descriptor;
 import io.github.djclarke.persidom.pack.Target;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.dataformat.yaml.YAMLMapper;
 
 /**
  * {@code repo start}, {@code repo commit} and {@code repo build-file} (roadmap D1, D2, D10) against real git
@@ -295,6 +300,129 @@ class RepoCommandTest {
         assertTrue(Files.readString(pom).contains("<mcpb.skip>true</mcpb.skip>"));
         assertTrue(output().contains("cannot read secret files: connection.password (${file:" + file + "})"), output());
         DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(pom.toFile());
+    }
+
+    @Test
+    void hostedAddsOAuthAndALocalTestAndTheBuildMakesTheImageFiles() throws Exception {
+        assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"));
+        Path dir = definition();
+        Path yaml = dir.resolve("persidom.yaml");
+        String before = Files.readString(yaml);
+
+        // The image needs OAuth, so the hosted build points at the command that adds it.
+        assertEquals(1, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0", "--hosted"));
+        assertTrue(output().contains("Run 'repo hosted --definition"), output());
+
+        assertEquals(0, repo("hosted", "--definition", dir.toString()), output());
+        String after = Files.readString(yaml);
+        assertEquals(before.replace("transport:\n  type: stdio\n", ""),
+                after.replaceFirst("(?s)# Clients start the server.*?realm_access.roles\n", ""),
+                "only the plain stdio transport is replaced, in place");
+        // Over stdio nothing changes, and with nothing set there is no OAuth, so nothing is presumed.
+        Descriptor stdio = new DefinitionLoader(env).load(dir).descriptor();
+        assertEquals("stdio", stdio.transport().type());
+        assertEquals(null, stdio.transport().http().auth());
+        assertEquals(null, stdio.transport().http().publicUrl());
+        Descriptor hosted = new DefinitionLoader(n -> switch (n) {
+            case "MCP_PUBLIC_URL" -> "https://mcp.example.com/mcp";
+            case "MCP_OAUTH_ISSUER" -> "https://login.example.com";
+            default -> env.apply(n);
+        }).load(dir).descriptor();
+        assertEquals("https://mcp.example.com/mcp", hosted.transport().http().publicUrl());
+        assertEquals("https://login.example.com", hosted.transport().http().auth().issuer());
+        assertEquals("sales-db:write", hosted.transport().http().auth().writeScope());
+
+        Path folder = app.resolve("hosted/sales-db");
+        JsonNode compose = YAMLMapper.builder().build().readTree(Files.readString(folder.resolve("compose.yaml")));
+        JsonNode mcp = compose.at("/services/mcp");
+        assertEquals("../../target/packages/sales-db-" + stdio.server().version() + "-image",
+                mcp.path("build").asString());
+        assertEquals("http://localhost:8180/realms/sales-db", mcp.at("/environment/MCP_OAUTH_ISSUER").asString());
+        assertTrue(mcp.path("environment").has("SALES_DB_PASSWORD")
+                && mcp.at("/environment/SALES_DB_PASSWORD").isNull(), "passed on, never written");
+        for (JsonNode port : compose.at("/services/keycloak/ports")) {
+            assertTrue(port.asString().startsWith("127.0.0.1:"), port.asString());
+        }
+        assertTrue(Files.readString(folder.resolve(".gitignore")).contains(".env"));
+
+        // This definition has no writes, so there is one user and no write scope to hand out.
+        JsonNode realm = realm(folder, "sales-db");
+        assertEquals(1, realm.path("users").size());
+        assertTrue(realm.path("scopeMappings").isMissingNode());
+        assertEquals("http://localhost:8080/mcp",
+                realm.at("/clients/0/protocolMappers/0/config/included.custom.audience").asString());
+        // Claude Code asks for offline_access whenever Keycloak advertises it, and fails without it.
+        assertEquals("offline_access", realm.at("/clients/0/optionalClientScopes/0").asString());
+
+        // Again: nothing is added twice, and another tool's Compose file is left alone.
+        assertEquals(0, repo("hosted", "--definition", dir.toString()), output());
+        assertEquals(after, Files.readString(yaml));
+        Files.writeString(folder.resolve("compose.yaml"), "services: {}\n");
+        assertEquals(1, repo("hosted", "--definition", dir.toString()));
+        assertTrue(output().contains("was not written by Persidom MCP"), output());
+
+        // The build: the image's files beside the JAR and the bundle, which every build makes (S44).
+        Path pom = app.resolve("pom.xml");
+        assertEquals(0, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0", "--hosted"), output());
+        String xml = Files.readString(pom);
+        assertTrue(xml.contains("<id>package-image-files</id>") && xml.contains("<argument>--no-build</argument>"), xml);
+        assertFalse(xml.contains("<mcpb.skip>"), xml);
+        assertTrue(output().contains("for the platform the build runs on"), output());
+        DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(pom.toFile());
+        assertEquals(0, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0", "--hosted",
+                "--target", "windows-x64"), output());
+        xml = Files.readString(pom);
+        assertTrue(xml.contains("<mcpb.targets>windows-x64</mcpb.targets>") && !xml.contains("<mcpb.skip>"), xml);
+        assertEquals(0, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0"), output());
+        assertFalse(Files.readString(pom).contains("package-image-files"));
+    }
+
+    @Test
+    void hostedGivesTheWriteScopeToTheWriterOnlyAndRefusesAnotherTransport() throws Exception {
+        assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/desk"));
+        Path dir = app.resolve("mcp/desk");
+        Files.createDirectories(dir.getParent());
+        Files.move(TestDatabase.copyOf(Path.of("samples/order-desk")), dir);
+        assertEquals(0, repo("hosted", "--definition", dir.toString(), "--out", app.resolve("try").toString()), output());
+        JsonNode realm = realm(app.resolve("try"), "order-desk");
+        assertEquals("order-desk:write", realm.at("/scopeMappings/0/clientScope").asString());
+        assertEquals("reader", realm.at("/users/0/username").asString());
+        assertFalse(realm.at("/users/0/realmRoles").toString().contains("order-desk:write"));
+        assertTrue(realm.at("/users/1/realmRoles").toString().contains("order-desk:write"));
+
+        assertEquals(1, repo("hosted", "--definition", dir.toString(), "--out", dir.resolve("try").toString()));
+        assertTrue(output().contains("inside the definition"), output());
+
+        Path yaml = dir.resolve("persidom.yaml");
+        String text = Files.readString(yaml);
+        String own = text.replaceFirst("(?s)# Clients start the server.*?realm_access.roles\n", "");
+        // With no transport at all, the block goes at the end.
+        Files.writeString(yaml, own);
+        assertEquals(0, repo("hosted", "--definition", dir.toString(), "--out", app.resolve("try").toString()), output());
+        assertTrue(Files.readString(yaml).startsWith(own));
+        // A transport with settings of its own is the user's to change.
+        Files.writeString(yaml, own + "\ntransport:\n  type: stdio\n\n  http:\n    port: 9000\n");
+        assertEquals(1, repo("hosted", "--definition", dir.toString(), "--out", app.resolve("try").toString()));
+        assertTrue(output().contains("already has a transport without OAuth") && output().contains("MCP_OAUTH_ISSUER"),
+                output());
+    }
+
+    @Test
+    void hostedInsideSpringBootWritesKeycloakOnly() throws Exception {
+        Path dir = definition();
+        Path yaml = dir.resolve("persidom.yaml");
+        String text = Files.readString(yaml) + "\ntarget: spring-boot\n";
+        Files.writeString(yaml, text);
+        assertEquals(0, repo("hosted", "--definition", dir.toString()), output());
+        assertEquals(text, Files.readString(yaml), "the application signs callers in, not the definition");
+        JsonNode compose = YAMLMapper.builder().build()
+                .readTree(Files.readString(app.resolve("hosted/sales-db/compose.yaml")));
+        assertEquals(1, compose.path("services").size());
+        assertTrue(output().contains("jwt.issuer-uri: http://localhost:8180/realms/sales-db"), output());
+    }
+
+    private static JsonNode realm(Path folder, String name) throws IOException {
+        return JsonMapper.builder().build().readTree(Files.readString(folder.resolve("keycloak/" + name + "-realm.json")));
     }
 
     @Test
