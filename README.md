@@ -179,6 +179,13 @@ Compared with [the spec](design/server-definition.md): JSON is produced from the
 
 Java 21, Maven, EclipseLink 5.0.2 (dynamic persistence), the official [MCP Java SDK](https://github.com/modelcontextprotocol/java-sdk) 2.2.0 core (no Spring), Eclipse Jetty 12.1 for streamable HTTP, Nimbus JOSE+JWT for OAuth access tokens, OpenTelemetry for metrics, Jackson 3 for YAML, H2 for the sample and tests.
 
+## Maintainer
+
+Persidom MCP is created and maintained by Doug Clarke, an EclipseLink committer who runs
+[DCD Consulting](https://www.dcdconsulting.ca/) in Ottawa, Canada. DCD Consulting offers
+[Java persistence and engineering services](https://www.dcdconsulting.ca/services/engineering). News about the project
+is on the [DCD Consulting blog](https://blog.dcdconsulting.ca/).
+
 ## Trademarks
 
 EclipseLink™, Eclipse™ and Jakarta™ are trademarks of the Eclipse Foundation, Inc. Persidom MCP is an independent
