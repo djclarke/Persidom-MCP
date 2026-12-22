@@ -2,7 +2,7 @@
 name: configure-server-from-schema
 description: Build a Persidom MCP server definition from an existing database with the user. Choose tables precisely, generate with init, simplify the model with validated edits, ask once whether the database is multitenant (and only then which entities belong to a tenant), classify each entity's kind, add named queries and named reports, and, only when the user asks, enable specific write scenarios with optimistic locking and change history for compliance evidence, checking the agent-facing JSON after every step and writing a test for each tool the user accepts. The server is hosted for remote clients with OAuth (recommended), on its own or inside the user's Spring Boot application, or runs directly on the user's computer. Also moves an existing definition to a newer Persidom MCP runtime release (upgrade).
 license: EPL-2.0 OR BSD-3-Clause
-compatibility: Needs a shell that can run java (Java 21 or later), and curl or wget with sha256sum or shasum to download the Persidom MCP runtime JAR from its GitHub release (scripts/persidom-runtime.sh); in a clone of the Persidom-MCP repository it uses the JAR the clone built instead. To generate into the user's git repository it also uses git, Maven for the build file, and Docker to try the hosted server locally; gh or glab only to create that repository. Works with any agent that supports Agent Skills; written and tested with Claude Code.
+compatibility: Needs a shell that can run java (Java 21 or later), and curl or wget with sha256sum or shasum to download the Persidom MCP runtime JAR from its GitHub release. In the user's git repository it also uses git, Maven for the build file, and Docker to try the hosted server locally; gh or glab only to create that repository. Works with any agent that supports Agent Skills; written and tested with Claude Code.
 ---
 
 # Configure a Persidom MCP server from a schema
@@ -19,7 +19,7 @@ Persidom MCP is an incubator project: the definition format can still change. Wh
 
 - **Never write or edit the mapping files in `model/` (one `<Entity>.xml` per entity) by hand.** `init` generates them, and `edit` changes them: it writes only the files it changes, and renames or deletes an entity's file with the entity. Each `edit` validates the whole definition against the database and restores every file if the change breaks anything. If an operation you need does not exist, tell the user, and do not edit the XML as text.
 - **Named queries and reports are JPQL you write, added with `edit add-query`** (steps 6 and 7), which puts the `<named-query>` in the entity's mapping file and validates it. Every named query in the model becomes a tool. Named writes are YAML files you write in `model/`, `<Entity>.<label>_write.yaml` (step 8).
-- **Never handle the password.** Do not ask for it in chat, and never put it in a file or a command line. The user exports it in their own shell, and you pass only the variable's name with `--password-env`.
+- **Never handle the password.** Do not ask for it in chat, and never put it in a file or a command line. The user exports it in their own shell, and you pass only the variable's name with `--password-env`. Most agents keep the environment they were started with, so a variable exported afterwards doesn't reach your commands: ask the user to export it in the terminal they start you from, and to restart you there if you are already running.
 - **Never select a whole database** unless the user asks for every table, and the database is small. Select precisely (step 2).
 - **One change at a time:** run it, show the result, and agree the next change.
 - **Read-only by default.** Never enable writes unless the user asks for a specific change agents should make. Then enable only the entities and actions agreed with them, settle each entity's lock, and recommend change history for it (step 8). For updates, write one `update_<entity>` operation over the attributes agents may change, and a named operation with a condition for each state change (`ship_order`). Versions are never settable, and keys never change; confirm how a created row gets its key before enabling a create (step 8c).
@@ -104,7 +104,7 @@ The subject is `<change>`, and the command puts `<step>: ` in front (at most 72 
 
 Remember whether the tables have rows. Step 4 says what to do when they are empty. Made-up rows say nothing about sizes either, although `relationships` counts them: ask the user the same questions.
 
-**b. The connection.** Ask for the JDBC URL, the user, and the name of the environment variable that holds the password. Suggest a read-only account limited to the tables of interest: the server can read whatever that account can (requirements 5.0). The user runs `export <VAR>=...` themselves.
+**b. The connection.** Ask for the JDBC URL, the user, and the name of the environment variable that holds the password. Suggest a read-only account limited to the tables of interest: the server can read whatever that account can (requirements 5.0). The user runs `export <VAR>=...` themselves, before starting you (see the ground rules). Check only whether it is set (`[ -n "$DB_PW" ] && echo set`), and never print it.
 
 Only the H2 driver is bundled. For any other database, ask where the driver JAR is. If the user has none, offer to fetch it from Maven Central with the same script, which checks Central's checksum and prints the JAR's path (for PostgreSQL, `sh <this skill's folder>/scripts/persidom-runtime.sh driver org.postgresql:postgresql:42.7.4`), and pass that path with `--drivers`. A `No suitable driver` error means the driver is missing or does not match the URL.
 
@@ -119,7 +119,7 @@ Ask what the server is for: the questions agents will answer. Then pick the smal
 - Start from a few **seed tables** the user names (`--table ORDERS,CUSTOMER`), and pull in related ones with `--follow-fks 1` (outgoing) or `--fk-direction both`. Raise the depth one step at a time.
 - Use **patterns** for families of tables: `--include 'SALES_*'`, or a regex with `--include 're:^(ORD|CUST).*'`. Remove noise with `--exclude '*_AUDIT' --exclude 'TMP_*'`.
 - Scope with `--schema` (it defaults to the connection's schema) and `--type TABLE --type VIEW`.
-- A view or keyless table needs a key under `keys:` in a selection file, or init skips it with a warning.
+- A view or keyless table needs a key under `keys:` in a selection file, or init skips it with a warning. A table that others refer to by a unique column, not by its primary key, may need one too, or those relationships are lost (step 4's corner cases).
 
 For anything beyond a couple of flags, write a `selection.yaml` (format in spec 7.2) and pass `--selection`. The generated definition keeps a copy, so it can be regenerated later.
 
@@ -147,6 +147,7 @@ Walk the user through the model one entity at a time, and propose simplification
 | A collection that turns out not to be needed | `remove-attribute Order orderLines` |
 | A to-one relationship agents never follow | `remove-attribute OrderLine product --with-inverse` |
 | A relationship whose key value is enough | `unlink OrderLine product` (keeps `productId`) |
+| Columns that hold credentials (`password`, `auth_token`, `api_key`, `secret`): `init` maps them like any other. Look for them in every entity, and propose removing them before the first sample call on that entity | `remove-attribute Users password authToken` |
 | Columns agents should not see or do not need | `remove-attribute Customer email phone` (keys cannot be removed) |
 | A table that turned out to be irrelevant | `remove-entity AuditLog` (references to it become key attributes) |
 | A nullable column that every row should have (the database allows NULL, the business does not) | `required Customer.email` (refused while any row is empty; then suggest `required: true` in the write tools instead). If it warns that nothing was checked, the table has no rows: see "When the tables are empty" below |
@@ -184,12 +185,13 @@ Corner cases, with their defaults and the options for them:
 |---|---|---|
 | A unique foreign key (a store that shares its business entity's key, a `UNIQUE` column) | One-to-one on the owning side, never a collection | `unlink` it if the key is enough |
 | A reference to the same table (`REPORTS_TO`) | To-one only (`reportsTo`) | `add-inverse Employee reportsTo directReports` when a manager's team is small and useful |
-| A join table of foreign keys only, which together form its key (`PRODUCT_TAG`): a many-to-many link | An entity with a to-one to each side; no collections. The README says "foreign keys only: a many-to-many link" A one-way many-to-many that hides the table, in the direction the user confirms (step 6): `many-to-many ProductTag product` gives `Product.tags`. Keep the entity instead if agents add or remove links |
+| A join table of foreign keys only, which together form its key (`PRODUCT_TAG`): a many-to-many link | An entity with a to-one to each side; no collections. The README says "foreign keys only: a many-to-many link" | A one-way many-to-many that hides the table, in the direction the user confirms (step 6): `many-to-many ProductTag product` gives `Product.tags`. Keep the entity instead if agents add or remove links |
 | A join table whose key also has a qualifier (`ASSIGNMENT(EMPLOYEE_ID, PROJECT_ID, ROLE)`, a position or an effective date) | The same: an association table, not a child of either side, so no collections. The README says "key qualified by ROLE" | Never a hidden many-to-many: the qualifier is data agents need. Add a collection by choice, and confirm ownership with the user |
 | A join table with other values (`PLAYLIST_TRACK.added_at`) | The same; the README says "also holds added_at" | As for a qualified join table |
 | A child table with a position column (`PLAYLIST_TRACK.position`) | A plain integer attribute; no order | `edit ordered Playlist tracks position` when the user confirms the rows have a place (step 5) |
 | A composite foreign key | One to-one relationship with a join column per key column, named after the target | Same as any other |
-| A foreign key to a unique key that is not the primary key | Stays a basic attribute holding the value (the README warns) | Use the value in filters and reports |
+| A foreign key to a unique key that is not the primary key | Stays a basic attribute holding the value (the README warns: "not to a selected table's primary key") | When agents need the relationship, name the unique column as the target's key in the selection, `keys: { entity: [id] }`, and run `init` again before any `edit`. Otherwise use the value in filters and reports |
+| Tables that belong together with no foreign key in the database | Nothing: `init` maps only declared foreign keys, and `edit` can't add a relationship | Join them in a report, `JOIN Queues q ON q.id = t.queue`, after the user confirms which columns match |
 | A nullable foreign key from a lines-like table | No collection (a child that can exist without its parent does not belong to it) | `add-inverse` if the user wants it |
 
 Collections and the rest of the design:
@@ -462,16 +464,16 @@ Tell the user what the tests check. The test reads the row first and sends the v
 java -jar $JAR edit --definition defs/sales history Customer --table audit.customer_hist
 ```
 
-While the table is missing, `edit history` changes nothing and prints the `CREATE TABLE` and `GRANT` statements. Give them to the user for their DBA, and point out:
+While the table is missing, `edit history` changes nothing and prints the `CREATE TABLE` and `GRANT` statements. Give them to the user for their DBA, and run the same `edit history` again once they have been run. Point out:
 
-- The history and change tables should belong to a role other than the server's account. The account gets `INSERT` (and `SELECT` on history), never `UPDATE` or `DELETE`, so the agent's own account cannot alter the trail.
+- The history and change tables should belong to a role other than the server's account. The account gets `INSERT` (and `SELECT` on history), and on a history table `UPDATE` of `row_end` alone, which closes a version. It never gets `DELETE` or any other `UPDATE`, so the agent's own account cannot rewrite the trail.
 - Row history records only changes made through this server. If other applications write the same table, a complete history needs the database's own mechanism (triggers or temporal tables); the change records still cover every change agents make.
 - Retention rules and erasure requests must cover the history tables, which hold the same personal data as the live table.
 - An entity locked through another (`OrderLine` through `Order`) should keep history too, so an order and its lines can be read as of the same time.
 
 - **Change records** need the descriptor's `audit.changes` (a table in the same database; startup prints the DDL while it is missing) and, for stdio, `audit.caller` (usually `${env:USER}`). Then ask which attributes' values may be logged and recorded, and which are confidential: "Audit records hide every value by default. Should the order status and quantity be shown, so an auditor can see what changed? Are any attributes, such as email or names, confidential, so they are never shown even by mistake?" Mark them with `edit audit Order.status values` and `edit audit Customer.email confidential`.
 
-If the user declines, respect it and note it in the definition's `README.md` under "Change history". `edit history` is specified but not built yet (roadmap E1); change records and `edit audit` are built. If `edit` reports an unknown operation, record the user's answers in the `README.md` the same way, tell them the history starts once the runtime supports it, and carry on.
+If the user declines, respect it and note it in the definition's `README.md` under "Change history".
 
 ## 9. Finish
 

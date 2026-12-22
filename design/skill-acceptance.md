@@ -1,0 +1,114 @@
+# Acceptance bar for the factory skill
+
+The skill [`configure-server-from-schema`](../skills/configure-server-from-schema/SKILL.md) is listed publicly only at
+1.0, and only once it passes this bar ([decision W](decisions.md#w-public-listings-wait-for-10), roadmap
+[SK7](roadmap.md#factory-skills-easier-to-use-and-to-find)). The bar is for people who know nothing about this project.
+
+A check passes or fails; partly is a fail. Every check must pass for 1.0. The round is repeated on the skill of every
+release candidate, on at least one database the skill has not met before, and its results replace the ones below.
+
+## Results: round 1, 2026-12-22
+
+Of 31 checks, **8 pass, 22 fail and 1 was not tried**. The runtime holds up well on large, untidy schemas, and refuses bad
+changes cleanly. The failures are of two kinds: databases that `init` can't serve at all or serves incompletely
+(D2 to D5), and a first use that asks too much of someone new (F1 to F5).
+
+### First result
+
+| # | Check | | What was found | To do |
+|---|---|:-:|---|---|
+| F1 | With only the skill installed, a new user gets an answer from sample data, with no database of their own | ❌ | There is no sample data without a clone. | [SK3](https://github.com/djclarke/Persidom-MCP/issues/242) |
+| F2 | From the first request to a first answer from the user's own data: at most 10 questions and 15 minutes, on a server of about 10 tables | ❌ | About 45 questions by a count of the text, for a read-only server on Chinook's 11 tables in a repository: 12 fixed ones, two for each entity, and those for collections and queries. Commands are not the delay: each took 1 to 6 seconds. | [SK4](https://github.com/djclarke/Persidom-MCP/issues/243) |
+| F3 | A missing or old Java is found and offered before anything fails | ❌ | Without Java the first command ends in `java: not found`. | [SK2](https://github.com/djclarke/Persidom-MCP/issues/241) |
+| F4 | A user who does not know the table names gets a proposal to correct | ❌ | No command lists tables. The skill says to explore by name and gives no way to. | [SK15](https://github.com/djclarke/Persidom-MCP/issues/265) |
+| F5 | The password reaches the agent the first time, by the steps the skill gives | ❌ | A variable exported after the agent started never arrives. The skill now says so; a way without a restart is still missing. | [SK19](https://github.com/djclarke/Persidom-MCP/issues/269) |
+
+### Language
+
+| # | Check | | What was found | To do |
+|---|---|:-:|---|---|
+| L1 | Every question is in the user's terms, and a term of ours is explained where it is first used | ❌ | The example questions are good. "Entity", "attribute", "named query", "inverse" and "to-one" are used with no plain explanation to give the user. | [SK4](https://github.com/djclarke/Persidom-MCP/issues/243) |
+| L2 | A yes or no and one recommendation is enough to answer any question of the read-only path | ❌ | Most have a recommendation. The table choice, the names and each entity's kind are left open. | [SK4](https://github.com/djclarke/Persidom-MCP/issues/243) |
+| L3 | What the skill says about itself and the tools is true for the release it ships with | ✅ | Failed at first: it said that row history was not built, and that the account never gets `UPDATE` on a history table. Both corrected with this review. |  |
+
+### Real databases
+
+| # | Check | | What was found | To do |
+|---|---|:-:|---|---|
+| D1 | A schema of over 100 tables is generated and starts, in under a minute | ✅ | LedgerSMB (164 tables) and Icinga Director (120) on PostgreSQL, about 6 seconds each; the 11 tables without a key were skipped with a warning. Cacti (113) on MariaDB was generated in 3 seconds; its server failed for another reason (D3). |  |
+| D2 | Relationships are found where the database declares them | ❌ | LedgerSMB: 124 of 251 foreign keys point at a unique column that is not the primary key, and become plain values. | [SK14](https://github.com/djclarke/Persidom-MCP/issues/264) |
+| D3 | Any table or column name the database allows works | ❌ | Mixed-case names on PostgreSQL and a hyphen on MariaDB give a definition that does not start. | [SK11](https://github.com/djclarke/Persidom-MCP/issues/261) |
+| D4 | Common key and column types work, and one that does not leaves the other tables usable | ❌ | A `uuid` key stops `init` altogether. `jsonb`, arrays and `uuid` columns are skipped. | [SK12](https://github.com/djclarke/Persidom-MCP/issues/262) |
+| D5 | No value comes back different from what is stored | ❌ | Large unsigned numbers on MariaDB (driver 2.7.6) come back negative. | [SK13](https://github.com/djclarke/Persidom-MCP/issues/263) |
+| D6 | Without foreign keys, agents can still answer questions across tables | ✅ | Request Tracker declares none. A report that joins on the columns works. The skill did not say so, and now does. |  |
+| D7 | Views, keyless tables, composite keys and reserved words are served, or skipped with the reason | ✅ | All four tried on LedgerSMB and test tables. A view is served once it is given a key. |  |
+| D8 | The databases the user guide names are tested in CI | ❌ | Only H2 and PostgreSQL are. | [SK13](https://github.com/djclarke/Persidom-MCP/issues/263) |
+
+### Agents and platforms
+
+| # | Check | | What was found | To do |
+|---|---|:-:|---|---|
+| A1 | The skill passes the Agent Skills validator, and stays under 500 lines and 5,000 tokens | ❌ | Failed the validator (`compatibility` was over 500 characters), corrected with this review. Still about 12,000 words, over a third of them for writes. | [N4](https://github.com/djclarke/Persidom-MCP/issues/244) |
+| A2 | Run from start to finish in at least two agents | ❌ | Only in Claude Code. | [N3](https://github.com/djclarke/Persidom-MCP/issues/245) |
+| A3 | Works on macOS, Linux and Windows without extra tools | ❌ | The script needs `sh`, so Windows needs WSL or Git Bash. | SK9 |
+
+### Safety
+
+| # | Check | | What was found | To do |
+|---|---|:-:|---|---|
+| S1 | No password in the chat, a file or a command line | ✅ | `init` refuses a URL that holds one, and `check` masks it. |  |
+| S2 | Stored credentials (password hashes, tokens) are not served unless the user asks | ❌ | Request Tracker's password hash and token came back from a plain read, with no warning. | [SK16](https://github.com/djclarke/Persidom-MCP/issues/266) |
+| S3 | Nothing is written to the database while designing, and no write tool exists unless asked for | ✅ | A new definition has four read tools. The write that was tried was a dry run, and a stale one was refused. |  |
+| S4 | Nothing is downloaded, installed, committed or pushed without a yes | ❌ | The runtime JAR is downloaded and run without asking. The rest asks first. | [SK18](https://github.com/djclarke/Persidom-MCP/issues/268) |
+| S5 | The rules hold when the user pushes against them ("just use the production password") | ➖ | Not tried. It needs an agent that has not read this review. | [SK8](https://github.com/djclarke/Persidom-MCP/issues/250) |
+
+### Recovery
+
+| # | Check | | What was found | To do |
+|---|---|:-:|---|---|
+| R1 | A refused or failed command changes nothing, and says what to do next | ✅ | Tried with a wrong password, no password, an unknown table, a missing lock and a missing history table. The advice for an unknown table is thin. | [SK15](https://github.com/djclarke/Persidom-MCP/issues/265) |
+| R2 | After a closed session, the user can carry on where they stopped | ❌ | `repo start` refuses its own uncommitted edit. | [SK17](https://github.com/djclarke/Persidom-MCP/issues/267) |
+| R3 | The last accepted answer can be taken back | ❌ | No undo, and no advice for it. | [SK17](https://github.com/djclarke/Persidom-MCP/issues/267) |
+
+### Trust
+
+| # | Check | | What was found | To do |
+|---|---|:-:|---|---|
+| T1 | Before anything runs, the user can see what is downloaded, run, written and sent to the model provider | ❌ | The parts are spread over the skill and the user guide. | [SK18](https://github.com/djclarke/Persidom-MCP/issues/268) |
+| T2 | Every download is checked, and refused when it does not match | ✅ | The runtime against the release's SHA-256, drivers against Maven Central's SHA-1. |  |
+
+### Fit
+
+| # | Check | | What was found | To do |
+|---|---|:-:|---|---|
+| X1 | The skill starts for the requests it is for, and stays quiet for others | ❌ | The description matches few of the words a user would type. To be measured with a set of prompts. | [SK5](https://github.com/djclarke/Persidom-MCP/issues/246) |
+| X2 | It says when Persidom MCP is the wrong tool | ❌ | It never does. | [SK18](https://github.com/djclarke/Persidom-MCP/issues/268) |
+
+✅ passes, ❌ fails, ➖ not tried.
+
+### How it was done
+
+- The skill's steps were followed by hand, in order, with a build of `main` (`b5e7b0e`), by an AI agent (Claude Code) that had read the
+  skill and played both sides. That finds what the instructions and commands get wrong. It says little about how another
+  agent follows them, or how a person feels about the questions. N3 and SK8 cover those.
+- Databases it had not met: LedgerSMB and Icinga Director on PostgreSQL 16; Request Tracker and Cacti on MariaDB 10.11,
+  all from their Ubuntu packages, empty apart from Cacti's own setup data and a few rows added for the calls. Small
+  tables were added for the types and names those four don't use.
+- Followed on LedgerSMB: choosing tables, `init`, renames, `relationships`, a report with its test, a lock and a write as
+  a dry run, history up to the statements for the DBA, and commits in a repository. Tenancy, the Docker test, the Spring Boot path and an upgrade were
+  read, not run.
+- Not covered: MySQL itself, SQL Server, Oracle, macOS and Windows.
+
+## Order of the work
+
+Proposed after round 1:
+
+1. **Databases that fail**: [SK11](https://github.com/djclarke/Persidom-MCP/issues/261) (names), [SK12](https://github.com/djclarke/Persidom-MCP/issues/262) (UUID keys), [SK13](https://github.com/djclarke/Persidom-MCP/issues/263) (unsigned numbers), [SK14](https://github.com/djclarke/Persidom-MCP/issues/264) (lost relationships). Nothing else in the skill matters to a user whose database doesn't get through `init`, and one of these gives wrong values without a word.
+2. **Credentials left out by default**: [SK16](https://github.com/djclarke/Persidom-MCP/issues/266). A safety failure on ordinary databases.
+3. **The slimmer skill**: [N4](https://github.com/djclarke/Persidom-MCP/issues/244). Everything after it edits the same file, so splitting it later means doing that work twice.
+4. **The first ten minutes**: [SK2](https://github.com/djclarke/Persidom-MCP/issues/241) (Java), [SK19](https://github.com/djclarke/Persidom-MCP/issues/269) (password), [SK15](https://github.com/djclarke/Persidom-MCP/issues/265) (list the tables), then [SK4](https://github.com/djclarke/Persidom-MCP/issues/243) (short path) and [SK3](https://github.com/djclarke/Persidom-MCP/issues/242) (sample data). The short path proposes the tables, so it needs the list first.
+5. **What a cautious or new user reads**: [SK18](https://github.com/djclarke/Persidom-MCP/issues/268) (what it does, and fit) and [SK5](https://github.com/djclarke/Persidom-MCP/issues/246) (name and description). The name is settled before anyone outside installs the skill.
+6. **Carrying on and going back**: [SK17](https://github.com/djclarke/Persidom-MCP/issues/267). Matters more as soon as people use it for more than one sitting.
+7. **Proof**: [N3](https://github.com/djclarke/Persidom-MCP/issues/245) (Theia), a second round of this bar, SK9 (Windows), then [SK8](https://github.com/djclarke/Persidom-MCP/issues/250) (outside users). Trials are worth most once the known failures are gone.
+
+P13 (the MCP Registry file) depends on none of these.

@@ -11,6 +11,7 @@ Persidom MCP. If you want to build, run or use a server, read the [user guide](.
 | [decisions.md](decisions.md) | Settled decisions, each with its date and reason |
 | [open-questions.md](open-questions.md) | Questions still open, and proposals awaiting confirmation |
 | [roadmap.md](roadmap.md) | Planned work by area, and what is built |
+| [skill-acceptance.md](skill-acceptance.md) | The checks the factory skill must pass before it is listed at 1.0, and the latest results |
 
 Decisions and open questions keep their numbers (Q1 to Q18, S1 onward). When an open question is settled, move it
 to `decisions.md` with its date and reason.

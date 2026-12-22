@@ -111,6 +111,7 @@ Chinook in PostgreSQL, from an empty folder to an agent answering questions, as 
 The skill follows a few rules you can rely on:
 
 - It never asks for your password. You export it in your own shell, and the skill passes only the variable's name.
+  Export it before you start your coding agent, which usually keeps the environment it was started with.
 - It never edits the model XML as text. Every model change goes through `edit`, which is validated.
 - It never selects a whole database unless you ask for every table.
 - It is read-only by default, and it only previews write tools (a dry run). It never commits a change while designing.
@@ -285,7 +286,7 @@ Cases `init` handles with a default, and what you can change:
 | A reference to the same table (`REPORTS_TO`) | `reportsTo`, one way | `add-inverse Employee reportsTo directReports` |
 | A join table: its key includes two or more foreign keys (`PLAYLIST_TRACK`), perhaps with a qualifier (`ASSIGNMENT(EMPLOYEE_ID, PROJECT_ID, ROLE)`) | An entity with a relationship to each side, and no collections. The README calls it a many-to-many link when it holds only foreign keys, and otherwise names its qualifier or other values | A link of foreign keys only (`PRODUCT_TAG`) can become a one-way many-to-many: `many-to-many ProductTag product` gives `Product.tags` and hides the table (see below). Otherwise `add-inverse PlaylistTrack playlist tracks` for the side agents start from. A qualified one stays an entity, since agents need the qualifier |
 | A foreign key of several columns | One relationship with a join column per column, named after the target | As for any other |
-| A foreign key to a unique key other than the primary key | A plain attribute holding the value, with a warning | Filter on the value |
+| A foreign key to a unique key other than the primary key | A plain attribute holding the value, with a warning | Name the unique column as that table's key in the selection, `keys: { entity: [id] }`, and generate again; or filter on the value |
 | A unique foreign key | One-to-one, never a collection | `unlink` if the key is enough |
 
 #### Ownership: what a delete takes with it
