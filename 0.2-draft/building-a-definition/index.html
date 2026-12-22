@@ -1599,7 +1599,8 @@ mkdir<span class="w"> </span>-p<span class="w"> </span>.agents/skills<span class
   serves the plugin from <code>main</code>.</p>
 <p>The skill picks the runtime JAR in this order: <code>PERSIDOM_MCP_JAR</code>, if you set it to a JAR you built or downloaded
 yourself; the release in <code>PERSIDOM_MCP_VERSION</code>, if you set it; the JAR built in a clone, when the skill is in one;
-otherwise the release in the skill's <code>runtime-version</code> file. <code>PERSIDOM_MCP_HOME</code> moves the download cache
+otherwise the release in the skill's <code>runtime-version</code> file. If that release is older than the skill, the script warns
+that some of the skill's commands may be missing. <code>PERSIDOM_MCP_HOME</code> moves the download cache
 (default <code>~/.persidom-mcp</code>). Run <code>sh scripts/persidom-runtime.sh --help</code> in the skill's folder for
 the details.</p>
 <p>The skill is a plain <code>SKILL.md</code> in the open <a href="https://agentskills.io">Agent Skills</a> format: a name, a description and
