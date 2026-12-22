@@ -80,7 +80,7 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
   [Z2](#database-access-at-design-time) ([#235](https://github.com/djclarke/Persidom-MCP/issues/235), `--validate` checks the tables, columns and grants) and
   [Z3](#database-access-at-design-time) ([#236](https://github.com/djclarke/Persidom-MCP/issues/236), empty tables prove nothing),
   and the factory skills ([below](#factory-skills-easier-to-use-and-to-find), added 2026-12-22):
-  [SK1](#factory-skills-easier-to-use-and-to-find) ([#240](https://github.com/djclarke/Persidom-MCP/issues/240), skill and runtime from the same release; **before 0.2.0 is cut**),
+  ~~[SK1](#factory-skills-easier-to-use-and-to-find) ([#240](https://github.com/djclarke/Persidom-MCP/issues/240), skill and runtime from the same release)~~ (done),
   [SK2](#factory-skills-easier-to-use-and-to-find) ([#241](https://github.com/djclarke/Persidom-MCP/issues/241), Java check first),
   [SK3](#factory-skills-easier-to-use-and-to-find) ([#242](https://github.com/djclarke/Persidom-MCP/issues/242), sample database),
   [SK4](#factory-skills-easier-to-use-and-to-find) ([#243](https://github.com/djclarke/Persidom-MCP/issues/243), short path to a first server),
@@ -143,9 +143,9 @@ project ([decision W](decisions.md#w-public-listings-wait-for-10)). N3 and N4 [a
 
 What was checked on 2026-12-22, and led to these items:
 
-- A fresh install of the Claude Code plugin 0.1.0 downloads the runtime `0.1.0-alpha.6`, because the skill's
-  `runtime-version` at the tag still names the release before it. By the same steps, the 0.2.0 plugin would run its skill on the 0.1.0
-  runtime, which doesn't know `upgrade`, `spring-boot` or `test` (SK1).
+- The Claude Code plugin 0.1.0 can't start its skill. The plugin holds the whole repository, so the skill's script takes it
+  for a clone that isn't built and stops. Past that, the tag it installs from names the release before it
+  (`0.1.0-alpha.6`) as the runtime. The next release would have had both faults (SK1, now fixed).
 - Without Java, the skill's first command fails, and that command is the one that checks for Java (SK2).
 - With only the skill installed, nothing can be tried without a database of your own (SK3).
 - The [Eclipse AI Registry](https://ai-registry.org) (beta) doesn't collect skills by itself. It lists what an
@@ -153,7 +153,7 @@ What was checked on 2026-12-22, and led to these items:
 
 | # | | Item | Milestone | Notes |
 |---|:-:|---|---|---|
-| SK1 | 🔜 | The installed skill and the runtime it downloads are always the same release: the files at a release tag name that release, a branch or tag holds the last final release for listings to follow, and a runtime older than the skill is reported ([#240](https://github.com/djclarke/Persidom-MCP/issues/240)) | Next, 0.2.0, before the release is cut | A fault in 0.1.0 today. The skills zip is not affected, since the release build stamps it. |
+| SK1 | ✅ | ~~The installed skill and the runtime it downloads are always the same release: the files at a release tag name that release, a branch holds the last final release for listings to follow, and a runtime older than the skill is reported ([#240](https://github.com/djclarke/Persidom-MCP/issues/240))~~ | Next, 0.2.0, before the release is cut | **Done** (2026-12-22, [decision K](decisions.md#k-skills-ship-without-a-clone)): the release is built from one commit on top of `main` that sets `runtime-version`; `latest-release` follows the last final release; an installed plugin is no longer taken for a clone. The release workflow itself first runs with the next release. The published 0.1.0 plugin stays broken until a newer final release. |
 | SK2 | 🔜 | Check for Java 21 or later before anything else, and offer to download an Eclipse Temurin JRE into `~/.persidom-mcp/`, checksum verified, only after a yes ([#241](https://github.com/djclarke/Persidom-MCP/issues/241)) | Next, 0.2.0 | Extends D9, whose `check` needs Java to run. The system's own Java is not touched. |
 | SK3 | 🔜 | A command in the released JAR that creates the sample sales database (H2), and a skill step that offers it: your own database, or sample data first? ([#242](https://github.com/djclarke/Persidom-MCP/issues/242)) | Next, 0.2.0 | From the existing `sales-db.sql`. H2's driver is already in the JAR. |
 | SK4 | 🔜 | A short path to a first read-only server: the skill proposes the tables, names, collections and descriptions together, for one yes, and lists what can be refined next ([#243](https://github.com/djclarke/Persidom-MCP/issues/243)) | Next, 0.2.0 | Safe defaults: read-only, every entity `external`. The multitenancy question is always asked. The full walk stays, and is always used for writes. |
