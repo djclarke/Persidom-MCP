@@ -582,7 +582,12 @@ Why: with several servers connected, "our customers" fits all of them, and the b
 server. The title and instructions in `initialize` don't reach the model in every client (Theia doesn't pass them), but
 tool descriptions do. Clients already keep tools apart by the server name the user chose, so a prefix on names would
 repeat it. The cost is a few words per tool.
-<!--RESULT-->
+
+Checked with a small local model (`qwen3:8b`) given the 40 tools of two servers under neutral names (`db1`, `db2`), and
+eight questions that name or describe the business, with the servers listed in both orders. It picked the right server 14 times out of 16
+before and 16 out of 16 after, for about 210 more prompt tokens. That is encouraging, not proof. A question that names
+no business ("show me our customers") was not tested, and a title can't settle it: the user has to say which, or the
+agent has to ask.
 
 ### J. The new-user journey
 
