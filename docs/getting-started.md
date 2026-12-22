@@ -123,6 +123,39 @@ and where metrics go. The server checks the same things every time it starts, an
 message, if anything is wrong. Typical causes are a column that no longer exists, a report path that doesn't
 resolve, or a write tool on an entity with no optimistic lock.
 
+### Check that a database fits the definition
+
+A definition is usually designed on one database and served from another. Run `--validate` with the settings of the
+database it will serve, and the account the server will use, as the last step before you deploy. It compares the
+model with that database and lists every problem at once, by entity and attribute:
+
+```
+Invalid server definition: The database does not fit the model:
+  - Customer.phone: column phone does not exist in customer
+  - Employee: mcp_store may not read table employee (grant SELECT)
+  - Genre: table genre does not exist, or mcp_store cannot see it
+  - mcp_store lacks UPDATE (name, version) on artist (needed by update_artist)
+```
+
+| What it finds | `--validate` | When the server starts |
+|---|---|---|
+| A mapped table or column that is missing (join columns too), or that the account may not read | Fails | Refuses to start |
+| A right that an enabled write needs: `INSERT`, `UPDATE` or `DELETE`, on history and change tables too, and `USAGE` on a key's sequence | Fails on PostgreSQL; a warning on other databases, whose JDBC drivers don't show rights held through a role | Warns; reads are served |
+| A column whose type, or decimal size, no longer fits the attribute | Warns | Not checked |
+| A column shorter or longer than the `length` in its mapping (`init` writes none) | Warns | Not checked |
+| A column that allows `NULL` where the model says every row has a value | Warns | Not checked |
+| A `NOT NULL` column that an enabled create leaves empty | Warns | Not checked |
+
+Warnings don't change the exit code. With `--writes none` the rights and creates are not checked, so you can check a
+definition that has writes with a read-only account.
+
+**It is safe to run against production.** It changes nothing and reads no rows of your tables: it asks for each
+table's columns with a condition that is never true, and looks rights up in the database's catalog. The one
+exception is an entity whose keys come from a counter table, where it reads the counter and the highest key.
+
+`edit` and `init` report the same mismatches as warnings, so you can design with an account that may not read the
+rows, and repair a model one edit at a time after the database changed.
+
 ## Run it
 
 ```sh

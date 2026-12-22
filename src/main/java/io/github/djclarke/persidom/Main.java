@@ -216,7 +216,9 @@ public final class Main {
             }
             model = ModelRuntime.start(definition, driversDir, transportType);
             tools = new ToolService(model, false, writes);
+            List<String> differences = validate ? tools.validate() : List.of();
             tools.warnings().forEach(w -> System.err.println("WARNING: " + w));
+            differences.forEach(w -> System.err.println("WARNING: " + w));
             String account = AccountPrivileges.warning(model);
             if (account != null) {
                 System.err.println("WARNING: " + account);

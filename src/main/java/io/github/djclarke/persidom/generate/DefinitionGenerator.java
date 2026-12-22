@@ -505,7 +505,7 @@ public final class DefinitionGenerator {
     }
 
     /** Java type for a column, or null when unsupported. */
-    static String javaType(SchemaModel.Column c) {
+    public static String javaType(SchemaModel.Column c) {
         return switch (c.jdbcType()) {
             case Types.BIT, Types.BOOLEAN -> "Boolean";
             case Types.TINYINT, Types.SMALLINT, Types.INTEGER -> "Integer";

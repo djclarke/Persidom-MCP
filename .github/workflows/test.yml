@@ -155,6 +155,24 @@ jobs:
           JAR=$(ls -t target/persidom-mcp-server-*.jar | grep -v original | head -1)
           java -jar "$JAR" --definition samples/chinook/music-store --drivers target/chinook/drivers \
             --test --test-report target/persidom-tests/music-store
+      # The rights a write needs are checked exactly only on PostgreSQL (SchemaCheckTest covers the rest on H2).
+      - name: --validate finds what does not fit the model
+        run: |
+          JAR=$(ls -t target/persidom-mcp-server-*.jar | grep -v original | head -1)
+          validate() { java -jar "$JAR" --definition samples/chinook/music-store --drivers target/chinook/drivers --validate "$@"; }
+          change() { psql -v ON_ERROR_STOP=1 -q -d chinook -c "$1"; }
+          validate
+          change 'REVOKE UPDATE ON artist FROM mcp_store; REVOKE ALL ON SEQUENCE artist_artist_id_seq FROM mcp_store'
+          if validate > target/validate.txt 2>&1; then cat target/validate.txt; exit 1; fi
+          grep -F 'mcp_store lacks UPDATE (name, version) on artist (needed by update_artist)' target/validate.txt
+          grep -F 'mcp_store lacks USAGE on sequence public.artist_artist_id_seq (needed by create_artist)' target/validate.txt
+          validate --writes none
+          change 'ALTER TABLE customer RENAME COLUMN phone TO phone_old; REVOKE SELECT ON employee FROM mcp_store'
+          if validate > target/validate.txt 2>&1; then cat target/validate.txt; exit 1; fi
+          grep -F 'Customer.phone: column phone does not exist in customer' target/validate.txt
+          grep -F 'Employee: mcp_store may not read table employee' target/validate.txt
+          change 'ALTER TABLE customer RENAME COLUMN phone_old TO phone; GRANT SELECT ON employee TO mcp_store'
+          change 'GRANT UPDATE ON artist TO mcp_store; GRANT USAGE, SELECT ON SEQUENCE artist_artist_id_seq TO mcp_store'
       - name: Music store tests with history
         run: |
           psql -v ON_ERROR_STOP=1 -q -d chinook -f samples/chinook/db/history-postgresql.sql

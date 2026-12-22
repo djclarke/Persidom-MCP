@@ -60,6 +60,7 @@ import io.github.djclarke.persidom.model.KeyGeneration;
 import io.github.djclarke.persidom.model.ModelRuntime;
 import io.github.djclarke.persidom.model.Multitenancy;
 import io.github.djclarke.persidom.model.Ownership;
+import io.github.djclarke.persidom.model.SchemaCheck;
 import io.github.djclarke.persidom.query.AsOf;
 import io.github.djclarke.persidom.query.AttributePath;
 import io.github.djclarke.persidom.query.Cursors;
@@ -318,6 +319,7 @@ public final class ToolService {
             RowHistory.check(null, model.entities().values(), account(d));
             return;
         }
+        checkSchema(validating);
         EntityManager em = model.createEntityManager();
         try {
             if (changeTable != null) {
@@ -332,6 +334,51 @@ public final class ToolService {
         if (multitenant) {
             Multitenancy.checkTables(model, configuredTenant, warnings);
         }
+    }
+
+    /**
+     * Startup check that every mapped table and column exists and can be read (spec 6, point 3), listing every
+     * problem. While a definition is being edited, a mismatch is a warning, so a model with several can be repaired
+     * one edit at a time. A right that only a write needs is a warning too: reads work without it.
+     */
+    private void checkSchema(boolean validating) {
+        SchemaCheck check = schemaCheck(false);
+        if (!check.mismatches().isEmpty()) {
+            List<String> all = new ArrayList<>(check.mismatches());
+            all.addAll(check.missingGrants());
+            String message = "The database does not fit the model:" + list(all);
+            if (!validating) {
+                throw new DefinitionException(message);
+            }
+            warnings.add(message);
+        } else if (!check.missingGrants().isEmpty()) {
+            warnings.add("Some writes will fail:" + list(check.missingGrants()));
+        }
+        warnings.addAll(check.unprovenGrants());
+    }
+
+    private SchemaCheck schemaCheck(boolean compare) {
+        List<NamedWrite> served = writesEnabled ? writes.values().stream().filter(this::allowed).toList() : List.of();
+        return SchemaCheck.run(model, served, changeTable == null ? null : changeTable.table(), compare);
+    }
+
+    private static String list(List<String> problems) {
+        return problems.stream().map(p -> "\n  - " + p).reduce("", String::concat);
+    }
+
+    /**
+     * The rest of {@code --validate}, for a definition about to be deployed on this database: fails when the
+     * account lacks a right an enabled write needs.
+     *
+     * @return differences between the model and the database that do not stop a read, such as a changed type
+     */
+    public List<String> validate() {
+        SchemaCheck check = schemaCheck(true);
+        if (!check.missingGrants().isEmpty()) {
+            throw new DefinitionException("Some writes would fail:" + list(check.missingGrants())
+                    + "\nGrant them, or check the definition read-only with --writes none");
+        }
+        return check.differences();
     }
 
     /**

@@ -698,6 +698,25 @@ With `repo build-file --hosted` the build makes the image's files beside the JAR
 out of a hosted repository was considered; Doug chose to always build both (2026-12-22), so
 [S44](#s44-the-build-file-always-builds-the-desktop-bundle) holds for every repository.
 
+### S47. The database must fit the model
+
+*Proposed 2026-12-22 (roadmap Z2, [#235](https://github.com/djclarke/Persidom-MCP/issues/235)); decided when its pull
+request merges.*
+
+- **A normal start refuses a missing or unreadable table or column**, as `--validate` does, naming every one. The
+  server does not start with the entities that do fit.
+- **A missing right for a write is a warning at startup** and a failure of `--validate`. Reads work without it, and a
+  database set read-only for maintenance should not stop a restart.
+- **Differences that do not break reads are warnings of `--validate` only**: types, lengths, nullability.
+- **No probe writes.** Rights are looked up, not tried with an `UPDATE ... WHERE 1 = 0`, which would fire statement
+  triggers. PostgreSQL answers exactly, roles included. JDBC metadata elsewhere does not show roles, so there a gap is
+  only a warning.
+- **`edit` and `init` only warn**, so a model with several mismatches can be repaired one edit at a time, and a
+  design account needs no `SELECT`.
+
+Why: a definition is designed on one database and served from another, and an agent should not be the one to find that
+they differ. Refusing at startup is what the spec already said, and a partly working server hides the problem.
+
 ### I. Spring Boot starter on an embedding API
 
 *Decided 2026-12-20 (Doug).* Persidom MCP gets a Spring Boot starter, `persidom-spring-boot-starter`, so a Spring
