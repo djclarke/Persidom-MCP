@@ -1744,6 +1744,10 @@ A table with no primary key (typically a view) is skipped with a warning, unless
 - tables named in an existing `persistence.xml` or ORM file;
 - table comments or tags.
 
+**Listing the tables.** *Built 2026-12-22 (roadmap SK15).* `tables --url <jdbc-url> [--user] [--password-env] [--drivers] [--schema]... [--catalog] [--exclude <pattern>]... [--limit <n>] [<word>...]` lists what there is to select, read-only. A plain word matches part of the name or the comment, in singular or plural (up to three letters: a whole word); a glob or `re:` regex matches the whole name, as `include` does. All schemas are searched but the database's own, since a user who doesn't know the names doesn't know the schema either. Its reader is usually an agent, so the output is bounded: up to `--limit` (40) tables are described (type, estimated rows, key, foreign keys to and from, comment), up to 400 are only named, and more are counted by the start of their name.
+
+When `tables` in a selection names one that isn't found, `init` fails with every such name at once, each with the place the same name exists (another schema, another type, another case) or up to five near names: a typo, another plural or separator, a longer name that contains it, or a comment that mentions it.
+
 ### 7.3 Metadata reads stay scoped
 
 | Step | JDBC call | Scope |
@@ -1753,8 +1757,11 @@ A table with no primary key (typically a view) is skipped with a warning, unless
 | Regex | `getTables(..., "%", types)`, filtered in the generator | Names only, selected schemas only |
 | FK expansion | `getImportedKeys` (and `getExportedKeys` for `both`), then `getTables` per related table | Seeds and their neighbours, to `depth` |
 | Details | `getColumns`, `getPrimaryKeys`, `getImportedKeys` | Selected tables only |
+| `tables` command | `getTables(..., "%", types)`; then `getPrimaryKeys`, `getImportedKeys` and `getExportedKeys` per table described | Names, types and comments of every schema; the rest for at most `--limit` tables |
+| `tables`, row estimates | The database's own statistics: `pg_class` and `pg_stat_all_tables`, `information_schema.tables` (MySQL, MariaDB, H2), else `getIndexInfo` with `approximate` | No table is read or counted |
+| A named table that isn't found | `getTables(..., "%", types)` | Names, types and comments, only for the error |
 
-Column, key and foreign key metadata is never read for tables outside the selection. Names are matched exactly after each lookup, because `_` in a name is a LIKE wildcard.
+In `init`, column, key and foreign key metadata is never read for tables outside the selection. Names are matched exactly after each lookup, because `_` in a name is a LIKE wildcard.
 
 ### 7.4 What is generated
 

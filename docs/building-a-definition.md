@@ -120,6 +120,41 @@ The skill follows a few rules you can rely on:
 
 The commands below are what the skill runs, so you can also use them by hand.
 
+## See what is there: `tables`
+
+When you don't know the table names, list them before you generate anything:
+
+```sh
+export DB_PW=...        # the password, in your own shell
+java -jar persidom-mcp-server.jar tables \
+  --url "jdbc:postgresql://localhost:5432/sales" --user mcp_reader --password-env DB_PW \
+  --drivers ~/jdbc/postgresql invoice customer
+```
+
+```
+2 of 170 tables and views:
+
+Schema public, 2:
+  ar: ~48210 rows; key id; 2 foreign keys to customer, employee; 1 foreign key from payment
+      Sales invoices, one row each
+  customer: ~912 rows; key id; 3 foreign keys from ar, contact, orders
+```
+
+It shows each table's comment, estimated rows, key, and the tables its foreign keys lead to and come from. `tables`
+reads names and other metadata only, over a read-only connection. It never reads or counts a table's rows: the counts
+are the estimates the database keeps for itself, so they can be out of date, and `rows unknown` means it has none yet.
+
+| To list | Use | Example |
+|---|---|---|
+| Tables about something | One or more words: part of the name or of the comment, singular or plural. A word of up to three letters has to stand alone there | `tables invoice customer` |
+| A family of tables | A glob, or a regex with `re:`, for the whole name, as in `init --include` | `tables 'SALES_*'` |
+| One schema | `--schema` (default: every schema but the database's own) | `tables --schema hr` |
+| Not these | `--exclude` | `--exclude '*_AUDIT'` |
+
+The list stays short on a large database, so it doesn't fill an agent's context. Up to 40 tables are described. When more
+match, they are only named, with their estimated rows, and past 400 they are counted by how their names start
+(`gl_* 24`). Narrow the list with a word, a pattern or a schema to see more about fewer tables, or raise `--limit`.
+
 ## Generate a starter definition: `init`
 
 ```sh
@@ -149,6 +184,9 @@ Nothing is scanned unless you select it. You can select tables in these ways:
 | A schema | `--schema` | `--schema sales` (default: the connection's schema) |
 | Views as well | `--type` | `--type TABLE --type VIEW` |
 | Every table | `--include '*'` | Only for small databases |
+
+[`tables`](#see-what-is-there-tables) lists the names to choose from. When a table you name isn't found, `init` says
+where that name does exist (another schema, or a view that needs `--type`), or else suggests the nearest names.
 
 `--max-tables` (default 200) fails rather than generating a huge model.
 

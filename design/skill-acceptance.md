@@ -9,7 +9,7 @@ release candidate, on at least one database the skill has not met before, and it
 
 ## Results: round 1, 2026-12-22
 
-Of 31 checks, **8 pass, 22 fail and 1 was not tried**. The runtime holds up well on large, untidy schemas, and refuses bad
+Of 31 checks, **9 pass, 21 fail and 1 was not tried**, counting F4, which was fixed after the round. The runtime holds up well on large, untidy schemas, and refuses bad
 changes cleanly. The failures are of two kinds: databases that `init` can't serve at all or serves incompletely
 (D2 to D5), and a first use that asks too much of someone new (F1 to F5).
 
@@ -20,7 +20,7 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 | F1 | With only the skill installed, a new user gets an answer from sample data, with no database of their own | ❌ | There is no sample data without a clone. | [SK3](https://github.com/djclarke/Persidom-MCP/issues/242) |
 | F2 | From the first request to a first answer from the user's own data: at most 10 questions and 15 minutes, on a server of about 10 tables | ❌ | About 45 questions by a count of the text, for a read-only server on Chinook's 11 tables in a repository: 12 fixed ones, two for each entity, and those for collections and queries. Commands are not the delay: each took 1 to 6 seconds. | [SK4](https://github.com/djclarke/Persidom-MCP/issues/243) |
 | F3 | A missing or old Java is found and offered before anything fails | ❌ | Without Java the first command ends in `java: not found`. | [SK2](https://github.com/djclarke/Persidom-MCP/issues/241) |
-| F4 | A user who does not know the table names gets a proposal to correct | ❌ | No command lists tables. The skill says to explore by name and gives no way to. | [SK15](https://github.com/djclarke/Persidom-MCP/issues/265) |
+| F4 | A user who does not know the table names gets a proposal to correct | ✅ | Failed at first: no command listed tables. Now `tables` does, and the skill proposes a set from it. Its commands were run on LedgerSMB (170 tables and views, where `invoice` finds `ar` by its comment) and Cacti (113). |  |
 | F5 | The password reaches the agent the first time, by the steps the skill gives | ❌ | A variable exported after the agent started never arrives. The skill now says so; a way without a restart is still missing. | [SK19](https://github.com/djclarke/Persidom-MCP/issues/269) |
 
 ### Language
@@ -66,7 +66,7 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 
 | # | Check | | What was found | To do |
 |---|---|:-:|---|---|
-| R1 | A refused or failed command changes nothing, and says what to do next | ✅ | Tried with a wrong password, no password, an unknown table, a missing lock and a missing history table. The advice for an unknown table is thin. | [SK15](https://github.com/djclarke/Persidom-MCP/issues/265) |
+| R1 | A refused or failed command changes nothing, and says what to do next | ✅ | Tried with a wrong password, no password, an unknown table, a missing lock and a missing history table. An unknown table now comes with near names. |  |
 | R2 | After a closed session, the user can carry on where they stopped | ❌ | `repo start` refuses its own uncommitted edit. | [SK17](https://github.com/djclarke/Persidom-MCP/issues/267) |
 | R3 | The last accepted answer can be taken back | ❌ | No undo, and no advice for it. | [SK17](https://github.com/djclarke/Persidom-MCP/issues/267) |
 

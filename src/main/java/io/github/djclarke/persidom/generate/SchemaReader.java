@@ -38,6 +38,8 @@ import io.github.djclarke.persidom.definition.DefinitionException;
  */
 public final class SchemaReader {
 
+    private static final String LIST_TABLES = "The tables command lists what there is: tables --url ... [<word>]";
+
     private final DatabaseMetaData meta;
     private final TableSelection selection;
     private final String escape;
@@ -80,7 +82,8 @@ public final class SchemaReader {
 
     public SchemaModel read() throws SQLException {
         Map<Key, Found> selected = new LinkedHashMap<>();
-        // 1. Explicit tables: exact lookups.
+        // 1. Explicit tables: exact lookups. Every name that is not found is reported at once.
+        List<String> missing = new ArrayList<>();
         for (String t : selection.tables()) {
             String schema = null;
             String name = t;
@@ -94,10 +97,16 @@ public final class SchemaReader {
                 found.addAll(lookup(s, identifier(name), true));
             }
             if (found.isEmpty()) {
-                throw new DefinitionException("Table " + t + " not found in schema(s) " + schemaText()
-                        + " (or the account cannot see it)");
+                List<String> searched = schema != null ? List.of(schema) : schemas;
+                missing.add("Table " + t + " not found in schema(s) "
+                        + (searched.contains(null) ? "(any)" : String.join(", ", searched))
+                        + " (or the account cannot see it)."
+                        + new TableCatalog(meta.getConnection(), selection.catalog()).suggest(t, searched, this::identifier));
             }
             found.forEach(f -> selected.putIfAbsent(f.key(), f));
+        }
+        if (!missing.isEmpty()) {
+            throw new DefinitionException(String.join("\n", missing) + "\n" + LIST_TABLES);
         }
         // 2. Include patterns: LIKE for globs, names-only listing for regexes; excludes apply.
         for (String p : selection.include()) {
@@ -145,7 +154,8 @@ public final class SchemaReader {
                     + selection.maxTables() + "; narrow it or raise maxTables");
         }
         if (selected.isEmpty()) {
-            throw new DefinitionException("The selection matched no tables in schema(s) " + schemaText());
+            throw new DefinitionException("The selection matched no tables in schema(s) " + schemaText() + ". "
+                    + LIST_TABLES);
         }
 
         // 4. Columns, keys and foreign keys of the selected tables only.
