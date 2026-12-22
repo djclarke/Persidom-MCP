@@ -30,6 +30,7 @@ import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.internal.databaseaccess.DatabasePlatform;
 import org.eclipse.persistence.internal.helper.DatabaseField;
 import org.eclipse.persistence.jpa.JpaHelper;
+import org.eclipse.persistence.mappings.DatabaseMapping;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
@@ -37,6 +38,7 @@ import io.github.djclarke.persidom.definition.MappingFiles;
 import io.github.djclarke.persidom.definition.ServerDefinition;
 import io.github.djclarke.persidom.model.KeyGeneration;
 import io.github.djclarke.persidom.model.ModelRuntime;
+import io.github.djclarke.persidom.query.Mappings;
 import io.github.djclarke.persidom.tools.ToolService;
 
 /**
@@ -320,7 +322,19 @@ public final class EditCommand {
     private static String checkRequired(ModelRuntime model, String target, boolean required) {
         int dot = target.indexOf('.');
         ClassDescriptor d = model.entity(target.substring(0, dot));
-        DatabaseField field = d.getMappingForAttributeName(target.substring(dot + 1)).getField();
+        DatabaseMapping m = d.getMappingForAttributeName(target.substring(dot + 1));
+        List<DatabaseField> fields = m.isForeignReferenceMapping() ? Mappings.foreignKey(m)
+                : List.of(m.getField());
+        String unchecked = null;
+        for (DatabaseField field : fields) {
+            String warning = checkRequired(model, d, field, target, required);
+            unchecked = unchecked == null ? warning : unchecked;
+        }
+        return unchecked;
+    }
+
+    private static String checkRequired(ModelRuntime model, ClassDescriptor d, DatabaseField field, String target,
+                                        boolean required) {
         DatabasePlatform platform = (DatabasePlatform) JpaHelper.getServerSession(model.entityManagerFactory())
                 .getDatasourcePlatform();
         return KeyGeneration.withConnection(model, c -> {

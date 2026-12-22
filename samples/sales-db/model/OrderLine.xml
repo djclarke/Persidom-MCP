@@ -38,10 +38,10 @@
                 <property name="mcp.description" value="Product name when the line was added"/>
             </basic>
             <many-to-one name="order" target-entity="sales.Order" fetch="LAZY">
-                <join-column name="ORDER_ID"/>
+                <join-column name="ORDER_ID" nullable="false"/>
             </many-to-one>
             <many-to-one name="product" target-entity="sales.Product" fetch="LAZY">
-                <join-column name="PRODUCT_ID"/>
+                <join-column name="PRODUCT_ID" nullable="false"/>
             </many-to-one>
         </attributes>
     </entity>

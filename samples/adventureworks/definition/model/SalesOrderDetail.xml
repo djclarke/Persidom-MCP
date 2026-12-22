@@ -55,15 +55,15 @@
             </basic>
             <basic attribute-type="java.time.LocalDateTime" name="modifiedDate"><column name="modifieddate"/></basic>
             <many-to-one fetch="LAZY" name="product" target-entity="adventureworks.Product">
-                <join-column name="productid" referenced-column-name="productid"/>
+                <join-column name="productid" nullable="false" referenced-column-name="productid"/>
                 <property name="mcp.description" value="The product sold"/>
             </many-to-one>
             <many-to-one fetch="LAZY" name="salesOrder" target-entity="adventureworks.SalesOrderHeader">
-                <join-column name="salesorderid" referenced-column-name="salesorderid"/>
+                <join-column name="salesorderid" nullable="false" referenced-column-name="salesorderid"/>
                 <property name="mcp.description" value="The order this line belongs to"/>
             </many-to-one>
             <many-to-one fetch="LAZY" name="specialOffer" target-entity="adventureworks.SpecialOffer">
-                <join-column name="specialofferid" referenced-column-name="specialofferid"/>
+                <join-column name="specialofferid" nullable="false" referenced-column-name="specialofferid"/>
                 <property name="mcp.description" value="The discount applied; 1 is No Discount"/>
             </many-to-one>
         </attributes>

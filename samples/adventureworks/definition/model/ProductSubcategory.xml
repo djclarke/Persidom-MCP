@@ -30,7 +30,7 @@
                 <property name="mcp.description" value="Subcategory description."/>
             </basic>
             <many-to-one fetch="LAZY" name="productCategory" target-entity="adventureworks.ProductCategory">
-                <join-column name="productcategoryid" referenced-column-name="productcategoryid"/>
+                <join-column name="productcategoryid" nullable="false" referenced-column-name="productcategoryid"/>
             </many-to-one>
         </attributes>
     </entity>

@@ -102,7 +102,7 @@
             </basic>
             <version name="version" attribute-type="Integer"><column name="VERSION"/></version>
             <many-to-one name="customer" target-entity="sales.Customer" fetch="LAZY">
-                <join-column name="CUSTOMER_ID"/>
+                <join-column name="CUSTOMER_ID" nullable="false"/>
             </many-to-one>
             <!-- An order owns its lines: deleting an order deletes them, never its customer or the products. -->
             <one-to-many name="lines" target-entity="sales.OrderLine" mapped-by="order" attribute-type="java.util.List">

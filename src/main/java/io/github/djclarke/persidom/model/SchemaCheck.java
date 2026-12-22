@@ -39,6 +39,7 @@ import org.eclipse.persistence.internal.helper.DatabaseTable;
 import org.eclipse.persistence.jpa.JpaHelper;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 import org.eclipse.persistence.mappings.DirectToFieldMapping;
+import org.eclipse.persistence.mappings.ForeignReferenceMapping;
 import org.eclipse.persistence.mappings.ManyToManyMapping;
 import org.eclipse.persistence.mappings.OneToManyMapping;
 
@@ -524,6 +525,9 @@ public final class SchemaCheck {
     private void compare(Collection<NamedWrite> writes) throws SQLException {
         for (ClassDescriptor d : entities) {
             for (DatabaseMapping m : d.getMappings()) {
+                if (m instanceof ForeignReferenceMapping to && !m.isCollectionMapping() && Mappings.alwaysPresent(to)) {
+                    compareTarget(d, to);
+                }
                 Reported r = reportedFor(d, m);
                 if (r == null) {
                     continue;
@@ -550,11 +554,24 @@ public final class SchemaCheck {
         differences.addAll(creates);
     }
 
-    private Reported reportedFor(ClassDescriptor d, DatabaseMapping m) {
-        if (!(m instanceof DirectToFieldMapping) || m.getField() == null) {
-            return null;
+    /** A row without a target would be left out of results that show it: they read it with an inner join. */
+    private void compareTarget(ClassDescriptor d, ForeignReferenceMapping m) {
+        for (DatabaseField f : Mappings.foreignKey(m)) {
+            Reported r = reportedFor(d, f);
+            if (r != null && Boolean.TRUE.equals(r.nullable())) {
+                String target = d.getAlias() + "." + m.getAttributeName();
+                differences.add(target + ": the model says every row has one, but column " + sql(f) + " allows NULL. "
+                        + "Results that show it leave out the rows without one; to keep them: edit required "
+                        + target + " none");
+            }
         }
-        DatabaseField f = m.getField();
+    }
+
+    private Reported reportedFor(ClassDescriptor d, DatabaseMapping m) {
+        return m instanceof DirectToFieldMapping && m.getField() != null ? reportedFor(d, m.getField()) : null;
+    }
+
+    private Reported reportedFor(ClassDescriptor d, DatabaseField f) {
         DatabaseTable t = f.hasTableName() ? f.getTable() : d.getTables().get(0);
         return readable.getOrDefault(sql(t), Map.of()).get(sql(f));
     }

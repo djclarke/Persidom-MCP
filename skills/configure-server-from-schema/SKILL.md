@@ -246,7 +246,7 @@ When unsure, choose `external`: it is always correct, and `reference` is only fa
 
 ## 6. Named queries: entities with the right amount of the graph
 
-When agents need related data together ("orders with their customer and lines"), add a named query: JPQL that selects one entity, with an entity graph of the attribute paths to load and return. The graph is both the load plan (one batch statement per relationship level per page) and the JSON shape. Spec 2.12 has the format; the user guide page is `docs/queries-and-reports.md`.
+When agents need related data together ("orders with their customer and lines"), add a named query: JPQL that selects one entity, with an entity graph of the attribute paths to load and return. The graph is both the load plan (to-one targets joined, one batch statement per collection level per page) and the JSON shape. Spec 2.12 has the format; the user guide page is `docs/queries-and-reports.md`.
 
 ```sh
 java -jar $JAR edit --definition defs/sales add-query Order orderDetails \

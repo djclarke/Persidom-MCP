@@ -186,6 +186,12 @@ use it too: a create requires it, and an update can't clear it (see [writes](wri
 You can go further than the database: `edit required Customer.email` makes a nullable column required in the same
 way, once every row has a value for it (see [`edit`](#refine-it-edit)). When the table has no rows, the edit is made
 with a warning, because nothing was checked: see [Empty tables](#empty-tables).
+
+A `NOT NULL` foreign key is marked the same way, on the relationship's `join-column`. It tells the server that every
+row has a target, so it reads the target with an inner join; without the mark it uses an outer join, which keeps rows
+that have none. `edit required Order.customer` adds the mark to a definition generated before 0.2.0, or for a column
+that allows `NULL` but is always filled. It refuses when a row has no target. Without it nothing breaks.
+
 `init` writes the files in the same layout `edit` does, so the first edit of a file changes only the lines it means to.
 
 The mappings are standard EclipseLink ORM XML, one file per entity, so a change to an entity shows up in a review as

@@ -57,7 +57,7 @@
             <basic attribute-type="String" name="title"><column name="title"/></basic>
             <version attribute-type="Integer" name="version"><column name="version"/></version>
             <many-to-one fetch="LAZY" name="artist" target-entity="chinook.Artist">
-                <join-column name="artist_id" referenced-column-name="artist_id"/>
+                <join-column name="artist_id" nullable="false" referenced-column-name="artist_id"/>
             </many-to-one>
             <one-to-many attribute-type="java.util.List" mapped-by="album" name="tracks" target-entity="chinook.Track"/>
         </attributes>

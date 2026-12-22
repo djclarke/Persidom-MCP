@@ -18,7 +18,7 @@
             <basic attribute-type="String" name="billingPostalCode"><column name="billing_postal_code"/></basic>
             <basic attribute-type="java.math.BigDecimal" name="total"><column name="total" nullable="false" precision="10" scale="2"/></basic>
             <many-to-one fetch="LAZY" name="customer" target-entity="chinook.Customer">
-                <join-column name="customer_id" referenced-column-name="customer_id"/>
+                <join-column name="customer_id" nullable="false" referenced-column-name="customer_id"/>
             </many-to-one>
             <one-to-many attribute-type="java.util.List" mapped-by="invoice" name="invoiceLines" target-entity="chinook.InvoiceLine"><private-owned/></one-to-many>
         </attributes>

@@ -55,7 +55,7 @@
             </basic>
             <one-to-many attribute-type="java.util.List" mapped-by="person" name="emailAddresses" target-entity="adventureworks.EmailAddress"><private-owned/></one-to-many>
             <one-to-one fetch="LAZY" name="businessEntity" target-entity="adventureworks.BusinessEntity">
-                <join-column insertable="false" name="businessentityid" referenced-column-name="businessentityid" updatable="false"/>
+                <join-column insertable="false" name="businessentityid" nullable="false" referenced-column-name="businessentityid" updatable="false"/>
             </one-to-one>
         </attributes>
     </entity>

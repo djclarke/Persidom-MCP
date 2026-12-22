@@ -38,7 +38,7 @@
                 <property name="mcp.description" value="Optimistic lock version"/>
             </version>
             <many-to-one fetch="LAZY" name="person" target-entity="adventureworks.Person">
-                <join-column insertable="false" name="businessentityid" referenced-column-name="businessentityid" updatable="false"/>
+                <join-column insertable="false" name="businessentityid" nullable="false" referenced-column-name="businessentityid" updatable="false"/>
             </many-to-one>
         </attributes>
     </entity>

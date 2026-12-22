@@ -42,10 +42,10 @@
                 <property name="mcp.description" value="quantity x price, in CAD (computed by the database). Sum this for revenue"/>
             </basic>
             <many-to-one name="order" target-entity="orders.Order" fetch="LAZY">
-                <join-column name="order_id"/>
+                <join-column name="order_id" nullable="false"/>
             </many-to-one>
             <many-to-one name="product" target-entity="orders.Product" fetch="LAZY">
-                <join-column name="product_id"/>
+                <join-column name="product_id" nullable="false"/>
             </many-to-one>
         </attributes>
     </entity>

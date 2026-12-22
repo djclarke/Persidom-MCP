@@ -34,7 +34,7 @@
             </many-to-one>
             <one-to-many attribute-type="java.util.List" mapped-by="store" name="customers" target-entity="adventureworks.Customer"/>
             <one-to-one fetch="LAZY" name="businessEntity" target-entity="adventureworks.BusinessEntity">
-                <join-column insertable="false" name="businessentityid" referenced-column-name="businessentityid" updatable="false"/>
+                <join-column insertable="false" name="businessentityid" nullable="false" referenced-column-name="businessentityid" updatable="false"/>
             </one-to-one>
         </attributes>
     </entity>

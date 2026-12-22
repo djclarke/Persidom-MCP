@@ -10,6 +10,10 @@ Persidom MCP @VERSION@, built from @COMMIT@.
   [Clients that write code](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connecting-clients.md#clients-that-write-code-code-mode)
   shows how to set one up. The server's instructions also tell agents to read related rows, such as customers with
   their invoices, in one call.
+- **Fewer SQL statements** ([#257](https://github.com/djclarke/Persidom-MCP/issues/257)). When a result shows a to-one target, such as an order's customer, the
+  server reads it with a join instead of a second statement: an inner join when the foreign key is `NOT NULL`, an
+  outer join otherwise. New definitions record which it is. For an existing one, `edit required
+  <Entity>.<relationship>` does; without it the server uses outer joins, with the same results.
 - **Changed: error results.** A failed call no longer has `structuredContent`. Its text still starts with the code and
   message, and a second text block holds the code and details as JSON. Change a program that read
   `structuredContent.error`

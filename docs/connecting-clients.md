@@ -289,7 +289,7 @@ For OpenCode, add the server to `opencode.json`:
 What helps such a program, and what the server's instructions tell the agent:
 
 - **Ask for related rows in the same call.** To get customers with their invoices, select `invoices.total` on
-  `Customer`, or use a [named query](queries-and-reports.md). Each relationship is read once for the whole page. A
+  `Customer`, or use a [named query](queries-and-reports.md). The server reads them efficiently on its own. A
   program that calls once per customer is slower, and in parallel it can fill the connection pool and get
   [`BUSY`](connections-and-monitoring.md#busy).
 - **Make few calls at once** when they can't be combined: at most three, and wait before retrying after `BUSY`.

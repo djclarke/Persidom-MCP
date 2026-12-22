@@ -28,8 +28,11 @@ import org.eclipse.persistence.descriptors.VersionLockingPolicy;
 import org.eclipse.persistence.expressions.Expression;
 import org.eclipse.persistence.expressions.ExpressionBuilder;
 import org.eclipse.persistence.internal.helper.ConversionManager;
+import org.eclipse.persistence.internal.helper.DatabaseField;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 import org.eclipse.persistence.mappings.DirectToFieldMapping;
+import org.eclipse.persistence.mappings.ForeignReferenceMapping;
+import org.eclipse.persistence.mappings.ObjectReferenceMapping;
 
 import io.github.djclarke.persidom.model.ModelRuntime;
 import io.github.djclarke.persidom.tools.ToolException;
@@ -153,6 +156,22 @@ public final class Mappings {
      */
     public static boolean notNull(DatabaseMapping m) {
         return m.isDirectToFieldMapping() && m.getField() != null && !m.getField().isNullable();
+    }
+
+    /**
+     * Whether a to-one relationship always has a target: each foreign key column is NOT NULL ({@code
+     * nullable="false"} on its join column, which {@code init} writes) or part of the entity's key.
+     */
+    public static boolean alwaysPresent(ForeignReferenceMapping m) {
+        List<DatabaseField> keys = foreignKey(m);
+        return !keys.isEmpty() && keys.stream()
+                .allMatch(f -> !f.isNullable() || m.getDescriptor().getPrimaryKeyFields().contains(f));
+    }
+
+    /** A to-one relationship's foreign key columns in its own table; empty when the key is on the other side. */
+    public static List<DatabaseField> foreignKey(DatabaseMapping m) {
+        return m instanceof ObjectReferenceMapping r && r.isForeignKeyRelationship() ? r.getForeignKeyFields()
+                : List.of();
     }
 
     /**
