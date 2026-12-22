@@ -168,6 +168,14 @@ entities and `lowerCamel` attributes, no singularization; the design-time skill 
 Prefix tool names (e.g. `sales_db.query_entities`) when one client connects to several definitions? *Proposed:* no
 prefix; clients already namespace by server.
 
+Raised again (2026-12-21), after the Chinook demo in Claude Desktop: with several servers connected, a question about
+"customers" or "products" doesn't say which one is meant. The namespace is only the name the user gave the server in the
+client. The built-in tools say the same on every server ("List the entities (tables) this server exposes"), and a report
+or query says only what its author wrote. The server's title, instructions and entity list go out in `initialize`, but a
+client may not pass them to the model (Theia doesn't). *Proposed:* still no prefix on names, but start every tool's
+description with the server's `title` from the descriptor, for example "Chinook music store: Invoice count and total
+sales per year", and have the skill ask for a title that names the business, not the database.
+
 ### S12. Entity kinds and multitenancy
 
 *Proposed (2026-11-25):* three kinds, `external` by default, only `reference` cached; multitenancy per entity with

@@ -7,8 +7,8 @@ generated server has it, with nothing to add to the definition.
 ![Sales by year as a line chart and sales by country as a bar chart, from the Chinook sample](media/results-chart.png)
 
 MCP Apps is an open extension of MCP, and any client can support it. Claude, ChatGPT, VS Code (GitHub Copilot), Cursor
-and Goose say they do. So far the view has been tested with the extension's own host library, not yet in
-each of these clients. In a client that doesn't, nothing changes: every tool returns the same text and JSON
+and Goose say they do. We have tried the view in Claude Desktop on a Mac (2026-12-21), but not yet in the
+others. In a client that doesn't, nothing changes: every tool returns the same text and JSON
 to the agent either way.
 
 The Eclipse Theia IDE doesn't show the view yet (as of 1.78). What Theia calls MCP apps is an HTML page inside a tool's
