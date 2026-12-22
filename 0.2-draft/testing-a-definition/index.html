@@ -1474,6 +1474,8 @@ locking all apply. A step with no <code>expect</code> must simply succeed.</p>
 </tr>
 </tbody>
 </table>
+<p>Every successful step also checks that the result matches the tool's
+<a href="../reading-data/#output-schemas">output schema</a>, because clients refuse one that doesn't.</p>
 <p>A path is attribute names joined with dots, with <code>[0]</code> for one list element or <code>[*]</code> for all of them:
 <code>items[0].customer.name</code>, <code>rows[*].artist</code>, <code>error.details.refresh.tool</code>. With <code>[*]</code>, every element must pass.</p>
 <p>A field's expected value is either a value, compared exactly, or one of these checks:</p>

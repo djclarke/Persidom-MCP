@@ -1776,8 +1776,12 @@ the attribute shows <code>"nullable": false</code> and is listed under <code>req
 use it too: a create requires it, and an update can't clear it (see <a href="../writes-and-locking/">writes</a>).
 You can go further than the database: <code>edit required Customer.email</code> makes a nullable column required in the same
 way, once every row has a value for it (see <a href="#refine-it-edit"><code>edit</code></a>). When the table has no rows, the edit is made
-with a warning, because nothing was checked: see <a href="#empty-tables">Empty tables</a>.
-<code>init</code> writes the files in the same layout <code>edit</code> does, so the first edit of a file changes only the lines it means to.</p>
+with a warning, because nothing was checked: see <a href="#empty-tables">Empty tables</a>.</p>
+<p>A <code>NOT NULL</code> foreign key is marked the same way, on the relationship's <code>join-column</code>. It tells the server that every
+row has a target, so it reads the target with an inner join; without the mark it uses an outer join, which keeps rows
+that have none. <code>edit required Order.customer</code> adds the mark to a definition generated before 0.2.0, or for a column
+that allows <code>NULL</code> but is always filled. It refuses when a row has no target. Without it nothing breaks.</p>
+<p><code>init</code> writes the files in the same layout <code>edit</code> does, so the first edit of a file changes only the lines it means to.</p>
 <p>The mappings are standard EclipseLink ORM XML, one file per entity, so a change to an entity shows up in a review as
 a change to its own file:</p>
 <div class="highlight"><pre><span></span><code>model/

@@ -1753,12 +1753,18 @@ actions its write operations change otherwise. Any caller can read whatever this
 <li><strong>The wait ran out</strong> (<code>reason: wait_timeout</code>): the call waited <code>waitSeconds</code> and every connection stayed in use,
   for example behind slow reports.</li>
 </ul>
+<div class="highlight"><pre><span></span><code>BUSY: The server is busy: all 10 database connections are in use and 40 calls are already waiting for one. Nothing was read or changed. Wait a few seconds and retry the same call once; if it is still busy, tell the user
+</code></pre></div>
+<p>The result's second text block has the details:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"code"</span><span class="p">:</span><span class="w"> </span><span class="s2">"BUSY"</span><span class="p">,</span>
-<span class="w">    </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The server is busy: all 10 database connections are in use and 40 calls are already waiting for one. Nothing was read or changed. Wait a few seconds and retry the same call once; if it is still busy, tell the user"</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"details"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"retryAfterSeconds"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="nt">"poolMax"</span><span class="p">:</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="nt">"reason"</span><span class="p">:</span><span class="w"> </span><span class="s2">"queue_full"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
 </code></pre></div>
 <p>Nothing was read or changed. The agent is told to wait a few seconds, retry once, and then tell the user, so an
 overloaded server isn't hammered with retries. Without this, a burst of calls would hang instead of failing.</p>
+<p>A burst often comes from an agent, or a program it wrote, that makes one call per row. Ask for the related rows in the
+same call instead: <code>query_entities</code> for <code>Customer</code> with <code>select: ["id", "invoices.total"]</code> returns a page of customers
+with all their invoices, and reads the invoices in one statement for the whole page. A
+<a href="../queries-and-reports/">named query</a> with a graph does the same. The server's instructions tell agents this.</p>
 <p>Under overload, a prompt <code>BUSY</code> for the calls past the limit keeps the calls it does run fast. In the
 <a href="../load-testing/">load test</a> in the cloud, with about 30% more calls than the server could run, calls took a p95 of
 1.8 seconds with 840 in flight and no <code>BUSY</code> before this limit existed. With it, 11% got <code>BUSY</code> at once, the rest

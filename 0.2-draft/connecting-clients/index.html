@@ -1075,6 +1075,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#clients-that-write-code-code-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clients that write code (Code Mode)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#several-servers-at-once" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1439,6 +1450,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#clients-that-write-code-code-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clients that write code (Code Mode)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#several-servers-at-once" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1751,6 +1773,51 @@ write, but whose model should not, can also filter on the hint that Persidom set
 call tools by hand. Use <em>Streamable HTTP</em> with the server's URL and an <code>Authorization: Bearer &lt;token&gt;</code> header, or the
 stdio transport with the same command as a client config. For a quick look without any client, the
 <code>call</code> command runs one tool from the command line (<a href="../building-a-definition/">Building a server definition</a>).</p>
+<h2 id="clients-that-write-code-code-mode">Clients that write code (Code Mode)<a class="headerlink" href="#clients-that-write-code-code-mode" title="Permanent link">&para;</a></h2>
+<p>Some clients and gateways let the model write a small program that calls the tools, instead of calling them one at a
+time. Only what the program returns goes back to the model, which saves tokens when a question takes many calls or
+large results. This is often called <em>Code Mode</em>. It works with a Persidom MCP server as it is: the client runs the
+program, and each call it makes is an ordinary tool call with the same sign-in, limits and audit line. Every tool
+declares what it returns (<a href="../reading-data/#output-schemas">output schemas</a>), so the model can write the program without
+trying each tool first.</p>
+<table>
+<thead>
+<tr>
+<th>Client</th>
+<th>How to turn it on</th>
+<th>Tried</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://opencode.ai">OpenCode</a></td>
+<td>Start it with <code>OPENCODE_EXPERIMENTAL_CODE_MODE=true</code></td>
+<td>Yes, version 1.19.6 with the Chinook sample over HTTP: paging, a report and an error from one program. The program was ours, not a model's</td>
+</tr>
+<tr>
+<td>Cloudflare's <a href="https://www.npmjs.com/package/@cloudflare/codemode"><code>@cloudflare/codemode</code></a> and MCP server portals</td>
+<td>In your Cloudflare agent or portal</td>
+<td>In part: its generator gives every Chinook tool a typed result. Not tried on Cloudflare</td>
+</tr>
+</tbody>
+</table>
+<p>For OpenCode, add the server to <code>opencode.json</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"mcp"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"chinook"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"remote"</span><span class="p">,</span><span class="w"> </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://localhost:8080/mcp"</span><span class="p">,</span><span class="w"> </span><span class="nt">"oauth"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<p><code>"oauth": false</code> is for a server on your own machine started with <code>--no-auth</code>; leave it out for a hosted one.</p>
+<p>What helps such a program, and what the server's instructions tell the agent:</p>
+<ul>
+<li><strong>Ask for related rows in the same call.</strong> To get customers with their invoices, select <code>invoices.total</code> on
+  <code>Customer</code>, or use a <a href="../queries-and-reports/">named query</a>. The server reads them efficiently on its own. A
+  program that calls once per customer is slower, and in parallel it can fill the connection pool and get
+  <a href="../connections-and-monitoring/#busy"><code>BUSY</code></a>.</li>
+<li><strong>Make few calls at once</strong> when they can't be combined: at most three, and wait before retrying after <code>BUSY</code>.</li>
+<li><strong>Prefer reports for totals</strong> over adding up rows in the program.</li>
+<li><strong>Never retry a <code>CONFLICT</code> in the program.</strong> Return it, so the agent can compare and ask
+  (<a href="../writes-and-locking/#when-a-write-conflicts">Writes</a>).</li>
+</ul>
+<p>With few tools and short questions, calling the tools directly takes fewer tokens: the typed descriptions of all the
+tools are longer than their plain definitions.</p>
 <h2 id="several-servers-at-once">Several servers at once<a class="headerlink" href="#several-servers-at-once" title="Permanent link">&para;</a></h2>
 <p>A client can have several servers connected that all have customers and products. Each tool's description starts with
 its server's title, for example "Chinook music store: Invoice count and total sales (USD) per year", so the agent can

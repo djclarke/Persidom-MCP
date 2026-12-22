@@ -737,6 +737,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#output-schemas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Output schemas
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#errors" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1374,6 +1385,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#output-schemas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Output schemas
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#errors" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1505,7 +1527,9 @@ for it. For example, a customer whose name and region columns are <code>NOT NULL
 <p>The result is <code>{ "entity": "Order", "items": [ ... ], "nextCursor": "...", "count": 132 }</code>. <code>count</code> is returned
 only when you ask for it, because it costs a second query.</p>
 <p>Without <code>select</code>, items hold the entity's basic attributes and the keys of its to-one relationships. With <code>select</code>,
-related data is loaded in one statement per relationship for the whole page, never one per row.</p>
+related data is loaded for the whole page at once, never one row at a time: to-one targets, such as an order's
+customer, in the same statement, and each collection, such as its lines, in one more. The server works this out from
+the mapping, so an agent only names the attributes it wants.</p>
 <h2 id="filters">Filters<a class="headerlink" href="#filters" title="Permanent link">&para;</a></h2>
 <p>Filters are the same in <code>query_entities</code> and write conditions (named queries and reports use JPQL instead). A filter is a leaf
 <code>{ "path", "op", "value" }</code>, or <code>and</code>, <code>or</code> and <code>not</code> nodes over other filters.</p>
@@ -1612,10 +1636,19 @@ the same other arguments.</p>
 <li>An input in another format, such as <code>"23/11/2026"</code>, is refused with an example of the right one.</li>
 </ul>
 <p>The full table is in <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#421-numbers-dates-and-times">spec 4.2.1</a>.</p>
+<h2 id="output-schemas">Output schemas<a class="headerlink" href="#output-schemas" title="Permanent link">&para;</a></h2>
+<p>Every tool declares an <code>outputSchema</code>, so a client knows what a call returns before making it. Reports list their
+columns, named queries the shape of their graph, and write tools the item they return. <code>find_entity</code> and
+<code>query_entities</code> return what you select, so their schema leaves the attributes open and <code>describe_entity</code> lists them.
+Any attribute but a key may be <code>null</code>. The rules are in
+<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#422-output-schemas">spec 4.2.2</a>.</p>
 <h2 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h2>
-<p>A failed call is a tool result with <code>isError: true</code> and a structured error that tells the agent what to do:</p>
-<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"code"</span><span class="p">:</span><span class="w"> </span><span class="s2">"UNKNOWN_ATTRIBUTE"</span><span class="p">,</span><span class="w"> </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"'totl': Order has no attribute 'totl'"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+<p>A failed call is a tool result with <code>isError: true</code> and text that tells the agent what to do, starting with a code:</p>
+<div class="highlight"><pre><span></span><code>UNKNOWN_ATTRIBUTE: 'totl': Order has no attribute 'totl'
 </code></pre></div>
+<p>A second text block repeats the code as JSON for programs, with <code>details</code> when there are any:
+<code>{"error":{"code":"UNKNOWN_ATTRIBUTE"}}</code>. An error has no <code>structuredContent</code>, which always matches the tool's output
+schema.</p>
 <table>
 <thead>
 <tr>
