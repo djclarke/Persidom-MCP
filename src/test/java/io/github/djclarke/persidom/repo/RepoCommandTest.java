@@ -361,13 +361,13 @@ class RepoCommandTest {
         assertEquals(1, repo("hosted", "--definition", dir.toString()));
         assertTrue(output().contains("was not written by Persidom MCP"), output());
 
-        // The build: the JAR and the image's files, and the bundle only when platforms are named.
+        // The build: the image's files beside the JAR and the bundle, which every build makes (S44).
         Path pom = app.resolve("pom.xml");
         assertEquals(0, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0", "--hosted"), output());
         String xml = Files.readString(pom);
         assertTrue(xml.contains("<id>package-image-files</id>") && xml.contains("<argument>--no-build</argument>"), xml);
-        assertTrue(xml.contains("<mcpb.skip>true</mcpb.skip>"), xml);
-        assertTrue(output().contains("because the server is hosted"), output());
+        assertFalse(xml.contains("<mcpb.skip>"), xml);
+        assertTrue(output().contains("for the platform the build runs on"), output());
         DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(pom.toFile());
         assertEquals(0, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0", "--hosted",
                 "--target", "windows-x64"), output());

@@ -678,10 +678,9 @@ Why: with a bundle every user needs a database account and a network path to the
 many places as there are users. A hosted server keeps the database's account in one place, decides read and write access
 per caller, and gives one audit log.
 
-With `repo build-file --hosted` the build makes the image's files, and the desktop bundle only for platforms that are
-named. *Proposed, as an exception to [S44](#s44-the-build-file-always-builds-the-desktop-bundle), which still holds
-without `--hosted`:* a repository that chose hosting shouldn't by default also produce the form that needs database
-credentials on each desktop.
+With `repo build-file --hosted` the build makes the image's files beside the JAR and the desktop bundle. Leaving the bundle
+out of a hosted repository was considered; Doug chose to always build both (2026-12-22), so
+[S44](#s44-the-build-file-always-builds-the-desktop-bundle) holds for every repository.
 
 ### I. Spring Boot starter on an embedding API
 

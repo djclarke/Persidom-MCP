@@ -724,7 +724,7 @@ repository the user chooses:
   the server alike; and the realm, with a public client `mcp-client` (PKCE, loopback redirects on any port, the public URL
   as audience, `offline_access` allowed), a `reader` user and, with writes, a `writer`, who alone gets the write scope.
   Ports are published on `127.0.0.1` only, and database settings are passed through, never written. `repo build-file
-  --hosted` adds `package --as image --no-build` to the build, and sets `mcpb.skip` unless `--target` names platforms.
+  --hosted` adds `package --as image --no-build` to the build, beside the JAR and the desktop bundle.
   With `target: spring-boot` only the Keycloak part is written. A desktop bundle doesn't ask for `transport.*` settings.
 - **Runtime version.** The definition names the runtime release it was built and tested with (3.6.2), so the
   repository says which Persidom MCP it needs, and CI and `package` use exactly that release.

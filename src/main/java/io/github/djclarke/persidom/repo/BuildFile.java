@@ -45,7 +45,7 @@ import io.github.djclarke.persidom.repo.RepoCommand.RepoException;
  *       </li>
  *   <li>{@code test} (so {@code mvn verify}) runs {@code --validate} against the database, then the definition's
  *       tests with {@code --test} (spec 3.7), writing JUnit XML to {@code target/persidom-tests/};</li>
- *   <li>{@code package} runs {@code package --as jar}, then {@code package --as mcpb} for the platforms in
+ *   <li>{@code package} runs {@code package --as jar}, with {@code --hosted} also {@code --as image}, then {@code package --as mcpb} for the platforms in
  *       {@code mcpb.targets} (the platform the build runs on when none is named; {@code mcpb.skip} leaves the desktop
  *       bundle out).</li>
  * </ul>
@@ -182,7 +182,7 @@ final class BuildFile {
                 : definition.descriptor().server().version();
         // A desktop bundle cannot read secret files, so package refuses one; the rest of the build still works.
         List<String> secretFiles = PackageCommand.secretFiles(dir);
-        boolean noBundle = !secretFiles.isEmpty() || hosted && targets.isEmpty();
+        boolean noBundle = !secretFiles.isEmpty();
         String bundleTargets = String.join(",", targets.stream().map(Target::id).toList());
         String xml = pom(groupId, name.replaceAll("[^A-Za-z0-9_.-]+", "-"), version, runtime, driver,
                 basedirRelative.isEmpty() ? "." : basedirRelative, bundleTargets, !secretFiles.isEmpty(),
@@ -220,7 +220,6 @@ final class BuildFile {
                 + (noBundle ? "" : " and <name>-<version>-<platform>.mcpb"));
         out.println("  desktop bundle (.mcpb): " + (!secretFiles.isEmpty()
                 ? "left out (mcpb.skip), because it cannot read secret files: " + String.join(", ", secretFiles)
-                : noBundle ? "left out (mcpb.skip), because the server is hosted; --target builds it as well"
                 : (bundleTargets.isEmpty() ? "for the platform the build runs on; --target names others"
                         : "for " + bundleTargets) + ". -Dmcpb.skip=true leaves it out"));
         out.println("Commit it with: repo commit --definition " + dir + " --step build"
@@ -335,11 +334,8 @@ final class BuildFile {
             x.append("        <!-- The platforms the desktop bundle is built for. -->\n");
             x.append("        <mcpb.targets>").append(bundleTargets).append("</mcpb.targets>\n");
         }
-        if (secretFiles || hosted && bundleTargets.isEmpty()) {
-            x.append(secretFiles
-                    ? "        <!-- A desktop bundle cannot read the secret files this definition refers to. -->\n"
-                    : "        <!-- The server is hosted, so users install nothing. Set mcpb.skip to false to build the desktop\n"
-                            + "             bundle too, for people who run the server themselves. -->\n");
+        if (secretFiles) {
+            x.append("        <!-- A desktop bundle cannot read the secret files this definition refers to. -->\n");
             x.append("        <mcpb.skip>true</mcpb.skip>\n");
         }
         x.append("""

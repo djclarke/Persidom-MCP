@@ -108,7 +108,7 @@ public final class RepoCommand {
         out.println("      write a Maven build (no code) that fetches the pinned runtime and the JDBC driver,");
         out.println("      validates in 'mvn verify' and packages in 'mvn package': one JAR, and a desktop bundle");
         out.println("      (.mcpb) for the platform the build runs on, or for --target macos-aarch64,windows-x64,...");
-        out.println("      With --hosted: the JAR and the container image's files, and a bundle only for --target.");
+        out.println("      With --hosted: the container image's files as well.");
         out.println("  repo hosted --definition <dir> [--out <folder>]");
         out.println("      prepare the definition to be hosted for many users: add HTTP with OAuth to it, and write a");
         out.println("      Compose file (default hosted/<name>/) that runs the server's container and a local Keycloak");

@@ -143,12 +143,12 @@ persidom repo commit --definition mcp/sales --step build --include pom.xml --inc
 2. copies the JDBC driver from Maven Central into the definition's `drivers/`;
 3. validates the definition against its database, then runs its [tests](testing-a-definition.md) with `--test`
    (each rolled back), with a JUnit report in `target/persidom-tests/`;
-4. [packages](packaging.md) the server in `target/packages/`: always as one runnable JAR, and then
-   - with `repo build-file --hosted`, as the files of a [container image](packaging.md#container-image), which
-     `docker build` turns into the hosted server ([section 5](#5-host-it-and-try-it-in-docker)). The desktop bundle is
-     left out unless you name platforms with `--target`;
-   - without it, as a [desktop bundle](packaging.md#desktop-bundle-mcpb) (`.mcpb`) with its own Java runtime, which Claude
-     Desktop installs as an extension and which connects straight to the database.
+4. [packages](packaging.md) the server in `target/packages/`:
+   - as one runnable JAR;
+   - as a [desktop bundle](packaging.md#desktop-bundle-mcpb) (`.mcpb`) with its own Java runtime, which Claude Desktop
+     installs as an extension and which connects straight to the database;
+   - with `repo build-file --hosted`, also as the files of a [container image](packaging.md#container-image), which
+     `docker build` turns into the hosted server ([section 5](#5-host-it-and-try-it-in-docker)).
 
 - **The runtime is pinned** in the `persidom-mcp.version` property: the definition's `runtime:` release (see
   [Upgrading a definition](upgrading.md)), or for a definition with none, the release that wrote the build file. A
