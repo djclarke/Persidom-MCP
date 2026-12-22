@@ -144,6 +144,7 @@ The work splits into **design time** and **run time**. At design time, the skill
 - FR-39: Precise table selection for large databases. Nothing is scanned by default. Tables are chosen by exact names, include and exclude patterns (glob or regex), schema and catalog, table types, and foreign key expansion from seed tables to a depth limit, with a cap on the table count. The selection is a reusable file as well as command line flags (server-definition 7.2).
 - FR-40: Scoped metadata reads. Metadata is read only for selected tables, and table lookups are pushed to the database where possible (server-definition 7.3).
 - FR-41: Validated model edits. After generation, the model is changed only through edit operations (rename, remove, unlink, describe), which keep mappings consistent. Each one is validated against the database and rolled back on failure (server-definition 7.5).
+- FR-69: Design database (proposed 2026-12-22). A design session needs a database it can reach with the same structure as production, and never production itself. Structure alone is enough to generate and edit the model; sample calls, collection sizes and tests also need rows, real or made up. The finished definition is checked against production, without reading rows, before it is deployed ([roadmap Z1 to Z7](roadmap.md#database-access-at-design-time)).
 
 ### 4.9 Named queries and load graphs
 

@@ -75,10 +75,14 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
   ~~[H10 and X7](#security-events-and-attack-detection) ([#209](https://github.com/djclarke/Persidom-MCP/issues/209), `429` with `Retry-After`) and
   [X3](#security-events-and-attack-detection) ([#211](https://github.com/djclarke/Persidom-MCP/issues/211), summary lines)~~ (done:
   [Request limits](../docs/remote-http-oauth.md#request-limits), [Flood control](../docs/audit.md#flood-control)),
-  and secure defaults (added 2026-12-22):
+  secure defaults (added 2026-12-22):
   ~~[H11](#http-and-oauth-spec-server-definition-54) ([#229](https://github.com/djclarke/Persidom-MCP/issues/229), HTTP requires OAuth, `--no-auth`) and
   [H12](#http-and-oauth-spec-server-definition-54) ([#230](https://github.com/djclarke/Persidom-MCP/issues/230), safe defaults)~~ (done:
-  [Remote HTTP with OAuth](../docs/remote-http-oauth.md#configuration)).
+  [Remote HTTP with OAuth](../docs/remote-http-oauth.md#configuration)),
+  and database access at design time ([below](#database-access-at-design-time), proposed 2026-12-22):
+  [Z1](#database-access-at-design-time) ([#234](https://github.com/djclarke/Persidom-MCP/issues/234), which database to design against),
+  [Z2](#database-access-at-design-time) ([#235](https://github.com/djclarke/Persidom-MCP/issues/235), `--validate` checks the tables, columns and grants) and
+  [Z3](#database-access-at-design-time) ([#236](https://github.com/djclarke/Persidom-MCP/issues/236), empty tables prove nothing).
 
 ## Two ways to use Persidom MCP
 
@@ -135,7 +139,7 @@ Done in the POC: `${env:...}` and `${file:...}` references, the `SecretResolver`
 | C5 | ⏳ | `gcp-sm` resolver: GCP Secret Manager | Cloud packaging | Workload identity. |
 | C6 | ⏳ | `oci-vault` resolver: OCI Vault | Cloud packaging | Instance or resource principal. |
 | C7 | ✅ | ~~`openbao` resolver: OpenBao, and HashiCorp Vault through the same HTTP API, `${openbao:MOUNT/PATH#FIELD}` ([5.3.2](server-definition.md#532-openbao-openbao)) ([#163](https://github.com/djclarke/Persidom-MCP/issues/163))~~ | Next | **Done**: in the core JAR, plain HTTPS with the JDK's client, no vendor SDK. KV version 2; token or AppRole login, token revoked after startup. Guide: [A secrets server: OpenBao](../docs/connections-and-monitoring.md#a-secrets-server-openbao). Kubernetes and JWT login are C14. |
-| C8 | ⏳ | Token-based database login: RDS IAM, Azure AD (Azure SQL, PostgreSQL), Cloud SQL IAM | Cloud packaging | A token provider hook that fetches a fresh token as connections are opened. Also enables rotation without a restart. |
+| C8 | ⏳ | Token-based database login: RDS IAM, Azure AD (Azure SQL, PostgreSQL), Cloud SQL IAM | Cloud packaging | A token provider hook that fetches a fresh token as connections are opened. Also enables rotation without a restart. An RDS token opens connections for 15 minutes and a Microsoft Entra user token for up to an hour, so a server that opens connections later needs this hook; a design session can export a token as its password (Z1). To check first: the providers' own open-source JDBC plugins, such as the [AWS Advanced JDBC Wrapper](https://github.com/aws/aws-advanced-jdbc-wrapper) (Apache-2.0), used as the driver, which may need no hook. |
 | C9 | ⏳ | Oracle Wallet | Docs | The driver reads a wallet from the JDBC URL (`TNS_ADMIN`). Document it, and add a sample. |
 | C10 | ✅ | ~~Refuse a `file` secret that other users can read ([#73](https://github.com/djclarke/Persidom-MCP/issues/73))~~ | Next | **Done**: a POSIX permissions check as each file secret is read; the server stops when the group or others can read it, with no opt-out ([decision C10](decisions.md#c10-a-secret-file-others-can-read-stops-the-server)); skipped where there are no POSIX permissions ([secret file permissions](../docs/connections-and-monitoring.md#secret-file-permissions)). |
 | C11 | ✅ | ~~`persidom secret set` and `persidom secret check`: store a secret in the keychain without echoing it, and check that every reference in a definition resolves, without printing a value ([5.3.3](server-definition.md#533-the-secret-command)) ([#162](https://github.com/djclarke/Persidom-MCP/issues/162))~~ | Next | **Done**: the skill offers it for desktop servers. |
@@ -186,6 +190,34 @@ JGit.
 | D9 | ✅ | ~~Skill: check what runs locally before it starts (Java 21 or later, git, Maven, the database's JDBC driver, that the database answers, and optionally `gh` or `glab`), and say how to get each missing piece for the user's platform~~ ([#103](https://github.com/djclarke/Persidom-MCP/issues/103)) | Next, with D1 | **Done** (2026-12-19): `check`, with install hints per platform (Eclipse Temurin for Java). Proposed (2026-12-16), step 2 of [decision J](decisions.md#j-the-new-user-journey). Checks only; it installs nothing without asking. |
 | D10 | ✅ | ~~Skill: write a build file into the target repository that pins the runtime (D7), fetches it and the JDBC driver, and lets the user test and package from their own code base: `mvn verify` runs `--validate` and `--test`, `mvn package` runs `package`~~ ([#104](https://github.com/djclarke/Persidom-MCP/issues/104)) | Next, with D2 | **Done** (2026-12-19): `repo build-file`. The runtime is fetched as a release asset with Maven's antrun plugin and checked against `SHA256SUMS`, since it is in no Maven repository; `--test` joined `mvn verify` with T1/T2 ([#98](https://github.com/djclarke/Persidom-MCP/issues/98), 2026-12-19). Proposed (2026-12-16), step 5 of [decision J](decisions.md#j-the-new-user-journey). Maven first (no code; it only runs the runtime JAR); Gradle on request. The runtime comes from its release (P8), installed into the local Maven repository, as in the chinook-mcp-sample repository. CI (D4) then runs the same build. |
 | D11 | ✅ | ~~The build file also builds the desktop bundle (`.mcpb`) on every `mvn package`~~ ([#227](https://github.com/djclarke/Persidom-MCP/issues/227)) | Next, 0.2.0 | **Done** (2026-12-22): for the platform the build runs on, or the ones in `mcpb.targets` (`repo build-file --target`); `mcpb.skip` leaves it out, as does a definition with `${file:...}` secrets. Doug asked for it, for repositories like `chinook-mcp-sample` ([decision S44](decisions.md#s44-the-build-file-always-builds-the-desktop-bundle)). |
+
+## Database access at design time
+
+Proposed 2026-12-22 (Doug: skills often run on developer machines that can't reach the production database, and what
+about databases hosted in the cloud?). The proposed requirement is that a definition is designed against a
+**non-production database with the same structure as production** ([FR-69](requirements.md#48-design-time-workflow));
+production access is never needed to design. The sign-in to a cloud database is [C8](#credentials-spec-server-definition-53),
+and tests in CI are D4 and T4. Open points: [S46](open-questions.md#s46-the-database-behind-a-design-session).
+
+What each step needs, checked with the Chinook database on PostgreSQL 16:
+
+| Step | Structure | Rows | With a structure-only copy |
+|---|:-:|:-:|---|
+| `init` | yes | no | Writes the same definition as from the full database. PostgreSQL shows the structure even to an account with no `SELECT`; other databases may not. |
+| `edit`, `--validate` | yes | no | Works. `edit required` finds no empty values, which proves nothing (Z3). |
+| `relationships` | yes | yes | Runs, but calls every collection small (Z3). |
+| `call`, `test add` | yes | yes | Runs, with empty results; `test add` refuses an example that returns nothing. |
+| `--test` | yes | yes | Tests that expect rows fail: 0 of the Chinook sample's 8 pass. |
+
+| # | | Item | Milestone | Notes |
+|---|:-:|---|---|---|
+| Z1 | 🔜 | Skill step and user guide page on which database to design against: a test copy by default, a structure-only copy in a local PostgreSQL (`pg_dump --schema-only`) when none can be reached, and how to reach a cloud database: VPN or tunnel, short-lived login tokens, TLS certificates, direct rather than pooled addresses, databases that sleep when idle, and clones or branches as the test copy ([#234](https://github.com/djclarke/Persidom-MCP/issues/234)) | Next (0.2.0) | Also says what the coding agent, and so its model provider, sees: the rows `call` prints. A clone of production holds the real data, so mask it or use made-up rows. Loading the structure into PostgreSQL works only when the source is PostgreSQL; for another database, see Z5. |
+| Z2 | 🔜 | `--validate` checks that every mapped table and column exists and that the account may read it (and write it, where writes are enabled), and lists every problem; it reads no rows, so it is the safe last check against production ([#235](https://github.com/djclarke/Persidom-MCP/issues/235)) | Next (0.2.0) | The spec already promises this ([6, point 3](server-definition.md#6-validation-at-startup)), but it is not built: with a mapped table or column dropped, `SELECT` revoked or the schema renamed, `--validate` still says OK and the first call fails. |
+| Z3 | 🔜 | Design commands say when empty tables prove nothing: `relationships` reports "size unknown" instead of "small", `edit required` warns, and the skill asks the user instead ([#236](https://github.com/djclarke/Persidom-MCP/issues/236)) | Next (0.2.0) | Otherwise a design made on a structure-only copy maps collections that are huge in production. |
+| Z4 | ⏳ | A different schema name in production: support the descriptor's `model.schema`, with an `${env:...}` value | Later | In the spec (2.1) but refused today. Definitions made without `--schema` have no schema in the model, so the connection decides: on PostgreSQL, `?currentSchema=prod` in the URL works now. Needed for definitions made with `--schema`, which write the name in every mapping. |
+| Z5 | ⏳ | Structure file: a command someone with access runs once, which writes the chosen tables' structure (no rows) to a reviewable file, and `init --from <file>` to design from it with no connection | Later, after S46 | Works for any database and suits companies where only a DBA reaches it. The same file could be compared with production later (Z2). `edit`, `call` and `--validate` start the model against a database today, so they need a way to run without one. |
+| Z6 | ⏳ | Keep real values from the coding agent: a setting for `call` and `test add` that shows the shape of a result with its values masked | Later, after S46 | For teams that can only design against real data. Accepted tests also put example values in git. |
+| Z7 | ⏳ | Test the server behind a connection pooler in transaction mode (PgBouncer, which Azure and Neon build in) and behind Amazon RDS Proxy, and document the settings that work | Later | A pooler in this mode keeps no session state between transactions, which matters for prepared statements, for the `application_name` tag of [F1](#enterprise-integration) and for F2. RDS Proxy keeps a connection to one client after a `SET` or `set_config`, which reduces sharing. PgBouncer has the ISC licence; a new test dependency to agree with Doug first. |
 
 ## Definition tests (spec: [server-definition 3.7](server-definition.md#37-definition-tests-tests))
 

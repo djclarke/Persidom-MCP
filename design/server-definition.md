@@ -1655,7 +1655,7 @@ The runtime refuses to start, with a clear message, if any of these fail:
 
 1. Descriptor schema (`apiVersion`, unknown keys, literal secrets).
 2. Database connection with the configured account.
-3. ORM XML loads and every mapped table and column exists and is readable.
+3. ORM XML loads and every mapped table and column exists and is readable. *The table and column check is not built yet: roadmap [Z2](roadmap.md#database-access-at-design-time).*
 4. OXM bindings refer only to mapped entities and attributes.
 5. Every report: paths, joins, aggregates, parameter types and uses.
 5a. Every named query: graph and orderBy paths, filter, parameter types and uses; per-query bindings refer only to mapped attributes.
