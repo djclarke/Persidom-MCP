@@ -239,3 +239,17 @@ refusal. Open: whether a valid caller over `perCaller` should instead get a tool
 `retryAfter`, so an agent that is merely too fast waits rather than seeing a transport error. Proposed: keep `429`
 until a deployment sets `perCaller` low enough for normal agents to meet it. Also open: different limits per scope or
 client (a batch service account against an interactive agent), and a lower limit on the write tools alone.
+
+### S46. The database behind a design session
+
+*Proposed (2026-12-22, roadmap [Z1 to Z7](roadmap.md#database-access-at-design-time)):* the skill designs against a
+non-production database with the same structure as production, and `--validate` checks the result against production
+([FR-69](requirements.md#48-design-time-workflow)). Open points:
+
+- **No database can be reached.** Proposed: a structure-only copy in a local PostgreSQL first (Z1), since it needs
+  nothing new and every command works against it. The structure file (Z5) suits every database, but `edit`, `call` and
+  `--validate` would need a way to run without a connection.
+- **Designing against production.** Proposed: the skill advises against it and goes on if the user insists, with a
+  read-only account. Nothing reliably tells a production database apart (S20), so the runtime cannot refuse.
+- **Real values and the coding agent.** Proposed: the guide recommends masked or made-up data, and results stay
+  unmasked by default, because seeing the JSON is how the user judges each step. Masking (Z6) would be opt-in.
