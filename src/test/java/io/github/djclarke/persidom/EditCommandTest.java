@@ -128,6 +128,38 @@ class EditCommandTest {
         assertTrue(err.contains("is a relationship"), err);
     }
 
+    /** With no rows, as on a copy of the structure only, nothing is evidence: neither a size nor a value. */
+    @Test
+    void emptyTablesProveNothing() throws Exception {
+        java.util.function.Function<String, String> db = TestDatabase.freshCopy("edit-empty");
+        dir = tmp.resolve("sales-empty");
+        assertEquals(0, InitCommand.run(new String[] {"--url", db.apply("SALES_DB_URL"), "--user",
+                TestDatabase.READER_USER, "--password-env", "GEN_PW", "--include", "*", "--out", dir.toString()}, ENV,
+                new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8)));
+        TestDatabase.execute(db, "DELETE FROM ORDER_LINE");
+        TestDatabase.execute(db, "DELETE FROM ORDERS");
+        TestDatabase.execute(db, "DELETE FROM CUSTOMER");
+        String text = relationships();
+        assertTrue(text.contains("    per Customer: no Orders rows with customer set -> size unknown\n"
+                + "    to add it, once you know it stays small: edit add-inverse Orders customer\n"), text);
+        assertFalse(text.contains("-> small"), text);
+        assertTrue(text.contains("Size unknown means this database has no rows to count"), text);
+
+        assertEquals(0, edit("required", "Customer.email"), err);
+        assertTrue(out.contains("Made Customer.email required"), out);
+        assertTrue(out.contains("Warning: nothing was checked: Customer has no rows in this database"), out);
+        assertTrue(out.contains("edit required Customer.email none"), out);
+        assertEquals(0, edit("required", "Customer.name"), err);
+        assertFalse(out.contains("nothing was checked"), "NOT NULL in the database needs no rows: " + out);
+    }
+
+    private String relationships() {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        assertEquals(0, new RelationshipsCommand(ENV::get, new PrintStream(o, true, StandardCharsets.UTF_8), System.err)
+                .run(new String[] {"--definition", dir.toString(), "Orders", "OrderLine"}));
+        return o.toString(StandardCharsets.UTF_8);
+    }
+
     @Test
     void setUpOptimisticLocking() throws Exception {
         assertEquals(Map.of("version", "version", "input", "version"), describe("Orders").get("lock"),
