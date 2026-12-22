@@ -78,6 +78,7 @@ nav:
   - Home: README.md
   - Start here:
       - getting-started.md
+      - what-the-skill-does.md
       - design-database.md
       - building-a-definition.md
       - testing-a-definition.md
