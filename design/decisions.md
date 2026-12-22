@@ -826,6 +826,15 @@ ask.
 - `--validate` warns when the model says a target is always there but the column allows `NULL`, because an inner join
   would leave those rows out.
 - `reference` targets, targets with subclasses, and queries with `DISTINCT` keep the batch read.
+- *Extended the same day (Doug: "verify that minimal SQL is used in the tool to retrieve and populate the result").*
+  A collection's batch statement joins its own to-one targets, by the same rule. A to-one target with a collection
+  to read is batch read, because EclipseLink batch reads below a joined target one parent at a time. A batch holds up
+  to 1,000 keys, whatever the page size, so a small page with many children is still one statement.
+- Writes follow the same rule: the row and the parent it is locked through are read together, a create reads all its
+  items' targets in one statement, and a write reads no relationship it does not need. `RelationshipSqlTest` and
+  `SampleSqlTest` assert the statements and their joins.
+- Known limit: a shape that comes back to an entity it already shows, such as an invoice line, its invoice and that
+  invoice's lines with different details, can still read some rows one at a time. The result is correct.
 
 Why: one statement fewer per to-one, with no row lost where the target is optional.
 

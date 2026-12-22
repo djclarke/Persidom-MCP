@@ -33,6 +33,7 @@ import org.eclipse.persistence.mappings.DatabaseMapping;
 import org.eclipse.persistence.mappings.DirectToFieldMapping;
 import org.eclipse.persistence.mappings.ForeignReferenceMapping;
 import org.eclipse.persistence.mappings.ObjectReferenceMapping;
+import org.eclipse.persistence.mappings.OneToOneMapping;
 
 import io.github.djclarke.persidom.model.ModelRuntime;
 import io.github.djclarke.persidom.tools.ToolException;
@@ -166,6 +167,27 @@ public final class Mappings {
         List<DatabaseField> keys = foreignKey(m);
         return !keys.isEmpty() && keys.stream()
                 .allMatch(f -> !f.isNullable() || m.getDescriptor().getPrimaryKeyFields().contains(f));
+    }
+
+    /** Whether an entity has conditions of its own, such as a tenant, that can hide a row from this caller. */
+    public static boolean mayBeHidden(ClassDescriptor d) {
+        return d.hasMultitenantPolicy() || d.getQueryManager().getAdditionalJoinExpression() != null;
+    }
+
+    /**
+     * Whether a to-one relationship's foreign key holds the target's whole key, so the key can be shown without
+     * reading the target. It does not when the key is on the other side, or refers to other unique columns.
+     */
+    public static boolean keyInForeignKey(DatabaseMapping m) {
+        if (!(m instanceof OneToOneMapping o) || !o.isForeignKeyRelationship()) {
+            return false;
+        }
+        ClassDescriptor target = m.getReferenceDescriptor();
+        List<DatabaseMapping> keys = o.getSourceToTargetKeyFields().values().stream()
+                .map(f -> target.getObjectBuilder().getMappingForField(f)).toList();
+        return keys.stream().allMatch(k -> k != null && k.isDirectToFieldMapping())
+                && keys.containsAll(target.getObjectBuilder().getPrimaryKeyMappings())
+                && target.getObjectBuilder().getPrimaryKeyMappings().containsAll(keys);
     }
 
     /** A to-one relationship's foreign key columns in its own table; empty when the key is on the other side. */

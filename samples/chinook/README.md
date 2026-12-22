@@ -383,7 +383,7 @@ PGHOST=localhost psql -d chinook -f samples/chinook/db/history-postgresql.sql
 and the script ends with `--validate`, whose new `history:` line lists the eight tables. Point Claude, or `call`, at
 `target/chinook/music-store-history` instead of `samples/chinook/music-store`. The script also copies the tests of
 [history-tests](history-tests) (scenarios 6 and 7: a repriced track's versions, and reads `asOf` before the change)
-into the definition, so `--test` on `target/chinook/music-store-history` runs ten tests.
+into the definition, so `--test` on `target/chinook/music-store-history` runs eleven tests.
 
 #### What changes
 
