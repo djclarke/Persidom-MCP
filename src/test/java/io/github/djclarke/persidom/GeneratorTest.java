@@ -220,6 +220,62 @@ class GeneratorTest {
                 "--selection", sel.toString()), "a foreign key column cannot be the version");
     }
 
+    @Test
+    void storedCredentialsAreLeftOutAndPersonalDataIsListed() throws Exception {
+        try (Statement s = mem.createStatement()) {
+            s.execute("CREATE SCHEMA CRED");
+            s.execute("CREATE TABLE CRED.API_KEYS (ID INT PRIMARY KEY, LABEL VARCHAR(20))");
+            s.execute("CREATE TABLE CRED.SESSIONS (TOKEN VARCHAR(64) PRIMARY KEY, STARTED TIMESTAMP)");
+            s.execute("CREATE TABLE CRED.USERS (ID INT PRIMARY KEY, NAME VARCHAR(20), \"Password\" VARCHAR(256) NOT NULL, "
+                    + "\"AuthToken\" VARCHAR(16), PASSWORD_CHANGED TIMESTAMP, BIRTH_DATE DATE, "
+                    + "API_KEY INT REFERENCES CRED.API_KEYS, SESSION_TOKEN VARCHAR(64) REFERENCES CRED.SESSIONS)");
+            s.execute("INSERT INTO CRED.USERS VALUES (1, 'ann', '!bcrypt!hash', 'a1b2c3d4', NULL, '1990-01-02', NULL, NULL)");
+        }
+        Path out = dir.resolve("cred");
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        String[] args = {"--url", MEM, "--user", "sa", "--schema", "CRED", "--include", "*", "--out"};
+        assertEquals(0, InitCommand.run(append(args, out.toString()), Map.of(), new PrintStream(buf, true,
+                StandardCharsets.UTF_8)));
+        for (String text : List.of(buf.toString(StandardCharsets.UTF_8), Files.readString(out.resolve("README.md")))) {
+            assertTrue(text.contains("CRED.USERS.Password\n"), text);
+            assertTrue(text.contains("CRED.USERS.AuthToken\n"), text);
+            assertTrue(text.contains("CRED.USERS.SESSION_TOKEN\n"), text);
+            assertTrue(text.contains("CRED.SESSIONS (the whole table: TOKEN is in its key)"), text);
+            assertTrue(text.contains("Users.birthDate (CRED.USERS.BIRTH_DATE)"), text);
+            assertFalse(text.contains("stay basic attributes"), text);
+        }
+        try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(n -> null).load(out))) {
+            assertEquals(Set.of("ApiKeys", "Users"), model.entities().keySet());
+            Map<?, ?> user = (Map<?, ?>) new ToolService(model).call("find_entity",
+                    Map.of("entity", "Users", "id", 1)).get("item");
+            assertEquals("1990-01-02", user.get("birthDate"));
+            assertFalse(user.toString().contains("bcrypt") || user.toString().contains("a1b2c3d4"), user.toString());
+        }
+        String orm = TestModels.read(out);
+        assertTrue(orm.contains("name=\"passwordChanged\""), "when it was changed is not a credential: " + orm);
+        assertTrue(orm.contains("<join-column name=\"API_KEY\""), "a reference to a row is not a credential: " + orm);
+
+        // Kept by name, from the command line; the selection records it, so generating again keeps it too.
+        Path kept = dir.resolve("cred-kept");
+        assertEquals(0, init(append(args, kept.toString(), "--keep-column", "users.authtoken", "--keep-column",
+                "CRED.SESSIONS.TOKEN")));
+        assertEquals(List.of("users.authtoken", "CRED.SESSIONS.TOKEN"),
+                TableSelection.load(kept.resolve(TableSelection.FILE)).keepColumns());
+        orm = TestModels.read(kept);
+        assertTrue(orm.contains("name=\"authToken\"") && !orm.contains("name=\"password\""), orm);
+        assertTrue(orm.contains("target-entity=\"credkept.Sessions\""), orm);
+
+        assertEquals(1, init(append(args, dir.resolve("typo").toString(), "--keep-column", "USERS.TOKN")));
+        assertEquals(1, init(append(args, dir.resolve("bare").toString(), "--keep-column", "AuthToken")));
+        assertEquals(1, init("--url", MEM, "--user", "sa", "--schema", "CRED", "--table", "SESSIONS", "--out",
+                dir.resolve("none").toString()), "nothing is left to serve");
+    }
+
+    private static String[] append(String[] args, String... more) {
+        return java.util.stream.Stream.concat(java.util.Arrays.stream(args), java.util.Arrays.stream(more))
+                .toArray(String[]::new);
+    }
+
     // ---- round trip over the sample database ----------------------------------------------------------------
 
     @Test

@@ -40,6 +40,7 @@ import io.github.djclarke.persidom.definition.DefinitionException;
  * keys: { ORDER_SUMMARY_V: [ORDER_ID] }  # primary key for tables or views that declare none
  * versions: { LEGACY: REV_NO, AUDIT: none }   # optimistic lock version column per table, or none
  * maxTables: 200
+ * keepColumns: [USERS.API_TOKEN]        # mapped although the name looks like a stored credential
  * </pre>
  */
 public record TableSelection(
@@ -52,7 +53,8 @@ public record TableSelection(
         FollowForeignKeys followForeignKeys,
         Map<String, List<String>> keys,
         Integer maxTables,
-        Map<String, String> versions) {
+        Map<String, String> versions,
+        List<String> keepColumns) {
 
     public static final String FILE = "selection.yaml";
 
@@ -66,11 +68,19 @@ public record TableSelection(
         keys = keys == null ? Map.of() : Map.copyOf(keys);
         maxTables = maxTables == null ? 200 : maxTables;
         versions = versions == null ? Map.of() : Map.copyOf(versions);
+        keepColumns = keepColumns == null ? List.of() : List.copyOf(keepColumns);
         for (String p : include) {
             pattern(p);
         }
         for (String p : exclude) {
             pattern(p);
+        }
+        for (String p : keepColumns) {
+            pattern(p);
+            if (!p.startsWith("re:") && p.indexOf('.') < 0) {
+                throw new DefinitionException("keepColumns: name the table as well, as in USERS." + p
+                        + " (or *." + p + " for every table)");
+            }
         }
         if (maxTables < 1) {
             throw new DefinitionException("maxTables must be at least 1");
@@ -80,7 +90,8 @@ public record TableSelection(
     public TableSelection(String catalog, List<String> schemas, List<String> tables, List<String> include,
                           List<String> exclude, List<String> types, FollowForeignKeys followForeignKeys,
                           Map<String, List<String>> keys, Integer maxTables) {
-        this(catalog, schemas, tables, include, exclude, types, followForeignKeys, keys, maxTables, null);
+        this(catalog, schemas, tables, include, exclude, types, followForeignKeys, keys, maxTables, null,
+                null);
     }
 
     /**
@@ -154,6 +165,7 @@ public record TableSelection(
         if (!versions.isEmpty()) {
             m.put("versions", versions);
         }
+        putIfNotEmpty(m, "keepColumns", keepColumns);
         m.put("maxTables", maxTables);
         return YAMLMapper.builder().build().writeValueAsString(m);
     }
@@ -169,7 +181,13 @@ public record TableSelection(
                 types == null || types.isEmpty() ? this.types : types,
                 new FollowForeignKeys(depth != null ? depth : followForeignKeys.depth(),
                         direction != null ? direction : followForeignKeys.direction()),
-                keys, maxTables != null ? maxTables : this.maxTables, versions);
+                keys, maxTables != null ? maxTables : this.maxTables, versions, keepColumns);
+    }
+
+    /** Adds columns to keep although they look like stored credentials ({@code --keep-column}). */
+    public TableSelection withKeepColumns(List<String> columns) {
+        return new TableSelection(catalog, schemas, tables, include, exclude, types, followForeignKeys, keys, maxTables,
+                versions, concat(keepColumns, columns));
     }
 
     /** Is anything selected? An empty selection would mean every table, which is never assumed. */

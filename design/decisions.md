@@ -230,6 +230,18 @@ for a private key. An opt-out was considered and rejected: the stock container d
 fixed by setting the mode or, for a non-root pod on Kubernetes (where `fsGroup` adds group read), by passing the
 secret as an environment variable or copying it in an init container.
 
+### S50. Stored credentials are left out of a generated definition
+
+*Decided 2026-12-22 (Doug), [#266](https://github.com/djclarke/Persidom-MCP/issues/266).* `init` does not map a column whose name and type say it holds a
+password, a hash, a token or a key, and names each one it left out. `--keep-column` (`keepColumns`) keeps one. Columns
+with personal or payment data are mapped, and listed for the user to decide on. The rules are in
+[7.4](server-definition.md#74-what-is-generated).
+
+Why: agents almost never need a stored credential, and one that is served reaches the agent, its model provider and its
+logs. A column left out by mistake is named and easily kept, but a credential served by mistake is noticed too late. Personal
+data is often what the server is for, so leaving it out would be a guess. The check runs only in `init`: an existing
+definition is not changed or refused, because its owner has reviewed it.
+
 ### Q11. Caching
 
 *Decided 2026-11-25.* Only `reference` entities (read-only, shared across tenants, never multitenant) use the shared
