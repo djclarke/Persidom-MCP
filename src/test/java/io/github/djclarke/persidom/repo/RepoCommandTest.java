@@ -22,6 +22,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.function.Function;
 
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -149,6 +150,111 @@ class RepoCommandTest {
         git(app, "checkout", "-q", "main");
         assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"), output());
         assertTrue(output().contains("existing, checked out"), output());
+    }
+
+    private int edit(Path dir, String... args) {
+        List<String> all = new java.util.ArrayList<>(List.of("--definition", dir.toString()));
+        all.addAll(List.of(args));
+        out.reset();
+        err.reset();
+        return new io.github.djclarke.persidom.edit.EditCommand(env, new PrintStream(out, true, StandardCharsets.UTF_8),
+                new PrintStream(err, true, StandardCharsets.UTF_8)).run(all.toArray(String[]::new));
+    }
+
+    @Test
+    void startCarriesOnWithTheDefinitionsOwnUncommittedChanges() throws IOException {
+        assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"), output());
+        Path dir = definition();
+        // Closed before the first commit: the whole definition is uncommitted.
+        assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"), output());
+        assertTrue(output().contains("none committed yet") && output().contains("?? mcp/sales/persidom.yaml"), output());
+
+        assertEquals(0, repo("commit", "--definition", dir.toString(), "--step", "init", "--subject", "sample"),
+                output());
+        assertEquals(0, edit(dir, "describe", "Customer", "Someone who buys"), output());
+        assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"), output());
+        assertTrue(output().contains("init: sample") && output().contains(" M mcp/sales/model/Customer.xml"), output());
+        assertTrue(output().contains("The last edit was: edit describe Customer \"Someone who buys\""), output());
+        assertFalse(output().contains(".persidom") || output().contains("outside the definition"), output());
+
+        // The build file is outside the definition: on the definition's own branch it is shown and left alone.
+        Files.writeString(app.resolve("pom.xml"), "<project/>\n");
+        assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"), output());
+        assertTrue(output().contains("outside the definition") && output().contains("?? pom.xml"), output());
+
+        // From another branch nothing uncommitted is carried over.
+        git(app, "stash", "-q", "-u");
+        git(app, "checkout", "-q", "-b", "other");
+        git(app, "stash", "pop", "-q");
+        assertEquals(1, repo("start", "--repo", app.toString(), "--path", "mcp/sales"));
+        assertTrue(output().contains("uncommitted changes on other") && output().contains("--branch other"), output());
+        assertEquals("other", git(app, "rev-parse", "--abbrev-ref", "HEAD"));
+    }
+
+    @Test
+    void undoTakesBackCommittedStepsOneByOneAndKeepsTheHistory() throws IOException {
+        assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"));
+        Path dir = definition();
+        assertEquals(0, repo("commit", "--definition", dir.toString(), "--step", "init", "--subject", "sample"),
+                output());
+        Path customer = dir.resolve("model/Customer.xml");
+        String original = Files.readString(customer);
+        assertEquals(0, edit(dir, "describe", "Customer", "First"), output());
+        assertEquals(0, repo("commit", "--definition", dir.toString(), "--step", "edit", "--subject", "first"),
+                output());
+        String first = Files.readString(customer);
+        assertEquals(0, edit(dir, "describe", "Customer", "Second"), output());
+        assertEquals(1, repo("undo", "--definition", dir.toString()));
+        assertTrue(output().contains("not committed"), output());
+        Files.writeString(app.resolve("extra.txt"), "with the step\n");
+        assertEquals(0, repo("commit", "--definition", dir.toString(), "--step", "edit", "--subject", "second",
+                "--include", "extra.txt"), output());
+        String second = git(app, "rev-parse", "HEAD");
+
+        Files.writeString(app.resolve("README.md"), "the user's own change\n");
+        assertEquals(0, repo("undo", "--definition", dir.toString(), "--body", "Asked: keep it?\nAnswer: no"), output());
+        assertEquals(first, Files.readString(customer));
+        assertFalse(Files.exists(app.resolve("extra.txt")), "a file committed with the step goes with it");
+        assertEquals("the user's own change\n", Files.readString(app.resolve("README.md")));
+        String message = git(app, "log", "-1", "--format=%B");
+        assertTrue(message.startsWith("edit: take back second\n") && message.contains("Answer: no"), message);
+        assertEquals(second, git(app, "log", "-1", "--format=%(trailers:key=Undoes,valueonly)"));
+        assertEquals("edit", git(app, "log", "-1", "--format=%(trailers:key=Skill-Step,valueonly)"));
+
+        assertEquals(0, repo("undo", "--definition", dir.toString()), output());
+        assertEquals(original, Files.readString(customer));
+        assertEquals("5", git(app, "rev-list", "--count", "main..HEAD"));
+
+        String head = git(app, "rev-parse", "HEAD");
+        assertEquals(1, repo("undo", "--definition", dir.toString()));
+        assertTrue(output().contains("the one that made the definition"), output());
+        assertEquals(head, git(app, "rev-parse", "HEAD"));
+    }
+
+    @Test
+    void undoChangesNothingWhenTheOlderDefinitionFailsOrTheLastCommitIsNotAStep() throws IOException {
+        assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"));
+        Path dir = definition();
+        Path descriptor = dir.resolve("persidom.yaml");
+        String good = Files.readString(descriptor);
+        Files.writeString(descriptor, good.replace("mappings: model", "mappings: nowhere"));
+        git(app, "add", ".");
+        git(app, "commit", "-q", "-m", "broken by hand");
+        Files.writeString(descriptor, good);
+        assertEquals(0, repo("commit", "--definition", dir.toString(), "--step", "edit", "--subject", "repaired"),
+                output());
+        String head = git(app, "rev-parse", "HEAD");
+        Files.writeString(app.resolve("README.md"), "the user's own change\n");
+        assertEquals(1, repo("undo", "--definition", dir.toString()));
+        assertTrue(output().contains("does not pass --validate"), output());
+        assertEquals(good, Files.readString(descriptor));
+        assertEquals(head, git(app, "rev-parse", "HEAD"));
+        assertEquals("M README.md", git(app, "status", "--porcelain"));
+
+        Files.writeString(descriptor, good + "# by hand\n");
+        git(app, "commit", "-q", "-m", "a comment", "--", "mcp/sales");
+        assertEquals(1, repo("undo", "--definition", dir.toString()));
+        assertTrue(output().contains("not committed with repo commit") && output().contains("a comment"), output());
     }
 
     @Test
