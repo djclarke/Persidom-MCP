@@ -244,7 +244,8 @@ client (a batch service account against an interactive agent), and a lower limit
 
 *Proposed (2026-12-22, roadmap [Z1 to Z7](roadmap.md#database-access-at-design-time)):* the skill designs against a
 non-production database with the same structure as production, and `--validate` checks the result against production
-([FR-69](requirements.md#48-design-time-workflow)). Open points:
+([FR-69](requirements.md#48-design-time-workflow)). *Built 2026-12-22 with the proposals below (Z1,
+[#234](https://github.com/djclarke/Persidom-MCP/issues/234)): the skill step and the guide page. To settle.* Open points:
 
 - **No database can be reached.** Proposed: a structure-only copy in a local PostgreSQL first (Z1), since it needs
   nothing new and every command works against it. The structure file (Z5) suits every database, but `edit`, `call` and
