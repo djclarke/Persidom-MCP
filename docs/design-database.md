@@ -22,13 +22,13 @@ The *structure* is the tables, columns, keys and comments. Most of the work need
 | Step | Needs rows? | On a copy with no rows |
 |---|:-:|---|
 | `init` | No | Writes the same definition as from the full database, apart from the connection's URL |
-| `edit`, `--validate` | No | Work as usual |
-| `relationships`, `edit required` | Yes | Run, but an empty table proves nothing: ask someone who knows the data how large a collection gets, and which columns are always filled |
+| Other `edit` changes, `--validate` | No | Work as usual |
+| `relationships`, `edit required` | Yes | Run, but say that [empty tables](building-a-definition.md#empty-tables) prove nothing: `relationships` reports *size unknown*, and `edit required` warns that nothing was checked. Ask someone who knows the data |
 | `call` | Yes | Runs, and returns no items, so you don't see what an agent would get |
 | `test add`, `--test` | Yes | `test add` refuses an example that returns nothing, and tests that expect rows fail |
 
 A few [made-up rows](#add-a-few-made-up-rows) are enough for `call` and the tests. They still say nothing about how
-large a collection is in production.
+large a collection is in production, although `relationships` then counts them and calls it small.
 
 ## What your coding agent sees
 
@@ -69,6 +69,10 @@ Start a PostgreSQL that only your machine can reach, of the same major version a
 docker run -d --name sales-design -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17
 export PGHOST=localhost PGUSER=postgres PGPASSWORD=postgres
 ```
+
+On Linux, the later [test of a hosted server in Docker](your-repository.md#5-host-it-and-try-it-in-docker) can't reach a
+port published on `127.0.0.1` alone. Publish it on the Docker bridge's address as well, usually
+`-p 172.17.0.1:5432:5432`.
 
 With a PostgreSQL that is already installed, set those variables for its administrator instead. Then load the file and
 create the account you will design with:
@@ -220,7 +224,10 @@ connection:
 1. Set all of these variables where the server runs. If the URL is missing, the server uses the design database's
    address. To make a missing one an error instead, remove its default (`"${env:SALES_DB_URL}"`).
 2. Use an account made for the server, with only [the grants it needs](connections-and-monitoring.md#credentials).
-3. Run `--validate` with production's settings, from a machine that can reach it.
+3. Run `--validate` with production's settings and the server's account, from a machine that can reach it. It
+   [checks that the database fits the definition](getting-started.md#check-that-a-database-fits-the-definition): every
+   mapped table and column exists, and the account may use them. It lists every problem, and doesn't read your rows,
+   except to compare a key counter table, where an entity uses one, with the highest key.
 
 **If the schema has another name in production:** a definition generated without `--schema` doesn't name one, so the
 connection decides. On PostgreSQL, add it to the URL: `?currentSchema=prod`. A definition generated with `--schema` has
