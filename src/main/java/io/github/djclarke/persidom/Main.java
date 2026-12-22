@@ -52,7 +52,7 @@ import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
  * java -jar persidom-mcp-server.jar test add --definition &lt;dir&gt; &lt;tool&gt; ['&lt;json&gt;']
  * java -jar persidom-mcp-server.jar package --definition &lt;dir&gt; --as jar|mcpb|image [--target ...]
  * java -jar persidom-mcp-server.jar check [--definition &lt;dir&gt; | --url &lt;jdbc-url&gt; ...]
- * java -jar persidom-mcp-server.jar repo create|start|commit|build-file ...
+ * java -jar persidom-mcp-server.jar repo create|start|commit|build-file|hosted ...
  * java -jar persidom-mcp-server.jar upgrade --definition &lt;dir&gt; [--check]
  * java -jar &lt;name&gt;-&lt;version&gt;.jar [--writes none] [--transport http]   (a bundled JAR, no --definition)
  * </pre>
@@ -370,7 +370,7 @@ public final class Main {
         out.println("package (JAR, desktop bundle or container image to hand to others):");
         out.println("  ... init --help | edit --help | relationships --help | call --definition <dir> <tool> '<json>' | package --help");
         out.println("Tests: test add --definition <dir> <tool> '<json>' writes tests/<name>.yaml from an accepted call");
-        out.println("Your repository: check (prerequisites), repo create|start|commit|build-file (repo --help)");
+        out.println("Your repository: check (prerequisites), repo create|start|commit|build-file|hosted (repo --help)");
         out.println("Spring Boot: spring-boot --definition <dir> serves it from inside your application (spring-boot --help)");
         out.println("Secrets: secret set keychain:<name> (store a password), secret check <dir> (secret --help)");
         out.println("Upgrade: upgrade --definition <dir> moves a definition to this runtime release (upgrade --help);");

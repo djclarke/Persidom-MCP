@@ -209,6 +209,26 @@ final class Archives {
         }
     }
 
+    /**
+     * Lets every user read a tree. An image's files keep their modes and its server runs as a user that doesn't own
+     * them, so a file only the builder can read would stop the container from starting.
+     */
+    static void readableByAll(Path dir) throws IOException {
+        if (!Files.getFileStore(dir).supportsFileAttributeView("posix")) {
+            return;
+        }
+        try (Stream<Path> walk = Files.walk(dir)) {
+            for (Path p : walk.toList()) {
+                Set<PosixFilePermission> perms = Files.getPosixFilePermissions(p);
+                perms.addAll(Set.of(PosixFilePermission.GROUP_READ, PosixFilePermission.OTHERS_READ));
+                if (Files.isDirectory(p)) {
+                    perms.addAll(Set.of(PosixFilePermission.GROUP_EXECUTE, PosixFilePermission.OTHERS_EXECUTE));
+                }
+                Files.setPosixFilePermissions(p, perms);
+            }
+        }
+    }
+
     private static void makeExecutable(Path p) throws IOException {
         if (Files.getFileStore(p).supportsFileAttributeView("posix")) {
             Set<PosixFilePermission> perms = Files.getPosixFilePermissions(p);

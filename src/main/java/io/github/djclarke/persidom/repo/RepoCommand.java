@@ -42,7 +42,8 @@ import io.github.djclarke.persidom.tools.ToolService;
  *       message and the {@code Skill-Step}, {@code Runtime} and {@code Definition-Fingerprint} trailers (D2, 3.6.1);
  *       </li>
  *   <li>{@code repo build-file} writes a Maven build that fetches the pinned runtime and the JDBC driver, validates
- *       the definition in {@code mvn verify} and packages it in {@code mvn package} (D10).</li>
+ *       the definition in {@code mvn verify} and packages it in {@code mvn package} (D10);</li>
+ *   <li>{@code repo hosted} adds HTTP with OAuth to the definition and a Compose file to try it with (D12).</li>
  * </ul>
  *
  * Every git operation runs the user's own {@code git}, so their configuration, credentials, hooks and signing apply.
@@ -103,10 +104,15 @@ public final class RepoCommand {
         out.println("      Definition-Fingerprint trailers.");
         out.println("      Steps: " + String.join(", ", STEPS));
         out.println("  repo build-file --definition <dir> [--out <pom.xml>] [--runtime <version>]");
-        out.println("           [--driver <group:artifact:version>] [--target <platforms>]");
+        out.println("           [--driver <group:artifact:version>] [--hosted] [--target <platforms>]");
         out.println("      write a Maven build (no code) that fetches the pinned runtime and the JDBC driver,");
         out.println("      validates in 'mvn verify' and packages in 'mvn package': one JAR, and a desktop bundle");
         out.println("      (.mcpb) for the platform the build runs on, or for --target macos-aarch64,windows-x64,...");
+        out.println("      With --hosted: the JAR and the container image's files, and a bundle only for --target.");
+        out.println("  repo hosted --definition <dir> [--out <folder>]");
+        out.println("      prepare the definition to be hosted for many users: add HTTP with OAuth to it, and write a");
+        out.println("      Compose file (default hosted/<name>/) that runs the server's container and a local Keycloak");
+        out.println("      on this machine, so sign-in can be tried before it is deployed.");
     }
 
     /** @return the process exit code */
@@ -122,6 +128,7 @@ public final class RepoCommand {
                 case "start" -> start(rest);
                 case "commit" -> commit(rest);
                 case "build-file" -> new BuildFile(environment, out).run(rest);
+                case "hosted" -> new HostedCommand(out).run(rest);
                 default -> throw new IllegalArgumentException("Unknown repo command " + args[0]);
             };
         } catch (IllegalArgumentException e) {

@@ -30,6 +30,7 @@ import io.github.djclarke.persidom.definition.Descriptor;
 import io.github.djclarke.persidom.definition.RuntimeVersion;
 import io.github.djclarke.persidom.definition.ServerDefinition;
 import io.github.djclarke.persidom.model.JdbcDrivers;
+import io.github.djclarke.persidom.pack.InstallSettings;
 import io.github.djclarke.persidom.pack.PackageCommand;
 import io.github.djclarke.persidom.pack.Target;
 import io.github.djclarke.persidom.repo.RepoCommand.RepoException;
@@ -55,6 +56,33 @@ final class BuildFile {
     /** Marks a build file this command wrote, so it may be rewritten; any other pom.xml is left alone. */
     static final String MARKER = "persidom-build-file";
 
+    /** Writes the image's files without building it: Compose, or a pipeline, runs docker build for its platform. */
+    private static final String IMAGE_STEP = """
+                                    <execution>
+                                        <id>package-image-files</id>
+                                        <phase>package</phase>
+                                        <goals>
+                                            <goal>exec</goal>
+                                        </goals>
+                                        <configuration>
+                                            <arguments>
+                                                <argument>-jar</argument>
+                                                <argument>${persidom-mcp.jar}</argument>
+                                                <argument>package</argument>
+                                                <argument>--definition</argument>
+                                                <argument>${definition}</argument>
+                                                <argument>--as</argument>
+                                                <argument>image</argument>
+                                                <argument>--target</argument>
+                                                <argument>linux-x64,linux-aarch64</argument>
+                                                <argument>--no-build</argument>
+                                                <argument>--out</argument>
+                                                <argument>${project.build.directory}/packages</argument>
+                                            </arguments>
+                                        </configuration>
+                                    </execution>
+""";
+
     private final Function<String, String> environment;
     private final PrintStream out;
 
@@ -70,6 +98,7 @@ final class BuildFile {
         String driver = null;
         String groupId = "local.mcp";
         List<Target> targets = List.of();
+        boolean hosted = false;
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--definition" -> definitionDir = Path.of(RepoCommand.value(args, ++i, "--definition"));
@@ -77,6 +106,7 @@ final class BuildFile {
                 case "--runtime" -> runtime = RepoCommand.value(args, ++i, "--runtime");
                 case "--driver" -> driver = RepoCommand.value(args, ++i, "--driver");
                 case "--target" -> targets = Target.list(RepoCommand.value(args, ++i, "--target"));
+                case "--hosted" -> hosted = true;
                 case "--group-id" -> groupId = RepoCommand.value(args, ++i, "--group-id");
                 default -> throw new IllegalArgumentException("Unexpected argument " + args[i]);
             }
@@ -141,15 +171,22 @@ final class BuildFile {
         if (driver == null) {
             driver = driverOf(dir, definition, url);
         }
+        if (hosted && !InstallSettings.of(dir.resolve(DefinitionLoader.DESCRIPTOR_FILE))
+                .has("transport.http.auth.issuer")) {
+            throw new RepoException("--hosted builds a container image, which serves HTTP with OAuth, and this definition"
+                    + " has no transport.http.auth. Run 'repo hosted --definition " + dir + "' first");
+        }
         String basedirRelative = pom.getParent().relativize(dir).toString().replace('\\', '/');
         String name = definition.descriptor().server().name();
         String version = definition.descriptor().server().version() == null ? "0.1.0"
                 : definition.descriptor().server().version();
         // A desktop bundle cannot read secret files, so package refuses one; the rest of the build still works.
         List<String> secretFiles = PackageCommand.secretFiles(dir);
+        boolean noBundle = !secretFiles.isEmpty() || hosted && targets.isEmpty();
         String bundleTargets = String.join(",", targets.stream().map(Target::id).toList());
         String xml = pom(groupId, name.replaceAll("[^A-Za-z0-9_.-]+", "-"), version, runtime, driver,
-                basedirRelative.isEmpty() ? "." : basedirRelative, bundleTargets, !secretFiles.isEmpty());
+                basedirRelative.isEmpty() ? "." : basedirRelative, bundleTargets, !secretFiles.isEmpty(),
+                hosted);
         try {
             Files.createDirectories(pom.getParent());
             Files.writeString(pom, xml);
@@ -179,9 +216,11 @@ final class BuildFile {
         out.println("  mvn verify   fetches the runtime and driver, validates " + basedirRelative
                 + " against its database, runs its tests/, and packages it");
         out.println("  mvn package  the same: the packages are target/packages/<name>-<version>.jar"
-                + (secretFiles.isEmpty() ? " and <name>-<version>-<platform>.mcpb" : ""));
+                + (hosted ? ", <name>-<version>-image/ (the container image's files)" : "")
+                + (noBundle ? "" : " and <name>-<version>-<platform>.mcpb"));
         out.println("  desktop bundle (.mcpb): " + (!secretFiles.isEmpty()
                 ? "left out (mcpb.skip), because it cannot read secret files: " + String.join(", ", secretFiles)
+                : noBundle ? "left out (mcpb.skip), because the server is hosted; --target builds it as well"
                 : (bundleTargets.isEmpty() ? "for the platform the build runs on; --target names others"
                         : "for " + bundleTargets) + ". -Dmcpb.skip=true leaves it out"));
         out.println("Commit it with: repo commit --definition " + dir + " --step build"
@@ -247,7 +286,7 @@ final class BuildFile {
     }
 
     static String pom(String groupId, String artifactId, String version, String runtime, String driver,
-                      String definition, String bundleTargets, boolean skipBundle) {
+                      String definition, String bundleTargets, boolean secretFiles, boolean hosted) {
         String[] d = driver == null ? null : driver.split(":");
         StringBuilder x = new StringBuilder();
         x.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
@@ -259,10 +298,10 @@ final class BuildFile {
                                         (checked against the release's SHA256SUMS)%s
                     test                validate the definition against its database, then run its tests/ (each
                                         rolled back; JUnit XML in target/persidom-tests/); -DskipTests skips both
-                    package             package it in target/packages/ as one runnable JAR, and as a desktop bundle
-                                        (.mcpb) with its own Java runtime, for Claude Desktop and other clients
-                                        that install MCP Bundles
-                  The bundle is built for the platform this build runs on. For others, set the mcpb.targets property,
+                    package             package it in target/packages/ as one runnable JAR, and, unless mcpb.skip is
+                                        true, as a desktop bundle (.mcpb) with its own Java runtime, for Claude
+                                        Desktop and other clients that install MCP Bundles
+                @HOSTED@  The bundle is built for the platform this build runs on. For others, set the mcpb.targets property,
                   such as macos-aarch64,windows-x64; -Dmcpb.skip=true leaves the bundle out.
                   The database settings come from the environment, as the descriptor says.
                   Change the runtime in its own commit (step "runtime"). To use a JAR you built yourself, pass
@@ -270,7 +309,10 @@ final class BuildFile {
                 -->
                 """.formatted(MARKER, definition, runtime, d == null ? ""
                         : ",\n                      and copy the JDBC driver " + driver + " to " + definition
-                        + "/drivers/"));
+                        + "/drivers/").replace("@HOSTED@", !hosted ? "" : """
+                  The server is hosted (repo hosted), so package also writes the files of its container image, in
+                  target/packages/%s-%s-image/, for docker build and for hosted/'s Compose file.
+                """.formatted(artifactId, version)));
         x.append("""
                 <project xmlns="http://maven.apache.org/POM/4.0.0"
                          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -293,8 +335,11 @@ final class BuildFile {
             x.append("        <!-- The platforms the desktop bundle is built for. -->\n");
             x.append("        <mcpb.targets>").append(bundleTargets).append("</mcpb.targets>\n");
         }
-        if (skipBundle) {
-            x.append("        <!-- A desktop bundle cannot read the secret files this definition refers to. -->\n");
+        if (secretFiles || hosted && bundleTargets.isEmpty()) {
+            x.append(secretFiles
+                    ? "        <!-- A desktop bundle cannot read the secret files this definition refers to. -->\n"
+                    : "        <!-- The server is hosted, so users install nothing. Set mcpb.skip to false to build the desktop\n"
+                            + "             bundle too, for people who run the server themselves. -->\n");
             x.append("        <mcpb.skip>true</mcpb.skip>\n");
         }
         x.append("""
@@ -468,7 +513,7 @@ final class BuildFile {
                                             </arguments>
                                         </configuration>
                                     </execution>
-                                    <execution>
+@IMAGE@                                    <execution>
                                         <id>package-desktop-bundle</id>
                                         <phase>package</phase>
                                         <goals>
@@ -496,7 +541,7 @@ final class BuildFile {
                         </plugins>
                     </build>
                 </project>
-                """);
+                """.replace("@IMAGE@", hosted ? IMAGE_STEP : ""));
         return x.toString();
     }
 }

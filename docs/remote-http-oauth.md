@@ -147,6 +147,12 @@ overloaded and refusing calls with `BUSY`. See
 
 ## Setting up Keycloak
 
+For your own definition, `repo hosted` writes a realm and a Compose file that runs it beside your server
+([Host it, and try it in Docker](your-repository.md#5-host-it-and-try-it-in-docker)). Its public client signs people in
+through the browser, and it gives the write scope only to users with the matching realm role: a client scope that has a
+role scope mapping is left out of the tokens of everyone else, so the default `writeClaim` works. It is for local use;
+copy the client, the scopes and the audience mapper to the realm you run in production, not the users.
+
 The AdventureWorks sample's realm, in `samples/adventureworks/http/keycloak`, is a working template:
 
 - a public client, `mcp-demo`, with an audience mapper that puts the server's `publicUrl` in `aud`;
@@ -162,7 +168,7 @@ Add a custom connector with the server's `publicUrl`. Claude discovers the ident
 metadata and asks the user to sign in. Claude connects from Anthropic's servers, so the server and the identity
 provider must be reachable at public HTTPS addresses, and the provider must let Claude register as a client. This
 has not been tried end to end yet (roadmap H5). [Connecting agents and clients](connecting-clients.md) covers this and
-the other ways to connect, such as Claude Code with a token in a header.
+the other ways to connect, such as signing in from Claude Code.
 
 ## Not built yet
 
