@@ -1047,6 +1047,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#several-servers-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several servers at once
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#read-and-write-access-on-each-route" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1400,6 +1411,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#several-servers-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several servers at once
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#read-and-write-access-on-each-route" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1675,6 +1697,19 @@ write, but whose model should not, can also filter on the hint that Persidom set
 call tools by hand. Use the stdio transport with the same command as a client config, or <em>Streamable HTTP</em> with
 the server's URL and an <code>Authorization: Bearer &lt;token&gt;</code> header. For a quick look without any client, the
 <code>call</code> command runs one tool from the command line (<a href="../building-a-definition/">Building a server definition</a>).</p>
+<h2 id="several-servers-at-once">Several servers at once<a class="headerlink" href="#several-servers-at-once" title="Permanent link">&para;</a></h2>
+<p>A client can have several servers connected that all have customers and products. Each tool's description starts with
+its server's title, for example "Chinook music store: Invoice count and total sales (USD) per year", so the agent can
+tell them apart even in a client that doesn't pass on the server's own instructions. To help it choose:</p>
+<ul>
+<li><strong>Give each definition a title that names the business and the data</strong>, such as "Acme online store"
+  (<a href="../building-a-definition/#the-descriptor">the descriptor</a>).</li>
+<li><strong>Give each server a clear name in the client's settings</strong>, such as <code>acme-store</code> rather than <code>db1</code>. Clients show that
+  name with the tools.</li>
+<li><strong>Name the source at the start of a chat:</strong> "Using the Chinook music store, how have our sales changed?" A question
+  about "our customers" fits every server that has customers.</li>
+<li><strong>Switch off servers you don't need</strong> for that chat, above all ones that can write.</li>
+</ul>
 <h2 id="read-and-write-access-on-each-route">Read and write access on each route<a class="headerlink" href="#read-and-write-access-on-each-route" title="Permanent link">&para;</a></h2>
 <p>Servers are read-only unless the definition enables writes in <code>tools.writes</code> (<a href="../writes-and-locking/">Writes</a>).
 Every route can only narrow that set, never widen it, and the database account's grants still apply.</p>

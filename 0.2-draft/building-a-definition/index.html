@@ -1638,7 +1638,7 @@ java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<
 <span class="w">  </span>--url<span class="w"> </span><span class="s2">"jdbc:postgresql://localhost:5432/sales"</span><span class="w"> </span>--user<span class="w"> </span>mcp_reader<span class="w"> </span>--password-env<span class="w"> </span>DB_PW<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--drivers<span class="w"> </span>~/jdbc/postgresql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--table<span class="w"> </span>orders<span class="w"> </span>--follow-fks<span class="w"> </span><span class="m">1</span><span class="w"> </span>--fk-direction<span class="w"> </span>both<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--name<span class="w"> </span>sales<span class="w"> </span>--out<span class="w"> </span>defs/sales
+<span class="w">  </span>--name<span class="w"> </span>sales<span class="w"> </span>--title<span class="w"> </span><span class="s2">"Acme online store"</span><span class="w"> </span>--out<span class="w"> </span>defs/sales
 </code></pre></div>
 <p><code>init</code> reads only the metadata of the tables you select, writes a definition, and then starts it against the same
 database. With <code>--drivers</code> (a driver JAR, or a folder of them), it copies the driver into the definition's
@@ -2072,7 +2072,7 @@ operation.</p>
 working one. The settings you are most likely to change:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">server</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sales</span><span class="w">                       </span><span class="c1"># also the default write scope over HTTP (sales:write)</span>
-<span class="w">  </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Sales database</span>
+<span class="w">  </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Acme online store</span><span class="w">          </span><span class="c1"># what the data is; starts every tool's description</span>
 <span class="w">  </span><span class="nt">instructions</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span><span class="w">                   </span><span class="c1"># added to the instructions agents get</span>
 <span class="w">    </span><span class="no">Sales and order data for North America. Amounts are in USD.</span>
 <span class="nt">connection</span><span class="p">:</span>
@@ -2086,6 +2086,10 @@ working one. The settings you are most likely to change:</p>
 <span class="w">  </span><span class="nt">queryTimeoutSeconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
 </code></pre></div>
 <ul>
+<li><code>title</code> says what the data is, in a few words. Every tool's description starts with it, so an agent with several
+  servers connected can tell whose customers a tool returns (<a href="../connecting-clients/#several-servers-at-once">Several servers</a>).
+  Name the business and the data ("Acme online store"), not the database ("sales_db"). Without a title, the tools use <code>name</code>.
+  <code>init --title "Acme online store"</code> sets it.</li>
 <li>Passwords are references only, never literal values. See <a href="../connections-and-monitoring/#credentials">Credentials</a>.</li>
 <li>Relative paths resolve against the definition folder.</li>
 <li>Unknown keys fail validation, so a typo is caught at startup.</li>
