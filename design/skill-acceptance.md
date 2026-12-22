@@ -101,7 +101,7 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 
 ## Order of the work
 
-Proposed after round 1:
+Proposed after round 1. Doug (2026-12-22) put all nine new items, SK11 to SK19, in 0.2.0:
 
 1. **Databases that fail**: [SK11](https://github.com/djclarke/Persidom-MCP/issues/261) (names), [SK12](https://github.com/djclarke/Persidom-MCP/issues/262) (UUID keys), [SK13](https://github.com/djclarke/Persidom-MCP/issues/263) (unsigned numbers), [SK14](https://github.com/djclarke/Persidom-MCP/issues/264) (lost relationships). Nothing else in the skill matters to a user whose database doesn't get through `init`, and one of these gives wrong values without a word.
 2. **Credentials left out by default**: [SK16](https://github.com/djclarke/Persidom-MCP/issues/266). A safety failure on ordinary databases.

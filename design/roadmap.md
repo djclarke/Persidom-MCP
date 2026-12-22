@@ -96,11 +96,11 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
   [SK4](#factory-skills-easier-to-use-and-to-find) ([#243](https://github.com/djclarke/Persidom-MCP/issues/243), short path to a first server),
   [SK5](#factory-skills-easier-to-use-and-to-find) ([#246](https://github.com/djclarke/Persidom-MCP/issues/246), name, description and README),
   ~~[SK7](#factory-skills-easier-to-use-and-to-find) ([#249](https://github.com/djclarke/Persidom-MCP/issues/249), critical review against an acceptance bar, round 1)~~ (done: [results](skill-acceptance.md)),
+  what the first review found ([SK11 to SK19](#factory-skills-easier-to-use-and-to-find), #261 to #269, in the [proposed order](skill-acceptance.md#order-of-the-work)),
   [N3](#agent-neutral) ([#245](https://github.com/djclarke/Persidom-MCP/issues/245), Eclipse Theia),
   [N4](#agent-neutral) ([#244](https://github.com/djclarke/Persidom-MCP/issues/244), slimmer `SKILL.md`, checked in CI) and
   [P13](#packaging-spec-server-definition-35) ([#248](https://github.com/djclarke/Persidom-MCP/issues/248), MCP Registry `server.json`).
 - [1.0.0](https://github.com/djclarke/Persidom-MCP/milestone/4), where the skill is first listed publicly ([decision W](decisions.md#w-public-listings-wait-for-10)):
-  what the first review found ([SK11 to SK19](#factory-skills-easier-to-use-and-to-find), #261 to #269, in the [proposed order](skill-acceptance.md#order-of-the-work)),
   [SK8](#factory-skills-easier-to-use-and-to-find) ([#250](https://github.com/djclarke/Persidom-MCP/issues/250), trials with outside users) and
   [SK6](#factory-skills-easier-to-use-and-to-find) ([#247](https://github.com/djclarke/Persidom-MCP/issues/247), the listings).
 
@@ -174,15 +174,15 @@ What was checked on 2026-12-22, and led to these items:
 | SK6 | 🔜 | Listings of the skill and the plugin: the Eclipse AI Registry and Anthropic's plugin directory. Prepare the files, texts and checklist; the owner submits ([#247](https://github.com/djclarke/Persidom-MCP/issues/247)) | 1.0.0, gated on SK7 and SK8 | For the AI Registry, an organization already in it approves ours (such as Eclipse Theia, EclipseSource or TypeFox), or the project joins and approves its own ([S47](open-questions.md#s47-the-skills-name-and-who-vouches-for-it)). P14 follows. |
 | SK9 | ⏳ | Run on Windows without WSL or Git Bash: the skill's script needs `sh` today | Later, needed before 1.0 (SK7, check A3) | A PowerShell version of the script, or its logic in one Java launcher. |
 | SK10 | ⏳ | Separate skills for changing an existing definition and for upgrading one, each with its own description | Later, after N4 | An agent picks a skill by its description, and one skill now covers all three jobs. |
-| SK11 | 🔜 | `init` quotes mixed-case and special table and column names ([#261](https://github.com/djclarke/Persidom-MCP/issues/261)) | 1.0.0, from SK7 round 1 | A PostgreSQL database with names such as `"BlogPost"` can't be served today. |
-| SK12 | 🔜 | UUID keys and columns; decide `jsonb` and arrays; a key that can't be mapped skips one table, not all ([#262](https://github.com/djclarke/Persidom-MCP/issues/262)) | 1.0.0, from SK7 round 1 | Takes the UUID part of G5. The JSON shape is decided first (4.2). |
-| SK13 | 🔜 | MariaDB and MySQL: unsigned numbers without wrong values, and a CI job on MariaDB ([#263](https://github.com/djclarke/Persidom-MCP/issues/263)) | 1.0.0, from SK7 round 1 | MariaDB is free (GPL), as samples and tests require. NFR-3 names MySQL. |
-| SK14 | 🔜 | `init` prints the `keys:` line that maps foreign keys to a unique column ([#264](https://github.com/djclarke/Persidom-MCP/issues/264)) | 1.0.0, from SK7 round 1 | Half of LedgerSMB's foreign keys. |
-| SK15 | 🔜 | A command that lists tables with row estimates, keys and links, and near names for a table not found ([#265](https://github.com/djclarke/Persidom-MCP/issues/265)) | 1.0.0, from SK7 round 1 | SK4 needs it. |
-| SK16 | 🔜 | `init` leaves out password and token columns unless told to keep them ([#266](https://github.com/djclarke/Persidom-MCP/issues/266)) | 1.0.0, from SK7 round 1 | Names each one it left out. |
-| SK17 | 🔜 | Carry on after a closed session, and take back the last change ([#267](https://github.com/djclarke/Persidom-MCP/issues/267)) | 1.0.0, from SK7 round 1 | `repo start` refuses the skill's own uncommitted edit today. |
-| SK18 | 🔜 | Say first what is downloaded, run and sent, wait for a yes, and say when Persidom MCP is the wrong tool ([#268](https://github.com/djclarke/Persidom-MCP/issues/268)) | 1.0.0, from SK7 round 1 | Also one page in the user guide. |
-| SK19 | 🔜 | `init` and `check` take the password from the keychain or a file, so a running agent needs no restart ([#269](https://github.com/djclarke/Persidom-MCP/issues/269)) | 1.0.0, from SK7 round 1 | Uses the resolvers of C1 and `secret set`. |
+| SK11 | 🔜 | `init` quotes mixed-case and special table and column names ([#261](https://github.com/djclarke/Persidom-MCP/issues/261)) | Next, 0.2.0, from SK7 round 1 | A PostgreSQL database with names such as `"BlogPost"` can't be served today. |
+| SK12 | 🔜 | UUID keys and columns; decide `jsonb` and arrays; a key that can't be mapped skips one table, not all ([#262](https://github.com/djclarke/Persidom-MCP/issues/262)) | Next, 0.2.0, from SK7 round 1 | Takes the UUID part of G5. The JSON shape is decided first (4.2). |
+| SK13 | 🔜 | MariaDB and MySQL: unsigned numbers without wrong values, and a CI job on MariaDB ([#263](https://github.com/djclarke/Persidom-MCP/issues/263)) | Next, 0.2.0, from SK7 round 1 | MariaDB is free (GPL), as samples and tests require. NFR-3 names MySQL. |
+| SK14 | 🔜 | `init` prints the `keys:` line that maps foreign keys to a unique column ([#264](https://github.com/djclarke/Persidom-MCP/issues/264)) | Next, 0.2.0, from SK7 round 1 | Half of LedgerSMB's foreign keys. |
+| SK15 | 🔜 | A command that lists tables with row estimates, keys and links, and near names for a table not found ([#265](https://github.com/djclarke/Persidom-MCP/issues/265)) | Next, 0.2.0, from SK7 round 1 | SK4 needs it. |
+| SK16 | 🔜 | `init` leaves out password and token columns unless told to keep them ([#266](https://github.com/djclarke/Persidom-MCP/issues/266)) | Next, 0.2.0, from SK7 round 1 | Names each one it left out. |
+| SK17 | 🔜 | Carry on after a closed session, and take back the last change ([#267](https://github.com/djclarke/Persidom-MCP/issues/267)) | Next, 0.2.0, from SK7 round 1 | `repo start` refuses the skill's own uncommitted edit today. |
+| SK18 | 🔜 | Say first what is downloaded, run and sent, wait for a yes, and say when Persidom MCP is the wrong tool ([#268](https://github.com/djclarke/Persidom-MCP/issues/268)) | Next, 0.2.0, from SK7 round 1 | Also one page in the user guide. |
+| SK19 | 🔜 | `init` and `check` take the password from the keychain or a file, so a running agent needs no restart ([#269](https://github.com/djclarke/Persidom-MCP/issues/269)) | Next, 0.2.0, from SK7 round 1 | Uses the resolvers of C1 and `secret set`. |
 
 ## Credentials (spec: [server-definition 5.3](server-definition.md#53-secrets-and-credentials))
 
