@@ -1356,6 +1356,10 @@ unchanged. <code>upgrade</code> with the 0.2.0 runtime adds <code>runtime: 0.2.0
 a 0.1.0 runtime refuses it rather than running it without what it now uses.</p>
 <p>From 0.2.0, every tool's description starts with the server's <code>title</code>, or its <code>name</code> without one. <code>init</code> in 0.1.0 wrote
 no title, so add one that says what the data is (<a href="../building-a-definition/#the-descriptor">the descriptor</a>).</p>
+<p>A build file written by 0.1.0 packages only the JAR, and <code>upgrade</code> changes only its pin. To build the desktop bundle
+(<code>.mcpb</code>) on every <code>mvn package</code> as well, run <code>repo build-file</code> again after upgrading. It rewrites the whole file, so
+put back any change you made by hand
+(<a href="../your-repository/#4-test-and-package-with-maven">Test and package with Maven</a>).</p>
 <p>Tools such as Renovate can open the same change for each new release: a regex manager on the <code>runtime:</code> line, with
 GitHub Releases as the data source. Whether to use one is your choice; review each change as above.</p>
 <h2 id="not-yet">Not yet<a class="headerlink" href="#not-yet" title="Permanent link">&para;</a></h2>

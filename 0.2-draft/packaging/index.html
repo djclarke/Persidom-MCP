@@ -1469,7 +1469,9 @@ checked when the server starts. To check against the real database as well, add
 </code></pre></div>
 <p><code>--as</code> can be repeated or given a list (<code>--as jar,mcpb</code>). Packages are named <code>&lt;name&gt;-&lt;version&gt;[-&lt;target&gt;]</code>.</p>
 <p><strong>You name the targets.</strong> <code>package</code> never guesses them from your machine, because the people installing a bundle
-are usually on other machines. One machine builds every target.</p>
+are usually on other machines. One machine builds every target. The one exception is the Maven build in
+<a href="../your-repository/#4-test-and-package-with-maven">your own repository</a>: <code>mvn package</code> always builds a bundle too, for
+the machine it runs on unless the build file names targets.</p>
 <h2 id="bundled-jar">Bundled JAR<a class="headerlink" href="#bundled-jar" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>package<span class="w"> </span>--definition<span class="w"> </span>my-server<span class="w"> </span>--as<span class="w"> </span>jar
 java<span class="w"> </span>-jar<span class="w"> </span>target/packages/my-server-1.0.0.jar<span class="w">            </span><span class="c1"># runs it: no --definition needed</span>
