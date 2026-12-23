@@ -1489,6 +1489,13 @@ reviewed. Something else is better for:</p>
 <td><code>~/.persidom-mcp/runtime/</code></td>
 </tr>
 <tr>
+<td>A Java runtime, the Eclipse Temurin JRE 21, about 50 MB</td>
+<td><a href="https://adoptium.net">Eclipse Adoptium</a></td>
+<td>At the start, only when you have no Java 21 or later and accept the offer</td>
+<td>Adoptium's SHA-256</td>
+<td><code>~/.persidom-mcp/java/</code></td>
+</tr>
+<tr>
 <td>Your database's JDBC driver</td>
 <td>Maven Central</td>
 <td>When you have none and accept the offer</td>
@@ -1518,8 +1525,9 @@ reviewed. Something else is better for:</p>
 </tr>
 </tbody>
 </table>
-<p>A file that fails its check is refused. Java, git, Maven and Docker are never installed for you: <code>check</code> only says how to
-get what is missing.</p>
+<p>A file that fails its check is refused. The downloaded Java is only a folder that Persidom MCP uses: nothing is installed,
+and your <code>PATH</code> and any other Java stay as they are. It doesn't update itself. To get a newer one, or to remove it, delete
+<code>~/.persidom-mcp/java/</code>. Git, Maven and Docker are never installed for you: <code>check</code> only says how to get what is missing.</p>
 <h2 id="what-runs">What runs<a class="headerlink" href="#what-runs" title="Permanent link">&para;</a></h2>
 <p>Your agent runs <code>java -jar persidom-mcp-server-&lt;version&gt;.jar</code> with your user's rights, so it can do what you can. Each
 command connects to the database you name, does one thing and ends. Nothing stays running or listens on the network
@@ -1557,7 +1565,7 @@ the definition, in a command line or in a command's output. An agent that runs w
 can read, so give the skill an account that may do no more than it needs: read-only, and limited to the tables of interest.</p>
 <h2 id="what-waits-for-your-yes">What waits for your yes<a class="headerlink" href="#what-waits-for-your-yes" title="Permanent link">&para;</a></h2>
 <ul>
-<li>the first download, and connecting to your database;</li>
+<li>the first download, a download of Java, and connecting to your database;</li>
 <li>each change to the model, before it is committed;</li>
 <li>installing anything, creating a repository, and pushing;</li>
 <li>any tool that lets agents change data. A new definition has none.</li>

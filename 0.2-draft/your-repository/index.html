@@ -1530,8 +1530,9 @@ Everything the skill needs is here.
 and it exits with code 1 while anything required is missing. It installs nothing. The password can also be in a file or a
 variable (<a href="../building-a-definition/#where-the-password-comes-from">Where the password comes from</a>). With an existing definition, give
 <code>--definition &lt;dir&gt;</code> instead of the connection options, and it reads them from the descriptor.</p>
-<p>Java older than 21 cannot start the runtime at all: <code>java -jar</code> fails with <code>UnsupportedClassVersionError</code>. Install
-Java 21 or later (<a href="https://adoptium.net">Eclipse Temurin</a>) first.</p>
+<p>Java older than 21 cannot start the runtime at all: <code>java -jar</code> fails with <code>UnsupportedClassVersionError</code>. The skill looks
+for Java before it runs this, and <a href="../building-a-definition/#use-the-skill">offers to download one</a>. Without the skill,
+install Java 21 or later (<a href="https://adoptium.net">Eclipse Temurin</a>) first.</p>
 <h2 id="2-choose-or-create-the-repository">2. Choose or create the repository<a class="headerlink" href="#2-choose-or-create-the-repository" title="Permanent link">&para;</a></h2>
 <p>Use a repository you already have, a local checkout or a URL that git clones with your own credentials:</p>
 <div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>repo<span class="w"> </span>start<span class="w"> </span>--repo<span class="w"> </span>~/work/sales-app<span class="w"> </span>--path<span class="w"> </span>mcp/sales

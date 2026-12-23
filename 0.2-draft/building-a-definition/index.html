@@ -1884,9 +1884,16 @@ database". In a repository it works on its own branch and commits each step you 
 (<a href="../your-repository/">Your own repository</a>). The skill fetches the runtime JAR for you: its script, <code>scripts/persidom-runtime.sh</code>, downloads the
 runtime release the skill was shipped with from <a href="https://github.com/djclarke/Persidom-MCP/releases">GitHub Releases</a>
 once, into <code>~/.persidom-mcp/runtime/</code>, and checks it against the release's <code>SHA256SUMS</code>. It fetches a JDBC driver from
-Maven Central the same way, checked against Central's checksum. You need Java 21 or later, <code>curl</code> or <code>wget</code>, and
+Maven Central the same way, checked against Central's checksum. You need <code>curl</code> or <code>wget</code>, and
 <code>sha256sum</code> or <code>shasum</code> (macOS and Linux have them; on Windows, use WSL or Git Bash). In a clone, the skill uses the
 JAR the clone built instead.</p>
+<p><strong>You don't need to install Java first.</strong> The skill looks for Java 21 or later before it downloads anything. When you
+have none, or only an older one, it says what it found and offers to download the
+<a href="https://adoptium.net">Eclipse Temurin</a> JRE 21 into <code>~/.persidom-mcp/java/</code>, checked against its published SHA-256. That
+Java is for Persidom MCP only: it isn't added to your <code>PATH</code>, and any Java you have stays as it is. A client that starts
+the server from the JAR needs its full path in place of <code>java</code>. If you prefer to install Java yourself, say no and
+install any Java 21 or later. The Maven build in <a href="../your-repository/">your own repository</a> also runs on the downloaded
+Java, through <code>JAVA_HOME</code>.</p>
 <h3 id="the-short-path-to-a-first-server">The short path to a first server<a class="headerlink" href="#the-short-path-to-a-first-server" title="Permanent link">&para;</a></h3>
 <p>For a new definition, the skill asks a few things only you know: which database to design against and with which account,
 whether its rows are real, what the data is with some example questions, whether it holds several tenants, and where the
@@ -1946,7 +1953,7 @@ finds both. The plugin replaces it by itself. Definitions made with the old skil
 yourself; the release in <code>PERSIDOM_MCP_VERSION</code>, if you set it; the JAR built in a clone, when the skill is in one;
 otherwise the release in the skill's <code>runtime-version</code> file. If that release is older than the skill, the script warns
 that some of the skill's commands may be missing. <code>PERSIDOM_MCP_HOME</code> moves the download cache
-(default <code>~/.persidom-mcp</code>). With <code>PERSIDOM_MCP_ATTESTATION=require</code>, the script also verifies
+(default <code>~/.persidom-mcp</code>), and <code>PERSIDOM_ADOPTIUM_API</code> names a mirror to get Java from. With <code>PERSIDOM_MCP_ATTESTATION=require</code>, the script also verifies
 <a href="../getting-started/#check-where-a-download-was-built">where the release's JAR was built</a>, and refuses it otherwise. Run <code>sh scripts/persidom-runtime.sh --help</code> in the skill's folder for
 the details.</p>
 <p>The skill is a plain <code>SKILL.md</code> in the open <a href="https://agentskills.io">Agent Skills</a> format: a name, a description and
