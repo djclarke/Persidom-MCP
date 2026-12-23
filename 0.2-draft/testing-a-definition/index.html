@@ -1608,8 +1608,8 @@ output and the JUnit report show which is which.</p>
 <p><code>--writes none</code> runs the read tests and reports every write test as skipped, naming the writes it calls, before it
 reaches the database. The server offers no write tools in that run, as when it is served with <code>--writes none</code>.</p>
 <p>Write tests need an account that may write, even though nothing is kept. Without <code>--writes none</code>, a write test whose
-account may not make a change (the database answers <code>PERMISSION_DENIED</code>) is also reported as skipped, with the
-reason, rather than failed. To skip a test on purpose, give it <code>skip: &lt;reason&gt;</code>.</p>
+account may not make a change (the call answers <code>PERMISSION_DENIED</code>, or <code>UNAVAILABLE</code> with <code>reason: read_only</code>) is also
+reported as skipped, with the reason, rather than failed. To skip a test on purpose, give it <code>skip: &lt;reason&gt;</code>.</p>
 <p>Keys the database generates from a sequence or identity column are used up by rolled-back creates, as by any
 rolled-back insert, so a generated id can skip numbers. Assert on keys from earlier steps (<code>${order.item.id}</code>), not
 on fixed numbers.</p>

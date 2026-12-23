@@ -930,6 +930,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Errors">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-a-writes-outcome-is-unknown" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a write's outcome is unknown
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1416,6 +1433,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Errors">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-a-writes-outcome-is-unknown" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a write's outcome is unknown
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1727,11 +1761,53 @@ set to the values it has just read.</p>
 </tr>
 <tr>
 <td><code>PERMISSION_DENIED</code></td>
-<td>The database account lacks the grant, or is read-only</td>
+<td>The database account lacks the grant</td>
 <td>Ask the DBA</td>
+</tr>
+<tr>
+<td><code>TIMEOUT</code></td>
+<td>The database gave up on the change, for example while it waited for a row another user is changing. Nothing was changed</td>
+<td>Retry once, then tell the user</td>
+</tr>
+<tr>
+<td><code>UNAVAILABLE</code>, <code>reason: unreachable</code> or <code>timeout</code></td>
+<td>The database is down or doesn't answer. Nothing was changed, unless <code>outcome</code> is <code>unknown</code> (below)</td>
+<td>Tell the user. Retry at most once, after <code>retryAfterSeconds</code></td>
+</tr>
+<tr>
+<td><code>UNAVAILABLE</code>, <code>reason: read_only</code></td>
+<td>The database accepts no changes: it is read-only for now, as during maintenance or on a standby after a failover, or the server's account is read-only. Nothing was changed, and reads work</td>
+<td>Tell the user, who can try later or ask the DBA which it is</td>
+</tr>
+<tr>
+<td><code>UNAVAILABLE</code>, <code>outcome: unknown</code></td>
+<td>The connection was lost while the change was being saved</td>
+<td>Don't repeat the call. Read first (below)</td>
 </tr>
 </tbody>
 </table>
+<h3 id="when-a-writes-outcome-is-unknown">When a write's outcome is unknown<a class="headerlink" href="#when-a-writes-outcome-is-unknown" title="Permanent link">&para;</a></h3>
+<p>If the connection to the database is lost just as a change commits, nobody can tell from the outside whether it was
+made. The server says so, instead of guessing:</p>
+<div class="highlight"><pre><span></span><code>UNAVAILABLE: The connection to the database was lost while this change was being saved, so it may or may not have been made. Do not repeat the call. Tell the user, and once the database answers again, call find_entity with {"entity":"Customer","id":60,"refresh":true} to see what happened. This create would have made Customer 60. If it is there with the values you sent, the create worked: do not create it again. ...
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"code"</span><span class="p">:</span><span class="w"> </span><span class="s2">"UNAVAILABLE"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"details"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"reason"</span><span class="p">:</span><span class="w"> </span><span class="s2">"unreachable"</span><span class="p">,</span><span class="w"> </span><span class="nt">"outcome"</span><span class="p">:</span><span class="w"> </span><span class="s2">"unknown"</span><span class="p">,</span><span class="w"> </span><span class="nt">"entity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Customer"</span><span class="p">,</span><span class="w"> </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="mi">60</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"refresh"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"tool"</span><span class="p">:</span><span class="w"> </span><span class="s2">"find_entity"</span><span class="p">,</span><span class="w"> </span><span class="nt">"arguments"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"entity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Customer"</span><span class="p">,</span><span class="w"> </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="mi">60</span><span class="p">,</span><span class="w"> </span><span class="nt">"refresh"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"requestId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"8c1f..."</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<p><code>entity</code> and <code>id</code> name the row the change was about. For a create, <code>id</code> is the key the new row was given, so the agent
+can look for that row. <code>refresh</code> is the call to make once the database is back. It reads past the cache, and for a row
+locked through its parent, such as an order line, it reads the parent with all of its rows. There is no
+<code>retryAfterSeconds</code>, so a program doesn't take it for leave to retry.</p>
+<ul>
+<li><strong>Create:</strong> if the row is there, the create worked. A create has no version to stop a second one, so repeating it
+  blindly could add the same order twice.</li>
+<li><strong>Update:</strong> if the row has the values sent, the update worked. If it still has the version sent, nothing was changed.</li>
+<li><strong>Delete:</strong> if the row is gone, the delete worked.</li>
+</ul>
+<p>The agent then tells the user what it found, and asks before it makes the change again. The
+<a href="../audit/">audit record</a> of the call says <code>"commit": "unknown"</code> in its <code>change</code>.</p>
 <h2 id="keeping-evidence">Keeping evidence<a class="headerlink" href="#keeping-evidence" title="Permanent link">&para;</a></h2>
 <p>For any entity agents can change, the skill recommends turning on <a href="../history-and-as-of/">row history</a> and
 <a href="../audit/#change-records">change records</a>. Both are written in the same transaction as the change, so a change is

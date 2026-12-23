@@ -1744,8 +1744,12 @@ schema.</p>
 <td>Every database connection stayed in use. Wait a few seconds and retry once (<a href="../connections-and-monitoring/#busy">Connections</a>)</td>
 </tr>
 <tr>
+<td><code>UNAVAILABLE</code></td>
+<td>The database is down or doesn't answer. The call isn't at fault: tell the user, and retry at most once, after <code>details.retryAfterSeconds</code> (<a href="../connections-and-monitoring/#database-outages">Database outages</a>)</td>
+</tr>
+<tr>
 <td><code>DATABASE_ERROR</code></td>
-<td>The database refused the query. The message never carries SQL or credentials</td>
+<td>The database refused the query. The message never carries SQL or credentials. <code>details.requestId</code> finds the call in the <a href="../audit/">audit log</a></td>
 </tr>
 </tbody>
 </table>

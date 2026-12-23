@@ -1506,7 +1506,7 @@ and <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-de
 </tr>
 <tr>
 <td><code>outcome</code></td>
-<td><code>ok</code>, or the error code (<code>CONFLICT</code>, <code>BUSY</code>, ...)</td>
+<td><code>ok</code>, or the error code (<code>CONFLICT</code>, <code>BUSY</code>, <code>UNAVAILABLE</code>, ...)</td>
 </tr>
 <tr>
 <td><code>ms</code>, <code>waitMs</code></td>
@@ -1530,7 +1530,7 @@ and <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-de
 </tr>
 <tr>
 <td><code>change</code></td>
-<td>For a successful write: action, entity, key, versions before and after, and attribute names</td>
+<td>For a successful write: action, entity, key, versions before and after, and attribute names. With <code>"commit": "unknown"</code>, the connection was lost as the change committed, so <a href="../writes-and-locking/#when-a-writes-outcome-is-unknown">it may not have been made</a></td>
 </tr>
 <tr>
 <td><code>definition</code></td>

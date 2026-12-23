@@ -1635,7 +1635,7 @@ address, for your SIEM.</p>
 </tr>
 </tbody>
 </table>
-<p>When every connection is busy with tool calls, readiness still answers <code>200</code>, with <code>"busy": true</code>, so a load
+<p>When every connection is busy with tool calls and none has found the database down, readiness still answers <code>200</code>, with <code>"busy": true</code>, so a load
 balancer doesn't drop a busy instance and push its load onto the others. It answers at once: it never waits for a
 connection or queues behind tool calls, so a probe with a one-second timeout works even when the server is
 overloaded and refusing calls with <code>BUSY</code>.</p>

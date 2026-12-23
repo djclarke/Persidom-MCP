@@ -1255,6 +1255,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#database-outages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Database outages
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1542,6 +1553,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#database-outages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Database outages
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1672,7 +1694,7 @@ into the new definition's <code>drivers/</code> folder, so the commands after it
 <tr>
 <td>MariaDB 11.4</td>
 <td>Every change</td>
-<td><code>init</code>, <code>--validate</code>, reads, a create and an update, with MariaDB's own driver</td>
+<td><code>init</code>, <code>--validate</code>, reads, a create and an update, and <a href="#database-outages">outages</a>, with MariaDB's own driver</td>
 </tr>
 <tr>
 <td>MySQL 8.0</td>
@@ -1911,11 +1933,9 @@ actions its write operations change otherwise. Any caller can read whatever this
   and <code>--validate</code> print the pool settings as a reminder.</li>
 <li>If the database restarts, fails over or a firewall drops idle connections, the pool is left with dead connections.
   The server replaces them, and a read that found one runs again on a new connection, so the agent sees a normal
-  answer once the database is back. A write isn't run again. The first one after a restart can fail with
-  <code>DATABASE_ERROR</code>; the pool then replaces its dead connections before the next call. Before retrying a write, read the
-  row again: optimistic locking makes a retried update safe, but a create has no version, so check whether the row is
-  already there. Clearer answers while the database is down are planned
-  (<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56">roadmap</a>).</li>
+  answer once the database is back. A write isn't run again: the first one after a restart can fail with
+  <a href="#database-outages"><code>UNAVAILABLE</code></a>, with nothing changed, and the pool replaces its dead connections before the next
+  call.</li>
 </ul>
 <h3 id="busy">BUSY<a class="headerlink" href="#busy" title="Permanent link">&para;</a></h3>
 <p>A call fails with <code>BUSY</code> before anything runs when no connection comes free in time:</p>
@@ -1942,12 +1962,61 @@ with all their invoices, and reads the invoices in one statement for the whole p
 1.8 seconds with 840 in flight and no <code>BUSY</code> before this limit existed. With it, 11% got <code>BUSY</code> at once, the rest
 took a p95 of 57 ms, and the server ran as many calls per second as before. Raise <code>max</code> (if the database has the
 sessions) or add instances when <code>BUSY</code> shows up in normal use; raise <code>queue</code> only to ride out short bursts.</p>
+<h3 id="database-outages">Database outages<a class="headerlink" href="#database-outages" title="Permanent link">&para;</a></h3>
+<p>While the database is down, or doesn't answer, a call fails with <code>UNAVAILABLE</code>, so the agent knows that its call isn't
+at fault and can tell the user:</p>
+<div class="highlight"><pre><span></span><code>UNAVAILABLE: The database can't be reached. Nothing was read or changed, and nothing is wrong with your call. Tell the user that the database is unavailable. Retry the same call at most once, after 5 seconds or when the user asks
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"code"</span><span class="p">:</span><span class="w"> </span><span class="s2">"UNAVAILABLE"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"details"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"reason"</span><span class="p">:</span><span class="w"> </span><span class="s2">"unreachable"</span><span class="p">,</span><span class="w"> </span><span class="nt">"retryAfterSeconds"</span><span class="p">:</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="nt">"requestId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"8c1f..."</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th><code>reason</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>unreachable</code></td>
+<td>The database refused the connection, or closed it</td>
+</tr>
+<tr>
+<td><code>timeout</code></td>
+<td>The database stopped answering, for example behind a broken network</td>
+</tr>
+<tr>
+<td><code>read_only</code></td>
+<td>It accepts no changes now. Only writes get this (<a href="../writes-and-locking/#errors">Writes</a>)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Calls fail fast.</strong> Once a call finds the database down, the next ones are refused at once. At most once a second,
+  one of them first checks whether the database is back, so calls work again as soon as it is.</li>
+<li><strong><code>retryAfterSeconds</code> grows</strong> with the outage, from 5 to 60 seconds, so agents ask less often during a long one.</li>
+<li><strong><code>list_entities</code> and <code>describe_entity</code> still work.</strong> They need no database.</li>
+<li><strong>A database that hangs can't hold a call for ever.</strong> A call waits for an answer for <code>limits.queryTimeoutSeconds</code> plus
+  5 seconds, 35 by default. The database's driver can add to that while it closes the connection: expect up to about 45
+  seconds, or about 75 over TLS, which MySQL's driver uses by default. Until the first call gives up, hung calls hold their connections, and others can get <code>BUSY</code>.
+  Setting <code>queryTimeoutSeconds: 0</code> turns this limit off too. Opening a connection may take 10 seconds, or 60 while the
+  server starts.</li>
+<li><strong>A slow query isn't an outage.</strong> When the database answers but a statement takes longer than
+  <code>limits.queryTimeoutSeconds</code>, the call gets <code>TIMEOUT</code>. So does a change that waits for a lock for longer than the
+  database itself allows (<code>innodb_lock_wait_timeout</code> on MySQL and MariaDB, <code>lock_timeout</code> on PostgreSQL).</li>
+<li><strong>A write cut off as it commits</strong> has an unknown outcome, and <a href="../writes-and-locking/#when-a-writes-outcome-is-unknown">its own answer</a>.</li>
+</ul>
+<p>The network limit uses JDBC's <code>setNetworkTimeout</code>, which the PostgreSQL, MySQL and MariaDB drivers support; H2 ignores it.
+Restarts, outages, hangs and read-only mode are tested on PostgreSQL, MySQL and MariaDB on every change.
+In a <a href="../embedding/">host application</a>, it is set on your <code>DataSource</code>'s connections while a call uses them, and put back
+afterwards. How long opening a connection may take is your pool's setting.</p>
 <h2 id="health-and-logs">Health and logs<a class="headerlink" href="#health-and-logs" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Over HTTP, <code>GET /health/live</code> and <code>GET /health/ready</code> report the process and the database connection, with the
   pool's <code>max</code>, <code>inUse</code>, <code>waiting</code> and <code>queue</code> (<a href="../remote-http-oauth/#health-checks">Remote HTTP</a>). They answer at
   once even under overload: readiness never waits for a connection. When the database is down or doesn't answer,
-  readiness is <code>503</code> within about 3 seconds. On stdio, <code>--validate</code> does the same job.</li>
+  readiness is <code>503</code> within about 3 seconds, also when calls that hang hold every connection. On stdio, <code>--validate</code> does the same job.</li>
 <li>Logs and <a href="../audit/">audit lines</a> are JSON lines on stderr. <code>logging.level</code> sets the level.</li>
 <li>To find the call behind a line in PostgreSQL's log or a session in <code>pg_stat_activity</code>, see
   <a href="../audit/#following-a-call-into-the-database">Following a call into the database</a>.</li>
