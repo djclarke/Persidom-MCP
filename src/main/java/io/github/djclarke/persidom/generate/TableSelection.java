@@ -190,17 +190,6 @@ public record TableSelection(
                 versions, concat(keepColumns, columns));
     }
 
-    /** The same selection with these keys too, as the generated definition records them. */
-    public TableSelection withKeys(Map<String, List<String>> more) {
-        if (more.isEmpty()) {
-            return this;
-        }
-        Map<String, List<String>> all = new java.util.TreeMap<>(keys);
-        all.putAll(more);
-        return new TableSelection(catalog, schemas, tables, include, exclude, types, followForeignKeys, all, maxTables,
-                versions, keepColumns);
-    }
-
     /** Is anything selected? An empty selection would mean every table, which is never assumed. */
     public boolean isEmpty() {
         return tables.isEmpty() && include.isEmpty();

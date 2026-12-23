@@ -19,7 +19,6 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -187,7 +186,7 @@ public final class SchemaReader {
         selected.values().removeIf(f -> {
             boolean unusable = Identifiers.unusable(f.name()) || f.schema() != null && Identifiers.unusable(f.schema());
             if (unusable) {
-                warnings.add(f.key() + " has a dot or a quote in its name, which can't be mapped; skipped");
+                warnings.add(f.key() + " has a dot or a quote in its name, so it is not mapped");
             }
             return unusable;
         });
@@ -204,53 +203,22 @@ public final class SchemaReader {
             tables.add(new SchemaModel.Table(f.catalog(), f.schema(), f.name(), f.type(), blankToNull(f.remarks()),
                     columns, primaryKey(f, columns), inside, uniqueKeys(f)));
         }
-        Map<String, List<String>> replaced = new LinkedHashMap<>();
-        tables.replaceAll(t -> {
-            List<String> key = selectedKey(t.schema(), t.name()) != null ? null : referredKey(t, tables);
-            if (key != null) {
-                replaced.put(t.qualifiedName(), t.primaryKey());
-                return t.withKey(key);
-            }
+        for (SchemaModel.Table t : tables) {
             if (t.primaryKey().isEmpty()) {
-                warnings.add(t.qualifiedName() + " (" + t.type() + ") has no primary key; skipped. Give one under "
-                        + "'keys' in the selection to include it.");
+                List<String> candidates = t.uniqueKeys().stream().filter(k -> canBeKey(t, k))
+                        .map(k -> String.join(", ", k)).distinct().sorted().toList();
+                warnings.add(t.qualifiedName() + " (" + t.type() + ") has no primary key; not mapped. To map it, name the "
+                        + "column or columns that identify a row under 'keys' in the selection"
+                        + (candidates.isEmpty() ? "" : " (unique and never null: " + String.join("; or ", candidates) + ")"));
             }
-            return t;
-        });
+        }
         return new SchemaModel(List.copyOf(tables), sequences(), List.copyOf(warnings), identifiers,
-                Map.copyOf(replaced), current);
+                current);
     }
 
-    /**
-     * The unique, required columns to use as the key of a table that declares none, or declares one of several columns
-     * while foreign keys refer to a unique column instead. EclipseLink maps a foreign key to any unique column of an
-     * entity with a key of one column, but to a key of several columns only a foreign key of as many. So one column
-     * is preferred, then the columns most foreign keys use. Null when the declared key will do, or nothing else can.
-     */
-    private static List<String> referredKey(SchemaModel.Table t, List<SchemaModel.Table> tables) {
-        if (t.primaryKey().size() == 1) {
-            return null;
-        }
-        Map<List<String>, Integer> used = new LinkedHashMap<>();
-        for (SchemaModel.Table from : tables) {
-            for (SchemaModel.ForeignKey fk : from.foreignKeys()) {
-                Set<String> to = Set.copyOf(fk.targetColumns());
-                if (fk.targetTable().equals(t.name()) && Objects.equals(fk.targetSchema(), t.schema())
-                        && (to.size() == 1 || t.primaryKey().isEmpty()) && canBeKey(t, to)) {
-                    used.merge(t.columns().stream().map(SchemaModel.Column::name).filter(to::contains).toList(), 1,
-                            Integer::sum);
-                }
-            }
-        }
-        return used.entrySet().stream().min(Comparator
-                .comparing((Map.Entry<List<String>, Integer> e) -> e.getKey().size())
-                .thenComparing(e -> -e.getValue())
-                .thenComparing(e -> String.join(",", e.getKey()))).map(Map.Entry::getKey).orElse(null);
-    }
-
-    /** True when each row has its own value in these columns, of a type a key can have. */
-    private static boolean canBeKey(SchemaModel.Table t, Set<String> columns) {
-        return t.isUnique(List.copyOf(columns)) && columns.stream().map(t::column)
+    /** True when these unique columns can be a key: never null, of a type a key can have, and no credential. */
+    private static boolean canBeKey(SchemaModel.Table t, List<String> columns) {
+        return columns.stream().map(t::column)
                 .allMatch(c -> c != null && !c.nullable() && DefinitionGenerator.javaType(c) != null
                         && !SensitiveColumns.isCredential(c));
     }
@@ -330,7 +298,7 @@ public final class SchemaReader {
                 }
                 if (Identifiers.unusable(rs.getString("COLUMN_NAME"))) {
                     warnings.add(f.key() + " column " + rs.getString("COLUMN_NAME") + " has a dot or a quote in its "
-                            + "name, which can't be mapped; skipped");
+                            + "name, so it is not mapped");
                     continue;
                 }
                 out.add(new SchemaModel.Column(rs.getString("COLUMN_NAME"),

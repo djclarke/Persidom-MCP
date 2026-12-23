@@ -865,16 +865,19 @@ Why: one statement fewer per to-one, with no row lost where the target is option
 ### S51. Foreign keys to a unique column are relationships
 
 *Built 2026-12-23 (roadmap SK14 and R6, [#264](https://github.com/djclarke/Persidom-MCP/issues/264)), after Doug asked
-whether EclipseLink supports them.* `init` maps a foreign key to a unique column as a relationship, whatever the
-target's primary key is, and the declared key stays. Only when the declared key has several columns, or there is none,
-does the unique column become the entity's key. `init` says so and records it in `selection.yaml`, and a key named in the
-selection always wins.
+whether EclipseLink supports them.* `init` maps a foreign key to a unique column as a relationship when EclipseLink can,
+and the target's declared key always stays. EclipseLink refuses a foreign key with a different number of columns than a
+target key of several; `init` doesn't map such a foreign key as a relationship, and says so (Doug, 2026-12-23: what
+EclipseLink doesn't support, Persidom MCP doesn't either). A table that declares no primary key is not mapped until the
+user names the column or columns that identify a row, under `keys` in the selection (Doug, 2026-12-23: an entity must
+always have a unique identifier, and the user must say which). `init` lists the unique columns as candidates and never
+picks one.
 
 Why: EclipseLink 5.0.2 and 6.0.0-M1 both read, join, batch and write such a relationship correctly, and Persidom already
-shows its target by key. Without it LedgerSMB loses 124 of 251 relationships, and an invoice has no customer. The
-exception is EclipseLink's: it refuses a foreign key with a different number of columns than a target key of several.
-Making the unique column the key everywhere, the first version of this, changed 30 LedgerSMB keys and still lost 5
-relationships; this changes 8 and loses none.
+shows its target by key. Without it LedgerSMB loses 124 of 251 relationships, and an invoice has no customer. Making the
+unique column the key instead, as earlier versions of this did, works around EclipseLink and changes how agents find
+those rows. The price is that 54 of LedgerSMB's 251 foreign keys, to 8 tables with a key of several columns, are not mapped
+as relationships, among them an invoice's customer account. A user who wants them names the unique column under `keys`.
 
 The cost is that following one such reference always queries the database, since EclipseLink's cache finds an entity by
 its key.
