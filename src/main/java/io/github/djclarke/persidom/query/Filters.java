@@ -92,6 +92,27 @@ public final class Filters {
         return leaf(map, root, base, outerJoins, params, pathsUsed);
     }
 
+    /**
+     * Refuses a filter an agent sent on an attribute it does not see: a hidden one is unknown, and a masked one can
+     * only be tested for null, since any other test would let its value be found by guessing. Call it before
+     * {@link #toExpression}, which reports a malformed filter and names types in its messages.
+     */
+    public static void checkVisible(Object node, ClassDescriptor root) {
+        if (node instanceof Collection<?> list) {
+            list.forEach(n -> checkVisible(n, root));
+        } else if (node instanceof Map<?, ?> map) {
+            for (String nested : List.of("and", "or", "not")) {
+                checkVisible(map.get(nested), root);
+            }
+            if (map.get("path") instanceof String text) {
+                Visibility v = Visibility.of(AttributePath.resolveVisible(root, text).last());
+                if (v.isMasked() && !"isNull".equals(map.get("op")) && !"isNotNull".equals(map.get("op"))) {
+                    throw invalid("'" + text + "' is masked, so it can only be tested with isNull or isNotNull");
+                }
+            }
+        }
+    }
+
     private static Expression leaf(Map<?, ?> leaf, ClassDescriptor root, Expression base, Set<String> outerJoins,
                                    ParameterValues params, List<AttributePath> pathsUsed) {
         for (Object key : leaf.keySet()) {

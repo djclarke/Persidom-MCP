@@ -183,9 +183,9 @@ Nothing is scanned unless you select it. You can select tables in these ways:
 
 For more than a couple of flags, put the selection in a `selection.yaml` and pass `--selection`. The format is in
 [spec 7.2](../design/server-definition.md#72-choosing-tables). It can also name a key for a view or keyless table (`keys:`),
-which `init` otherwise skips with a warning, a version column with a nonstandard name (`versions:`), and columns to
-keep although they look like [stored credentials](#passwords-tokens-and-personal-data) (`keepColumns:`). The
-generated definition keeps a copy, so you can regenerate it later.
+which `init` otherwise skips with a warning, a version column with a nonstandard name (`versions:`), and your rules for
+[sensitive columns](sensitive-columns.md) (`sensitive:`). The generated definition keeps a copy, so you can regenerate it
+later.
 
 ### What you get
 
@@ -194,7 +194,7 @@ defs/sales/
 ├── persidom.yaml     # connection as ${env:...} references, default tools and limits
 ├── model/            # one EclipseLink ORM XML file per entity: Customer.xml, Orders.xml, ...
 ├── selection.yaml           # the selection used
-└── README.md                # tables, relationships, columns left out, environment variables and warnings
+└── README.md                # tables, relationships, sensitive columns, environment variables and warnings
 ```
 
 - One entity per table, each in its own mapping file, `model/<Entity>.xml`. `ORDER_LINE` becomes `OrderLine` in
@@ -207,7 +207,7 @@ defs/sales/
 - Each key gets the best default for how a create gets it, shown in the `init` output and the README with what it
   was based on. See [Keys on create](#keys-on-create).
 - Table and column comments become descriptions that agents see.
-- Columns that look like stored credentials are left out, and personal or payment data is listed. See
+- Columns that look like stored credentials are mapped and hidden, and personal or payment data is listed. See
   [Passwords, tokens and personal data](#passwords-tokens-and-personal-data).
 - Columns of types the server can't represent (`uuid`, `xml` and similar) are skipped with a warning in the README.
 - On MariaDB and MySQL, unsigned integers get a type that holds every value. See
@@ -216,28 +216,17 @@ defs/sales/
 ### Passwords, tokens and personal data
 
 Many databases store credentials beside ordinary data: a user's password hash, an API token, a device's SNMP password.
-Agents don't need them, so `init` leaves out every column whose name and type say it holds one, and names each in its
-output and in the generated `README.md`:
+`init` recognizes them by name and type, and maps them **hidden**: the entity has the attribute, so a write can set it, and
+no result shows it. Columns named like personal or payment data (birth date, tax number, card number) are mapped and shown,
+and listed for you to decide on. Both lists are in the `init` output and in the generated `README.md`.
 
-- **What it recognizes:** passwords, passphrases, PSKs and one-time codes, their hashes and salts, tokens, secrets, API,
-  access, private and other credential keys, connection strings and SNMP communities, in names such as `PASSWORD_HASH`,
-  `authToken`, `userpwd` or `api_key`. A column that only says something about one stays: a date
-  (`password_changed_at`), a flag (`must_change_password`), a count (`max_tokens`) or an identifier (`api_key_id`).
-- **A table with such a column in its key,** such as sessions keyed by their token, is left out whole, because every
-  result shows an entity's key.
-- **To keep a column** that was left out by mistake, run `init` again with `--keep-column USERS.TOKEN`, once for each
-  (patterns work as in `--include`, so `--keep-column '*.TOKEN'` keeps it in every table). It is recorded in
-  `selection.yaml` as `keepColumns: [USERS.TOKEN]`. Decide this before you refine the model: generating again
-  starts the model over.
+You can give your own naming patterns, and choose whether the columns they match are mapped, and shown, hidden or masked in
+results: `--sensitive '*_SALARY=masked'`. You can also change this at any later time, and review every entity that is
+already mapped: `edit sensitive`. **[Sensitive columns](sensitive-columns.md) lists every built-in name and rule,** the
+options, the masks, and what agents can do with a hidden or masked attribute.
 
-Columns whose names say they hold personal or payment data (birth date, social insurance or tax number, passport,
-card or bank account number, PIN) are kept and listed. Decide which ones agents need, and remove the others:
-`edit remove-attribute Employee birthDate`.
-
-**This is a check of names, so it can't find everything.** A password in a column called `VALUE` or `DATA`, as in a table
-of settings, is served like any other value. So is one inside a JSON document or a comment. Look through the model yourself, and
-give the database account the server uses no access to the columns agents must never see. A left-out column still exists in
-the database: a create on that table needs a default for it when it is `NOT NULL`.
+A check of names can't find everything. A password in a column called `VALUE` or `DATA`, as in a table of settings, is
+served like any other value, so look through the model yourself.
 
 ### The model folder
 
@@ -429,7 +418,10 @@ until you update the write: simplify the model before writing writes.
 | `rename-attribute <Entity> <attr> <new>` | Renames an attribute, and the paths in named queries and entity graphs that reach it |
 | `add-query <Entity> <name> <JPQL> [--description <text>] [--hint <name>=<value>]... [--graph <path>,...]` | Adds a JPQL [named query or report](queries-and-reports.md#adding-one) to the entity's file |
 | `remove-query <name>` | Removes a named query, and its entity graph |
-| `remove-attribute <Entity> <attr>... [--with-inverse]` | Hides attributes from agents. Keys can't be removed |
+| `remove-attribute <Entity> <attr>... [--with-inverse]` | Removes attributes, so their columns are not mapped. Keys can't be removed |
+| `add-attribute <Entity> <COLUMN> [<name>]` | Maps a column that is not mapped. A [sensitive](sensitive-columns.md) one starts hidden or masked |
+| `visibility <Entity>.<attr> shown\|hidden\|masked [<mask>]` | What agents see of the attribute's values ([masks](sensitive-columns.md#masks)) |
+| `sensitive [<options>] [--apply]` | Compares every mapped entity with your rules for [sensitive columns](sensitive-columns.md#changing-the-rules-later). Changes nothing without `--apply` |
 | `add-inverse <Entity> <relationship> [<name>]` | Adds the one-to-many collection of a many-to-one on its target (`add-inverse Orders customer` gives `Customer.orders`) |
 | `owned <Entity> <collection> [none]` | Makes a collection's rows belong to the entity, so they're deleted with it (or, with `none`, not) |
 | `many-to-many <LinkEntity> <from> [<name>]` | Hides a link table of foreign keys only behind a one-way many-to-many on the entity `from` refers to (`ProductTag product` gives `Product.tags`) |
@@ -454,7 +446,8 @@ Typical simplifications:
 - Rename plural or cryptic names: `rename-entity Orders Order`, `rename-attribute Customer custNm name`.
 - Add a collection agents need with its parent, after `relationships` shows it is small: `add-inverse Orders customer`.
   Remove one that isn't needed: `remove-attribute Order orderLines`.
-- Hide columns agents don't need: `remove-attribute Customer internalNotes`.
+- Remove columns agents don't need: `remove-attribute Customer internalNotes`. If a write must still set the column, hide it
+  instead: `visibility Customer.internalNotes hidden`.
 - Describe what names don't say: `describe Order.status "OPEN, SHIPPED or CANCELLED"`. Descriptions flow into tool
   descriptions and JSON Schema, which is how agents learn what the data means.
 

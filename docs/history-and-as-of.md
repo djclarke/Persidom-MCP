@@ -88,7 +88,8 @@ To see related data as it was at one version, pass that version's `rowStart` as 
 History keeps every mapped attribute, including those marked `confidential` with
 [`edit audit`](audit.md#what-an-audit-line-may-show). History is evidence of what a row was, so whoever reads it
 (auditors, `entity_history`, `asOf` reads) is expected to apply the data protection policies that govern that data.
-`confidential` still keeps values out of audit lines and change records. See the decision,
+`confidential` still keeps values out of audit lines and change records. An attribute that agents see
+[hidden or masked](sensitive-columns.md) is hidden or masked in `entity_history` and `asOf` reads too. See the decision,
 [S13b](../design/decisions.md#s13b-row-history-keeps-every-attribute).
 
 ## Protecting the history

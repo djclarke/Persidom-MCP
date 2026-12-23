@@ -119,10 +119,13 @@ public final class EntityHistory {
     private static Map<String, Object> item(ResultSet rs, ClassDescriptor d, List<String> kept) throws SQLException {
         Map<String, Object> item = new LinkedHashMap<>();
         for (DatabaseMapping m : Mappings.of(d)) {
+            if (Visibility.of(m).isHidden()) {
+                continue;
+            }
             if (m.isDirectToFieldMapping()) {
                 String col = m.getField().getName();
                 if (kept.contains(col)) {
-                    item.put(m.getAttributeName(), EntityJson.value(read(rs, col, Mappings.attributeType(m))));
+                    item.put(m.getAttributeName(), Visibility.json(m, read(rs, col, Mappings.attributeType(m))));
                 }
             } else if (m instanceof OneToOneMapping o && o.isForeignKeyRelationship()) {
                 Map<String, Object> ref = new LinkedHashMap<>();

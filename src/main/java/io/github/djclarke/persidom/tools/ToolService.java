@@ -71,6 +71,7 @@ import io.github.djclarke.persidom.query.Mappings;
 import io.github.djclarke.persidom.query.JpqlQuery;
 import io.github.djclarke.persidom.query.NamedQuery;
 import io.github.djclarke.persidom.query.NamedReport;
+import io.github.djclarke.persidom.query.Visibility;
 import io.github.djclarke.persidom.views.ResultViews;
 
 /**
@@ -162,6 +163,7 @@ public final class ToolService {
         this.audit = d.logging().audit();
         this.json = new EntityJson(limits.maxPageSize());
         AttributeAudit.validate(model.entities().values());
+        Visibility.validate(model.entities().values());
         this.fingerprint = Fingerprint.of(model.definition().directory());
         this.configuredCaller = d.audit().caller();
         this.configuredTenant = d.tenancy().tenant();
@@ -878,6 +880,27 @@ public final class ToolService {
         List<Object> relationships = new ArrayList<>();
         Map<String, Object> props = new LinkedHashMap<>();
         for (DatabaseMapping m : Mappings.of(d)) {
+            Visibility visibility = Visibility.of(m);
+            if (visibility.isHidden()) {
+                continue;
+            }
+            if (visibility.isMasked()) {
+                Map<String, Object> a = new LinkedHashMap<>();
+                a.put("name", m.getAttributeName());
+                a.put("type", "string");
+                a.put("masked", visibility.maskText());
+                a.put("example", "\"" + visibility.example() + "\"");
+                a.put("key", false);
+                a.put("nullable", !Mappings.notNull(m));
+                putIfNotNull(a, "description", Mappings.description(m));
+                attributes.add(a);
+                Map<String, Object> s = new LinkedHashMap<>();
+                s.put("type", "string");
+                s.put("description", (Mappings.description(m) == null ? "" : Mappings.description(m) + ". ")
+                        + "Masked: " + visibility.example());
+                props.put(m.getAttributeName(), s);
+                continue;
+            }
             if (m.isDirectToFieldMapping()) {
                 Map<String, Object> a = new LinkedHashMap<>();
                 a.put("name", m.getAttributeName());
@@ -926,7 +949,8 @@ public final class ToolService {
         Map<String, Object> jsonSchema = new LinkedHashMap<>();
         jsonSchema.put("type", "object");
         jsonSchema.put("properties", props);
-        jsonSchema.put("required", Mappings.requiredAttributes(d)); // keys, then NOT NULL columns
+        jsonSchema.put("required", Mappings.requiredAttributes(d).stream()
+                .filter(props::containsKey).toList()); // keys, then NOT NULL columns
         out.put("jsonSchema", jsonSchema);
         return out;
     }
@@ -1005,6 +1029,7 @@ public final class ToolService {
 
         ExpressionBuilder eb = new ExpressionBuilder();
         List<AttributePath> used = new ArrayList<>();
+        Filters.checkVisible(args.get("filter"), d);
         Expression where = Filters.toExpression(args.get("filter"), d, eb, Set.of(), null, used);
         if (asOf != null) {
             used.forEach(p -> asOf.checkPath(d, p));
@@ -1027,7 +1052,11 @@ public final class ToolService {
                     throw new ToolException(ToolException.Code.INVALID_PARAMETER,
                             "Each orderBy entry needs 'by' (an attribute path)");
                 }
-                AttributePath p = AttributePath.resolve(d, by);
+                AttributePath p = AttributePath.resolveVisible(d, by);
+                if (Visibility.of(p.last()).isMasked()) {
+                    throw new ToolException(ToolException.Code.INVALID_PARAMETER,
+                            "orderBy '" + by + "' is masked, so rows can't be sorted by it");
+                }
                 if (!p.isBasic() || p.traversesCollection()) {
                     throw new ToolException(ToolException.Code.INVALID_PARAMETER,
                             "orderBy '" + by + "' must be a basic attribute, not through a to-many relationship");
@@ -1226,7 +1255,7 @@ public final class ToolService {
                 "key", OutputSchemas.list(text), "keyGeneration", OutputSchemas.type("object"),
                 "lock?", OutputSchemas.type("object"),
                 "attributes", OutputSchemas.list(OutputSchemas.object("name", text, "type", text, "key", flag,
-                        "version?", flag, "nullable", flag, "description?", text)),
+                        "version?", flag, "masked?", text, "nullable", flag, "description?", text)),
                 "relationships", OutputSchemas.list(OutputSchemas.object("name", text, "target", text,
                         "cardinality", OutputSchemas.described("string", "one or many"), "owned?", flag,
                         "description?", text)),

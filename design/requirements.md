@@ -241,7 +241,7 @@ Consequences:
 ### 5.4 Which fields
 
 - SR-8: Field visibility per entity per role, enforced both in what is fetched (JPA fetch groups) and in what is serialized (MOXy object graphs). Hidden fields do not appear in `describe_entity` or JSON Schema either.
-- SR-9: Optional masking (e.g. last four digits) for sensitive fields.
+- SR-9: Optional masking (e.g. last four digits) for sensitive fields. *Built (2026-12-23):* an attribute is shown, hidden or masked, the same for every caller ([server-definition 4.3.1](server-definition.md#431-hidden-and-masked-attributes)). Per role (SR-8) is still open.
 
 ### 5.5 Request handling
 

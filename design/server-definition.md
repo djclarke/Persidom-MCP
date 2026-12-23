@@ -1170,6 +1170,29 @@ Output:
 
 `item` is the entity after the change in its default shape (depth 0), including its version. `locked` appears when the lock is a relationship's target, with that entity's new version. A delete returns `{ "operation", "action": "delete", "entity", "id", "deleted": true }`, plus `locked` where it applies. Each call is one transaction.
 
+#### 4.3.1 Hidden and masked attributes
+
+*Built 2026-12-23 ([#278](https://github.com/djclarke/Persidom-MCP/issues/278)).* A basic attribute's `mcp.visibility` property says what agents see of its values, the same in every tool and for every caller:
+
+- `shown`, or no property: the value.
+- `hidden`: nothing. Every read answers as if the attribute were not mapped (`UNKNOWN_ATTRIBUTE`), and `describe_entity`, output schemas and results do not name it.
+- `masked full | last-1 ... last-4 | email | year`: part of the value, always as a string: `****`, `****1234`, `d***@example.com`, `1990`. A value too short for its mask is `****`, and null stays null.
+
+Keys, versions and relationships cannot be hidden or masked. An unknown setting, or a mask that does not suit the type, stops the server.
+
+| Where | Rule |
+|---|---|
+| Filters, `orderBy` | A masked attribute takes only `isNull` and `isNotNull`, and cannot be sorted by |
+| Named queries | May use either in conditions. An entity graph cannot name a hidden attribute |
+| Named reports | A masked attribute selected as it is comes back masked. Either may be inside `COUNT`, `SUM` or `AVG`. Any other select expression that reads one stops the server |
+| History, `asOf` | As the current value |
+| Update | The masked form of the stored value leaves it unchanged. Any other masked value is `INVALID_PARAMETER`, and nothing is written. The lock is checked first |
+| Create | A masked value is `INVALID_PARAMETER` |
+| `copy` | Not from a hidden or masked attribute to one that shows more |
+| Changed-attributes locking (4.9) | `expected` compares a masked attribute by its mask, and does not take a hidden one |
+| Messages | Never the stored value, nor the bound of a `min` or `max` |
+| Audit | Separate: `mcp.audit` decides what audit lines and change records hold |
+
 ### 4.4 Resources
 
 | URI | Content |
@@ -1741,7 +1764,9 @@ keys: { ORDER_SUMMARY_V: [ORDER_ID] }  # key for views and tables that declare n
                                        # instead of a composite key, so the database assigns new keys)
 versions: { LEGACY_ORDERS: REV_NO, AUDIT_LOG: none }   # version column per table, or none (7.4)
 maxTables: 200                         # fail rather than generate a huge model
-keepColumns: [USERS.API_TOKEN]         # TABLE.COLUMN, glob or regex: mapped although it looks like a credential (7.4)
+sensitive:                             # which columns are sensitive, and how they are handled (7.4.1)
+  handling: hidden                     # credentials, and rules without a handling; default hidden
+  rules: [{ columns: "*_SALARY", handling: masked }]
 ```
 
 | Flag | Selection key |
@@ -1752,7 +1777,7 @@ keepColumns: [USERS.API_TOKEN]         # TABLE.COLUMN, glob or regex: mapped alt
 | `--type` (repeatable) | `types` |
 | `--follow-fks <n>`, `--fk-direction` | `followForeignKeys` |
 | `--max-tables` | `maxTables` |
-| `--keep-column` (repeatable) | `keepColumns` |
+| `--sensitive` (repeatable), `--sensitive-handling`, `--personal-handling`, `--built-in-names` | `sensitive` (7.4.1) |
 
 **Foreign key expansion** lets a user start from a few tables and pull in their neighbours. From the seeds (named tables and pattern matches), the generator follows foreign keys breadth first to `depth` hops. It follows outgoing keys (tables the seeds reference), plus incoming ones with `direction: both`. It stays inside the selected schemas and table types, and excludes still apply. For example, `--table ORDERS --follow-fks 1 --fk-direction both` selects ORDERS, CUSTOMER and ORDER_LINE.
 
@@ -1788,12 +1813,7 @@ Column, key and foreign key metadata is never read for tables outside the select
 
 - **Entities:** one VIRTUAL entity per selected table with a key. Table names become `UpperCamel` (`ORDER_LINE` → `OrderLine`) and columns become `lowerCamel`. Names are not singularized: renaming `Orders` to `Order` is the skill's first suggestion. A schema is written on `<table>` only when the selection names schemas.
 - **Types** come from `java.sql.Types`: integers → `Integer`/`Long`, `DECIMAL` with scale → `BigDecimal`, `DATE`/`TIME`/`TIMESTAMP` → `java.time`, character → `String`, binary → `byte[]`. A distinct type (a PostgreSQL `DOMAIN`, such as AdventureWorks' `Phone`) maps as the type it is based on (`SOURCE_DATA_TYPE`). MySQL and MariaDB report an unsigned integer as the signed type with `UNSIGNED` in its name; it gets the next larger type (`INT UNSIGNED` → `Long`, `BIGINT UNSIGNED` → `BigInteger`, or `Long` for a version column), and `YEAR` maps to `Integer`. A column of another type (`uuid`, `xml`, `BIT(n)` over one bit, ...) is skipped with a warning.
-- **Stored credentials are left out** (*built 2026-12-22*, roadmap SK16): a column whose name says it holds a password, its hash or salt, a token, a secret or a credential key is not mapped, and is named in the `init` output and the README.
-  - The type decides doubtful names: dates, flags, small numbers and texts of up to 3 characters never count, and a larger whole number counts only when the name ends in the credential word. A name ending in `id`, `type`, `count` and similar describes a credential and stays.
-  - A foreign key to a column that is not a credential itself stays: `API_KEY` referencing `API_KEYS.ID`.
-  - A table with a credential in its primary key is left out whole, since results always show the key.
-  - `keepColumns` keeps the columns it matches; an entry that matches no column of the selected tables stops `init`.
-  - Personal and payment data (birth date, social insurance number, card number and similar) is mapped and listed.
+- **Sensitive columns** are mapped hidden, masked or shown, or not mapped, by the policy of 7.4.1.
 - **Names that are SQL reserved words** (`GROUP`, `ORDER`, `USER`, ...) are written quoted in the mapping, with the case the database reported, so EclipseLink's SQL stays valid.
 - **Relationships:**
   - A foreign key to a selected table's primary key becomes a lazy `many-to-one`, or `one-to-one` when its columns are unique (the table's primary key, or exactly the columns of a unique index or constraint, read with `getIndexInfo`; a partial index does not count), named from the column without its `_ID`, `_KEY`, `_FK` or `ID` suffix (`CUSTOMER_ID` → `customer`), or after the whole column when it has none (`REPORTS_TO` → `reportsTo`, `MANAGER` → `manager`); a key of several columns is named after the target entity. Its columns are no longer basic attributes. When the key columns are also part of the primary key, the join columns are written read-only.
@@ -1813,6 +1833,26 @@ Column, key and foreign key metadata is never read for tables outside the select
 
 The round-trip test generates a definition from the sample database with `include: ["*"]` and starts it. It then checks that the generated server returns the same items as the hand-written sample for `query_entities`, `find_entity` and a select through a one-to-many.
 
+#### 7.4.1 Sensitive columns
+
+*Built 2026-12-23 ([#278](https://github.com/djclarke/Persidom-MCP/issues/278), [S54](decisions.md#s54-sensitive-columns-are-mapped-and-hidden-by-default)).* The policy says which columns are sensitive and what happens to them. The built-in names, with every rule, are in the user guide ([Sensitive columns](../docs/sensitive-columns.md)); `SensitiveColumnsTest` fails when the page and the code differ.
+
+```yaml
+sensitive:
+  builtIn: true            # false: only the rules below
+  handling: hidden         # built-in credential names, and rules without a handling
+  personal: shown          # built-in personal and payment names; absent: shown, and listed for review
+  rules:                   # the first that matches decides, before the built-in names
+    - { columns: "*_SALARY", handling: masked }
+```
+
+- **Handling** is `not-mapped`, `hidden`, `shown`, `masked` or `masked <mask>` (4.3.1). Plain `masked`, or a mask that does not suit the column's type, becomes one picked by type and name.
+- **Patterns** are globs or `re:` expressions on the column, `TABLE.COLUMN` or `SCHEMA.TABLE.COLUMN`. A rule that names one column (no wildcard) and matches none stops `init`; a pattern that matches none is a warning.
+- **Built-in names** do not count on a foreign key to a column that is not sensitive itself: `API_KEY` referencing `API_KEYS.ID` stays a relationship. A sensitive foreign key column becomes a basic attribute, since a relationship shows its target's key.
+- **A sensitive key:** the table is not mapped, since results always show the key, unless a rule says the column is `shown`.
+- **Not mapped and `NOT NULL` without a default:** creates of the entity are not possible, and `init` and `edit sensitive` say so.
+- **`edit sensitive [<options>] [--apply]`** applies the policy, with any changes given as options, to the whole model at any time. It compares every mapped entity's columns with the policy and lists the changes (set a visibility, remove or add an attribute), what needs a decision of its own (keys, relationships, attributes explicitly `shown`), and personal data that is shown. Without `--apply` nothing is written. With it, the edits and the `sensitive:` block of `selection.yaml` change together, validated and undone like any other edit.
+
 ### 7.5 Refining the model: `edit` and `call`
 
 After `init`, the design-time skill simplifies the model with the user. A typical session renames entities, adds the collections agents need and settles their ownership (2.11), trims columns and adds descriptions. It then defines named queries (2.5) and named reports (2.4). Model changes go through `edit`, so mappings are never edited as text:
@@ -1826,6 +1866,9 @@ java -jar persidom-mcp-server.jar edit --definition <dir> [--drivers <dir>] <ope
 | `rename-entity <Entity> <New>` | Renames the entity, updates every `target-entity`, and updates `root:` in report and query files |
 | `rename-attribute <Entity> <attr> <new>` | Renames an attribute. Renaming an owning relationship also updates the inverse's `mapped-by` |
 | `remove-attribute <Entity> <attr>... [--with-inverse]` | Removes attributes. Keys cannot be removed. An owning relationship with an inverse needs the inverse removed first, or `--with-inverse` |
+| `add-attribute <Entity> <COLUMN> [<name>]` | Maps a column that is not mapped, as a basic attribute. One the policy of 7.4.1 calls sensitive starts hidden or masked |
+| `visibility <Entity>.<attr> shown\|hidden\|masked [<mask>]` | Sets `mcp.visibility` (4.3.1). Refused on keys, versions and relationships |
+| `sensitive [<options>] [--apply]` | Compares every mapped entity with the policy for sensitive columns, and applies it (7.4.1) |
 | `add-inverse <Entity> <relationship> [<name>]` | Maps the `one-to-many` inverse of an owning `many-to-one` on its target, named after the entity (`add-inverse Orders customer` gives `Customer.orders`). Refused for a `one-to-one`, or when an inverse exists. Not owned (2.11) |
 | `owned <Entity> <collection> [none]` | Makes a `one-to-many`'s rows owned (`<private-owned/>`): deleted with the entity. `none` removes it. Refused on anything but a `one-to-many` |
 | `ordered <Entity> <collection> <position>\|none` | Keeps a `one-to-many`'s rows in the order of an integer attribute of the rows (`mcp.position`, 2.11), 0 for the first; writes renumber the others. `none` removes it. Refused on anything but a `one-to-many` mapped by its rows, or a position that isn't an integer basic attribute |

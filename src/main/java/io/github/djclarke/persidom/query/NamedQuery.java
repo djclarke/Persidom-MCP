@@ -75,6 +75,9 @@ public final class NamedQuery {
                     + "SELECT returns values; this query returns " + root.getAlias() + " entities");
         }
         List<String> paths = def.graph() == null ? List.of() : def.graph();
+        for (String p : paths) {
+            checkShown(def, root, p);
+        }
         try {
             EntityJson.Selection graph = EntityJson.Selection.parse(root, paths);
             LoadGraph loadGraph = LoadGraph.of(root, graph);
@@ -90,6 +93,20 @@ public final class NamedQuery {
             return new NamedQuery(customized, root, paths, graph, loadGraph);
         } catch (ToolException e) {
             throw new DefinitionException(def.where() + "entity graph: " + e.getMessage(), e);
+        }
+    }
+
+    private static void checkShown(NamedQueryDefinition def, ClassDescriptor root, String path) {
+        AttributePath p;
+        try {
+            p = AttributePath.resolve(root, path);
+        } catch (ToolException e) {
+            return; // reported with the rest of the graph
+        }
+        if (Visibility.of(p.last()).isHidden()) {
+            throw new DefinitionException(def.where() + "entity graph: '" + path + "' is hidden from agents ("
+                    + Visibility.PROPERTY + "), so a query can't return it. Take it out of the graph, or change it with "
+                    + "edit visibility");
         }
     }
 

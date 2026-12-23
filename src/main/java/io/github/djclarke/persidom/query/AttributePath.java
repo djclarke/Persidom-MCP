@@ -51,6 +51,20 @@ public record AttributePath(String text, List<DatabaseMapping> mappings) {
         return new AttributePath(text, List.copyOf(mappings));
     }
 
+    /**
+     * As {@link #resolve}, for a path an agent names: a hidden attribute is as unknown as one that is not mapped, so
+     * the answer does not say that it is there.
+     */
+    public static AttributePath resolveVisible(ClassDescriptor root, String text) {
+        AttributePath path = resolve(root, text);
+        if (Visibility.of(path.last()).isHidden()) {
+            throw new ToolException(ToolException.Code.UNKNOWN_ATTRIBUTE, "'" + text + "': "
+                    + path.last().getDescriptor().getAlias() + " has no attribute '" + path.last().getAttributeName()
+                    + "'");
+        }
+        return path;
+    }
+
     public DatabaseMapping last() {
         return mappings.get(mappings.size() - 1);
     }

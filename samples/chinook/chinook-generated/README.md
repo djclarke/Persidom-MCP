@@ -51,7 +51,7 @@ Key generation (how a create gets its key; change it with `edit key <Entity> ide
 | PlaylistTrack | caller: composite key (playlist_id, track_id), so the caller supplies every part on create |
 | Track | identity: the driver reports public.track.track_id as auto-increment |
 
-Personal or payment data, by name, which agents see. Remove what they don't need with `edit remove-attribute <Entity> <attribute>`:
+Personal or payment data, by name, which agents see. Hide or mask what they don't need with `edit visibility <Entity>.<attribute> hidden`:
 
 - Employee.birthDate (public.employee.birth_date)
 

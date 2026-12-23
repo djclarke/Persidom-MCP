@@ -16,8 +16,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Types;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
@@ -79,6 +84,25 @@ class SensitiveColumnsTest {
                 "span", "discard_notes")) {
             assertFalse(personal(n), n);
         }
+    }
+
+    /** The user guide lists every built-in name, and no other, so a user can see what the defaults are. */
+    @Test
+    void theUserGuideListsEveryBuiltInName() throws IOException {
+        String guide = Files.readString(Path.of("docs/sensitive-columns.md"));
+        Map.of("Credential, anywhere in the name", SensitiveColumns.CREDENTIAL_PARTS,
+                "Credential, at the end of the name", SensitiveColumns.CREDENTIAL_ENDS,
+                "Credential, as a word of its own", SensitiveColumns.CREDENTIAL_WORDS,
+                "Credential, as the last word", SensitiveColumns.CREDENTIAL_LAST,
+                "The last word is", SensitiveColumns.ABOUT,
+                "Personal, anywhere in the name", SensitiveColumns.PERSONAL_PARTS,
+                "Personal, at the end of the name", SensitiveColumns.PERSONAL_ENDS,
+                "Personal, as a word of its own", SensitiveColumns.PERSONAL_WORDS,
+                "Personal, as the whole name", SensitiveColumns.PERSONAL_NAMES).forEach((where, names) -> {
+                    String row = guide.lines().filter(l -> l.startsWith("| " + where + " |")).findFirst().orElse("");
+                    assertEquals(names, Pattern.compile("`([^`]+)`").matcher(row).results().map(m -> m.group(1)).toList(),
+                            "docs/sensitive-columns.md, row '" + where + "'");
+                });
     }
 
     @Test

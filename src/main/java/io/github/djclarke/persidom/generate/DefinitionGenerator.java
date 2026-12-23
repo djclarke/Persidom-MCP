@@ -32,6 +32,7 @@ import io.github.djclarke.persidom.definition.PasswordSource;
 import io.github.djclarke.persidom.model.EntityKind;
 import io.github.djclarke.persidom.model.KeyGeneration;
 import io.github.djclarke.persidom.model.KindXml;
+import io.github.djclarke.persidom.query.Visibility;
 
 /**
  * Writes a starter server definition from a {@link SchemaModel} (design/server-definition.md 7.4): the descriptor,
@@ -58,12 +59,13 @@ public final class DefinitionGenerator {
     /**
      * What was written, for the command's summary.
      *
-     * @param leftOut columns and tables not mapped because they look like stored credentials
+     * @param protectedAttributes attributes hidden or masked in results, each with how and why
+     * @param notMapped sensitive columns and tables that are not mapped
      * @param personal mapped attributes that look like personal or payment data
      */
     public record Result(Path directory, Map<String, String> entities, List<String> relationships,
-                         Map<String, String> keys, List<String> warnings, List<String> leftOut,
-                         List<String> personal) {
+                         Map<String, String> keys, List<String> warnings,
+                         List<String> protectedAttributes, List<String> notMapped, List<String> personal) {
     }
 
     private final SchemaModel schema;
@@ -78,8 +80,9 @@ public final class DefinitionGenerator {
     /** Entity to how its key is generated and why, for the README and the command's summary (G1). */
     private final Map<String, String> keyNotes = new LinkedHashMap<>();
 
-    /** Columns and tables left out as stored credentials, and mapped attributes with personal data (SK16). */
-    private final List<String> leftOut = new ArrayList<>();
+    /** Attributes hidden or masked, columns and tables not mapped, and personal data that is shown (SK16, spec 7.4.1). */
+    private final List<String> protectedAttributes = new ArrayList<>();
+    private final List<String> notMapped = new ArrayList<>();
     private final List<String> personal = new ArrayList<>();
 
     public DefinitionGenerator(SchemaModel schema, TableSelection selection, Options options) {
@@ -118,7 +121,7 @@ public final class DefinitionGenerator {
                     + "Re-run init with --selection " + TableSelection.FILE + " to regenerate.\n" + selection.toYaml());
             Files.writeString(dir.resolve("README.md"), readme(mapping));
             return new Result(dir, mapping.entityTables(), mapping.relationships(), keyNotes, List.copyOf(warnings),
-                    List.copyOf(leftOut), List.copyOf(personal));
+                    List.copyOf(protectedAttributes), List.copyOf(notMapped), List.copyOf(personal));
         } catch (IOException e) {
             throw new DefinitionException("Cannot write " + dir + ": " + e.getMessage(), e);
         }
@@ -140,51 +143,53 @@ public final class DefinitionGenerator {
         return t.columns().stream().noneMatch(c -> c.name().equals(column) && !c.nullable());
     }
 
+    /** What the selection's policy says of the column, when it is sensitive and not simply shown; else null. */
+    private SensitivePolicy.Match sensitive(SchemaModel.Table t, SchemaModel.Column c) {
+        SensitivePolicy.Match m = match(selection.sensitive(), schema.tables(), t, c);
+        return m == null || m.isShown() ? null : m;
+    }
+
     /**
-     * Is the column left out as a stored credential (SK16)? Not when the selection keeps it, nor when it is a
-     * foreign key to a column that is not one: {@code API_KEY} referencing {@code API_KEYS.ID} holds a row's key.
+     * What a policy says of a column, or null. A foreign key to a column that is not sensitive holds a row's key, so a
+     * built-in name does not count there: {@code API_KEY} referencing {@code API_KEYS.ID}.
      */
-    private boolean isLeftOut(SchemaModel.Table t, SchemaModel.Column c) {
-        if (!SensitiveColumns.isCredential(c) || isKept(t, c)) {
-            return false;
+    public static SensitivePolicy.Match match(SensitivePolicy policy, List<SchemaModel.Table> tables,
+                                              SchemaModel.Table t, SchemaModel.Column c) {
+        SensitivePolicy.Match m = policy.match(t, c);
+        if (m == null || m.rule() != null) {
+            return m;
         }
         for (SchemaModel.ForeignKey fk : t.foreignKeys()) {
             int i = fk.columns().indexOf(c.name());
             if (i < 0) {
                 continue;
             }
-            SchemaModel.Table target = schema.tables().stream().filter(x -> x.name().equals(fk.targetTable())
+            SchemaModel.Table target = tables.stream().filter(x -> x.name().equals(fk.targetTable())
                     && java.util.Objects.equals(x.schema(), fk.targetSchema())).findFirst().orElse(null);
             SchemaModel.Column to = target == null ? null : target.column(fk.targetColumns().get(i));
-            if (to != null && (!SensitiveColumns.isCredential(to) || isKept(target, to))) {
-                return false;
+            SensitivePolicy.Match of = to == null ? null : policy.match(target, to);
+            if (to != null && (of == null || of.isShown())) {
+                return null;
             }
         }
-        return true;
+        return m;
     }
 
-    private boolean isKept(SchemaModel.Table t, SchemaModel.Column c) {
-        return selection.keepColumns().stream().anyMatch(p -> keeps(p, t, c));
-    }
-
-    private static boolean keeps(String pattern, SchemaModel.Table t, SchemaModel.Column c) {
-        java.util.regex.Pattern re = TableSelection.pattern(pattern);
-        return re.matcher(t.name() + "." + c.name()).matches()
-                || re.matcher(t.qualifiedName() + "." + c.name()).matches();
-    }
-
-    /** A {@code keepColumns} entry that names nothing is a typing mistake, and the column would be missed later. */
-    private void checkKeepColumns() {
-        for (String p : selection.keepColumns()) {
-            if (schema.tables().stream().noneMatch(t -> t.columns().stream().anyMatch(c -> keeps(p, t, c)))) {
-                throw new DefinitionException("keepColumns: no selected table has a column " + p
-                        + " (write it as TABLE.COLUMN)");
+    /** A rule for one column that names none is a typing mistake, and the column would be missed later. */
+    private void checkRules() {
+        for (SensitivePolicy.Rule r : selection.sensitive().rules()) {
+            if (schema.tables().stream().anyMatch(t -> t.columns().stream().anyMatch(c -> r.matches(t, c.name())))) {
+                continue;
             }
+            if (r.isExact()) {
+                throw new DefinitionException("sensitive: no selected table has a column " + r.columns());
+            }
+            warnings.add("No column of the selected tables matches the sensitive pattern " + r.columns());
         }
     }
 
     private Mapping map() {
-        checkKeepColumns();
+        checkRules();
         String pkg = javaPackage(options.name());
         Map<String, EntityPlan> byTable = new LinkedHashMap<>();
         Set<String> entityNames = new HashSet<>();
@@ -192,12 +197,12 @@ public final class DefinitionGenerator {
             if (t.primaryKey().isEmpty()) {
                 continue; // warned by the reader
             }
-            List<String> credentialKey = t.columns().stream()
-                    .filter(c -> t.primaryKey().contains(c.name()) && isLeftOut(t, c)).map(SchemaModel.Column::name).toList();
-            if (!credentialKey.isEmpty()) {
-                // Every result shows an entity's key, so a table keyed by a token can't be served without it.
-                leftOut.add(t.qualifiedName() + " (the whole table: " + String.join(", ", credentialKey)
-                        + " is in its key)");
+            List<String> sensitiveKey = t.columns().stream()
+                    .filter(c -> t.primaryKey().contains(c.name()) && sensitive(t, c) != null).map(SchemaModel.Column::name).toList();
+            if (!sensitiveKey.isEmpty()) {
+                // Every result shows an entity's key, so a table keyed by a token can't be served without showing it.
+                notMapped.add(t.qualifiedName() + " (the whole table: " + String.join(", ", sensitiveKey)
+                        + " is in its key, which every result shows)");
                 continue;
             }
             String entity = unique(upperCamel(t.name()), entityNames, t.schema() == null ? "2" : upperCamel(t.schema()));
@@ -214,12 +219,13 @@ public final class DefinitionGenerator {
         Map<String, List<Attr>> oneToOneAttrs = new LinkedHashMap<>();
         for (EntityPlan p : byTable.values()) {
             for (SchemaModel.ForeignKey fk : p.table().foreignKeys()) {
+                if (fk.columns().stream().map(p.table()::column)
+                        .anyMatch(c -> c != null && sensitive(p.table(), c) != null)) {
+                    continue; // a relationship would show its value as the target's key; the column is handled alone
+                }
                 EntityPlan target = byTable.get(fk.targetSchema() == null ? fk.targetTable()
                         : fk.targetSchema() + "." + fk.targetTable());
                 if (target == null || !new HashSet<>(fk.targetColumns()).equals(new HashSet<>(target.table().primaryKey()))) {
-                    if (fk.columns().stream().map(p.table()::column).anyMatch(c -> c != null && isLeftOut(p.table(), c))) {
-                        continue; // the column is left out, and listed with the others
-                    }
                     warnings.add(p.table().qualifiedName() + " foreign key " + fk.columns() + " -> " + fk.targetTable()
                             + " is not to a selected table's primary key; its columns stay basic attributes");
                     continue;
@@ -306,8 +312,11 @@ public final class DefinitionGenerator {
                     continue;
                 }
                 boolean version = c.name().equals(versionColumn);
-                if (!version && isLeftOut(t, c)) {
-                    leftOut.add(t.qualifiedName() + "." + c.name());
+                SensitivePolicy.Match found = version ? null : sensitive(t, c);
+                if (found != null && !found.handling().mapped()) {
+                    notMapped.add(t.qualifiedName() + "." + c.name() + " (" + found.reason() + ")" + (c.nullable()
+                            || c.defaultValue() != null || c.autoIncrement() ? "" : ": it is NOT NULL and has no default, so "
+                            + "creates of " + p.entity() + " are not possible while it is not mapped"));
                     continue;
                 }
                 String type = version ? versionType(c) : javaType(c);
@@ -322,7 +331,13 @@ public final class DefinitionGenerator {
                 boolean key = t.primaryKey().contains(c.name());
                 String element = key ? "id" : version ? "version" : "basic";
                 String name = unique(lowerCamel(c.name()), taken, "Value");
-                if (SensitiveColumns.isPersonal(c)) {
+                Visibility visibility = found == null ? Visibility.SHOWN : found.handling().of(c);
+                SensitivePolicy.Match shown = version || found != null ? null
+                        : match(selection.sensitive(), schema.tables(), t, c);
+                if (found != null) {
+                    protectedAttributes.add(p.entity() + "." + name + " (" + t.qualifiedName() + "." + c.name() + "): "
+                            + visibility.text() + ", " + found.reason());
+                } else if (shown != null && shown.review()) {
                     personal.add(p.entity() + "." + name + " (" + t.qualifiedName() + "." + c.name() + ")");
                 }
                 StringBuilder xml = new StringBuilder("            <").append(element)
@@ -344,6 +359,14 @@ public final class DefinitionGenerator {
                 if (c.remarks() != null) {
                     xml.append("\n                <property name=\"mcp.description\" value=\"").append(esc(c.remarks()))
                             .append("\"/>\n            ");
+                }
+                if (found != null || shown != null && shown.rule() != null) {
+                    // Written for a rule that shows the column too: the file then says that someone decided it.
+                    if (c.remarks() == null) {
+                        xml.append("\n            ");
+                    }
+                    xml.append("    <property name=\"").append(Visibility.PROPERTY).append("\" value=\"")
+                            .append(visibility.text()).append("\"/>\n            ");
                 }
                 xml.append("</").append(element).append(">\n");
                 (key ? ids : version ? versions : basics).add(new Attr(name, xml.toString()));
@@ -373,10 +396,10 @@ public final class DefinitionGenerator {
             files.put(p.entity(), orm.toString());
         }
         if (byTable.isEmpty()) {
-            throw new DefinitionException(leftOut.isEmpty()
+            throw new DefinitionException(notMapped.isEmpty()
                     ? "None of the selected tables has a primary key; give keys in the selection"
-                    : "No table is left to serve. Left out as stored credentials: " + String.join(", ", leftOut)
-                            + ". To keep one, name its column with --keep-column TABLE.COLUMN");
+                    : "No table is left to serve. Not mapped, as sensitive: " + String.join(", ", notMapped)
+                            + ". To serve one, run init with --sensitive TABLE.COLUMN=shown");
         }
         return new Mapping(files, entityTables, relationships);
     }
@@ -732,14 +755,21 @@ public final class DefinitionGenerator {
             keyNotes.forEach((e, n) -> r.append("| ").append(e).append(" | ").append(n.replace("|", "\\|"))
                     .append(" |\n"));
         }
-        if (!leftOut.isEmpty()) {
-            r.append("\nLeft out, because the name says it holds a password, token or key, so agents never see it. To keep "
-                    + "one, generate again with `--keep-column TABLE.COLUMN` (`keepColumns` in `selection.yaml`):\n\n");
-            leftOut.forEach(c -> r.append("- ").append(c).append('\n'));
+        if (!protectedAttributes.isEmpty()) {
+            r.append("\nSensitive columns that are mapped, and hidden or masked in every result (`" + Visibility.PROPERTY
+                    + "`). Writes can set them. Change one with `edit visibility <Entity>.<attribute>`, or the rules "
+                    + "with `edit sensitive`:\n\n");
+            protectedAttributes.forEach(c -> r.append("- ").append(c).append('\n'));
+        }
+        if (!notMapped.isEmpty()) {
+            r.append("\nSensitive columns that are not mapped. Add one with `edit add-attribute <Entity> <COLUMN>`, which "
+                    + "hides it from agents until you say otherwise. To map a whole table that is not, generate "
+                    + "again with `--sensitive TABLE.COLUMN=shown`:\n\n");
+            notMapped.forEach(c -> r.append("- ").append(c).append('\n'));
         }
         if (!personal.isEmpty()) {
-            r.append("\nPersonal or payment data, by name, which agents see. Remove what they don't need with `edit "
-                    + "remove-attribute <Entity> <attribute>`:\n\n");
+            r.append("\nPersonal or payment data, by name, which agents see. Hide or mask what they don't need with "
+                    + "`edit visibility <Entity>.<attribute> hidden`:\n\n");
             personal.forEach(c -> r.append("- ").append(c).append('\n'));
         }
         r.append("\nOptimistic lock versions: ").append(versionNotes.isEmpty() ? "none found"
@@ -766,7 +796,7 @@ public final class DefinitionGenerator {
     }
 
     /** {@code ORDER_DATE} and {@code order-date} become {@code orderDate}; {@code orderDate} stays. */
-    static String lowerCamel(String dbName) {
+    public static String lowerCamel(String dbName) {
         String[] parts = dbName.split("[^A-Za-z0-9]+");
         boolean mixed = !dbName.equals(dbName.toUpperCase(Locale.ROOT)) && !dbName.equals(dbName.toLowerCase(Locale.ROOT));
         StringBuilder sb = new StringBuilder();
@@ -819,7 +849,7 @@ public final class DefinitionGenerator {
      * AdventureWorks' {@code SalesTerritory.group}, so that EclipseLink's SQL is valid on every database. A quoted
      * name keeps the exact case the database reported.
      */
-    static String identifier(String name) {
+    public static String identifier(String name) {
         return RESERVED.contains(name.toUpperCase(Locale.ROOT)) ? "\"" + name + "\"" : name;
     }
 

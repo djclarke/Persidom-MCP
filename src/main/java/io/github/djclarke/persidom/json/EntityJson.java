@@ -35,6 +35,7 @@ import org.eclipse.persistence.queries.FetchGroupTracker;
 
 import io.github.djclarke.persidom.query.AttributePath;
 import io.github.djclarke.persidom.query.Mappings;
+import io.github.djclarke.persidom.query.Visibility;
 import io.github.djclarke.persidom.tools.OutputSchemas;
 
 /**
@@ -46,6 +47,7 @@ import io.github.djclarke.persidom.tools.OutputSchemas;
  * otherwise as a reference holding only the target's key. To-many relationships are left out unless selected.</li>
  * <li>With a selection ({@code select} paths): only the selected attributes, plus the key of every entity shown.</li>
  * <li>Selected to-many relationships are capped at a maximum number of elements.</li>
+ * <li>A hidden attribute is never in the output, and a masked one is there as its mask ({@link Visibility}).</li>
  * </ul>
  *
  * <p>POC note: this walks EclipseLink descriptors directly. Switching to MOXy bindings (so that OXM overrides
@@ -76,7 +78,7 @@ public final class EntityJson {
             Selection sel = new Selection();
             sel.paths = List.copyOf(paths);
             for (String p : paths) {
-                AttributePath.resolve(root, p); // validates
+                AttributePath.resolveVisible(root, p); // validates
                 Selection node = sel;
                 for (String segment : p.split("\\.")) {
                     node = node.children.computeIfAbsent(segment, k -> new Selection());
@@ -115,11 +117,11 @@ public final class EntityJson {
         Map<String, Object> json = new LinkedHashMap<>();
         if (selection == null) {
             for (DatabaseMapping m : Mappings.of(descriptor)) {
-                if (!view.shows(descriptor, m)) {
+                if (!view.shows(descriptor, m) || Visibility.of(m).isHidden()) {
                     continue;
                 }
                 if (m.isDirectToFieldMapping()) {
-                    json.put(m.getAttributeName(), value(get(entity, m)));
+                    json.put(m.getAttributeName(), Visibility.json(m, get(entity, m)));
                 } else if (!m.isCollectionMapping()) {
                     if (depth > 0 && view.nests(m.getReferenceDescriptor())) {
                         DynamicEntity target = (DynamicEntity) get(entity, m);
@@ -145,7 +147,7 @@ public final class EntityJson {
             DatabaseMapping m = descriptor.getMappingForAttributeName(e.getKey());
             Selection child = e.getValue().children.isEmpty() ? null : e.getValue();
             if (m.isDirectToFieldMapping()) {
-                json.put(m.getAttributeName(), value(get(entity, m)));
+                json.put(m.getAttributeName(), Visibility.json(m, get(entity, m)));
             } else if (m.isCollectionMapping()) {
                 Collection<?> targets = (Collection<?>) get(entity, m);
                 List<Object> list = new ArrayList<>();
@@ -234,6 +236,9 @@ public final class EntityJson {
         Map<String, Object> properties = new LinkedHashMap<>();
         if (selection == null) {
             for (DatabaseMapping m : Mappings.of(descriptor)) {
+                if (Visibility.of(m).isHidden()) {
+                    continue;
+                }
                 if (m.isDirectToFieldMapping()) {
                     properties.put(m.getAttributeName(), valueSchema(descriptor, m));
                 } else if (!m.isCollectionMapping()) {
@@ -272,6 +277,10 @@ public final class EntityJson {
 
     /** The output schema of a basic attribute; only a key is never null. */
     public static Map<String, Object> valueSchema(ClassDescriptor d, DatabaseMapping m) {
+        Visibility visibility = Visibility.of(m);
+        if (visibility.isMasked()) {
+            return visibility.schema();
+        }
         Map<String, Object> schema = OutputSchemas.value(Mappings.jsonSchema(m));
         return Mappings.isKey(d, m) ? schema : OutputSchemas.nullable(schema);
     }

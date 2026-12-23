@@ -230,17 +230,36 @@ for a private key. An opt-out was considered and rejected: the stock container d
 fixed by setting the mode or, for a non-root pod on Kubernetes (where `fsGroup` adds group read), by passing the
 secret as an environment variable or copying it in an init container.
 
-### S50. Stored credentials are left out of a generated definition
+### S50. Stored credentials are not served by a generated definition
 
-*Decided 2026-12-22 (Doug), [#266](https://github.com/djclarke/Persidom-MCP/issues/266).* `init` does not map a column whose name and type say it holds a
-password, a hash, a token or a key, and names each one it left out. `--keep-column` (`keepColumns`) keeps one. Columns
-with personal or payment data are mapped, and listed for the user to decide on. The rules are in
-[7.4](server-definition.md#74-what-is-generated).
+*Decided 2026-12-22 (Doug), [#266](https://github.com/djclarke/Persidom-MCP/issues/266); how they are kept out changed the next day, in [S54](#s54-sensitive-columns-are-mapped-and-hidden-by-default).*
+`init` recognizes a column whose name and type say it holds a password, a hash, a token or a key, and names each one.
+Columns with personal or payment data are shown, and listed for the user to decide on.
 
 Why: agents almost never need a stored credential, and one that is served reaches the agent, its model provider and its
-logs. A column left out by mistake is named and easily kept, but a credential served by mistake is noticed too late. Personal
-data is often what the server is for, so leaving it out would be a guess. The check runs only in `init`: an existing
-definition is not changed or refused, because its owner has reviewed it.
+logs. A credential served by mistake is noticed too late. Personal data is often what the server is for, so hiding it would
+be a guess. The check runs only in `init` and when the user asks for a review: an existing definition is not changed or
+refused, because its owner has reviewed it.
+
+### S54. Sensitive columns are mapped and hidden by default
+
+*Decided 2026-12-23 (Doug), [#278](https://github.com/djclarke/Persidom-MCP/issues/278).* A sensitive column is **mapped**,
+and its attribute is shown, hidden or masked in results; or it is **not mapped**. Credentials are mapped and hidden unless
+the user says otherwise. The user can give naming patterns that add to the built-in ones or replace them, say how each is
+handled, and make not mapped the default. All of this works at any phase: changed rules are offered as a review of every
+mapped entity. The built-in names and rules are documented in full in the [user guide](../docs/sensitive-columns.md).
+Columns are called mapped or not mapped everywhere. The spec is [4.3.1](server-definition.md#431-hidden-and-masked-attributes)
+and [7.4.1](server-definition.md#741-sensitive-columns).
+
+Why: a `NOT NULL` column that is not mapped makes creates impossible, and a server's own queries and writes may need a
+value that agents should not see. On an update, the masked value an agent read means "unchanged", so it can send back a
+whole item; any other masked value is an error rather than data, because storing `****1234` would destroy the value.
+
+Chosen while building, and easy to change:
+
+- A small fixed set of masks, with no custom patterns.
+- No filter on a masked attribute except the null tests, and no sorting, because both give values away one guess at a time.
+- A report that would show a hidden value stops the server, rather than dropping the column without a word.
 
 ### Q11. Caching
 

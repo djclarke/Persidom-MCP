@@ -163,6 +163,47 @@ public final class SchemaReader {
         return new SchemaModel(List.copyOf(tables), sequences(), List.copyOf(warnings));
     }
 
+    /** A reader for looking up single tables with {@link #find}, for a model that is already mapped. */
+    public static SchemaReader lookups(Connection connection) throws SQLException {
+        return new SchemaReader(connection, new TableSelection(null, null, null, List.of("*"), null, null, null, null,
+                null));
+    }
+
+    /**
+     * A mapped table with its columns, key and foreign keys, trying its name as mapped, then in upper and lower case;
+     * null when it is not found.
+     *
+     * @param schema the schema (or, on MySQL and MariaDB, the database), or null for the connection's own
+     */
+    public SchemaModel.Table find(String schema, String name) throws SQLException {
+        String in = catalog != null && schema != null ? schema : catalog;
+        List<String> where = new ArrayList<>(catalog == null && schema != null ? variants(schema) : schemas);
+        if (schema == null && !where.contains(null)) {
+            where.add(null); // found by the database in another schema, as with a search path
+        }
+        for (String s : where) {
+            for (String n : variants(name)) {
+                try (ResultSet rs = meta.getTables(in, s == null ? null : escapeLike(s), escapeLike(n), null)) {
+                    while (rs.next()) {
+                        if (n.equals(rs.getString("TABLE_NAME"))
+                                && (s == null || s.equals(rs.getString("TABLE_SCHEM")))) {
+                            Found f = new Found(rs.getString("TABLE_CAT"), rs.getString("TABLE_SCHEM"), n,
+                                    rs.getString("TABLE_TYPE"), rs.getString("REMARKS"));
+                            return new SchemaModel.Table(f.catalog(), f.schema(), f.name(), f.type(),
+                                    blankToNull(f.remarks()), columns(f), primaryKey(f), importedKeys(f));
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static List<String> variants(String name) {
+        String n = name.replace("\"", "");
+        return java.util.stream.Stream.of(n, n.toUpperCase(Locale.ROOT), n.toLowerCase(Locale.ROOT)).distinct().toList();
+    }
+
     private boolean excluded(String name) {
         return selection.exclude().stream().anyMatch(p -> TableSelection.pattern(p).matcher(name).matches());
     }
