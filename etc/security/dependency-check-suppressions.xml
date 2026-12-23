@@ -16,5 +16,5 @@
   Findings of the vulnerabilities workflow (OWASP Dependency-Check) that don't apply to Persidom MCP (RELEASING.md, Known vulnerabilities).
   Each entry names one library (packageUrl) and one CVE, with the reason in its notes. Never suppress a whole library.
 -->
-<suppressions xmlns="https://dependency-check.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
 </suppressions>
