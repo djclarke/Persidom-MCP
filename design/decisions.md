@@ -100,6 +100,15 @@ JSON overrides only. No separate YAML/JSON model config. The design-time skill c
 Why: the design-time session works with EclipseLink's own formats, so what the skill saves is exactly what the runtime
 loads, with nothing to translate.
 
+### S1. Descriptor format
+
+*Decided 2026-12-23 (Doug), as built.* The deployment descriptor is YAML: `persidom.yaml`
+([server-definition 2.1](server-definition.md#21-deployment-descriptor-persidomyaml)). There is no JSON form of it.
+
+Why: people write, review and edit the descriptor by hand in git, and YAML takes comments and multi-line text (such as
+`server.instructions`), which JSON does not. Named writes ([S25](#s25-named-writes-live-beside-their-entity-in-model))
+are YAML too. Tool payloads stay JSON only ([Q16](#q16-xml-output)).
+
 ### M. One mapping file per entity
 
 *Decided 2026-12-17 (Doug: "stay with xml but in the model folder we have an xml file per entity type").* The model

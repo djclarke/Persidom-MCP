@@ -116,10 +116,6 @@ scheduled).* A generated server serves skills for its own domain through the MCP
 Each has a proposed answer, and some are already built that way. Each needs a yes, or a different answer, to become a
 decision.
 
-### S1. Descriptor format
-
-YAML (proposed, and as built) or JSON.
-
 ### S2. Report and prompt formats
 
 YAML and Markdown files (proposed) or embedded in the descriptor. *Reports and named queries settled 2026-12-18 by
