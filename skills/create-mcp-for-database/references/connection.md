@@ -1,0 +1,23 @@
+# Step 1. The connection
+
+**a. Which database? Settle this before asking for a URL.** Ask once: "Which database should we design against? It should have the same tables as production but not be production: a test or staging database this machine can reach is best. Production is not needed until the definition is finished." The guide page is `docs/design-database.md`; it has the commands for everything below. Then:
+
+- **A test or staging database** (the default): ask whether it holds rows, and whether they are made up, masked or real. You see every row that `call` prints, and so does the provider of your model: say so once, and if the rows are real personal or confidential data, suggest masking them or using a structure-only copy instead. The user decides.
+- **In the cloud:** the same, once this machine can reach it. Ask how they connect to it today (VPN, tunnel, a sign-in token), and use the page's "Databases in the cloud" for TLS through a tunnel, tokens, the direct rather than the pooled address, and databases that sleep. Opening the tunnel and signing in are the user's to do. For a token that expires, use a variable (`--password-env DB_PW`): ask them to put the token command in a script of their own, and set the variable from it on each command: `DB_PW="$(sh <their script>)" java -jar $JAR ...`. Never run the script on its own or print its output.
+- **None this machine can reach, and the source is PostgreSQL:** a structure-only copy in a local PostgreSQL. Give the user the `pg_dump --schema-only --no-owner --no-privileges` command for someone with access to run, then load the file with them into a new local database. `init`, `edit` and `--validate` work on it as on the full database. With the user's agreement, write a few made-up rows for the local copy, so `call` shows something and `test add` works. Never insert rows into a database other people use.
+- **None, and the source is another database:** ask the user to get a test copy from its administrator, and stop there. Do not write table definitions by guessing.
+- **Production:** advise against it, once: sample calls and row counts load it, and its rows reach you and your model's provider. If the user insists, go on with a read-only account limited to the tables of interest.
+
+Remember whether the tables have rows. Step 4 says what to do when they are empty. Made-up rows say nothing about sizes either, although `relationships` counts them: ask the user the same questions.
+
+**b. The connection.** Ask for the JDBC URL and the user. Suggest a read-only account limited to the tables of interest: the server can read whatever that account can (requirements 5.0). Then the password, which the user stores in a terminal of their own; nothing needs a restart. Give the command with the JAR's full path in place of `$JAR`, and a name for this database:
+
+- **Their own computer** (offer this first): the system's keychain. They run `java -jar <JAR> secret set keychain:sales-db`, which asks for the password without showing it. You pass `--password-from keychain:sales-db`.
+- **No keychain** (a container, a remote machine, Linux without a desktop, or an agent whose sandbox can't reach it): a file only they can read. They run `(umask 077; mkdir -p ~/.persidom; printf 'Password: '; stty -echo; IFS= read -r p; stty echo; printf '%s' "$p" > ~/.persidom/sales-db.pw)`. You pass `--password-from file:~/.persidom/sales-db.pw`. Keep it out of the definition and the repository.
+- **A variable that is already set where you run** (a cloud session's secrets, for example), or an older runtime that refuses `--password-from`: `--password-env <VAR>`. A variable exported after you started doesn't reach you.
+
+`init` writes only the place into the definition, as `${env:<NAME>_DB_PASSWORD:-${keychain:sales-db}}`: the variable where the server is hosted, and the keychain on this computer.
+
+Only the H2 driver is bundled. For any other database, ask where the driver JAR is. If the user has none, offer to fetch it from Maven Central with the same script, which checks Central's checksum and prints the JAR's path (for PostgreSQL, `sh <this skill's folder>/scripts/persidom-runtime.sh driver org.postgresql:postgresql:42.7.4`), and pass that path with `--drivers`. A `No suitable driver` error means the driver is missing or does not match the URL.
+
+Then confirm the driver and the database answer: `java -jar $JAR check --url <jdbc-url> --user <user> --password-from keychain:sales-db --drivers <jar>`. It says when the password is not where you said, names a missing driver's Maven coordinates, and shows the database's product, version and the user it connected as.

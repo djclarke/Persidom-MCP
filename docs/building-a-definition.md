@@ -123,7 +123,8 @@ that some of the skill's commands may be missing. `PERSIDOM_MCP_HOME` moves the 
 the details.
 
 The skill is a plain `SKILL.md` in the open [Agent Skills](https://agentskills.io) format: a name, a description and
-instructions. It uses no features of one particular agent. Everything it does is a shell command (`init`, `edit`,
+instructions, with the details of each step in its `references/` folder. Your agent reads those files only when it reaches
+the step, so keep the whole folder together when you copy the skill. It uses no features of one particular agent. Everything it does is a shell command (`init`, `edit`,
 `relationships`, `call`, `--validate`) or a file it writes, so any coding agent that supports Agent Skills and can run
 commands can follow it. Where each agent looks for skills (the skills download goes in one of these folders):
 
