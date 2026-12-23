@@ -89,8 +89,9 @@ server on it. Then ask a question about the data ([how it works](docs/getting-st
 
 The skill [`create-mcp-for-database`](skills/create-mcp-for-database/SKILL.md) builds the server with you in
 conversation: it asks a few questions, shows you a first read-only server to accept or correct, and then refines it with
-you and adds the queries, reports and writes you ask for. You need Java 21 or later and a coding agent that supports
-[Agent Skills](https://agentskills.io), but no clone and no build.
+you and adds the queries, reports and writes you ask for. You need a coding agent that supports
+[Agent Skills](https://agentskills.io), but no clone and no build. If you have no Java 21 or later, the skill offers to
+download one.
 
 1. **Install the skill.** Download `persidom-mcp-skills-<version>.zip` from the
    [latest release](https://github.com/djclarke/Persidom-MCP/releases/latest) and unzip it into your agent's skills folder,

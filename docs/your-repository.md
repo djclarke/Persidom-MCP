@@ -50,8 +50,9 @@ and it exits with code 1 while anything required is missing. It installs nothing
 variable ([Where the password comes from](building-a-definition.md#where-the-password-comes-from)). With an existing definition, give
 `--definition <dir>` instead of the connection options, and it reads them from the descriptor.
 
-Java older than 21 cannot start the runtime at all: `java -jar` fails with `UnsupportedClassVersionError`. Install
-Java 21 or later ([Eclipse Temurin](https://adoptium.net)) first.
+Java older than 21 cannot start the runtime at all: `java -jar` fails with `UnsupportedClassVersionError`. The skill looks
+for Java before it runs this, and [offers to download one](building-a-definition.md#use-the-skill). Without the skill,
+install Java 21 or later ([Eclipse Temurin](https://adoptium.net)) first.
 
 ## 2. Choose or create the repository
 

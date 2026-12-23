@@ -5,7 +5,7 @@ There are three ways to start:
 | You want to | Do this |
 |---|---|
 | See it work, with no database of your own | [Try it on sample data](#try-it-on-sample-data), below. The skill creates the database and a server on it, and answers your questions through that server. |
-| Create an MCP server for your own database | [Install the skill](building-a-definition.md#install-the-skill), open your coding agent in your own folder, and ask it to "create an MCP server for my database". You need Java 21 or later, but no clone and no Maven build: the skill downloads the released runtime for you. [Building a server definition](building-a-definition.md) explains the steps, and the [Chinook walkthrough](../samples/chinook/from-scratch/README.md) runs them on stock Chinook in PostgreSQL. |
+| Create an MCP server for your own database | [Install the skill](building-a-definition.md#install-the-skill), open your coding agent in your own folder, and ask it to "create an MCP server for my database". You need no clone, no Maven build and no Java to begin with: the skill downloads the released runtime for you, and offers to download Java if you have none. [Building a server definition](building-a-definition.md) explains the steps, and the [Chinook walkthrough](../samples/chinook/from-scratch/README.md) runs them on stock Chinook in PostgreSQL. |
 | Work from the source code | Clone this repository and carry on with this page, which builds the runtime and runs the small H2 sample. The [Chinook](../samples/chinook/README.md) and [AdventureWorks](../samples/adventureworks/README.md) samples are larger, on PostgreSQL. |
 
 The skill, [create-mcp-for-database](../skills/create-mcp-for-database/SKILL.md), works in any agent that supports
@@ -17,8 +17,8 @@ their own skills folder.
 
 ## Try it on sample data
 
-This is the shortest path, from release 0.2.0. You need a coding agent that supports Agent Skills and Java 21 or later,
-but no database, no driver and no clone.
+This is the shortest path, from release 0.2.0. You need a coding agent that supports Agent Skills, but no
+database, no driver and no clone. If you have no Java 21 or later, the skill offers to download one.
 
 1. [Install the skill](building-a-definition.md#install-the-skill).
 2. Open your agent in an empty folder and ask it to "create an MCP server on the sample data". It first says what it

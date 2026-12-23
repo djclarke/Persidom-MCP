@@ -13,7 +13,7 @@
         "repo": "djclarke/Persidom-MCP",
         "ref": "v0.1.0"
       },
-      "description": "Create an MCP server for your existing relational database, such as PostgreSQL, MySQL or MariaDB, with no code to write. The skill downloads the released runtime JAR (checksum verified); you need Java 21 or later.",
+      "description": "Create an MCP server for your existing relational database, such as PostgreSQL, MySQL or MariaDB, with no code to write. The skill downloads the released runtime JAR (checksum verified), and offers to download Java if you have none.",
       "category": "database",
       "version": "0.1.0"
     }

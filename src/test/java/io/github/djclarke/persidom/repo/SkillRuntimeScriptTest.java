@@ -18,22 +18,33 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+
 /**
  * The skill's {@code scripts/persidom-runtime.sh} (issue #240): which runtime it picks in a clone, in an installed
- * plugin and on its own. The runtime is already in the cache, so nothing is downloaded.
+ * plugin and on its own. The runtime is already in the cache, so nothing is downloaded. Also which Java it finds, and
+ * the download of one (issue #241), from a stand-in for the Adoptium API.
  */
 class SkillRuntimeScriptTest {
 
@@ -78,10 +89,13 @@ class SkillRuntimeScriptTest {
         return run(Map.of());
     }
 
-    private Result run(Map<String, String> environment) throws IOException, InterruptedException {
+    private Result run(Map<String, String> environment, String... arguments) throws IOException, InterruptedException {
         Path out = temp.resolve("out");
         Path err = temp.resolve("err");
-        ProcessBuilder b = new ProcessBuilder("/bin/sh", skill.resolve("scripts/persidom-runtime.sh").toString())
+        List<String> command = new ArrayList<>(List.of("/bin/sh",
+                skill.resolve("scripts/persidom-runtime.sh").toString()));
+        command.addAll(List.of(arguments));
+        ProcessBuilder b = new ProcessBuilder(command)
                 .redirectOutput(out.toFile()).redirectError(err.toFile());
         b.environment().remove("PERSIDOM_MCP_JAR");
         b.environment().remove("PERSIDOM_MCP_VERSION");
@@ -105,7 +119,7 @@ class SkillRuntimeScriptTest {
         Result r = run();
         assertEquals(0, r.exit(), r.err());
         assertEquals(jar.toRealPath(), Path.of(r.out()).toRealPath());
-        assertEquals("", r.err());
+        assertTrue(r.err().matches("Java \\S+ at .*\\n"), r.err());
     }
 
     @Test
@@ -172,6 +186,171 @@ class SkillRuntimeScriptTest {
         assertFalse(Files.exists(temp.resolve("gh-args")));
         Result typo = run(Map.of("PATH", path, "PERSIDOM_MCP_ATTESTATION", "required"));
         assertEquals(1, typo.exit(), "a misspelt value must not turn the check off");
+    }
+
+    /**
+     * A PATH like that of a machine without Java: its first {@code java} doesn't run, as on a Mac that has none. It says
+     * it is Linux on every machine, so that a developer's Mac neither offers its own Java nor asks for the Mac archive.
+     */
+    private String pathWithoutJava() throws IOException {
+        Path tools = temp.resolve("tools");
+        script(tools.resolve("java"), "exit 1");
+        script(tools.resolve("uname"), "case \"$1\" in -m) echo aarch64 ;; *) echo Linux ;; esac");
+        return tools + ":" + System.getenv("PATH");
+    }
+
+    private static Path script(Path file, String body) throws IOException {
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "#!/bin/sh\n" + body + "\n");
+        assertTrue(file.toFile().setExecutable(true));
+        return file;
+    }
+
+    /** A {@code java} that only answers {@code -version}. */
+    private static Path java(Path home, String version) throws IOException {
+        return script(home.resolve("bin/java"), "echo 'openjdk version \"" + version + "\" 2026-10-20' >&2");
+    }
+
+    private Map<String, String> withoutJava(String... more) throws IOException {
+        Map<String, String> environment = new HashMap<>(Map.of("PATH", pathWithoutJava(), "JAVA_HOME", "",
+                "PERSIDOM_ADOPTIUM_API", "http://127.0.0.1:1"));
+        for (int i = 0; i < more.length; i += 2) {
+            environment.put(more[i], more[i + 1]);
+        }
+        return environment;
+    }
+
+    @Test
+    void withoutJavaItStopsBeforeAnythingIsDownloaded() throws Exception {
+        versions("0.2.0", "0.2");
+        for (String command : List.of("java", "jar")) {
+            Result r = run(withoutJava(), command);
+            assertEquals(3, r.exit(), r.err());
+            assertEquals("", r.out());
+            assertTrue(r.err().contains("no Java 21 or later. Found: no Java at all"), r.err());
+            assertTrue(r.err().contains("java download"), r.err());
+            assertFalse(Files.exists(temp.resolve("home")), "nothing is downloaded or written");
+        }
+    }
+
+    @Test
+    void anOldJavaIsNamedAndNotUsed() throws Exception {
+        for (String version : List.of("1.8.0_402", "17.0.12", "20-ea")) {
+            Path java = java(temp.resolve("old"), version);
+            Result r = run(withoutJava("PATH", java.getParent() + ":" + pathWithoutJava()), "java");
+            assertEquals(3, r.exit(), r.err());
+            assertTrue(r.err().contains("Found: Java " + version + " at " + java), r.err());
+        }
+    }
+
+    @Test
+    void aNewerJavaIsUsedFromThePathOrElseFromJavaHome() throws Exception {
+        Path home = temp.resolve("a new java");
+        for (String version : List.of("21.0.9", "25", "26-ea")) {
+            Path java = java(home, version);
+            Result onPath = run(withoutJava("PATH", java.getParent() + ":" + pathWithoutJava()), "java");
+            assertEquals(java.toString(), onPath.out(), onPath.err());
+            assertFalse(onPath.err().contains("not the `java` on the PATH"), onPath.err());
+        }
+        Path old = java(temp.resolve("old"), "17.0.12");
+        Result r = run(withoutJava("PATH", old.getParent() + ":" + pathWithoutJava(), "JAVA_HOME", home.toString()),
+                "java");
+        assertEquals(home.resolve("bin/java").toString(), r.out(), r.err());
+        assertTrue(r.err().contains("not the `java` on the PATH"), r.err());
+    }
+
+    /** Serves an archive of a tiny Java as Adoptium does, with this checksum (or its own, when null). */
+    private HttpServer adoptium(String version, String checksum) throws Exception {
+        String release = "jdk-" + version + "+10-jre";
+        java(temp.resolve("archive").resolve(release), version);
+        Path archive = temp.resolve("jre.tar.gz");
+        assertEquals(0, new ProcessBuilder("tar", "-czf", archive.toString(), "-C", temp.resolve("archive").toString(),
+                release).inheritIO().start().waitFor());
+        byte[] bytes = Files.readAllBytes(archive);
+        String sha = checksum != null ? checksum
+                : HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        String base = "http://127.0.0.1:" + server.getAddress().getPort();
+        server.createContext("/v3/assets/latest/21/hotspot", ex -> {
+            String query = ex.getRequestURI().getQuery();
+            boolean known = query.contains("os=linux") && query.contains("architecture=aarch64")
+                    && query.contains("image_type=jre");
+            answer(ex, (known ? """
+                    [
+                        {
+                            "binary": {
+                                "architecture": "aarch64",
+                                "installer": {
+                                    "checksum": "0000",
+                                    "link": "%1$s/installer.pkg"
+                                },
+                                "package": {
+                                    "checksum": "%2$s",
+                                    "checksum_link": "%1$s/jre.tar.gz.sha256.txt",
+                                    "link": "%1$s/jre.tar.gz",
+                                    "metadata_link": "%1$s/jre.tar.gz.json",
+                                    "name": "jre.tar.gz",
+                                    "size": 1
+                                },
+                                "project": "jdk"
+                            },
+                            "release_link": "%1$s/release",
+                            "vendor": "eclipse"
+                        }
+                    ]
+                    """.formatted(base, sha) : "[]").getBytes(StandardCharsets.UTF_8));
+        });
+        server.createContext("/jre.tar.gz", ex -> answer(ex, bytes));
+        server.start();
+        return server;
+    }
+
+    private static void answer(HttpExchange exchange, byte[] body) throws IOException {
+        exchange.sendResponseHeaders(200, body.length);
+        try (OutputStream out = exchange.getResponseBody()) {
+            out.write(body);
+        }
+    }
+
+    private static String url(HttpServer server) {
+        return "http://127.0.0.1:" + server.getAddress().getPort();
+    }
+
+    @Test
+    void theDownloadedJavaIsCheckedAndThenFoundByEveryCommand() throws Exception {
+        versions("0.2.0", "0.2");
+        Path jar = cached("0.2.0");
+        Path java = temp.resolve("home/java/jdk-21.0.9+10-jre/bin/java");
+        HttpServer server = adoptium("21.0.9", null);
+        try {
+            Result r = run(withoutJava("PERSIDOM_ADOPTIUM_API", url(server)), "java", "download");
+            assertEquals(0, r.exit(), r.err());
+            assertEquals(java.toString(), r.out());
+            assertTrue(r.err().contains("Checked SHA-256"), r.err());
+        } finally {
+            server.stop(0);
+        }
+        try (Stream<Path> left = Files.list(temp.resolve("home/java"))) {
+            assertEquals(1, left.count(), "the archive is not kept");
+        }
+        assertEquals(java.toString(), run(withoutJava(), "java", "download").out(), "downloaded once");
+        Result r = run(withoutJava());
+        assertEquals(jar.toRealPath(), Path.of(r.out()).toRealPath(), r.err());
+        assertTrue(r.err().contains("Java 21.0.9 at " + java + ". It is not the `java` on the PATH"), r.err());
+    }
+
+    @Test
+    void aDownloadedJavaWithTheWrongChecksumIsRefused() throws Exception {
+        HttpServer server = adoptium("21.0.9", "0".repeat(64));
+        try {
+            Result r = run(withoutJava("PERSIDOM_ADOPTIUM_API", url(server)), "java", "download");
+            assertEquals(1, r.exit());
+            assertEquals("", r.out());
+            assertTrue(r.err().contains("checksum mismatch"), r.err());
+        } finally {
+            server.stop(0);
+        }
+        assertEquals(3, run(withoutJava(), "java").exit());
     }
 
     @Test

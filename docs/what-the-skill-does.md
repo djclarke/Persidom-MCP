@@ -22,13 +22,15 @@ reviewed. Something else is better for:
 | What | From | When | Checked against | Kept in |
 |---|---|---|---|---|
 | The Persidom MCP runtime, one JAR of about 30 MB | [GitHub releases](https://github.com/djclarke/Persidom-MCP/releases) | At the start, after your yes. Not when you [name a JAR](building-a-definition.md#use-the-skill) of your own, or in a clone | The release's SHA-256 | `~/.persidom-mcp/runtime/` |
+| A Java runtime, the Eclipse Temurin JRE 21, about 50 MB | [Eclipse Adoptium](https://adoptium.net) | At the start, only when you have no Java 21 or later and accept the offer | Adoptium's SHA-256 | `~/.persidom-mcp/java/` |
 | Your database's JDBC driver | Maven Central | When you have none and accept the offer | Maven Central's SHA-1 | `~/.persidom-mcp/drivers/`, with a copy in the definition's `drivers/` |
 | Maven's plugins | Maven Central | When you [test and package with Maven](your-repository.md#4-test-and-package-with-maven) | By Maven | `~/.m2/` |
 | Keycloak and Java container images | Their public registries | When you [try the hosted server in Docker](your-repository.md#5-host-it-and-try-it-in-docker) | By Docker | Docker |
 | A Java runtime for each platform | Eclipse Adoptium | When you build a [desktop bundle](packaging.md) with its own Java | Adoptium's SHA-256 | `~/.persidom/runtimes/` |
 
-A file that fails its check is refused. Java, git, Maven and Docker are never installed for you: `check` only says how to
-get what is missing.
+A file that fails its check is refused. The downloaded Java is only a folder that Persidom MCP uses: nothing is installed,
+and your `PATH` and any other Java stay as they are. It doesn't update itself. To get a newer one, or to remove it, delete
+`~/.persidom-mcp/java/`. Git, Maven and Docker are never installed for you: `check` only says how to get what is missing.
 
 ## What runs
 
@@ -79,7 +81,7 @@ can read, so give the skill an account that may do no more than it needs: read-o
 
 ## What waits for your yes
 
-- the first download, and connecting to your database;
+- the first download, a download of Java, and connecting to your database;
 - each change to the model, before it is committed;
 - installing anything, creating a repository, and pushing;
 - any tool that lets agents change data. A new definition has none.
