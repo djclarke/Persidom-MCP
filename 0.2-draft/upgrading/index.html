@@ -1543,10 +1543,27 @@ no title, so add one that says what the data is (<a href="../building-a-definiti
 </table>
 <p>Desktop bundles and clients that start the server over stdio need no change for the first three. See
 <a href="../remote-http-oauth/#configuration">Remote HTTP with OAuth</a>.</p>
-<p>Two changes affect programs and agents that call the tools. A failed call no longer has <code>structuredContent</code>; its code
-and details are JSON in the second text block (<a href="../reading-data/#errors">Errors</a>). A create tool now requires a value for
-each <code>NOT NULL</code> column, unless the definition fills it or says <code>required: false</code>
-(<a href="../writes-and-locking/#writing-an-operation">Writing an operation</a>).</p>
+<p>These changes affect programs and agents that call the tools:</p>
+<ul>
+<li>A failed call no longer has <code>structuredContent</code>. Its text still starts with the code and message, and its code and details
+  are JSON in the second text block (<a href="../reading-data/#errors">Errors</a>).</li>
+<li>A database outage is now <code>UNAVAILABLE</code>. In 0.1.0 it was <code>DATABASE_ERROR</code>, or <code>PERMISSION_DENIED</code> for a
+  database in read-only mode (<a href="../connections-and-monitoring/#database-outages">Database outages</a>).</li>
+<li>A create tool requires a value for each <code>NOT NULL</code> column, unless the definition fills it or says <code>required: false</code>
+  (<a href="../writes-and-locking/#writing-an-operation">Writing an operation</a>).</li>
+<li>An unknown key in <code>orderBy</code>, such as <code>direction</code> for <code>dir</code>, is refused. In 0.1.0 it was ignored, so rows came back in the
+  wrong order. <code>call</code> and definition tests also refuse unknown arguments on the built-in read tools, so a test that has one
+  fails until you correct it.</li>
+</ul>
+<p>Also check these on an existing definition:</p>
+<ul>
+<li>Run <code>edit sensitive</code> to review columns that may hold passwords, tokens or keys. Only <code>init</code> hides them by itself
+  (<a href="../sensitive-columns/">Sensitive columns</a>).</li>
+<li>Over HTTP the server now keeps all <code>pool.max</code> connections open, unless you set <code>min</code>
+  (<a href="../connections-and-monitoring/#connection-pool">Connection pool</a>).</li>
+<li>A stopping server finishes its running calls, for up to 25 seconds. With Docker, allow 30 seconds to stop
+  (<a href="../remote-http-oauth/#stopping-and-restarting">Stopping and restarting</a>).</li>
+</ul>
 <p>A build file written by 0.1.0 packages only the JAR, and <code>upgrade</code> changes only its pin. To build the desktop bundle
 (<code>.mcpb</code>) on every <code>mvn package</code> as well, run <code>repo build-file</code> again after upgrading. It rewrites the whole file, so
 put back any change you made by hand
