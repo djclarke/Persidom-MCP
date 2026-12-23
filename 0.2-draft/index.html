@@ -1550,7 +1550,7 @@ and sign in to with OAuth, so that only the server needs the database's account.
 <p>These are specified or proposed but not available. Don't rely on them yet:</p>
 <ul>
 <li><strong>Prompts and completions:</strong> <code>prompts/*.md</code> and the built-in <code>explore_data</code> prompt (<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#45-prompts">spec 4.5</a>).</li>
-<li><strong>The tenant from each caller's token</strong> (<code>tenancy.claim</code>, roadmap K4); <a href="multitenancy/">multitenancy</a> with one tenant per process is built, and so is a tenant per caller in an <a href="embedding/#tenants">embedded server</a>.</li>
+<li><strong>The tenant from each caller's token</strong> (<code>tenancy.claim</code>, roadmap K4), after 1.0; <a href="multitenancy/">multitenancy</a> with one tenant per process is built, and so is a tenant per caller in an <a href="embedding/#tenants">embedded server</a>.</li>
 <li><strong>Packaging extras:</strong> a runtime linked with a JDK's <code>jlink</code> (<code>--jdk</code>), a subset of writes (<code>--writes Order:update</code>)
   The <code>package</code> command itself is built (<a href="packaging/">packaging</a>), and the runtime JAR is released
   (<a href="getting-started/#from-a-release">From a release</a>).</li>
@@ -1558,7 +1558,9 @@ and sign in to with OAuth, so that only the server needs the database's account.
 <li><strong>Oracle-specific features</strong> such as VPD multitenancy, Flashback as-of reads, change notification and RAC failover. EclipseLink
   supports them and Persidom MCP can, but they are not built yet. See the
   <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#oracle-specific-features-spec-server-definition-29">roadmap</a>, and <a href="https://github.com/djclarke/Persidom-MCP/issues">open an issue</a> to ask for one.</li>
-<li><strong>Per-caller security</strong> (row filters, field visibility): any caller can read what the server's database account can read.</li>
+<li><strong>Different rows for different callers</strong> (row filters, field visibility): planned for after 1.0. OAuth decides who
+  writes and which tools and entities each caller gets, but
+  <a href="remote-http-oauth/#everyone-reads-the-same-rows">everyone who may read an entity sees the same rows</a>.</li>
 </ul>
 <p>What is still being decided is in <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/open-questions.md">open-questions.md</a>, and what has been decided, with dates and
 reasons, is in <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/decisions.md">decisions.md</a>. Planned work is in the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md">roadmap</a>. These

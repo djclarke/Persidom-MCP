@@ -1825,7 +1825,7 @@ runs, set <code>audit.session</code>:</p>
 </tr>
 <tr>
 <td><code>caller</code></td>
-<td>The same, and the settings <code>persidom.request</code>, <code>persidom.caller</code>, <code>persidom.client</code> and <code>persidom.tenant</code>, for row security policies and triggers. Empty when a call has no such value</td>
+<td>The same, and the settings <code>persidom.request</code>, <code>persidom.caller</code>, <code>persidom.client</code> and <code>persidom.tenant</code>, which triggers and your own monitoring can read. Empty when a call has no such value</td>
 </tr>
 </tbody>
 </table>
@@ -1877,21 +1877,10 @@ same connection. Measured on one machine with 4 CPUs, shared by the server and P
 <p>These time the tool calls alone, without HTTP and sign-in, so the difference an agent sees is smaller in proportion.</p>
 <p>Inside an <a href="../embedding/">application of your own</a>, on its <code>DataSource</code>, the values are written each time the server
 takes a connection and cleared before it goes back, so a call pays two round trips for each connection it takes.</p>
-<p><strong>Rows by caller.</strong> With <code>session: caller</code>, a DBA can let PostgreSQL's row security decide which rows each caller sees:</p>
-<div class="highlight"><pre><span></span><code><span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">note</span><span class="w"> </span><span class="n">ENABLE</span><span class="w"> </span><span class="k">ROW</span><span class="w"> </span><span class="k">LEVEL</span><span class="w"> </span><span class="k">SECURITY</span><span class="p">;</span>
-<span class="k">CREATE</span><span class="w"> </span><span class="n">POLICY</span><span class="w"> </span><span class="n">own_notes</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">note</span>
-<span class="w">  </span><span class="k">USING</span><span class="w"> </span><span class="p">(</span><span class="k">owner</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">current_setting</span><span class="p">(</span><span class="s1">'persidom.caller'</span><span class="p">,</span><span class="w"> </span><span class="k">true</span><span class="p">));</span>
-</code></pre></div>
-<ul>
-<li>The server's account must not own the table, or be a superuser: PostgreSQL's policies don't apply to them.</li>
-<li>The caller is the token's subject over HTTP, and <code>audit.caller</code> on stdio, which whoever starts the server chooses. Rely
-  on it only over HTTP with sign-in.</li>
-<li>Keep such tables <code>external</code> or <code>writable</code>. A <code>reference</code> entity is answered from a cache that all callers share, so its
-  reads may never reach the database, and one caller could be given rows read for another.</li>
-<li>If the values can't be written, the server closes that connection. A query never runs under another caller's values.</li>
-<li>Don't use <code>caller</code> through a pooler in transaction mode, such as PgBouncer's <code>pool_mode = transaction</code>: the settings
-  can land in a different session from the query.</li>
-</ul>
+<p><strong>For tracing, not for access.</strong> Don't use these values in row security policies to decide what each caller may read. Persidom
+MCP doesn't support that yet: <a href="../remote-http-oauth/#everyone-reads-the-same-rows">everyone who may read an entity sees the same rows</a>.</p>
+<p><strong>Behind a pooler.</strong> Don't use <code>request</code> or <code>caller</code> through a pooler in transaction mode, such as PgBouncer's
+<code>pool_mode = transaction</code>: the values can land in a different session from the query.</p>
 <p><strong>Personal data.</strong> <code>caller</code> can put user ids into the database's own logs, for example when PostgreSQL logs statements
 with their parameters. <code>request</code> puts only the random request id there, which the audit log resolves to a caller.</p>
 <h2 id="what-an-audit-line-may-show">What an audit line may show<a class="headerlink" href="#what-an-audit-line-may-show" title="Permanent link">&para;</a></h2>

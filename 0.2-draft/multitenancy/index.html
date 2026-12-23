@@ -1728,7 +1728,9 @@ any tenant. The database account the server connects with is still what limits w
 never see another tenant's data needs a database account that cannot read it.</p>
 </div>
 <p>Reading the tenant from each caller's OAuth token (<code>tenancy: { claim: tenant_id }</code>), so that one hosted server serves
-many tenants safely, is planned (<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md">roadmap</a> K4) and not built yet. The server refuses <code>claim</code> until then.</p>
+many tenants, is planned for after 1.0 (<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md">roadmap</a> K4). The server refuses <code>claim</code> until then. In 1.0,
+run a server per tenant. If the server runs inside your own application, <a href="../embedding/#tenants">embedded</a> or with
+<a href="../spring-boot/">Spring Boot</a>, the application can already name each caller's tenant.</p>
 <p>The server refuses to start if a model has tenant entities and no <code>tenancy</code>, or sets <code>tenancy</code> with no tenant
 entities. <code>edit</code> only warns, so you can make the entities multitenant first and add <code>tenancy</code> next, but it is easier
 to add <code>tenancy</code> first: then <code>edit</code> checks each change against a real tenant's rows or tables.</p>
@@ -1818,7 +1820,7 @@ java -jar persidom-mcp-server.jar edit --definition samples/order-desk \
 never sees, finds, reports on or writes another tenant's rows.</p>
 <h2 id="not-supported-yet">Not supported yet<a class="headerlink" href="#not-supported-yet" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>The tenant from each caller's token</strong> (<code>tenancy.claim</code>), for hosted HTTP servers (<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md">roadmap</a> K4).</li>
+<li><strong>The tenant from each caller's token</strong> (<code>tenancy.claim</code>), for hosted HTTP servers: after 1.0 (<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md">roadmap</a> K4).</li>
 <li><strong>Row history on tenant entities</strong> (<a href="../history-and-as-of/">history</a>): <code>edit</code> and startup refuse the combination.</li>
 <li><strong>A tenant column that is part of the primary key or of a relationship's join columns.</strong></li>
 <li><strong>Integer tenant columns:</strong> the tenant is passed as a string.</li>

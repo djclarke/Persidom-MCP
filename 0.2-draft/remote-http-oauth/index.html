@@ -1146,6 +1146,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Who can read and who can write">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#everyone-reads-the-same-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Everyone reads the same rows
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1494,6 +1511,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Who can read and who can write">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#everyone-reads-the-same-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Everyone reads the same rows
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1714,6 +1748,21 @@ they reach.</p>
 <li><strong>Narrowing only.</strong> The token can only narrow access. The definition's <code>tools.writes</code>, <code>--writes none</code>, and the
   database account's grants still apply.</li>
 </ul>
+<h3 id="everyone-reads-the-same-rows">Everyone reads the same rows<a class="headerlink" href="#everyone-reads-the-same-rows" title="Permanent link">&para;</a></h3>
+<p>The server connects with one database account, through one connection pool, whoever is calling. OAuth decides who may
+connect, who may write, and which tools and entities each caller gets. It doesn't choose rows: <strong>everyone who may read an
+entity sees the same rows of it</strong>, with the same attributes hidden or masked.</p>
+<ul>
+<li><strong>So give the account only what every reader of that data may see.</strong> Its grants, and any view or row policy your DBA puts on
+  it, limit all callers alike.</li>
+<li><strong>If groups of people must see different rows,</strong> one server can't do that. What works today is a server for each group,
+  with its own database account and its own sign-in rules.</li>
+<li><strong>Tenants</strong> are the exception, only in an <a href="../embedding/#tenants">embedded server</a> or a <a href="../spring-boot/">Spring Boot</a>
+  application, which names each caller's tenant.</li>
+</ul>
+<p>This is the design for 1.0. Rows by caller, enforced by the database, are planned for
+<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#rows-by-caller-after-10">after 1.0</a>. If you need it, please
+<a href="https://github.com/djclarke/Persidom-MCP/issues">say so</a>, and which database you use.</p>
 <p>Every <a href="../audit/">audit line</a> carries the token's subject and client id, never the token. Every refused request
 (<code>401</code> or <code>403</code>) is a <a href="../audit/#security-events">security event</a> on the same stream, with the reason and the source
 address, for your SIEM.</p>
@@ -1885,8 +1934,7 @@ the other ways to connect, such as signing in from Claude Code.</p>
 <li>Dynamic client registration in the sample realm, so clients register themselves.</li>
 <li>Opaque tokens (introspection). Only JWT access tokens are supported.</li>
 <li>Notifications from server to client over HTTP.</li>
-<li>Row filters and field visibility per caller. Callers who may read an entity see all its rows and the same attributes.
-  On PostgreSQL, <a href="../audit/#following-a-call-into-the-database">row security</a> can choose the rows.</li>
+<li>Row filters and field visibility per caller, which come after 1.0. <a href="#everyone-reads-the-same-rows">Everyone reads the same rows</a>.</li>
 </ul>
 
 
