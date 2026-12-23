@@ -18,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.function.Function;
 
-import org.eclipse.persistence.internal.security.JCEEncryptor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -42,12 +41,13 @@ class DatabasePasswordTest {
     }
 
     @Test
-    void anEclipseLinkEncryptedPasswordIsNotDecrypted() throws Exception {
+    void anEclipseLinkEncryptedPasswordIsNotDecrypted() {
         String password = "Orders-2026";
         Function<String, String> env = withPassword("encrypted", password);
         assertDoesNotThrow(() -> start(env, password));
 
-        String encrypted = new JCEEncryptor().encryptPassword(password);
+        // The same password, encrypted by EclipseLink 5.0.2. EclipseLink 6.0 may encrypt only with a key of one's own.
+        String encrypted = "8723d035c8e0f273318a6f2a7483f0af1d1142025999b701ab4a76070fd41c85bd70c44aac15e84116bd10";
         DefinitionException refused = assertThrows(DefinitionException.class, () -> start(env, encrypted));
         assertTrue(refused.getMessage().contains("Wrong user name or password"), refused.getMessage());
     }

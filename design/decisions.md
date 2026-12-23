@@ -242,6 +242,10 @@ of 32 or more hexadecimal characters for an encrypted value, and the server didn
 need a key, which has to be stored somewhere too. A password outside a vault belongs in a `${file:...}` secret that only
 the server's account can read ([C10](#c10-a-secret-file-others-can-read-stops-the-server)), or in the OS keychain.
 
+EclipseLink plans the same for 6.0: [pull request 3244](https://github.com/eclipse-ee4j/eclipselink/pull/3244), open on
+2026-12-23, removes the built-in key, so encrypting a password needs a key that the administrator supplies. That doesn't
+change this decision, since that key has to be stored too.
+
 ### S50. Stored credentials are not served by a generated definition
 
 *Decided 2026-12-22 (Doug), [#266](https://github.com/djclarke/Persidom-MCP/issues/266); how they are kept out changed the next day, in [S54](#s54-sensitive-columns-are-mapped-and-hidden-by-default).*
