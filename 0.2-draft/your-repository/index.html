@@ -1539,7 +1539,7 @@ test and package the server from your own code base. You need no clone of Persid
 <h2 id="1-check-what-runs-locally">1. Check what runs locally<a class="headerlink" href="#1-check-what-runs-locally" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>keychain:sales-db<span class="w">        </span><span class="c1"># once: asks for the password, without showing it</span>
 persidom<span class="w"> </span>check<span class="w"> </span>--url<span class="w"> </span>jdbc:postgresql://localhost/sales<span class="w"> </span>--user<span class="w"> </span>mcp_reader<span class="w"> </span>--password-from<span class="w"> </span>keychain:sales-db<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--drivers<span class="w"> </span>postgresql-42.7.4.jar
+<span class="w">  </span>--drivers<span class="w"> </span>postgresql-42.7.15.jar
 </code></pre></div>
 <div class="highlight"><pre><span></span><code>Persidom MCP 0.1.0 prerequisites on mac:
   ok        java      21.0.5 (Eclipse Adoptium) at /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home
@@ -1548,7 +1548,7 @@ persidom<span class="w"> </span>check<span class="w"> </span>--url<span class="w
   ok        gh        gh version 2.63.0, signed in to github.com
   optional  glab      glab not installed (only needed to create the repository or open a pull request; plain git works without it)
             -&gt; brew install glab, then glab auth login (optional)
-  ok        driver    org.postgresql.Driver 42.7 (from postgresql-42.7.4.jar)
+  ok        driver    org.postgresql.Driver 42.7 (from postgresql-42.7.15.jar)
   ok        password  found in ${keychain:sales-db}
   ok        database  PostgreSQL 16.4 at jdbc:postgresql://localhost/sales as mcp_reader
 Everything the skill needs is here.

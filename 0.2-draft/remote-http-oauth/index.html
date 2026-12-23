@@ -1623,7 +1623,7 @@ mobile) as a custom connector, or VS Code, Eclipse Theia or Claude Code with a t
 Nothing is installed on their machines. The precise rules are in
 <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#54-http-endpoint-and-oauth">server definition 5.4</a>.</p>
 <p>The quickest way to see it working is the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/adventureworks/http/README.md">AdventureWorks HTTP sample</a>:
-one <code>docker compose up</code> starts the server, PostgreSQL and Keycloak with a ready-made realm and two test users.</p>
+one <code>docker compose up</code> starts the server, PostgreSQL and Keycloak with a ready-made realm and three test users.</p>
 <h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Streamable HTTP</strong> at <code>/mcp</code>, served by embedded Eclipse Jetty.</li>
@@ -1815,6 +1815,9 @@ parts of it, list who gets what in an <code>access</code> block in <code>persido
 <ul>
 <li><strong>The grants add up.</strong> A caller with two roles gets what both give. A caller with none, where there is no <code>"*"</code> grant,
   sees no tools at all, and the server tells their agent why.</li>
+<li><strong>A grant without <code>tools</code> counts for the caller's other grants too.</strong> It gives every read tool whose entities the
+  caller may read, whichever grant opened them. To keep a role's <code>tools</code> list short, give the <code>"*"</code> grant a <code>tools</code>
+  list as well.</li>
 <li><strong>What a caller may not use isn't there.</strong> Its tools are missing from the tool list, and its entities from
   <code>list_entities</code>, <code>describe_entity</code> and the resources. Relationships into such an entity are missing too: for a
   caller who may read <code>Order</code> but not <code>Customer</code>, an order comes without its customer, and filtering on <code>customer.name</code>
@@ -1917,8 +1920,10 @@ copy the client, the scopes and the audience mapper to the realm you run in prod
 <p>The AdventureWorks sample's realm, in <code>samples/adventureworks/http/keycloak</code>, is a working template:</p>
 <ul>
 <li>a public client, <code>mcp-demo</code>, with an audience mapper that puts the server's <code>publicUrl</code> in <code>aud</code>;</li>
-<li>a realm role, <code>adventureworks:write</code>, matched by <code>writeClaim: realm_access.roles</code>;</li>
-<li>two users, <code>analyst</code> (reads only) and <code>orderdesk</code> (reads and writes).</li>
+<li>a realm role, <code>adventureworks:write</code>, matched by <code>writeClaim: realm_access.roles</code>, and a role for each of the
+  definition's <a href="#tools-and-entities-per-caller"><code>access</code> grants</a>, <code>sales-analyst</code> and <code>order-desk</code>;</li>
+<li>three users: <code>analyst</code> (sales and reports), <code>orderdesk</code> (orders, people and the write tools) and <code>colleague</code> (no role,
+  so only the product catalogue).</li>
 </ul>
 <p>For another identity provider, create an API or resource whose identifier is the server's <code>publicUrl</code>, a write
 scope or role, and a client for each MCP client, then copy the issuer URL into the descriptor.</p>

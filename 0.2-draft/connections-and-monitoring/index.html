@@ -1777,7 +1777,7 @@ driver JAR. The server uses the first of these that is set:</p>
 or holds no JAR stops startup. <code>init</code>, <code>edit</code> and <code>call</code> take <code>--drivers</code> too. <code>init --drivers</code> copies the driver
 into the new definition's <code>drivers/</code> folder, so the commands after it, and the server, need no <code>--drivers</code>.</p>
 <p>To fetch a driver from Maven Central, for example PostgreSQL's:</p>
-<div class="highlight"><pre><span></span><code>mvn<span class="w"> </span>dependency:copy<span class="w"> </span>-Dartifact<span class="o">=</span>org.postgresql:postgresql:42.7.4<span class="w"> </span>-DoutputDirectory<span class="o">=</span>drivers
+<div class="highlight"><pre><span></span><code>mvn<span class="w"> </span>dependency:copy<span class="w"> </span>-Dartifact<span class="o">=</span>org.postgresql:postgresql:42.7.15<span class="w"> </span>-DoutputDirectory<span class="o">=</span>drivers
 </code></pre></div>
 <p>If a connection fails with <code>No suitable driver</code>, the runtime has no driver for that URL: the message says to pass
 <code>--drivers</code>, or, when you did, to check the URL prefix against the driver.</p>
