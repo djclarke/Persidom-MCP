@@ -402,6 +402,19 @@ declares maintenance in a control file that the running server reads.
 - **A server can start while its database is down** (M22, [#287](https://github.com/djclarke/Persidom-MCP/issues/287)), in the same release. Why: servers are often
   restarted during maintenance, and would otherwise fail to start.
 
+### S58. Several instances share nothing but the database
+
+*Decided 2026-12-23 (Doug), [#301](https://github.com/djclarke/Persidom-MCP/issues/301).* Running several HTTP instances
+behind a load balancer is documented and tested for 0.2.0 as the server is: independent instances with no channel between
+them. The cache shared across instances stays on the roadmap (H9).
+
+Why: calls are stateless, writable entities are not cached and the database checks the lock version, so load and restarts
+need nothing more. The load test confirmed it. What stays per instance (pool, request limits, cached `reference` data) is
+documented, with a time to live as the answer to stale data.
+
+The test's balancer is a small class in the load harness, on libraries the harness already has. NGINX, HAProxy and Eclipse
+Jetty's proxy module would each be a new dependency for a test tool.
+
 ### S57. Settings from a vault
 
 *Decided 2026-12-23 (Doug), for 0.3.0, [#297](https://github.com/djclarke/Persidom-MCP/issues/297), [spec 5.10](server-definition.md#510-settings-from-a-vault-proposed-2026-12-23-roadmap-m27).* A server

@@ -28,7 +28,7 @@ final class Report {
     }
 
     static String markdown(LoadTest.Options o, String server, Agent.Catalog catalog, List<Recorder.Step> steps,
-                           GcLog gc, int harnessErrors) {
+                           GcLog gc, int harnessErrors, LoadTest.Writes writes) {
         StringBuilder md = new StringBuilder();
         md.append("### Run of ").append(Instant.now().truncatedTo(ChronoUnit.MINUTES)).append("\n\n");
         line(md, "Server", server + ", " + o.url);
@@ -48,6 +48,11 @@ final class Report {
                 + o.rates.stream().map(String::valueOf).collect(Collectors.joining(", ")) + " per second");
         if (harnessErrors > 0) {
             line(md, "Harness errors", harnessErrors + " calls could not be built (see the console)");
+        }
+        if (writes.added() + writes.unknown() > 0) {
+            line(md, "Writes", (writes.allThere() ? "none lost: " : "**DO NOT ADD UP:** ") + writes.added()
+                    + " order lines added in the whole run, and the orders' revisions rose by " + writes.revisions()
+                    + (writes.unknown() == 0 ? "" : "; " + writes.unknown() + " more writes had no clear answer"));
         }
         md.append('\n');
 
