@@ -29,6 +29,7 @@ import java.util.regex.Pattern;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
+import io.github.djclarke.persidom.definition.PasswordSource;
 import io.github.djclarke.persidom.definition.ServerDefinition;
 import io.github.djclarke.persidom.model.JdbcDrivers;
 
@@ -60,7 +61,7 @@ public final class CheckCommand {
     /** {@code OPTIONAL} is a missing tool the skill can do without. */
     public enum Status { OK, MISSING, OPTIONAL, SKIPPED }
 
-    private final Function<String, String> environment;
+    private final DefinitionLoader loader;
     private final PrintStream out;
     private final PrintStream err;
     private final String os;
@@ -70,7 +71,11 @@ public final class CheckCommand {
     }
 
     CheckCommand(Function<String, String> environment, PrintStream out, PrintStream err, String osName) {
-        this.environment = environment;
+        this(new DefinitionLoader(environment), out, err, osName);
+    }
+
+    CheckCommand(DefinitionLoader loader, PrintStream out, PrintStream err, String osName) {
+        this.loader = loader;
         this.out = out;
         this.err = err;
         String o = osName.toLowerCase(Locale.ROOT);
@@ -79,11 +84,13 @@ public final class CheckCommand {
 
     public static void usage(PrintStream out) {
         out.println("Usage: java -jar persidom-mcp-server.jar check [--definition <dir>]");
-        out.println("           [--url <jdbc-url> [--user <user>] [--password-env <VAR>]] [--drivers <dir|jar>]");
+        out.println("           [--url <jdbc-url> [--user <user>] [--password-env <VAR> | --password-from <ref>]]");
+        out.println("           [--drivers <dir|jar>]");
         out.println("  Checks what the skill needs on this machine: Java " + MIN_JAVA + "+, git, Maven, the JDBC");
         out.println("  driver and the database (from --definition's descriptor, or --url), and gh or glab");
         out.println("  (optional). Says how to get anything missing; installs nothing. Exit code 1 when a");
         out.println("  required piece is missing.");
+        PasswordSource.USAGE.forEach(out::println);
     }
 
     /** @return the process exit code */
@@ -91,7 +98,7 @@ public final class CheckCommand {
         Path definitionDir = null;
         String url = null;
         String user = null;
-        String passwordEnv = null;
+        PasswordSource passwordSource = null;
         Path drivers = null;
         try {
             for (int i = 0; i < args.length; i++) {
@@ -108,7 +115,12 @@ public final class CheckCommand {
                     case "--definition" -> definitionDir = Path.of(v);
                     case "--url" -> url = v;
                     case "--user" -> user = v;
-                    case "--password-env" -> passwordEnv = v;
+                    case "--password-env", "--password-from" -> {
+                        if (passwordSource != null) {
+                            throw new IllegalArgumentException("Give --password-env or --password-from, once");
+                        }
+                        passwordSource = a.equals("--password-env") ? PasswordSource.env(v) : PasswordSource.from(v);
+                    }
                     case "--drivers" -> drivers = Path.of(v);
                     default -> throw new IllegalArgumentException("Unknown option " + a);
                 }
@@ -129,9 +141,10 @@ public final class CheckCommand {
         items.add(host("gh", "github.com"));
         items.add(host("glab", "gitlab.com"));
         String password = null;
+        boolean connect = true;
         if (definitionDir != null) {
             try {
-                ServerDefinition d = new DefinitionLoader(environment).load(definitionDir);
+                ServerDefinition d = loader.load(definitionDir);
                 url = d.descriptor().connection().url();
                 user = d.descriptor().connection().user();
                 password = d.descriptor().connection().password();
@@ -143,15 +156,20 @@ public final class CheckCommand {
                         "fix the descriptor, or check with --url instead"));
                 url = null;
             }
-        } else if (passwordEnv != null) {
-            password = environment.apply(passwordEnv);
-            if (password == null) {
-                items.add(new Item("password", Status.MISSING, passwordEnv + " is not set",
-                        "export " + passwordEnv + "=... in your own shell (never in a file or chat)"));
+        } else if (passwordSource != null) {
+            try {
+                password = passwordSource.resolve(loader);
+                items.add(new Item("password", Status.OK, "found in " + passwordSource.reference(), null));
+            } catch (DefinitionException e) {
+                // Without it the database's own refusal would only hide the reason.
+                connect = false;
+                items.add(new Item("password", Status.MISSING, e.getMessage(), passwordSource.variable() == null ? null
+                        : "on your own computer, store it once in a terminal of your own with 'secret set keychain:<name>',"
+                        + " then give --password-from keychain:<name>; nothing needs a restart"));
             }
         }
         if (url != null) {
-            items.addAll(database(url, user, password, drivers));
+            items.addAll(database(url, user, password, drivers, connect));
         } else if (definitionDir == null) {
             items.add(new Item("database", Status.SKIPPED, "no --url or --definition given", null));
         }
@@ -209,7 +227,7 @@ public final class CheckCommand {
                         "run '" + exe + " auth login' yourself if the skill should create the repository");
     }
 
-    private List<Item> database(String url, String user, String password, Path drivers) {
+    private List<Item> database(String url, String user, String password, Path drivers, boolean connect) {
         List<Item> items = new ArrayList<>();
         String coords = driverCoordinates(url);
         JdbcDrivers loaded;
@@ -233,6 +251,10 @@ public final class CheckCommand {
             items.add(new Item("driver", Status.OK, driverName + " " + driver.getMajorVersion()
                     + "." + driver.getMinorVersion() + (drivers == null ? " (bundled)" : " (from " + drivers + ")"),
                     null));
+            if (!connect) {
+                items.add(new Item("database", Status.SKIPPED, "not tried without its password", null));
+                return items;
+            }
             java.util.Properties props = new java.util.Properties();
             if (user != null) {
                 props.put("user", user);
@@ -250,7 +272,7 @@ public final class CheckCommand {
                         + md.getDatabaseProductVersion() + " at " + redact(url) + " as " + md.getUserName(), null));
             } catch (SQLException e) {
                 items.add(new Item("database", Status.MISSING, redact(url) + ": " + e.getMessage(),
-                        "check that the database is running and reachable, the user and the password variable"));
+                        "check that the database is running and reachable, the user and the password"));
             }
         }
         return items;

@@ -110,7 +110,9 @@ Chinook in PostgreSQL, from an empty folder to an agent answering questions, as 
 
 The skill follows a few rules you can rely on:
 
-- It never asks for your password. You export it in your own shell, and the skill passes only the variable's name.
+- It says first [what it downloads, runs, writes and sends](what-the-skill-does.md), and waits for your yes.
+- It never asks for your password. You store it once, in your computer's keychain or a file, and the skill passes only
+  [the place](#where-the-password-comes-from). Your coding agent needs no restart.
 - It never edits the model XML as text. Every model change goes through `edit`, which is validated.
 - It never selects a whole database unless you ask for every table.
 - It is read-only by default, and it only previews write tools (a dry run). It never commits a change while designing.
@@ -122,9 +124,10 @@ The commands below are what the skill runs, so you can also use them by hand.
 ## Generate a starter definition: `init`
 
 ```sh
-export DB_PW=...        # the password, in your own shell
+java -jar persidom-mcp-server.jar secret set keychain:sales-db     # once: asks for the password
+
 java -jar persidom-mcp-server.jar init \
-  --url "jdbc:postgresql://localhost:5432/sales" --user mcp_reader --password-env DB_PW \
+  --url "jdbc:postgresql://localhost:5432/sales" --user mcp_reader --password-from keychain:sales-db \
   --drivers ~/jdbc/postgresql \
   --table orders --follow-fks 1 --fk-direction both \
   --name sales --title "Acme online store" --out defs/sales
@@ -132,8 +135,35 @@ java -jar persidom-mcp-server.jar init \
 
 `init` reads only the metadata of the tables you select, writes a definition, and then starts it against the same
 database. With `--drivers` (a driver JAR, or a folder of them), it copies the driver into the definition's
-`drivers/` folder, so `edit`, `call` and the server find it from then on. It reports success only for a definition that runs. The connection is opened read-only, and the password
-comes from the variable `--password-env` names, never from an argument.
+`drivers/` folder, so `edit`, `call` and the server find it from then on. It reports success only for a definition that runs. The connection is opened read-only.
+
+### Where the password comes from
+
+The password is never an argument, so it stays out of your shell's history and of process listings. Say where it is
+kept, with one of:
+
+| Option | The password is in | Good for |
+|---|---|---|
+| `--password-from keychain:<name>` | Your computer's [keychain](connections-and-monitoring.md#your-computers-keychain), stored once with `secret set keychain:<name>` | Your own computer |
+| `--password-from file:<path>` | A file only you can read (`chmod 600`), outside the definition | A container, a remote machine, or Linux without a desktop |
+| `--password-env <VAR>` | An environment variable | A script, or a session that is started with its secrets |
+
+`--password-from` takes any [reference a definition can hold](connections-and-monitoring.md#credentials), such as
+`openbao:...`, with or without the `${...}` around it.
+
+A coding agent usually keeps the environment it was started with, so a variable you export while it is running doesn't
+reach it. The keychain and a file have no such problem.
+
+`init` and `check` take these options. The other commands read the definition, where `init` writes the place, never the
+password:
+
+```yaml
+  password: "${env:SALES_DB_PASSWORD:-${keychain:sales-db}}"
+```
+
+That is the variable `SALES_DB_PASSWORD` where it is set, and your keychain where it isn't. So the same definition works
+on your computer and, unchanged, in a build, a container or production, which set the variable. With `--password-env DB_PW`
+it is `"${env:DB_PW}"` alone.
 
 ### Choosing tables
 
@@ -285,7 +315,7 @@ Cases `init` handles with a default, and what you can change:
 | A reference to the same table (`REPORTS_TO`) | `reportsTo`, one way | `add-inverse Employee reportsTo directReports` |
 | A join table: its key includes two or more foreign keys (`PLAYLIST_TRACK`), perhaps with a qualifier (`ASSIGNMENT(EMPLOYEE_ID, PROJECT_ID, ROLE)`) | An entity with a relationship to each side, and no collections. The README calls it a many-to-many link when it holds only foreign keys, and otherwise names its qualifier or other values | A link of foreign keys only (`PRODUCT_TAG`) can become a one-way many-to-many: `many-to-many ProductTag product` gives `Product.tags` and hides the table (see below). Otherwise `add-inverse PlaylistTrack playlist tracks` for the side agents start from. A qualified one stays an entity, since agents need the qualifier |
 | A foreign key of several columns | One relationship with a join column per column, named after the target | As for any other |
-| A foreign key to a unique key other than the primary key | A plain attribute holding the value, with a warning | Filter on the value |
+| A foreign key to a unique key other than the primary key | A plain attribute holding the value, with a warning | Name the unique column as that table's key in the selection, `keys: { entity: [id] }`, and generate again; or filter on the value |
 | A unique foreign key | One-to-one, never a collection | `unlink` if the key is enough |
 
 #### Ownership: what a delete takes with it
