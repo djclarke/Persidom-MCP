@@ -86,6 +86,7 @@ public final class EditCommand {
         out.println("  remove-query <name>                remove a named query (and its entity graph of the same name)");
         out.println("  key <Entity> [identity | sequence <name> [allocation <n>] | table <TABLE> [allocation <n>] | uuid | caller]");
         out.println("                                     how a create gets the key; with no strategy, shows it and what the database says");
+        out.println("  undo                               take back the last edit; again for the one before it");
         out.println("The definition is validated against the database after the change; on failure nothing changes.");
     }
 
@@ -139,12 +140,18 @@ public final class EditCommand {
             String name = op.get(0);
             List<String> a = op.subList(1, op.size());
             KeyEdit keyEdit = null;
+            UndoLog log = new UndoLog(dir);
+            UndoLog.Entry undone = null;
             switch (name) {
                 case "key" -> {
                     keyEdit = KeyEdit.parse(a);
                     if (keyEdit.strategy() != null) {
                         editor.key(keyEdit.entity(), keyEdit.strategy(), keyEdit.name(), keyEdit.allocation());
                     }
+                }
+                case "undo" -> {
+                    arity(name, a, 0);
+                    undone = log.takeBack();
                 }
                 case "rename-entity" -> {
                     arity(name, a, 2);
@@ -276,10 +283,17 @@ public final class EditCommand {
                 }
                 default -> throw new DefinitionException("Unknown edit operation '" + name + "'");
             }
-            if (keyEdit == null || keyEdit.strategy() != null) {
+            if (undone == null && (keyEdit == null || keyEdit.strategy() != null)) {
                 editor.write();
             }
             List<String> changes = new ArrayList<>(editor.changes());
+            if (undone != null) {
+                changes.add("Took back: edit " + undone.edit());
+                for (Path f : undone.before().keySet()) {
+                    changes.add("  " + dir.relativize(f).toString().replace('\\', '/')
+                            + (undone.before().get(f) == null ? " removed" : " restored"));
+                }
+            }
             if (name.equals("rename-entity")) {
                 changes.addAll(renameWrites(snapshot, a.get(0), a.get(1)));
             }
@@ -287,7 +301,9 @@ public final class EditCommand {
             // Validate the whole definition against the database; restore everything on failure.
             ServerDefinition after = new DefinitionLoader(environment).load(dir);
             if (keyEdit != null) {
-                return key(keyEdit, editor, dir, drivers, changes);
+                int code = key(keyEdit, editor, dir, drivers, changes);
+                record(log, typed(args), dir, snapshot);
+                return code;
             }
             try (ModelRuntime model = ModelRuntime.start(after, drivers)) {
                 ToolService tools = new ToolService(model, false, true, true);
@@ -299,6 +315,11 @@ public final class EditCommand {
                 tools.warnings().forEach(w -> out.println("Warning: " + w));
                 out.println("Definition OK: " + model.entities().size() + " entities, " + tools.tools().size()
                         + " tools");
+            }
+            if (undone == null) {
+                record(log, typed(args), dir, snapshot);
+            } else {
+                forget(log, undone);
             }
             return 0;
         } catch (DefinitionException e) {
@@ -446,6 +467,40 @@ public final class EditCommand {
     private static void arity(String op, List<String> args, int n) {
         if (args.size() != n) {
             throw new DefinitionException(op + " takes " + n + " argument" + (n == 1 ? "" : "s") + ", got " + args);
+        }
+    }
+
+    /** The operation as it was typed, without the definition and driver paths, for {@code edit undo} to name. */
+    private static String typed(String[] args) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < args.length; i++) {
+            if (args[i].equals("--definition") || args[i].equals("--drivers")) {
+                i++;
+                continue;
+            }
+            String arg = args[i].strip().replaceAll("\\s*\\R\\s*", " ");
+            s.append(s.isEmpty() ? "" : " ").append(arg.isEmpty() || arg.contains(" ") ? "\"" + arg + "\"" : arg);
+        }
+        return s.toString();
+    }
+
+    /** Keeps what the edit changed for {@code edit undo}. The edit stands even when that cannot be written. */
+    private void record(UndoLog log, String edit, Path dir, Map<Path, String> before) {
+        try {
+            ServerDefinition now = new DefinitionLoader(environment).load(dir);
+            Map<Path, String> after = new LinkedHashMap<>();
+            snapshot(now.mappingFiles(), now.modelFolder(), after);
+            log.add(edit, before, after);
+        } catch (IOException | DefinitionException e) {
+            err.println("Warning: this edit can't be taken back with edit undo: " + e.getMessage());
+        }
+    }
+
+    private void forget(UndoLog log, UndoLog.Entry undone) {
+        try {
+            log.remove(undone);
+        } catch (IOException e) {
+            err.println("Warning: could not delete " + undone.file() + ": " + e.getMessage());
         }
     }
 

@@ -70,8 +70,7 @@ Definition: /Users/me/work/sales-app/mcp/sales
 
 `repo start` refuses a working tree with uncommitted changes, a path that already holds other files, and a repository
 with no commits yet. It switches to the definition's own branch, `persidom/<name>` unless you give `--branch`, and
-never works on the default branch. Running it again for a path that already holds a definition switches to that
-definition's branch, so you can carry on later.
+never works on the default branch. To carry on later, [run it again](#carry-on-later).
 
 For a new repository, create it on your host. Or, when `gh` (GitHub) or `glab` (GitLab) is installed and signed in,
 the skill asks whether to create it for you:
@@ -125,6 +124,46 @@ Definition-Fingerprint: sha256:4f1c...e9
   they are.
 - The first commit writes a `.gitignore` in the definition folder for JDBC driver JARs, local secret files and build
   output. The definition itself holds no secret, so it is safe to commit as it is.
+
+### Carry on later
+
+Run the same `repo start` again (with the same `--branch`, if you gave one). It switches to the definition's branch and
+shows where you stopped:
+
+```
+Repository: /Users/me/work/sales-app (default branch main)
+Branch:     persidom/sales (already checked out)
+Definition: /Users/me/work/sales-app/mcp/sales (existing definition)
+Steps committed so far, newest first (git log -- mcp/sales has each question and answer):
+  9b1f0c2 kinds: Country and Currency are reference data
+  41d7e3a init: 6 entities from sales
+Not committed, in the definition:
+   M mcp/sales/model/Customer.xml
+  The last edit was: edit describe Customer "A customer account"
+  See them with git diff; keep them with repo commit, or take back the last edit with edit undo.
+```
+
+An edit you had not committed when a session closed is still there. On the definition's own branch, `repo start` shows
+uncommitted changes, inside and outside the definition's folder, and leaves them as they are. On any other branch it
+still refuses them, because switching branches could carry them along.
+
+### Take back a step
+
+```sh
+persidom edit --definition mcp/sales undo        # the last edit, not committed yet
+persidom repo undo --definition mcp/sales        # the last committed step
+```
+
+- **[`edit undo`](building-a-definition.md#take-back-an-edit)** puts back the mapping files the last edit changed.
+- **`repo undo`** takes back everything in the last step's commit, its tests, write files and `--include` files too. It
+  makes a new commit, `<step>: take back <change>`, so the history keeps both the decision and its reversal. Give the
+  reason with `--body`. Run it again to take back the step before.
+
+`repo undo` validates and tests the older definition first, and changes nothing if that fails. It also refuses when the
+definition has uncommitted changes, when the last commit to the definition was not made with `repo commit` (use `git
+revert`), and for the first step, which made the definition. Your changes in other files stay as they are.
+
+### Merging
 
 Keep the step commits when you merge: use a merge commit or a rebase merge rather than a squash, so the trail stays.
 Changes you make by hand need no special form.
