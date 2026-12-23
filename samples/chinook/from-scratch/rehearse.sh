@@ -90,7 +90,9 @@ if [ "${1:-}" = "--with-writes" ]; then
   edit set-kind Customer writable
   cp "$HERE"/files/Customer.contact_write.yaml "$OUT/model/"
   printf 'tools:\n  writes:\n    Customer: [update]\n' >> "$OUT/persidom.yaml"
-  run --definition "$OUT" --validate
+  # --validate also checks the account's rights: as mcp_reader it names the ones the write needs.
+  if run --definition "$OUT" --validate; then exit 1; fi
+  CHINOOK_DB_USER=mcp_support CHINOOK_DB_PASSWORD=support run --definition "$OUT" --validate
   call find_entity '{"entity":"Customer","id":2}'
   # As mcp_reader the write is refused by the database; as mcp_support it goes through (as a dry run).
   call update_customer_contact '{"id":2,"expected":{"email":"leonekohler@surfeu.de"},"email":"leone.kohler@example.de"}' || true

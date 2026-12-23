@@ -127,7 +127,7 @@ java -jar target/persidom-mcp-server-0.2.0-SNAPSHOT.jar init \
 ```
 Wrote .../target/chinook/from-scratch/support-desk
   entities: Album, Artist, Customer, Employee, Genre, Invoice, InvoiceLine, MediaType, Track
-  relationships: 18
+  relationships: 10
   tools: 4
   drivers: postgresql-42.7.4.jar copied to drivers/, so later commands need no --drivers
 ```
@@ -277,7 +277,8 @@ edit set-kind Customer writable
 ```
 
 The skill writes [model/Customer.contact_write.yaml](files/Customer.contact_write.yaml), next to `Customer.xml`, and adds
-`tools.writes: { Customer: [update] }` to the descriptor. `--validate` now shows
+`tools.writes: { Customer: [update] }` to the descriptor. `--validate` now fails, and names the rights that `mcp_reader`
+lacks: `UPDATE (company, phone, email) on customer`. With the account below that has them, it shows
 `Customer [update] (lock: changed attributes)`. The previews are dry runs, rolled back:
 
 ```sh

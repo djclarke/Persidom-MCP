@@ -722,6 +722,12 @@ any agent and as a Claude Code plugin (P9).
   portable fields, and keep their logic in the runtime's commands (`init`, `edit`, `relationships`, `call`,
   `--validate`), never in features of one agent.
 - The Claude Code plugin (roadmap P9) is one distribution channel, next to a plain skills download.
+- *Added 2026-12-23 ([#244](https://github.com/djclarke/Persidom-MCP/issues/244), roadmap N4):* `SKILL.md` holds what every use needs: whether the skill fits, what it
+  will do, the ground rules, the commands, and a table that says which file in `references/` to read at which step. It
+  stays under the 500 lines and 5,000 tokens that the format recommends (counted as 20,000 characters), and
+  `SkillFilesTest` fails above that. The steps keep their numbers, so one file can refer to a step in another. A new rule
+  that holds at every step goes in `SKILL.md`; anything else goes in the step's file. CI also runs the format's reference
+  validator, `skills-ref` (Apache-2.0, CI only).
 
 Why: for general Eclipse use, people work in many agents and IDEs. The server already speaks only standard MCP, so
 only the docs, the skill's discovery and the distribution were tied to Claude. Following the project's rule to
