@@ -105,7 +105,9 @@ class ResultViewsTest {
         Map<String, Map<String, String>> expected = new java.util.LinkedHashMap<>();
         expected.put("COALESCE(SUM(o.total), 0)", decimal);
         expected.put("SUM(COALESCE(o.total, 0))", decimal);
-        expected.put("COALESCE(SUM(o.total), 0.0)", decimal);
+        // EclipseLink 6 types this one itself, as a Double, and converts the value; EclipseLink 5 leaves it to us.
+        expected.put("COALESCE(SUM(o.total), 0.0)", org.eclipse.persistence.Version.getVersion().startsWith("5.")
+                ? decimal : Map.of("type", "number"));
         expected.put("SUM(CASE WHEN o.status = 'OPEN' THEN o.total ELSE 0 END)", decimal);
         expected.put("SUM(CASE o.status WHEN 'OPEN' THEN o.total ELSE 0 END)", decimal);
         expected.put("COALESCE(SUM(o.version), 0)", integer);
