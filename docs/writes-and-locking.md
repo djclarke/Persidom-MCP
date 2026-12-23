@@ -224,7 +224,5 @@ never committed without its record.
 
 - Sequence tables with column names other than `SEQ_NAME` and `SEQ_COUNT`, and a check that a database sequence's
   next value is above the existing keys (the check covers sequence tables only).
-- Keys of the database's own UUID type (PostgreSQL `uuid`): the type contract maps character columns only, so a
-  UUID key must be a character column.
 - A subset form of `--writes` (`--writes Order:update`).
 - Timestamp or multi-column versions. Only integer versions are supported.

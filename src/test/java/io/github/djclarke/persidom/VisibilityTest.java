@@ -394,8 +394,8 @@ class VisibilityTest {
         assertTrue(out.contains("Account.cardNumber (PUBLIC.ACCOUNT.CARD_NUMBER): masked last-4"), out);
         assertTrue(out.contains("Account.birthDate (PUBLIC.ACCOUNT.BIRTH_DATE): masked year"), out);
         assertTrue(out.contains("PUBLIC.ACCOUNT.EMAIL (your pattern ACCOUNT.EMAIL)"), out);
-        assertTrue(out.contains("PASSWORD_HASH (named like a credential): it is NOT NULL and has no default, so creates of "
-                + "Account are not possible"), out);
+        assertTrue(out.contains("PUBLIC.ACCOUNT.PASSWORD_HASH (named like a credential)"), out);
+        assertTrue(out.contains("agents can't create these") && out.contains("    Account: PUBLIC.ACCOUNT.PASSWORD_HASH ("), out);
         serve();
         assertEquals("****", account(1).get("salary"));
         assertEquals("****1234", account(1).get("cardNumber"));
@@ -452,11 +452,13 @@ class VisibilityTest {
         assertEquals(0, init());
         assertEquals(0, edit("sensitive", "--sensitive-handling", "not-mapped", "--apply"), err);
         assertTrue(out.contains("Account.passwordHash (PUBLIC.ACCOUNT.PASSWORD_HASH): hidden -> not-mapped, named like a "
-                + "credential. PASSWORD_HASH is NOT NULL and has no default, so creates of Account are not possible"), out);
+                + "credential"), out);
+        assertTrue(out.contains("Warning: with these changes, agents can't create Account: PASSWORD_HASH of PUBLIC.ACCOUNT is "
+                + "not mapped, does not allow NULL and has no default"), out);
         assertFalse(TestModels.read(dir).contains("PASSWORD_HASH"));
         assertEquals(0, edit("set-kind", "Account", "writable"), err);
         assertEquals(0, edit("sensitive"), err);
-        assertTrue(out.contains("Map it: edit add-attribute Account PASSWORD_HASH"), out);
+        assertTrue(out.contains("To map it: edit add-attribute Account PASSWORD_HASH"), out);
 
         // Back again: by itself, or through the policy. Either way it starts hidden.
         assertEquals(0, edit("add-attribute", "Account", "password_hash", "secretHash"), err);

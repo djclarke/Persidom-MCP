@@ -62,10 +62,12 @@ public final class DefinitionGenerator {
      * @param protectedAttributes attributes hidden or masked in results, each with how and why
      * @param notMapped sensitive columns and tables that are not mapped
      * @param personal mapped attributes that look like personal or payment data
+     * @param noCreates entities agents can't create, each with the unmapped columns that need a value
      */
     public record Result(Path directory, Map<String, String> entities, List<String> relationships,
                          Map<String, String> keys, List<String> warnings,
-                         List<String> protectedAttributes, List<String> notMapped, List<String> personal) {
+                         List<String> protectedAttributes, List<String> notMapped, List<String> personal,
+                         Map<String, List<String>> noCreates) {
     }
 
     private final SchemaModel schema;
@@ -84,6 +86,8 @@ public final class DefinitionGenerator {
     private final List<String> protectedAttributes = new ArrayList<>();
     private final List<String> notMapped = new ArrayList<>();
     private final List<String> personal = new ArrayList<>();
+    /** Entity to its unmapped columns that are NOT NULL and not filled in by the database, so creates fail. */
+    private final Map<String, List<String>> noCreates = new LinkedHashMap<>();
 
     public DefinitionGenerator(SchemaModel schema, TableSelection selection, Options options) {
         this.schema = schema;
@@ -121,7 +125,7 @@ public final class DefinitionGenerator {
                     + "Re-run init with --selection " + TableSelection.FILE + " to regenerate.\n" + selection.toYaml());
             Files.writeString(dir.resolve("README.md"), readme(mapping));
             return new Result(dir, mapping.entityTables(), mapping.relationships(), keyNotes, List.copyOf(warnings),
-                    List.copyOf(protectedAttributes), List.copyOf(notMapped), List.copyOf(personal));
+                    List.copyOf(protectedAttributes), List.copyOf(notMapped), List.copyOf(personal), noCreates);
         } catch (IOException e) {
             throw new DefinitionException("Cannot write " + dir + ": " + e.getMessage(), e);
         }
@@ -137,6 +141,22 @@ public final class DefinitionGenerator {
     }
 
     private record EntityPlan(SchemaModel.Table table, String entity, Set<String> names, List<Attr> attrs) {
+    }
+
+    /**
+     * Why the table is not mapped because of its key, or null when every key column can be mapped. One such table does not
+     * stop the others: it is not mapped, with a warning, as a table without a key is.
+     */
+    private static String unmappableKey(SchemaModel.Table t) {
+        for (String k : t.primaryKey()) {
+            SchemaModel.Column c = t.column(k);
+            if (c != null && javaType(c) == null) {
+                return t.qualifiedName() + " has key column " + c.name() + " of unsupported type " + c.typeName()
+                        + ", so the table is not mapped. If other columns are unique together, give them under 'keys' in the selection "
+                        + "to include it.";
+            }
+        }
+        return null;
     }
 
     private static boolean isNullable(SchemaModel.Table t, String column) {
@@ -203,6 +223,11 @@ public final class DefinitionGenerator {
                 // Every result shows an entity's key, so a table keyed by a token can't be served without showing it.
                 notMapped.add(t.qualifiedName() + " (the whole table: " + String.join(", ", sensitiveKey)
                         + " is in its key, which every result shows)");
+                continue;
+            }
+            String unmappable = unmappableKey(t);
+            if (unmappable != null) {
+                warnings.add(unmappable);
                 continue;
             }
             String entity = unique(upperCamel(t.name()), entityNames, t.schema() == null ? "2" : upperCamel(t.schema()));
@@ -314,18 +339,14 @@ public final class DefinitionGenerator {
                 boolean version = c.name().equals(versionColumn);
                 SensitivePolicy.Match found = version ? null : sensitive(t, c);
                 if (found != null && !found.handling().mapped()) {
-                    notMapped.add(t.qualifiedName() + "." + c.name() + " (" + found.reason() + ")" + (c.nullable()
-                            || c.defaultValue() != null || c.autoIncrement() ? "" : ": it is NOT NULL and has no default, so "
-                            + "creates of " + p.entity() + " are not possible while it is not mapped"));
+                    notMapped.add(t.qualifiedName() + "." + c.name() + " (" + found.reason() + ")");
+                    noteNoCreate(p, c);
                     continue;
                 }
                 String type = version ? versionType(c) : javaType(c);
                 if (type == null) {
-                    warnings.add(t.qualifiedName() + "." + c.name() + " has unsupported type " + c.typeName() + "; skipped");
-                    if (t.primaryKey().contains(c.name())) {
-                        throw new DefinitionException(t.qualifiedName() + " key column " + c.name()
-                                + " has unsupported type " + c.typeName());
-                    }
+                    warnings.add(t.qualifiedName() + "." + c.name() + " is not mapped: unsupported type " + c.typeName());
+                    noteNoCreate(p, c);
                     continue;
                 }
                 boolean key = t.primaryKey().contains(c.name());
@@ -397,11 +418,21 @@ public final class DefinitionGenerator {
         }
         if (byTable.isEmpty()) {
             throw new DefinitionException(notMapped.isEmpty()
-                    ? "None of the selected tables has a primary key; give keys in the selection"
+                    ? "None of the selected tables has a primary key the server can map; give keys in the selection"
+                            + (warnings.isEmpty() ? "" : ". " + String.join(" ", warnings))
                     : "No table is left to serve. Not mapped, as sensitive: " + String.join(", ", notMapped)
-                            + ". To serve one, run init with --sensitive TABLE.COLUMN=shown");
+                            + ". To serve one, run init with --sensitive TABLE.COLUMN=shown"
+                            + (warnings.isEmpty() ? "" : ". " + String.join(" ", warnings)));
         }
         return new Mapping(files, entityTables, relationships);
+    }
+
+    /** Notes a column that is not mapped when no row can be inserted without it. */
+    private void noteNoCreate(EntityPlan p, SchemaModel.Column c) {
+        if (c.needsValue()) {
+            noCreates.computeIfAbsent(p.entity(), k -> new ArrayList<>())
+                    .add(p.table().qualifiedName() + "." + c.name() + " (" + c.typeName() + ")");
+        }
     }
 
     /** Table name endings of rows that belong to a parent row, after the parent's name (ORDER_LINE, INVOICE_ITEM). */
@@ -508,10 +539,18 @@ public final class DefinitionGenerator {
         }
         boolean number = "Integer".equals(type) || "Long".equals(type) || "java.math.BigDecimal".equals(type)
                 || "java.math.BigInteger".equals(type);
+        boolean parentKey = t.foreignKeys().stream().anyMatch(fk -> fk.columns().contains(c.name()));
+        if (UUID_TYPE.equals(type) && c.defaultValue() != null && !parentKey) {
+            // The database would fill the key in, but EclipseLink cannot read a UUID back after the insert, so it
+            // makes the UUID first. Either way a create leaves the key out.
+            return new KeyPlan("<generated-value strategy=\"UUID\"/>", "uuid: the default of " + column + " is "
+                    + c.defaultValue() + ", so a create gets a new UUID before the insert");
+        }
         if (!number) {
             String note = "caller: " + c.typeName() + " key " + column + " is not a number, so no sequence or "
                     + "identity column applies; the caller supplies it on create";
-            if ("String".equals(type) && (c.size() == 0 || c.size() >= 36)) {
+            if (!parentKey && (UUID_TYPE.equals(type)
+                    || "String".equals(type) && (c.size() == 0 || c.size() >= 36))) {
                 note += ". If new keys should be UUIDs the server makes, run: edit key " + entity + " uuid";
             }
             return new KeyPlan("", note);
@@ -621,12 +660,19 @@ public final class DefinitionGenerator {
         return lowerCamel(targetEntity);
     }
 
+    /** The attribute type of a column of the database's own UUID type. */
+    static final String UUID_TYPE = "java.util.UUID";
+
     /**
      * Java type for a column, or null when unsupported. An unsigned integer (MySQL, MariaDB) is known by its type
      * name: most drivers report it under the JDBC type of the signed one, which would bring the upper half back
      * negative, and some (MariaDB's 3.5.1, for a result set) under a larger one.
      */
     public static String javaType(SchemaModel.Column c) {
+        // JDBC has no UUID type: drivers report the column as OTHER (PostgreSQL) or BINARY (H2), named uuid.
+        if ("uuid".equalsIgnoreCase(c.typeName())) {
+            return UUID_TYPE;
+        }
         String name = typeName(c);
         if (name.contains("UNSIGNED")) {
             switch (name.split("[ (]")[0]) {
@@ -766,6 +812,13 @@ public final class DefinitionGenerator {
                     + "hides it from agents until you say otherwise. To map a whole table that is not, generate "
                     + "again with `--sensitive TABLE.COLUMN=shown`:\n\n");
             notMapped.forEach(c -> r.append("- ").append(c).append('\n'));
+        }
+        if (!noCreates.isEmpty()) {
+            r.append("\nAgents can't create these, because a column that is not mapped does not allow NULL and has "
+                    + "no default. Updates and deletes don't touch the column and can still be enabled. To allow creates, "
+                    + "the database must fill the column in, with a default for example. A sensitive column can be mapped and "
+                    + "hidden instead:\n\n");
+            noCreates.forEach((e, c) -> r.append("- ").append(e).append(": ").append(String.join(", ", c)).append('\n'));
         }
         if (!personal.isEmpty()) {
             r.append("\nPersonal or payment data, by name, which agents see. Hide or mask what they don't need with "

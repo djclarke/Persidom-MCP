@@ -30,6 +30,7 @@ import io.github.djclarke.persidom.generate.SensitivePolicy;
 import io.github.djclarke.persidom.model.EntityKind;
 import io.github.djclarke.persidom.model.KeyGeneration;
 import io.github.djclarke.persidom.model.ModelRuntime;
+import io.github.djclarke.persidom.model.SchemaCheck;
 import io.github.djclarke.persidom.query.Mappings;
 import io.github.djclarke.persidom.query.Visibility;
 
@@ -49,11 +50,11 @@ final class SensitiveReview {
      * @param visibility what to set; null to remove the attribute
      */
     record Change(String entity, String attribute, String table, SchemaModel.Column column, boolean otherTable,
-                  String now, String then, Visibility visibility, String reason, String note) {
+                  String now, String then, Visibility visibility, String reason) {
 
         String text() {
             return entity + (attribute == null ? "" : "." + attribute) + " (" + table + "." + column.name() + "): " + now
-                    + " -> " + then + ", " + reason + (note == null ? "" : ". " + note);
+                    + " -> " + then + ", " + reason;
         }
 
         void apply(ModelEditor editor) {
@@ -77,6 +78,8 @@ final class SensitiveReview {
     private final List<String> attention = new ArrayList<>();
     /** Shown attributes that look personal, where the policy says nothing about them. */
     private final List<String> personal = new ArrayList<>();
+    /** Entity to the columns the changes would no longer map, without which no row can be inserted. */
+    private final Map<String, List<String>> noCreates = new LinkedHashMap<>();
 
     private SensitiveReview(SensitivePolicy policy) {
         this.policy = policy;
@@ -143,11 +146,12 @@ final class SensitiveReview {
                 Visibility v = m.handling().of(c);
                 if (DefinitionGenerator.javaType(c) != null) {
                     changes.add(new Change(d.getAlias(), null, table.qualifiedName(), c, t != d.getTables().get(0),
-                            SensitivePolicy.Handling.NOT_MAPPED, then, v, m.reason(), null));
+                            SensitivePolicy.Handling.NOT_MAPPED, then, v, m.reason()));
                 }
-            } else if (!m.handling().mapped() && blocksCreates(c)
+            } else if (!m.handling().mapped() && c.needsValue()
                     && EntityKind.of(d, model.entities().values()) == EntityKind.WRITABLE) {
-                attention.add(d.getAlias() + ": " + noCreates(d, c) + ". Map it: edit add-attribute " + d.getAlias() + " "
+                attention.add(SchemaCheck.noCreates(d.getAlias(), List.of(c.name() + " of " + table.qualifiedName()))
+                        + ". To map it: edit add-attribute " + d.getAlias() + " "
                         + c.name());
             }
             return;
@@ -188,17 +192,10 @@ final class SensitiveReview {
             return;
         }
         changes.add(new Change(d.getAlias(), mapping.getAttributeName(), table.qualifiedName(), c, false, now.text(), then,
-                m.handling().mapped() ? m.handling().of(c) : null, m.reason(),
-                !m.handling().mapped() && blocksCreates(c) ? noCreates(d, c) : null));
-    }
-
-    private static boolean blocksCreates(SchemaModel.Column c) {
-        return !c.nullable() && c.defaultValue() == null && !c.autoIncrement();
-    }
-
-    private static String noCreates(ClassDescriptor d, SchemaModel.Column c) {
-        return c.name() + " is NOT NULL and has no default, so creates of " + d.getAlias() + " are not possible while it is "
-                + "not mapped";
+                m.handling().mapped() ? m.handling().of(c) : null, m.reason()));
+        if (!m.handling().mapped() && c.needsValue()) {
+            noCreates.computeIfAbsent(d.getAlias(), k -> new ArrayList<>()).add(c.name() + " of " + table.qualifiedName());
+        }
     }
 
     static DatabaseMapping mapping(ClassDescriptor d, DatabaseTable t, String column) {
@@ -244,6 +241,8 @@ final class SensitiveReview {
         } else {
             out.add(changes.size() + " column" + (changes.size() == 1 ? "" : "s") + " would change:");
             changes.forEach(c -> out.add("  " + c.text()));
+            noCreates.forEach((entity, columns) -> out.add("Warning: with these changes, "
+                    + SchemaCheck.noCreates(entity, columns) + ". Hidden instead of not mapped, creates stay possible"));
         }
         section(out, "Needs a decision of its own:", attention);
         section(out, "Personal or payment data that agents see (edit visibility hides or masks one, --personal-handling all):",

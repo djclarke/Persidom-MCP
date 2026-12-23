@@ -25,7 +25,8 @@ hidden or masked in the JSON that agents get.
 **The choice between hidden and not mapped matters for creates.** When a column is `NOT NULL` and has no default, a row
 can't be created without a value for it. A hidden attribute can take that value, so creates still work. If the column is
 not mapped, agents can't create rows of that entity. Updates and deletes don't touch the column, so they still work.
-`init` and `edit sensitive` say so for each such column before you decide.
+`init` and `edit sensitive` [warn you](building-a-definition.md#columns-that-are-not-mapped-and-creates) about each such
+column before you decide.
 
 Choose `not-mapped` when the server should not read the column at all, for example because its database account has no
 `SELECT` on it. A hidden column is still read from the database.

@@ -977,6 +977,9 @@ public final class NamedWrite {
         if (!(m instanceof org.eclipse.persistence.mappings.DirectToFieldMapping d)) {
             return null;
         }
+        if (Mappings.attributeType(m) == java.util.UUID.class) {
+            return null; // EclipseLink converts it through byte[], but it is sent and compared as a UUID
+        }
         List<Class<?>> types = new ArrayList<>();
         types.add(Mappings.attributeType(m));
         if (d.getConverter() instanceof org.eclipse.persistence.mappings.converters.TypeConversionConverter t) {

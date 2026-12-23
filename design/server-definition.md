@@ -1008,9 +1008,9 @@ steps:
 - Paging: input `pageSize` (default and max from `limits`) and `cursor` (opaque, from a previous result). Output `nextCursor` is present only when more rows exist.
 - Errors are tool results with `isError: true` and two text blocks in `content`: `CODE: message` for the model, then `{ "error": { "code": ..., "details": ... } }` for programs (`details` only when there are any). They have no `structuredContent`, because clients check it against the output schema ([decision S48](decisions.md#s48-code-mode-runs-in-the-client-not-in-the-server)). Arguments that fail the input schema give one text block, without a code. Codes: `UNKNOWN_ENTITY`, `UNKNOWN_ATTRIBUTE`, `INVALID_FILTER`, `INVALID_PARAMETER`, `NOT_FOUND`, `LIMIT_EXCEEDED`, `TIMEOUT`, `DATABASE_ERROR` (message sanitized; no SQL or credentials). Write tools add `CONFLICT`, `PRECONDITION_FAILED`, `ALREADY_EXISTS`, `CONSTRAINT_VIOLATION` and `PERMISSION_DENIED` (4.9). Any tool that reads the database can return `BUSY` when every pooled connection stayed in use for `pool.waitSeconds`, or at once when `pool.queue` calls are already waiting (5.6); nothing was read or changed, and `details` carries `retryAfterSeconds`, `poolMax` and `reason` (`wait_timeout` or `queue_full`).
 - Entity JSON is produced by MOXy from the model's bindings, so tool output and `describe_entity` schemas always agree.
-- Numbers, dates and times follow one fixed contract (4.2.1).
+- Numbers, dates, times and UUIDs follow one fixed contract (4.2.1).
 
-#### 4.2.1 Numbers, dates and times
+#### 4.2.1 Numbers, dates, times and UUIDs
 
 Agents commonly lose precision on decimals and confuse time zones, so every server uses one fixed contract. **It has no options:** there is no setting to change formats, time zones or rounding, and no transformation of values. A value is returned as the database holds it, in the format below.
 
@@ -1024,6 +1024,7 @@ Agents commonly lose precision on decimals and confuse time zones, so every serv
 | `TIMESTAMP` | `LocalDateTime` | string, ISO-8601 local date-time, **no zone** | `format: local-date-time` | `"2026-11-23T08:44:00"` |
 | `TIMESTAMP WITH TIME ZONE` | `OffsetDateTime` | string, ISO-8601 with the **stored offset** | `format: date-time` | `"2026-11-23T08:44:00-05:00"` |
 | `TIME WITH TIME ZONE` | `OffsetTime` | string, ISO-8601 time with offset | `format: time` | `"08:44:00-05:00"` |
+| the database's own UUID type (`uuid` on PostgreSQL, H2 and MariaDB) | `java.util.UUID` | string, 36 characters, lower case | `format: uuid` | `"0b8f2c1e-5d3a-4f6b-9c7e-2a1d8e4f6b90"` |
 | `BINARY`, `BLOB` | `byte[]` | string, base64 | `contentEncoding: base64` | |
 
 Rules:
@@ -1032,6 +1033,8 @@ Rules:
 - **Floating point is a JSON number,** since the value is approximate anyway. Non-finite values are the strings `"NaN"`, `"Infinity"` and `"-Infinity"`, which JSON numbers cannot express.
 - **Times always show seconds** (`"2026-10-01T00:00:00"`, not `"…T00:00"`). Fractions of a second appear only when stored (`"…T16:42:07.25"`).
 - **Zones are never invented or converted.** A `TIMESTAMP` without a zone is returned without one, and means whatever the database means by it. `describe_entity` marks such attributes `"timeZone": "none: the value as stored in the database"`. A `TIMESTAMP WITH TIME ZONE` keeps the offset it was stored with, and is not shifted to UTC or the server's zone. A zero offset is written `Z`.
+- **UUIDs are the standard 36-character string,** always lower case in results. Inputs accept either case, and nothing but the whole value: no braces, no missing hyphens, no `like`. A UUID kept in a character column is text, returned as stored. ([Decision S53](decisions.md#s53-uuids-are-lower-case-strings-json-and-arrays-stay-out))
+- **`json`, `jsonb` and arrays are not in the contract** (same decision). `init` does not map such a column, and warns; a view can expose the parts agents need.
 - **Aggregates in reports:** `count` is an integer. `sum` keeps its operand's kind, so a sum of decimals is a decimal string. `avg` is a number. `min` and `max` follow their column.
 - **Inputs** (filter values and report or query parameters) use the same formats. The server converts them to the column's Java type before binding, so agents never write SQL literals.
   - Decimals: a string, or a number (strings keep every digit).
@@ -1781,7 +1784,7 @@ sensitive:                             # which columns are sensitive, and how th
 
 **Foreign key expansion** lets a user start from a few tables and pull in their neighbours. From the seeds (named tables and pattern matches), the generator follows foreign keys breadth first to `depth` hops. It follows outgoing keys (tables the seeds reference), plus incoming ones with `direction: both`. It stays inside the selected schemas and table types, and excludes still apply. For example, `--table ORDERS --follow-fks 1 --fk-direction both` selects ORDERS, CUSTOMER and ORDER_LINE.
 
-A table with no primary key (typically a view) is skipped with a warning, unless `keys` gives one.
+A table with no primary key (typically a view) is not mapped, with a warning, unless `keys` gives one.
 
 *Proposed next:* more mechanisms for picking the tables of one application in a shared database, all producing the same `selection.yaml`:
 - tables used by named SQL queries or a sample workload;
@@ -1812,8 +1815,9 @@ Column, key and foreign key metadata is never read for tables outside the select
 ```
 
 - **Entities:** one VIRTUAL entity per selected table with a key. Table names become `UpperCamel` (`ORDER_LINE` → `OrderLine`) and columns become `lowerCamel`. Names are not singularized: renaming `Orders` to `Order` is the skill's first suggestion. A schema is written on `<table>` only when the selection names schemas.
-- **Types** come from `java.sql.Types`: integers → `Integer`/`Long`, `DECIMAL` with scale → `BigDecimal`, `DATE`/`TIME`/`TIMESTAMP` → `java.time`, character → `String`, binary → `byte[]`. A distinct type (a PostgreSQL `DOMAIN`, such as AdventureWorks' `Phone`) maps as the type it is based on (`SOURCE_DATA_TYPE`). MySQL and MariaDB report an unsigned integer as the signed type with `UNSIGNED` in its name; it gets the next larger type (`INT UNSIGNED` → `Long`, `BIGINT UNSIGNED` → `BigInteger`, or `Long` for a version column), and `YEAR` maps to `Integer`. A column of another type (`uuid`, `xml`, `BIT(n)` over one bit, ...) is skipped with a warning.
+- **Types** come from `java.sql.Types`: integers → `Integer`/`Long`, `DECIMAL` with scale → `BigDecimal`, `DATE`/`TIME`/`TIMESTAMP` → `java.time`, character → `String`, binary → `byte[]`. A distinct type (a PostgreSQL `DOMAIN`, such as AdventureWorks' `Phone`) maps as the type it is based on (`SOURCE_DATA_TYPE`). MySQL and MariaDB report an unsigned integer as the signed type with `UNSIGNED` in its name; it gets the next larger type (`INT UNSIGNED` → `Long`, `BIGINT UNSIGNED` → `BigInteger`, or `Long` for a version column), and `YEAR` maps to `Integer`. JDBC has no code for the database's UUID type, so it is recognized by its name, `uuid`, and maps to `java.util.UUID`. A column of another type (`jsonb`, `xml`, `BIT(n)` over one bit, ...) is not mapped, with a warning, and neither is a whole table when the column is in its key; the other tables still are. A domain based on `uuid` counts as another type, because the driver reports only the domain's name.
 - **Sensitive columns** are mapped hidden, masked or shown, or not mapped, by the policy of 7.4.1.
+- **Columns that are not mapped and creates.** When a column that is not mapped does not allow `NULL` and the database does not fill it in (no default, identity or computed value), no create of the entity can succeed; updates and deletes can. `init` and the README list these entities with the columns, `edit set-kind ... writable` and `edit remove-attribute` warn again, and `--validate` names each create that would fail. A trigger that fills the column in is not seen.
 - **Names that are SQL reserved words** (`GROUP`, `ORDER`, `USER`, ...) are written quoted in the mapping, with the case the database reported, so EclipseLink's SQL stays valid.
 - **Relationships:**
   - A foreign key to a selected table's primary key becomes a lazy `many-to-one`, or `one-to-one` when its columns are unique (the table's primary key, or exactly the columns of a unique index or constraint, read with `getIndexInfo`; a partial index does not count), named from the column without its `_ID`, `_KEY`, `_FK` or `ID` suffix (`CUSTOMER_ID` → `customer`), or after the whole column when it has none (`REPORTS_TO` → `reportsTo`, `MANAGER` → `manager`); a key of several columns is named after the target entity. Its columns are no longer basic attributes. When the key columns are also part of the primary key, the join columns are written read-only.
@@ -1824,7 +1828,8 @@ Column, key and foreign key metadata is never read for tables outside the select
   - A single numeric key the driver reports as auto-increment (JDBC `IS_AUTOINCREMENT`, such as an identity column or a PostgreSQL `serial`) is `identity`: `<generated-value strategy="IDENTITY"/>`.
   - A single numeric key whose column default draws from a sequence (`nextval('orders_id_seq')`, `NEXT VALUE FOR ORDER_SEQ`) that the driver does not flag is `sequence`: `<generated-value strategy="SEQUENCE">` with a `<sequence-generator>` whose `allocation-size` is the sequence's `INCREMENT BY`, read from `information_schema.sequences`.
   - Any other single numeric key is `caller` input. When a sequence's name contains the table's, the README names it as a candidate (`edit key Batch sequence BATCH_SEQ`).
-  - A composite key, or a key that is not a number (a code, a name, a date), is always `caller` input: EclipseLink generates only single-attribute keys, and sequences and identity columns generate numbers. A character key of at least 36 characters gets a hint that `edit key <Entity> uuid` makes it a UUID.
+  - A composite key, or a key that is not a number (a code, a name, a date), is always `caller` input: EclipseLink generates only single-attribute keys, and sequences and identity columns generate numbers. A `uuid` key, or a character key of at least 36 characters, gets a hint that `edit key <Entity> uuid` makes new keys UUIDs, unless it is also a foreign key.
+  - A single `uuid` key with a column default is `uuid`: `<generated-value strategy="UUID"/>`. EclipseLink gets the UUID before the insert, since it cannot read back one the database fills in.
 
   Create operations do not ask the caller for a generated key. `edit key` (7.5) changes the choice.
 - **Comments** (`REMARKS`) on tables and columns become `mcp.description` properties.

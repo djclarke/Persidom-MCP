@@ -160,7 +160,12 @@ public final class Filters {
             case "le" -> attr.lessThanEqual(Mappings.convert(required(raw, p, op), type, p));
             case "gt" -> attr.greaterThan(Mappings.convert(required(raw, p, op), type, p));
             case "ge" -> attr.greaterThanEqual(Mappings.convert(required(raw, p, op), type, p));
-            case "like" -> attr.like(String.valueOf(required(raw, p, op)));
+            case "like" -> {
+                if (type == java.util.UUID.class) {
+                    throw invalid("'like' needs text, and '" + p + "' is a uuid; use eq or in with whole values");
+                }
+                yield attr.like(String.valueOf(required(raw, p, op)));
+            }
             case "isNull" -> attr.isNull();
             case "isNotNull" -> attr.notNull();
             case "in" -> attr.in(convertList(raw, type, p, op));

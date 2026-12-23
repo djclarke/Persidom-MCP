@@ -218,6 +218,11 @@ public final class InitCommand {
                             + "with --sensitive TABLE.COLUMN=shown):");
                     result.notMapped().forEach(c -> out.println("    " + c));
                 }
+                if (!result.noCreates().isEmpty()) {
+                    out.println("  agents can't create these, because a column that is not mapped does not allow NULL "
+                            + "and has no default (updates and deletes can still be enabled):");
+                    result.noCreates().forEach((e, c) -> out.println("    " + e + ": " + String.join(", ", c)));
+                }
                 if (!result.personal().isEmpty()) {
                     out.println("  personal or payment data, by name, which agents will see (to hide or mask one: "
                             + "edit visibility):");

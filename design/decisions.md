@@ -881,6 +881,29 @@ ask.
 
 Why: one statement fewer per to-one, with no row lost where the target is optional.
 
+### S53. UUIDs are lower-case strings; JSON and arrays stay out
+
+*Decided 2026-12-22 for 0.2.0 (roadmap SK12, [#262](https://github.com/djclarke/Persidom-MCP/issues/262)), on the
+recommendation of the AI agent that built it. Doug confirmed the same day that `jsonb` is unsupported for now, that the
+skill must tell the user about it, and that mapping it as embedded JSON goes on the roadmap (G6).*
+
+- A column of the database's own UUID type is the standard 36-character string, lower case, with the JSON Schema
+  format `uuid` ([spec 4.2.1](server-definition.md#421-numbers-dates-times-and-uuids)). It works as a column, a key, part of a composite key
+  and a foreign key. Inputs accept either case.
+- `json`, `jsonb` and array columns stay out of the type contract. `init` does not map them, and warns, and the user
+  guide shows a view that gives agents the parts they need. The skill names each such column to the user, entity
+  by entity, and asks whether agents need it.
+- A table whose key has a type the server can't map is not mapped, with a warning, as a table without a key is.
+- Doug (2026-12-23): the user is warned about every column that is not mapped, and told when one that does not allow
+  `NULL` limits writes. The limit is on creates only: updates and deletes don't touch the column.
+- Doug (2026-12-23): a column is *mapped* or *not mapped* in all text for users, not "skipped" or "left out".
+
+Why: every database, log and client writes a UUID this way, so an agent can compare and pass on the value as it is. A
+JSON or array column has no declared shape: the server could not describe it, filter on it or check a write to it, a
+single value can fill a response, and sensitive fields inside it could not be kept from agents one by one. Columns of a view
+have names and types, so all of that works. Mapping a JSON column through as
+embedded JSON is the goal later (roadmap G6).
+
 ## Releases
 
 ### B. Releases start as GitHub drafts

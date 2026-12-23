@@ -9,9 +9,9 @@ release candidate, on at least one database the skill has not met before, and it
 
 ## Results: round 1, 2026-12-22
 
-Of 31 checks, **17 pass, 13 fail and 1 was not tried** (8 and 22 before SK13, SK16, SK17, SK18 and SK19 were fixed). The runtime holds up well on large, untidy schemas, and refuses bad
+Of 31 checks, **18 pass, 12 fail and 1 was not tried** (8 and 22 before SK12, SK13, SK16, SK17, SK18 and SK19 were fixed). The runtime holds up well on large, untidy schemas, and refuses bad
 changes cleanly. The failures are of two kinds: databases that `init` can't serve at all or serves incompletely
-(D2 to D5), and a first use that asks too much of someone new (F1 to F5).
+(D2 and D3), and a first use that asks too much of someone new (F1 to F5).
 
 ### First result
 
@@ -35,13 +35,13 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 
 | # | Check | | What was found | To do |
 |---|---|:-:|---|---|
-| D1 | A schema of over 100 tables is generated and starts, in under a minute | ✅ | LedgerSMB (164 tables) and Icinga Director (120) on PostgreSQL, about 6 seconds each; the 11 tables without a key were skipped with a warning. Cacti (113) on MariaDB was generated in 3 seconds; its server failed for another reason (D3). |  |
+| D1 | A schema of over 100 tables is generated and starts, in under a minute | ✅ | LedgerSMB (164 tables) and Icinga Director (120) on PostgreSQL, about 6 seconds each; the 11 tables without a key were not mapped, with a warning. Cacti (113) on MariaDB was generated in 3 seconds; its server failed for another reason (D3). |  |
 | D2 | Relationships are found where the database declares them | ❌ | LedgerSMB: 124 of 251 foreign keys point at a unique column that is not the primary key, and become plain values. | [SK14](https://github.com/djclarke/Persidom-MCP/issues/264) |
 | D3 | Any table or column name the database allows works | ❌ | Mixed-case names on PostgreSQL and a hyphen on MariaDB give a definition that does not start. | [SK11](https://github.com/djclarke/Persidom-MCP/issues/261) |
-| D4 | Common key and column types work, and one that does not leaves the other tables usable | ❌ | A `uuid` key stops `init` altogether. `jsonb`, arrays and `uuid` columns are skipped. | [SK12](https://github.com/djclarke/Persidom-MCP/issues/262) |
+| D4 | Common key and column types work, and one that does not leaves the other tables usable | ✅ | Failed at first: a `uuid` key stopped `init` altogether, and `uuid` columns were not mapped. Both work since SK12, and a key of another type leaves only its table not mapped. `jsonb` and arrays are still not mapped, by [decision S53](decisions.md#s53-uuids-are-lower-case-strings-json-and-arrays-stay-out), with a view as the way round. |  |
 | D5 | No value comes back different from what is stored | ✅ | Failed at first: large unsigned numbers on MariaDB (driver 2.7.6) came back negative. Corrected and tested on MariaDB and MySQL after the review. | [SK13](https://github.com/djclarke/Persidom-MCP/issues/263) |
 | D6 | Without foreign keys, agents can still answer questions across tables | ✅ | Request Tracker declares none. A report that joins on the columns works. The skill did not say so, and now does. |  |
-| D7 | Views, keyless tables, composite keys and reserved words are served, or skipped with the reason | ✅ | All four tried on LedgerSMB and test tables. A view is served once it is given a key. |  |
+| D7 | Views, keyless tables, composite keys and reserved words are served, or not mapped with the reason | ✅ | All four tried on LedgerSMB and test tables. A view is served once it is given a key. |  |
 | D8 | The databases the user guide names are tested in CI | ✅ | Failed at first: only H2 and PostgreSQL were. MariaDB and MySQL now are, and the guide says which are only expected to work. | [SK13](https://github.com/djclarke/Persidom-MCP/issues/263) |
 
 ### Agents and platforms

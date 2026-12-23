@@ -183,7 +183,7 @@ Nothing is scanned unless you select it. You can select tables in these ways:
 
 For more than a couple of flags, put the selection in a `selection.yaml` and pass `--selection`. The format is in
 [spec 7.2](../design/server-definition.md#72-choosing-tables). It can also name a key for a view or keyless table (`keys:`),
-which `init` otherwise skips with a warning, a version column with a nonstandard name (`versions:`), and your rules for
+which `init` otherwise does not map, a version column with a nonstandard name (`versions:`), and your rules for
 [sensitive columns](sensitive-columns.md) (`sensitive:`). The generated definition keeps a copy, so you can regenerate it
 later.
 
@@ -194,7 +194,7 @@ defs/sales/
 ├── persidom.yaml     # connection as ${env:...} references, default tools and limits
 ├── model/            # one EclipseLink ORM XML file per entity: Customer.xml, Orders.xml, ...
 ├── selection.yaml           # the selection used
-└── README.md                # tables, relationships, sensitive columns, environment variables and warnings
+└── README.md                # tables, relationships, sensitive columns, columns not mapped, environment variables, warnings
 ```
 
 - One entity per table, each in its own mapping file, `model/<Entity>.xml`. `ORDER_LINE` becomes `OrderLine` in
@@ -207,11 +207,44 @@ defs/sales/
 - Each key gets the best default for how a create gets it, shown in the `init` output and the README with what it
   was based on. See [Keys on create](#keys-on-create).
 - Table and column comments become descriptions that agents see.
+- Columns of the database's UUID type are [strings](reading-data.md#numbers-dates-times-and-uuids), as columns, keys
+  and foreign keys.
+- A column of a type the server can't represent is not mapped, and the `init` output and the README say so. A table
+  whose key has such a type is not mapped either, and the other tables are. See
+  [Types that are not mapped](#types-that-are-not-mapped).
 - Columns that look like stored credentials are mapped and hidden, and personal or payment data is listed. See
   [Passwords, tokens and personal data](#passwords-tokens-and-personal-data).
-- Columns of types the server can't represent (`uuid`, `xml` and similar) are skipped with a warning in the README.
 - On MariaDB and MySQL, unsigned integers get a type that holds every value. See
   [MariaDB and MySQL](connections-and-monitoring.md#mariadb-and-mysql).
+
+### Types that are not mapped
+
+`jsonb` and `json`, arrays, `xml`, `inet`, `interval`, `tsvector` and other types special to one database are not
+mapped, and neither is a PostgreSQL domain based on `uuid`. A JSON or array column has no fixed shape in the database, so the server could
+not tell an agent what it holds, filter on it or check what a write puts in it. Serving JSON columns as embedded JSON is
+planned for later. The design skill names each such column and asks whether agents need it.
+
+If agents need part of such a column, give them that part under a name of its own, in a view:
+
+```sql
+CREATE VIEW customer_view AS
+SELECT id, name, prefs->>'language' AS language, array_to_string(tags, ', ') AS tags
+FROM customer;
+```
+
+Select the view with `--type VIEW`, and name its key under `keys:` in the [selection](#choosing-tables).
+
+### Columns that are not mapped and creates
+
+Agents never see a column that is not mapped, and a write can't set it. If such a column does not allow `NULL` and the
+database does not fill it in (a default, an identity or a computed value), **agents can't create that entity**, because
+the database refuses every new row. Updates and deletes don't touch the column, so they can still be enabled.
+
+You are told before you rely on it: `init` and the generated `README.md` list each such entity with its columns, and
+`edit set-kind <Entity> writable`, `edit remove-attribute` and `edit sensitive` repeat it as a warning. `--validate` names each create that
+would fail. To allow creates, give the column a default in the database, or map a sensitive one and [hide
+it](sensitive-columns.md#what-can-happen-to-a-column). If a trigger fills it in, creates work and you can
+ignore the warning, because the server can't see what a trigger does.
 
 ### Passwords, tokens and personal data
 
@@ -226,7 +259,8 @@ already mapped: `edit sensitive`. **[Sensitive columns](sensitive-columns.md) li
 options, the masks, and what agents can do with a hidden or masked attribute.
 
 A check of names can't find everything. A password in a column called `VALUE` or `DATA`, as in a table of settings, is
-served like any other value, so look through the model yourself.
+served like any other value, so look through the model yourself. A column that is not mapped can also
+[rule out creates](#columns-that-are-not-mapped-and-creates).
 
 ### The model folder
 
@@ -480,7 +514,8 @@ README lists each entity's choice with its basis:
 | One numeric key the driver reports as auto-increment (an identity column, a PostgreSQL `serial`) | `identity` | leaves the key out |
 | One numeric key whose default draws from a sequence the driver doesn't flag (`NEXT VALUE FOR ORDER_SEQ`) | `sequence ORDER_SEQ`, with the sequence's increment as the allocation size | leaves the key out |
 | Any other single numeric key | `caller` (the README names a sequence that may be meant for it) | supplies the key |
-| A key that is not a number, such as a country code, a name or a date | `caller` | supplies the key |
+| One `uuid` key with a default, such as `gen_random_uuid()` | `uuid` | leaves the key out |
+| Any other key that is not a number, such as a country code, a name, a date or a `uuid` with no default | `caller` | supplies the key |
 | A composite key, such as product and date | `caller` | supplies every part |
 
 Keys that are not numbers, and composite keys, need no sequencing: the caller supplies them, and a create with a key
@@ -500,12 +535,16 @@ java -jar persidom-mcp-server.jar edit --definition defs/sales key Price caller
 | `identity` | `<generated-value strategy="IDENTITY"/>` | the column is auto-increment or has a default |
 | `sequence <name> [allocation <n>]` | `SEQUENCE` with a `<sequence-generator>` | the sequence exists, and its `INCREMENT BY` equals the allocation size. Leave `allocation` out to use the increment |
 | `table <TABLE> [allocation <n>]` | `TABLE` with a `<table-generator>`: columns `SEQ_NAME` and `SEQ_COUNT`, one row named after the entity's table | the row exists and is at or above the highest key. If not, the error gives the DBA the `CREATE TABLE` or `INSERT` |
-| `uuid` | `<generated-value strategy="UUID"/>` | the key is a character column of at least 36 characters |
+| `uuid` | `<generated-value strategy="UUID"/>` | the key is a `uuid` column, or a character column of at least 36 characters |
 | `caller` | no generated value | nothing |
+
+A `uuid` key is made before the insert, by the database's own function on PostgreSQL (`gen_random_uuid()`, version 13
+or later), MySQL and MariaDB (`UUID()`), and by the server elsewhere. The column's default is not used, so if yours makes
+another kind, such as time-ordered UUIDs, new rows made by agents don't follow it.
 
 The allocation size is how many keys EclipseLink takes per database round trip. For a sequence it must equal the
 sequence's `INCREMENT BY`: if it is larger, two servers hand out the same keys; if smaller, keys are skipped. A
-composite key, or one that is not a number, accepts only `caller` (and `uuid` for a character key).
+composite key, or one that is not a number, accepts only `caller` (and `uuid` for a `uuid` or character key).
 
 `describe_entity` shows agents the result as `keyGeneration`, for example
 `{"strategy": "sequence", "sequence": "BATCH_SEQ", "allocationSize": 50, "onCreate": "leave the key out: ..."}`.
