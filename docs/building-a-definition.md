@@ -429,6 +429,24 @@ Typical simplifications:
 - Describe what names don't say: `describe Order.status "OPEN, SHIPPED or CANCELLED"`. Descriptions flow into tool
   descriptions and JSON Schema, which is how agents learn what the data means.
 
+### Take back an edit
+
+```sh
+java -jar persidom-mcp-server.jar edit --definition defs/sales undo
+```
+
+`undo` puts back the mapping files that the last edit changed, and any write files it renamed. Run it again to take back
+the edit before that, up to the last 50. It works in a plain folder and in a git repository. Like every edit, it is
+validated first, and nothing changes if the older model doesn't work, for example because a write file uses a name that
+only the edit gave.
+
+It refuses when one of those files has changed since the edit, so it never overwrites a change made by hand. It doesn't
+touch what `edit` doesn't write: `persidom.yaml`, tests, and the content of write files. In a repository, [`repo
+undo`](your-repository.md#take-back-a-step) takes back a whole committed step, those files included.
+
+What `undo` needs is in `.persidom/` in the definition's folder. Git ignores that folder, and packages and the
+definition's fingerprint leave it out. You can delete it; then there is nothing left to undo.
+
 ## Keys on create
 
 A create needs a key for its new row. Either the database or EclipseLink makes it, and the create tool leaves it

@@ -40,7 +40,8 @@ Your agent decides how much it asks before each command. Most ask the first time
 
 ## What is written
 
-- **The definition**: text files in the folder you choose.
+- **The definition**: text files in the folder you choose. A hidden `.persidom/` folder in it keeps what
+  [undoing an edit](building-a-definition.md#take-back-an-edit) needs; git ignores it.
 - **Git commits**, if you choose a repository: on a branch of their own, `persidom/<name>`, one for each step you
   accept. They record what you were asked and what you answered.
 - **Your password, in one place**, by you: see [below](#your-password).
