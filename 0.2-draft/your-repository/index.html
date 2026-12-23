@@ -597,6 +597,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="3. One commit per step">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#carry-on-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Carry on later
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#take-back-a-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Take back a step
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#merging" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Merging
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1299,6 +1338,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="3. One commit per step">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#carry-on-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Carry on later
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#take-back-a-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Take back a step
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#merging" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Merging
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1409,8 +1487,7 @@ Definition: /Users/me/work/sales-app/mcp/sales
 </code></pre></div>
 <p><code>repo start</code> refuses a working tree with uncommitted changes, a path that already holds other files, and a repository
 with no commits yet. It switches to the definition's own branch, <code>persidom/&lt;name&gt;</code> unless you give <code>--branch</code>, and
-never works on the default branch. Running it again for a path that already holds a definition switches to that
-definition's branch, so you can carry on later.</p>
+never works on the default branch. To carry on later, <a href="#carry-on-later">run it again</a>.</p>
 <p>For a new repository, create it on your host. Or, when <code>gh</code> (GitHub) or <code>glab</code> (GitLab) is installed and signed in,
 the skill asks whether to create it for you:</p>
 <div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>repo<span class="w"> </span>create<span class="w"> </span>sales-mcp<span class="w">                    </span><span class="c1"># private, with a README, cloned into ./sales-mcp</span>
@@ -1455,6 +1532,37 @@ Definition-Fingerprint: sha256:4f1c...e9
 <li>The first commit writes a <code>.gitignore</code> in the definition folder for JDBC driver JARs, local secret files and build
   output. The definition itself holds no secret, so it is safe to commit as it is.</li>
 </ul>
+<h3 id="carry-on-later">Carry on later<a class="headerlink" href="#carry-on-later" title="Permanent link">&para;</a></h3>
+<p>Run the same <code>repo start</code> again (with the same <code>--branch</code>, if you gave one). It switches to the definition's branch and
+shows where you stopped:</p>
+<div class="highlight"><pre><span></span><code>Repository: /Users/me/work/sales-app (default branch main)
+Branch:     persidom/sales (already checked out)
+Definition: /Users/me/work/sales-app/mcp/sales (existing definition)
+Steps committed so far, newest first (git log -- mcp/sales has each question and answer):
+  9b1f0c2 kinds: Country and Currency are reference data
+  41d7e3a init: 6 entities from sales
+Not committed, in the definition:
+   M mcp/sales/model/Customer.xml
+  The last edit was: edit describe Customer "A customer account"
+  See them with git diff; keep them with repo commit, or take back the last edit with edit undo.
+</code></pre></div>
+<p>An edit you had not committed when a session closed is still there. On the definition's own branch, <code>repo start</code> shows
+uncommitted changes, inside and outside the definition's folder, and leaves them as they are. On any other branch it
+still refuses them, because switching branches could carry them along.</p>
+<h3 id="take-back-a-step">Take back a step<a class="headerlink" href="#take-back-a-step" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>edit<span class="w"> </span>--definition<span class="w"> </span>mcp/sales<span class="w"> </span>undo<span class="w">        </span><span class="c1"># the last edit, not committed yet</span>
+persidom<span class="w"> </span>repo<span class="w"> </span>undo<span class="w"> </span>--definition<span class="w"> </span>mcp/sales<span class="w">        </span><span class="c1"># the last committed step</span>
+</code></pre></div>
+<ul>
+<li><strong><a href="../building-a-definition/#take-back-an-edit"><code>edit undo</code></a></strong> puts back the mapping files the last edit changed.</li>
+<li><strong><code>repo undo</code></strong> takes back everything in the last step's commit, its tests, write files and <code>--include</code> files too. It
+  makes a new commit, <code>&lt;step&gt;: take back &lt;change&gt;</code>, so the history keeps both the decision and its reversal. Give the
+  reason with <code>--body</code>. Run it again to take back the step before.</li>
+</ul>
+<p><code>repo undo</code> validates and tests the older definition first, and changes nothing if that fails. It also refuses when the
+definition has uncommitted changes, when the last commit to the definition was not made with <code>repo commit</code> (use <code>git
+revert</code>), and for the first step, which made the definition. Your changes in other files stay as they are.</p>
+<h3 id="merging">Merging<a class="headerlink" href="#merging" title="Permanent link">&para;</a></h3>
 <p>Keep the step commits when you merge: use a merge commit or a rebase merge rather than a squash, so the trail stays.
 Changes you make by hand need no special form.</p>
 <h2 id="4-test-and-package-with-maven">4. Test and package with Maven<a class="headerlink" href="#4-test-and-package-with-maven" title="Permanent link">&para;</a></h2>

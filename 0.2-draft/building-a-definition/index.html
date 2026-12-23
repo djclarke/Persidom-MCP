@@ -669,6 +669,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Refine it: edit">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#take-back-an-edit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Take back an edit
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1555,6 +1572,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Refine it: edit">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#take-back-an-edit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Take back an edit
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2135,6 +2169,18 @@ until you update the write: simplify the model before writing writes.</p>
 <li>Describe what names don't say: <code>describe Order.status "OPEN, SHIPPED or CANCELLED"</code>. Descriptions flow into tool
   descriptions and JSON Schema, which is how agents learn what the data means.</li>
 </ul>
+<h3 id="take-back-an-edit">Take back an edit<a class="headerlink" href="#take-back-an-edit" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>edit<span class="w"> </span>--definition<span class="w"> </span>defs/sales<span class="w"> </span>undo
+</code></pre></div>
+<p><code>undo</code> puts back the mapping files that the last edit changed, and any write files it renamed. Run it again to take back
+the edit before that, up to the last 50. It works in a plain folder and in a git repository. Like every edit, it is
+validated first, and nothing changes if the older model doesn't work, for example because a write file uses a name that
+only the edit gave.</p>
+<p>It refuses when one of those files has changed since the edit, so it never overwrites a change made by hand. It doesn't
+touch what <code>edit</code> doesn't write: <code>persidom.yaml</code>, tests, and the content of write files. In a repository, <a href="../your-repository/#take-back-a-step"><code>repo
+undo</code></a> takes back a whole committed step, those files included.</p>
+<p>What <code>undo</code> needs is in <code>.persidom/</code> in the definition's folder. Git ignores that folder, and packages and the
+definition's fingerprint leave it out. You can delete it; then there is nothing left to undo.</p>
 <h2 id="keys-on-create">Keys on create<a class="headerlink" href="#keys-on-create" title="Permanent link">&para;</a></h2>
 <p>A create needs a key for its new row. Either the database or EclipseLink makes it, and the create tool leaves it
 out, or the caller supplies it. <code>init</code> picks the best default for each key from what the database reports, and the

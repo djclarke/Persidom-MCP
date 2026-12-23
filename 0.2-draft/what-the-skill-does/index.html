@@ -1471,7 +1471,8 @@ until you start a server.</p>
 <p>Your agent decides how much it asks before each command. Most ask the first time.</p>
 <h2 id="what-is-written">What is written<a class="headerlink" href="#what-is-written" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>The definition</strong>: text files in the folder you choose.</li>
+<li><strong>The definition</strong>: text files in the folder you choose. A hidden <code>.persidom/</code> folder in it keeps what
+  <a href="../building-a-definition/#take-back-an-edit">undoing an edit</a> needs; git ignores it.</li>
 <li><strong>Git commits</strong>, if you choose a repository: on a branch of their own, <code>persidom/&lt;name&gt;</code>, one for each step you
   accept. They record what you were asked and what you answered.</li>
 <li><strong>Your password, in one place</strong>, by you: see <a href="#your-password">below</a>.</li>
