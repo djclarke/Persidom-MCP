@@ -1950,7 +1950,7 @@ An acquired version above the applied one means that a change is waiting or was 
 
 #### 5.10.5 What it costs
 
-**A live vault token.** Today the server revokes its token after startup, so none stays in memory (5.3.2). A server that polls needs a token it can renew, or an AppRole secret ID it can use more than once. The policy should allow reading that server's three paths and nothing else. A server that doesn't poll keeps today's behavior.
+**A live vault token.** Today the server revokes its token after startup, so none stays in memory (5.3.2). A server that polls needs a token it can renew, or an AppRole secret ID it can use more than once. The policy should allow reading that server's three paths and nothing else ([decision S57](decisions.md#s57-settings-from-a-vault)). A server that doesn't poll keeps today's behavior.
 
 **An embedded server** (5.8) takes only maintenance and throttling from the vault, because its host owns the pool and the login.
 

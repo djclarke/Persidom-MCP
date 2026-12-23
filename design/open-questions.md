@@ -78,8 +78,6 @@ refuses and how it ends are settled ([decision S37](decisions.md#s37-the-operato
 settled ([decision S57](decisions.md#s57-settings-from-a-vault)). Details of
 [spec 5.10](server-definition.md#510-settings-from-a-vault-proposed-2026-12-23-roadmap-m27) still to confirm:
 
-- **A live vault token.** May a server that polls keep a read-only token in memory, or its AppRole secret ID for repeated
-  use? Today the token is revoked after startup. Proposed: yes, limited to that server's three items.
 - **The pool's upper limit.** Proposed: a new `connection.pool.limit`, by default `pool.max`.
 - **The intervals.** Proposed: 5 minutes for credentials, 60 seconds for config and 15 for maintenance.
 - **The vault lost while running.** Proposed: the last values stay, and a control file with content takes over.

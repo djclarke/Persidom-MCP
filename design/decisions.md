@@ -413,6 +413,8 @@ can read its database login, config and maintenance state from a vault while it 
   the file.
 - **A server starts without its vault.** The password then comes from a file. EclipseLink-encrypted passwords are not
   used ([C16](#c16-the-database-password-is-plain-text-to-eclipselink)).
+- **A server that polls may keep a live, read-only vault token in memory,** limited to its own three items. Why: it can't
+  read again without one. A server that doesn't poll still revokes its token after startup.
 - **Metrics show when new config was acquired and when it was applied.**
 - **The guide tells users to keep the packaged config close to the vault's values.** Why: a server that starts during a
   vault outage runs on the packaged ones, so small differences keep the effect of an outage small.
