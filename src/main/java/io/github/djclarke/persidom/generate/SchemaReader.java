@@ -41,6 +41,8 @@ public final class SchemaReader {
 
     private final DatabaseMetaData meta;
     private final TableSelection selection;
+    /** The catalog to search; the connection's own where a database has catalogs and no schemas (MySQL, MariaDB). */
+    private final String catalog;
     private final String escape;
     private final Identifiers identifiers;
     private final List<String> warnings = new ArrayList<>();
@@ -63,6 +65,7 @@ public final class SchemaReader {
     public SchemaReader(Connection connection, TableSelection selection) throws SQLException {
         this.meta = connection.getMetaData();
         this.selection = selection;
+        this.catalog = selection.catalog() != null ? selection.catalog() : catalogOf(connection);
         this.escape = meta.getSearchStringEscape();
         this.identifiers = Identifiers.of(meta);
         if (selection.isEmpty()) {
@@ -70,8 +73,6 @@ public final class SchemaReader {
                     + "for every table in the selected schemas); the generator never scans a whole database "
                     + "by default");
         }
-        this.catalog = selection.catalog() != null || connection.getSchema() != null ? selection.catalog()
-                : connection.getCatalog();
         // No schemas given: the connection's current schema (or any schema, for drivers without one).
         this.schemas = selection.schemas().isEmpty() ? currentSchema(connection) : schemas(selection.schemas());
     }
@@ -452,7 +453,7 @@ public final class SchemaReader {
 
     private List<SchemaModel.ForeignKey> importedKeys(Found f) throws SQLException {
         try (ResultSet rs = meta.getImportedKeys(f.catalog(), f.schema(), f.name())) {
-            return foreignKeys(rs);
+            return foreignKeys(rs, f.catalog());
         }
     }
 
@@ -470,9 +471,12 @@ public final class SchemaReader {
         return out;
     }
 
-    private static List<SchemaModel.ForeignKey> foreignKeys(ResultSet rs) throws SQLException {
+    private static List<SchemaModel.ForeignKey> foreignKeys(ResultSet rs, String catalog) throws SQLException {
         Map<String, List<String[]>> byName = new LinkedHashMap<>();
         while (rs.next()) {
+            if (rs.getString("PKTABLE_SCHEM") == null && catalog != null && !catalog.equals(rs.getString("PKTABLE_CAT"))) {
+                continue; // into another database of a MySQL or MariaDB server: its table is not one selected here
+            }
             String name = rs.getString("FK_NAME");
             String id = (name == null ? "" : name) + "|" + rs.getString("PKTABLE_SCHEM") + "|" + rs.getString("PKTABLE_NAME");
             byName.computeIfAbsent(id, k -> new ArrayList<>()).add(new String[] {
@@ -497,6 +501,15 @@ public final class SchemaReader {
             return s;
         }
         return s.replace(escape, escape + escape).replace("%", escape + "%").replace("_", escape + "_");
+    }
+
+    /**
+     * The catalog that metadata lookups must name: the connection's, on a database that has catalogs and no schemas
+     * (MySQL and MariaDB, where they are the databases of a server). Without it their drivers search every database
+     * the account can see, and a table of the same name in another one may be read instead. Null elsewhere.
+     */
+    public static String catalogOf(Connection c) throws SQLException {
+        return c.getSchema() == null ? c.getCatalog() : null;
     }
 
     private static List<String> currentSchema(Connection c) throws SQLException {

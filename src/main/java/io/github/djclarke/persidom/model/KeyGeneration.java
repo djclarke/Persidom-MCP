@@ -37,6 +37,7 @@ import org.eclipse.persistence.sequencing.Sequence;
 import org.eclipse.persistence.sequencing.TableSequence;
 import org.eclipse.persistence.sequencing.UUIDSequence;
 
+import io.github.djclarke.persidom.generate.SchemaReader;
 import io.github.djclarke.persidom.query.Mappings;
 
 /**

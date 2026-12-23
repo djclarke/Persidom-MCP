@@ -58,6 +58,10 @@ Persidom MCP @VERSION@, built from @COMMIT@.
   secrets server. `secret check` lists what is missing ([Credentials](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connections-and-monitoring.md#credentials)).
 - **Desktop bundle on every build.** `mvn package` also writes the `.mcpb`. Run `repo build-file` again to get this in
   an existing repository.
+- **Names and foreign keys as the database has them.** `init` quotes mixed-case and special names, such as PostgreSQL's
+  `"BlogPost"`, and keeps tables of the same name in two schemas apart. A foreign key to a unique column that isn't the
+  primary key is now a relationship too
+  ([Foreign keys to a unique column](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/building-a-definition.md#foreign-keys-to-a-unique-column)).
 - **Fixed:** a named query that selects by primary key stopped the server from starting.
 
 ### What agents and people see
