@@ -291,6 +291,8 @@ sessions) or add instances when `BUSY` shows up in normal use; raise `queue` onl
   once even under overload: readiness never waits for a connection. When the database is down or doesn't answer,
   readiness is `503` within about 3 seconds. On stdio, `--validate` does the same job.
 - Logs and [audit lines](audit.md) are JSON lines on stderr. `logging.level` sets the level.
+- To find the call behind a line in PostgreSQL's log or a session in `pg_stat_activity`, see
+  [Following a call into the database](audit.md#following-a-call-into-the-database).
 
 ## Metrics with OpenTelemetry
 

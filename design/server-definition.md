@@ -111,6 +111,7 @@ logging:
 audit:                              # optional (2.10, 5.5)
   changes: audit.mcp_change         # table for change records, in the same database; omit for none
   caller: ${env:USER}               # identity recorded for calls that carry none (stdio); default: the OS user
+  session: off                      # off (default), request or caller: written into the PostgreSQL session (5.5.4)
 ```
 
 Rules:
@@ -1623,7 +1624,7 @@ Request limits slow an attacker down instead of only reporting them ([S42](decis
 
 - `GET /health/live`: process is up. `GET /health/ready`: definition loaded and a pooled connection validates; the body also carries `pool` (`max`, `inUse`, `waiting`). The readiness check takes its connection through the same admission as tool calls (5.6). It answers within 3 seconds whatever state the database is in (*built 2026-12-23*, roadmap M17): the check runs in its own thread, one at a time, probes that come meanwhile share it, and one that takes longer counts as down until it ends. A dead connection is replaced and the check made once more, so a restarted database is `UP`; `503` is always JSON with `status: DOWN` and never carries error text. When every connection is busy with tool calls it still answers `200` with `"busy": true`, because the calls show the database answers, and dropping a saturated instance from the load balancer would push its load onto the others. (HTTP only; for stdio, `--validate` serves the same purpose.)
 - Logs: structured JSON lines to stderr (stdout is reserved for the stdio transport).
-- **Audit records** (SR-12, *built 2026-12-10*): one JSON object per line on stderr for every tool call, including failed calls and calls to unknown tools, unless `logging.audit: false`. Fields: `time`, `event` (`tool_call`), `requestId` (from the transport, or assigned), `caller` (the token's subject over HTTP, `audit.caller` on stdio), `client` and `tenant` when known, `tool`, `kind` (`read`, `create`, `update`, `delete`), `outcome` (`ok` or the error code), `ms`, `waitMs` (time spent waiting for a database connection, part of `ms`, only when there was a wait), `rows` (items, report rows or entities returned, or 1 for a single item or a write), `arguments` (masked, below), `change` for a successful write (action, entity, key, versions before and after, attribute names, and `values` for attributes marked `values`), and `definition`, the definition's fingerprint.
+- **Audit records** (SR-12, *built 2026-12-10*): one JSON object per line on stderr for every tool call, including failed calls and calls to unknown tools, unless `logging.audit: false`. Fields: `time`, `event` (`tool_call`), `requestId` (from the transport, or assigned), `caller` (the token's subject over HTTP, `audit.caller` on stdio), `client` and `tenant` when known, `tool`, `kind` (`read`, `create`, `update`, `delete`), `outcome` (`ok` or the error code), `ms`, `waitMs` (time spent waiting for a database connection, part of `ms`, only when there was a wait), `dbSession` (5.5.4), `rows` (items, report rows or entities returned, or 1 for a single item or a write), `arguments` (masked, below), `change` for a successful write (action, entity, key, versions before and after, attribute names, and `values` for attributes marked `values`), and `definition`, the definition's fingerprint.
 - **Masking.** Every argument value is masked as `"***"` unless the attribute it belongs to may be logged: one marked `values` with `edit audit`, a key attribute, or a to-one relationship (whose value is the related row's key), and none of them marked `confidential` (a confidential key masks the key too). Entity names, attribute paths, filter operators, `select`, `orderBy`, page sizes and lock versions are kept, so the record shows what was asked without the data used to ask it. Report and query parameters, and paging cursors (which carry the last row's values), are always masked. Generated SQL is not logged, because it would carry the same values.
 - **Definition fingerprint.** `sha256:` and the SHA-256 of every file in the definition directory (relative path and bytes, in path order), leaving out `drivers/`, hidden files and JARs. It is in every audit record and change record, so an auditor can tie a call to the exact model, tools and write operations served.
 - **Sink.** Audit records go to stderr, which a container platform or the MCP client's log collects; change records go to the database (2.10). Other sinks (a file, OpenTelemetry) are open ([open question 12](open-questions.md#q12-audit-sink)).
@@ -1691,6 +1692,17 @@ A brute-force run would otherwise write one security event line per request ([S4
  "last":"2026-12-21T19:41:59.871Z","windowStart":"2026-12-21T19:41:00.115Z","windowSeconds":60,
  "definition":"sha256:c8a1..."}
 ```
+
+#### 5.5.4 The call in the database session (*built 2026-12-23*, roadmap F1)
+
+PostgreSQL only, by JDBC URL; on another database `audit.session` other than `off` is a startup warning. No new library ([S39](decisions.md#s39-caller-identity-in-the-database-session)).
+
+- **Always:** the server's name is the connection's `ApplicationName` (part of connecting, unless the URL sets it), and the driver's process id for the session goes into the audit record as `dbSession` (a list, in the order first used) and into the server's database error line, with the SQLState. Neither sends anything to the database.
+- **`audit.session: request`:** `application_name` becomes `<name> <request id>`, the name shortened so that PostgreSQL's 63 bytes never cut the id. The name is the one the connection opened with.
+- **`audit.session: caller`:** also `persidom.request`, `persidom.caller`, `persidom.client` and `persidom.tenant`, in the same statement.
+- **When:** EclipseLink's `postAcquireConnection` event, and `postConnect` for a connection replaced under a call (5.6). One `SELECT set_config(...)` with bound parameters, for the session, not the transaction: reads run without a transaction, and one would add a round trip. It is skipped when the connection already holds this request's values, so a call pays once per connection. A definition test's calls share one connection (3.7), so each writes its own values there.
+- **Not cleared in the server's own pool.** The next use writes its own values before its first statement, and work outside a call (a health check through EclipseLink, startup) writes empty ones. On a host's `DataSource` (5.8) they are cleared at `preReleaseConnection`, and the host's own name put back.
+- **Fails closed:** if the statement fails, the connection is closed, so the call's query fails as on a lost connection and never runs under another caller's values. The listener never throws: EclipseLink raises the event before its own `try`, so an exception there would leak the pooled connection.
 
 ### 5.6 Scaling and availability
 

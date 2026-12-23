@@ -52,7 +52,7 @@ public record Descriptor(
         limits = limits == null ? new Limits(null, null, null, null, null) : limits;
         transport = transport == null ? new Transport(null) : transport;
         logging = logging == null ? new Logging(null, null) : logging;
-        audit = audit == null ? new Audit(null, null) : audit;
+        audit = audit == null ? new Audit(null, null, null) : audit;
         monitoring = monitoring == null ? new Monitoring(null, null, null, null) : monitoring;
         tenancy = tenancy == null ? new Tenancy(null, null) : tenancy;
         target = target == null ? STANDALONE : target;
@@ -385,10 +385,21 @@ public record Descriptor(
      *                null for none
      * @param caller identity recorded for calls that carry none, as on stdio (usually {@code ${env:USER}});
      *               defaults to the operating system user running the server
+     * @param session what each call writes into its PostgreSQL session (5.5.4): {@code off} (default),
+     *               {@code request} (the request id, in {@code application_name}) or {@code caller} (also who is
+     *               calling). Either costs each call one more round trip to the database
      */
-    public record Audit(String changes, String caller) {
+    public record Audit(String changes, String caller, String session) {
         public Audit {
+            session = session == null || session.isBlank() ? "off" : session.strip().toLowerCase(java.util.Locale.ROOT);
+            if (!List.of("off", "request", "caller").contains(session)) {
+                throw new DefinitionException("audit.session must be off, request or caller; found '" + session + "'");
+            }
             caller = caller == null || caller.isBlank() ? System.getProperty("user.name", "local") : caller;
+        }
+
+        public Audit(String changes, String caller) {
+            this(changes, caller, null);
         }
     }
 

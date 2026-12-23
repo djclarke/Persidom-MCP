@@ -114,7 +114,7 @@ class DatabaseOutageTest {
         @Test
         void aReadSurvivesTheDatabaseEndingItsConnections() throws Exception {
             sql("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid <> pg_backend_pid() "
-                    + "AND datname = current_database() AND application_name = 'PostgreSQL JDBC Driver'");
+                    + "AND datname = current_database() AND backend_type = 'client backend'");
             assertEquals("Ann", name(1));
         }
     }

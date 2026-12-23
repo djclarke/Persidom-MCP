@@ -16,6 +16,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -54,6 +55,7 @@ import io.github.djclarke.persidom.definition.WriteDefinition;
 import io.github.djclarke.persidom.write.Lock;
 import io.github.djclarke.persidom.write.NamedWrite;
 import io.github.djclarke.persidom.json.EntityJson;
+import io.github.djclarke.persidom.model.ActiveCall;
 import io.github.djclarke.persidom.model.ConnectionGate;
 import io.github.djclarke.persidom.model.EntityKind;
 import io.github.djclarke.persidom.model.KeyGeneration;
@@ -84,13 +86,40 @@ public final class ToolService {
     private static final Logger AUDIT = LoggerFactory.getLogger("persidom.audit");
 
     /** The call in progress on this thread: its context, and what a write changed, for the audit record. */
-    private static final class Call {
+    private static final class Call implements ActiveCall {
         final CallContext context;
+        /** Database sessions the call used, by the database's own ids, in the order first used. */
+        final Set<Integer> sessions = new LinkedHashSet<>(2);
         Change change;
         long waitedMillis;
 
         Call(CallContext context) {
             this.context = context;
+        }
+
+        @Override
+        public String requestId() {
+            return context.requestId();
+        }
+
+        @Override
+        public String caller() {
+            return context.caller();
+        }
+
+        @Override
+        public String clientId() {
+            return context.clientId();
+        }
+
+        @Override
+        public String tenant() {
+            return context.tenant();
+        }
+
+        @Override
+        public void usedSession(int id) {
+            sessions.add(id);
         }
     }
 
@@ -175,6 +204,8 @@ public final class ToolService {
             Call current = CURRENT.get();
             return current == null ? null : current.context.requestId();
         });
+
+        model.activeCalls(CURRENT::get);
 
         for (NamedQueryDefinition def : model.definition().namedQueries()) {
             JpqlQuery jpql = JpqlQuery.compile(def, model);
@@ -323,6 +354,10 @@ public final class ToolService {
             // Checked without the database (package, docs 3.5.2): the tables are checked when the server starts.
             RowHistory.check(null, model.entities().values(), account(d));
             return;
+        }
+        if (!"off".equals(d.audit().session()) && !model.showsCalls()) {
+            warnings.add("audit.session: " + d.audit().session() + " has no effect: only PostgreSQL's sessions can "
+                    + "show the calls");
         }
         checkSchema(validating);
         EntityManager em = model.createEntityManager();
@@ -686,6 +721,9 @@ public final class ToolService {
             if (outer == null && usesDatabase(name)) {
                 permit = admit(call);
             }
+            if (shared != null) {
+                model.showCall(shared.connection());
+            }
             result = tool.handler().apply(safeArgs);
             assert matchesSchema(tool, result); // on in the tests, off when serving
             return result;
@@ -698,7 +736,8 @@ public final class ToolService {
                     "The query took longer than " + limits.queryTimeoutSeconds() + "s; narrow the filter");
         } catch (PersistenceException | DatabaseException e) {
             outcome = "DATABASE_ERROR";
-            AUDIT.warn("Database error in {} (request {}): {}", name, c.requestId(), e.toString().replace("\n", " "));
+            AUDIT.warn("Database error in {} (request {}, database session {}, SQLState {}): {}", name, c.requestId(),
+                    call.sessions, sqlState(e), e.toString().replace("\n", " "));
             // Never pass SQL, connection details or driver messages back to the agent.
             throw new ToolException(ToolException.Code.DATABASE_ERROR, "The database reported an error");
         } finally {
@@ -717,9 +756,19 @@ public final class ToolService {
             }
             if (audit) {
                 auditLog.write(record(name, safeArgs, c, outcome, (System.nanoTime() - start) / 1_000_000, result,
-                        call.change, call.waitedMillis));
+                        call.change, call.waitedMillis, call.sessions));
             }
         }
+    }
+
+    /** The database's own code for the failure, such as 57014 for a cancelled query; null when it gave none. */
+    private static String sqlState(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof java.sql.SQLException s && s.getSQLState() != null) {
+                return s.getSQLState();
+            }
+        }
+        return null;
     }
 
     /**
@@ -790,7 +839,8 @@ public final class ToolService {
 
     /** One audit record (spec 5.5): who, what, how it ended, and how much data it returned or changed. */
     private Map<String, Object> record(String name, Map<String, Object> args, CallContext c, String outcome, long ms,
-                                       Map<String, Object> result, Change change, long waitedMillis) {
+                                       Map<String, Object> result, Change change, long waitedMillis,
+                                       Set<Integer> sessions) {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("time", OffsetDateTime.now().toString());
         r.put("event", "tool_call");
@@ -808,6 +858,9 @@ public final class ToolService {
         r.put("ms", ms);
         if (waitedMillis > 0) {
             r.put("waitMs", waitedMillis); // time spent waiting for a database connection, part of ms
+        }
+        if (!sessions.isEmpty()) {
+            r.put("dbSession", List.copyOf(sessions)); // the [pid] of the PostgreSQL server log's lines
         }
         putIfNotNull(r, "rows", rows(result));
         Function<Map<String, Object>, Map<String, Object>> redactor = tool == null ? null
