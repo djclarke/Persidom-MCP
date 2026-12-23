@@ -722,6 +722,12 @@ any agent and as a Claude Code plugin (P9).
   portable fields, and keep their logic in the runtime's commands (`init`, `edit`, `relationships`, `call`,
   `--validate`), never in features of one agent.
 - The Claude Code plugin (roadmap P9) is one distribution channel, next to a plain skills download.
+- *Added 2026-12-23 ([#244](https://github.com/djclarke/Persidom-MCP/issues/244), roadmap N4):* `SKILL.md` holds what every use needs: whether the skill fits, what it
+  will do, the ground rules, the commands, and a table that says which file in `references/` to read at which step. It
+  stays under the 500 lines and 5,000 tokens that the format recommends (counted as 20,000 characters), and
+  `SkillFilesTest` fails above that. The steps keep their numbers, so one file can refer to a step in another. A new rule
+  that holds at every step goes in `SKILL.md`; anything else goes in the step's file. CI also runs the format's reference
+  validator, `skills-ref` (Apache-2.0, CI only).
 
 Why: for general Eclipse use, people work in many agents and IDEs. The server already speaks only standard MCP, so
 only the docs, the skill's discovery and the distribution were tied to Claude. Following the project's rule to
@@ -1100,6 +1106,10 @@ the marketplace has room for more plugins later.
 - The runtime JAR is found by a script in the skill (`scripts/persidom-runtime.sh`), not by the agent: a JAR the user
   names, then a clone's build, then a release, downloaded once into `~/.persidom-mcp/` and checked against the
   release's `SHA256SUMS`. JDBC drivers come from Maven Central the same way, checked against Central's SHA-1.
+- *Added 2026-12-23 ([#241](https://github.com/djclarke/Persidom-MCP/issues/241)):* the same script finds Java 21 or later before it downloads
+  anything, and when there is none can download the Eclipse Temurin JRE 21, the runtime that packages bundle, into the
+  same folder. It never installs one or changes the `PATH`; the commands name that Java by its path. The download is a
+  command of its own (`java download`), so that finding the JAR can't start it: the skill asks first.
 - The release is named in the skill's `runtime-version` file. The release build writes its own version there in the
   skills zip, so a skill from a release always uses that release's runtime. On `main` the file names the last
   published release. *Changed 2026-12-22 ([#240](https://github.com/djclarke/Persidom-MCP/issues/240)):* the release tag carries its own version there
