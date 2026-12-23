@@ -15,6 +15,7 @@ package io.github.djclarke.persidom.pack;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -46,6 +47,7 @@ import java.util.zip.ZipFile;
 import com.sun.net.httpserver.HttpServer;
 
 import io.github.djclarke.persidom.TestDatabase;
+import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
 import io.github.djclarke.persidom.definition.ServerDefinition;
 
@@ -375,6 +377,119 @@ class PackageCommandTest {
         assertTrue(Files.isRegularFile(context.resolve("definition/persidom.yaml")));
         assertTrue(Files.isRegularFile(context.resolve("drivers/hsqldb-2.7.4.jar")));
         assertTrue(log.get(0).contains("docker build --platform linux/amd64 -t adventureworks:0.1.0 "), log.get(0));
+    }
+
+    @Test
+    void registryFileListsTheHostedServerFirst(@TempDir Path out) throws IOException {
+        List<String> log = new ArrayList<>();
+        assertEquals(0, pack(out, log, env(out.resolve("cache")), "--definition", ADVENTUREWORKS.toString(),
+                "--as", "image,mcpb", "--target", "linux-x64,macos-aarch64", "--drivers", drivers.toString(),
+                "--no-build", "--registry-name", "io.github.acme/adventureworks",
+                "--remote-url", "https://mcp.example.com/mcp", "--image-ref", "ghcr.io/acme/adventureworks:0.1.0",
+                "--bundle-url", "https://github.com/acme/aw/releases/download/v0.1.0/"), log.toString());
+        String text = Files.readString(out.resolve("adventureworks-0.1.0-server.json"));
+        JsonNode m = JSON.readTree(text);
+        assertEquals(RegistryEntry.SCHEMA, m.path("$schema").asString());
+        assertEquals("io.github.acme/adventureworks", m.path("name").asString());
+        assertEquals("0.1.0", m.path("version").asString());
+        assertFalse(m.path("description").asString().isBlank());
+        assertTrue(m.path("description").asString().length() <= 100, text);
+        assertTrue(text.indexOf("\"remotes\"") < text.indexOf("\"packages\""), text);
+        assertEquals("streamable-http", m.at("/remotes/0/type").asString());
+        assertEquals("https://mcp.example.com/mcp", m.at("/remotes/0/url").asString());
+
+        assertEquals(3, m.path("packages").size());
+        JsonNode image = m.at("/packages/0");
+        assertEquals("oci", image.path("registryType").asString());
+        assertEquals("ghcr.io/acme/adventureworks:0.1.0", image.path("identifier").asString());
+        assertTrue(image.path("version").isMissingNode(), "the registry refuses a version beside an image's tag");
+        assertEquals("http://localhost:8080/mcp", image.at("/transport/url").asString());
+        assertEquals("127.0.0.1:8080:8080", image.at("/runtimeArguments/0/value").asString());
+        Map<String, JsonNode> variables = new HashMap<>();
+        image.path("environmentVariables").forEach(v -> variables.put(v.path("name").asString(), v));
+        assertTrue(variables.get("AW_DB_PASSWORD").path("isSecret").asBoolean());
+        assertTrue(variables.get("AW_DB_URL").path("isRequired").asBoolean());
+        assertTrue(variables.get("AW_OAUTH_ISSUER").path("isRequired").asBoolean());
+        assertFalse(variables.containsKey("AW_HTTP_PORT"), "the entry's port mapping settles the port");
+        assertTrue(variables.values().stream().allMatch(v -> v.path("default").isMissingNode()),
+                "a default may name the designer's own database: " + variables);
+
+        // The bundles as built, so a client that checks the hash accepts them.
+        for (int i = 1; i <= 2; i++) {
+            JsonNode bundle = m.at("/packages/" + i);
+            assertEquals("mcpb", bundle.path("registryType").asString());
+            assertEquals("stdio", bundle.at("/transport/type").asString());
+            String url = bundle.path("identifier").asString();
+            String folder = "https://github.com/acme/aw/releases/download/v0.1.0/";
+            assertTrue(url.startsWith(folder + "adventureworks-0.1.0-"), url);
+            assertEquals(sha256(Files.readAllBytes(out.resolve(url.substring(folder.length())))),
+                    bundle.path("fileSha256").asString());
+        }
+        // The registry compares this label with the name, to prove who owns the image.
+        assertTrue(Files.readString(out.resolve("adventureworks-0.1.0-image/Dockerfile"))
+                .contains("io.modelcontextprotocol.server.name=\"io.github.acme/adventureworks\"\nRUN "));
+        assertTrue(log.get(0).contains("nothing is published yet"), log.get(0));
+        assertTrue(log.get(0).contains("a listed package is public"), log.get(0));
+    }
+
+    @Test
+    void registryFileOnlyWhenAsked(@TempDir Path out) throws IOException {
+        List<String> log = new ArrayList<>();
+        assertEquals(0, pack(out, log, env(out.resolve("cache")), "--definition", ADVENTUREWORKS.toString(),
+                "--as", "image", "--target", "linux-x64", "--drivers", drivers.toString(), "--no-build"),
+                log.toString());
+        assertFalse(Files.exists(out.resolve("adventureworks-0.1.0-server.json")));
+        assertFalse(Files.readString(out.resolve("adventureworks-0.1.0-image/Dockerfile"))
+                .contains(RegistryEntry.NAME_LABEL));
+
+        // A hosted server alone: no packages, and a note that the image stays unlisted.
+        log.clear();
+        assertEquals(0, pack(out, log, env(out.resolve("cache")), "--definition", ADVENTUREWORKS.toString(),
+                "--as", "image", "--target", "linux-x64", "--drivers", drivers.toString(), "--no-build",
+                "--registry-name", "com.example/adventureworks", "--remote-url", "https://mcp.example.com/mcp",
+                "--registry-description", "Bicycle sales"), log.toString());
+        JsonNode m = JSON.readTree(Files.readString(out.resolve("adventureworks-0.1.0-server.json")));
+        assertEquals("Bicycle sales", m.path("description").asString());
+        assertTrue(m.path("packages").isMissingNode());
+        assertTrue(log.get(0).contains("the image is not listed"), log.get(0));
+        assertFalse(log.get(0).contains("a listed package is public"), log.get(0));
+    }
+
+    @Test
+    void registryOptionsAreChecked(@TempDir Path out) {
+        String name = "io.github.acme/sales";
+        String[][] bad = {
+                {"needs an address", "--registry-name", name},
+                {"needs --registry-name", "--remote-url", "https://mcp.example.com/mcp"},
+                {"--registry-name is", "--registry-name", "sales", "--remote-url", "https://mcp.example.com/mcp"},
+                {"--registry-name is", "--registry-name", "acme/sales", "--remote-url", "https://mcp.example.com/mcp"},
+                {"--registry-name is", "--registry-name", name + "/x", "--remote-url", "https://mcp.example.com/mcp"},
+                {"must start with https", "--registry-name", name, "--remote-url", "http://mcp.example.com/mcp"},
+                {"local or private", "--registry-name", name, "--remote-url", "https://localhost:8443/mcp"},
+                {"local or private", "--registry-name", name, "--remote-url", "https://192.168.1.4/mcp"},
+                {"user name or password", "--registry-name", name, "--remote-url", "https://a:b@mcp.example.com/mcp"},
+                {"is not a URL", "--registry-name", name, "--remote-url", "https://{tenant}.example.com/mcp"},
+                {"needs --as image", "--registry-name", name, "--image-ref", "ghcr.io/acme/sales:1.0.0"},
+                {"not from registry.example.com", "--registry-name", name, "--image-ref",
+                        "registry.example.com/acme/sales:1.0.0"},
+                {"version's own tag", "--registry-name", name, "--image-ref", "ghcr.io/acme/sales"},
+                {"version's own tag", "--registry-name", name, "--image-ref", "ghcr.io/acme/sales:latest"},
+                {"needs --as mcpb", "--registry-name", name, "--bundle-url",
+                        "https://github.com/acme/sales/releases/download/v1.0.0"},
+                {"--bundle-url is", "--registry-name", name, "--bundle-url", "https://example.com/files"},
+                {"1 to 100 characters", "--registry-name", name, "--remote-url", "https://mcp.example.com/mcp",
+                        "--registry-description", "x".repeat(101)},
+        };
+        for (String[] b : bad) {
+            List<String> args = new ArrayList<>(List.of("--definition", SALES_DB.toString(), "--as", "jar"));
+            args.addAll(List.of(b).subList(1, b.length));
+            List<String> log = new ArrayList<>();
+            assertEquals(2, pack(out, log, env(out), args.toArray(String[]::new)), args.toString());
+            assertTrue(log.get(0).lines().findFirst().orElse("").contains(b[0]), args + ": " + log.get(0));
+        }
+        // The registry reads an x in a version as a range.
+        assertThrows(DefinitionException.class, () -> RegistryEntry.checkVersion("1.0.0-next.1"));
+        RegistryEntry.checkVersion("1.0.0-rc.1");
     }
 
     @Test

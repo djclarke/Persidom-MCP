@@ -81,6 +81,11 @@ java -jar persidom-mcp-server.jar package --definition <dir> --as jar|mcpb|image
   --validate-against <url>     also run the full startup check against this database
   --no-build                   image: write the build context only
   --jvm-options "<options>"    mcpb and image: JVM options in place of the defaults ("" for the JVM's own)
+  --registry-name <name>       also write the MCP Registry's server.json (see below), with:
+    --remote-url <url>           the hosted server's public address
+    --image-ref <ref>            where you push the image
+    --bundle-url <url>           the release download folder that holds the desktop bundles
+    --registry-description <text>  up to 100 characters (default: from the definition)
 ```
 
 `--as` can be repeated or given a list (`--as jar,mcpb`). Packages are named `<name>-<version>[-<target>]`.
@@ -197,6 +202,73 @@ and `docker run -e JDK_JAVA_OPTIONS=...` replaces them at run time. See [Running
 or without Docker, it prints the `docker build` commands instead. The `Dockerfile` lists the environment variables
 the server reads, and settings stay `${env:...}` and `${file:...}` references that the orchestrator supplies as
 environment variables and mounted secrets.
+
+## List it in the MCP Registry
+
+The [MCP Registry](https://registry.modelcontextprotocol.io) is a public list of MCP servers that clients and other
+catalogs read. **Most servers for a company's own database don't belong there.** For a server that is meant for the
+public, `package` can write the `server.json` file that the registry takes. It writes the file only when you give
+`--registry-name`, and it never publishes anything: you do that with the registry's own tool.
+
+```sh
+java -jar persidom-mcp-server.jar package --definition my-server --as image --target linux-x64 \
+  --registry-name io.github.acme/my-server --remote-url https://mcp.example.com/mcp
+```
+
+This writes `target/packages/my-server-1.0.0-server.json`:
+
+```json
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.acme/my-server",
+  "title": "Acme product catalog",
+  "description": "Products, prices and availability from the Acme catalog.",
+  "version": "1.0.0",
+  "remotes": [ { "type": "streamable-http", "url": "https://mcp.example.com/mcp" } ]
+}
+```
+
+**The name** is `<namespace>/<server>`, and the registry checks that the namespace is yours when you publish. Use
+`io.github.<account>/<server>` to prove it with a GitHub sign-in, or your domain reversed (`com.example/<server>`) to
+prove it with a DNS record or a file on your site.
+
+**Say where the server is found**, with at least one of these. Give every form in one `package` command, since each run
+writes the file afresh.
+
+| Option | What it lists | What must be there before you publish |
+|---|---|---|
+| `--remote-url` (recommended) | The hosted server. Users only sign in | The server, running at that public HTTPS address. It must be the same address as `transport.http.publicUrl`, or signing in fails |
+| `--image-ref`, with `--as image` | The container image, for people who run it against their own database | The image, public, on Docker Hub, GitHub Container Registry, Quay, or a Google, Azure or Microsoft registry, under the version's own tag |
+| `--bundle-url`, with `--as mcpb` | Every desktop bundle built in this run, each with its SHA-256 | Those same files, attached to a GitHub or GitLab release. The URL is the release's download folder, such as `https://github.com/acme/my-server/releases/download/v1.0.0`. A rebuilt bundle has another SHA-256, so upload the ones from this run |
+
+The bundled JAR can't be listed: the registry has no type for it.
+
+**Check the file, then publish it** with
+[`mcp-publisher`](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/quickstart.mdx):
+
+```sh
+mcp-publisher login github
+mcp-publisher publish target/packages/my-server-1.0.0-server.json
+```
+
+Before you do, know that:
+
+- **A listed image or bundle is public, and so is the definition inside it:** table and column names, instructions, and
+  the defaults of `${env:NAME:-default}` settings, such as a database host. A hosted server's entry shows only its
+  address. The file itself never holds those defaults. It names the image's settings and marks which are required and
+  which are secret.
+- **A published version can't be changed.** Raise `server.version` and package again. The registry reads an `x` in a
+  pre-release name, such as `1.0.0-next.1`, as a version range, so `package` refuses it.
+- **The description** is the first sentence of `server.instructions` when it fits in 100 characters, else the title.
+  `package` prints it. Set your own with `--registry-description`.
+- **An image for two targets** needs one tag that covers both. After pushing `my-server:1.0.0-linux-x64` and
+  `my-server:1.0.0-linux-aarch64` to your registry, join them with
+  `docker buildx imagetools create -t <image-ref> <first> <second>`.
+- **An image proves who owns it** with the label `io.modelcontextprotocol.server.name`, which `package` sets when you
+  give `--registry-name`. An image built without it can't be listed.
+
+The registry is in preview, so its rules can change. These were checked on 2026-12-23. Another catalog, such as the
+Eclipse AI Registry, has its own approval: an entry here doesn't put a server there.
 
 ## What is in a package
 

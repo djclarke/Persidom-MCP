@@ -83,6 +83,9 @@ Cloudflare. We have run it in OpenCode, and checked the types that Cloudflare's 
   provenance for each file. The SBOM links to a VEX file, which says which reported vulnerabilities don't affect the
   runtime, and why
   ([Check where a download was built](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/getting-started.md#check-where-a-download-was-built)).
+- **List a server in the MCP Registry.** For a server meant for the public, `package --registry-name` also writes the
+  registry's `server.json`, with the hosted server's address, its image or its desktop bundles. You publish it yourself
+  ([List it in the MCP Registry](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/packaging.md#list-it-in-the-mcp-registry)).
 - **Fixed:** a container image packaged with `metrics: none` could not start.
 
 ### Building and maintaining a definition

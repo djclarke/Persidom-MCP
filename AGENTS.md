@@ -30,6 +30,9 @@ stay the full reference. Settled design decisions and their reasons are in
 - **Docs in the same PR.** Every change to MCP functionality updates the `docs/` user guide page that covers it.
   `docs/` is the user guide only; specs and planning live in `design/`. See
   [CONTRIBUTING.md](CONTRIBUTING.md#documentation).
+- **Release notes in the same PR.** Every new capability, and any change a user would notice, adds a short entry to
+  "What's new" in [`etc/release/release-notes.md`](etc/release/release-notes.md), the notes of the release in progress,
+  with a link to its user guide page.
 - **Decisions.** Settled decisions go in `design/decisions.md`, dated, with the reason. Open ones go in
   `design/open-questions.md`.
 - **Roadmap and issues.** Each "Next" item in `design/roadmap.md` has a linked GitHub issue, and the PR that does
