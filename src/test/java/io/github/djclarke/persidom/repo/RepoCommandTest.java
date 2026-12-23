@@ -513,6 +513,34 @@ class RepoCommandTest {
                 output());
     }
 
+    /** With grants, a user without one sees nothing, so the local test's users hold them all. */
+    @Test
+    void hostedGivesItsUsersTheGrants() throws Exception {
+        assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/desk"));
+        Path dir = app.resolve("mcp/desk");
+        Files.createDirectories(dir.getParent());
+        Files.move(TestDatabase.copyOf(Path.of("samples/order-desk")), dir);
+        Path yaml = dir.resolve("persidom.yaml");
+        String text = Files.readString(yaml);
+        String grants = "  grants:\n    '*': { entities: [Product] }\n    support: { entities: [Customer] }\n";
+        Files.writeString(yaml, text + "\naccess:\n  claim: realm_access.roles\n" + grants);
+        String[] hosted = {"hosted", "--definition", dir.toString(), "--out", app.resolve("try").toString()};
+        assertEquals(0, repo(hosted), output());
+        assertTrue(output().contains("every grant under access (support)"), output());
+        JsonNode realm = realm(app.resolve("try"), "order-desk");
+        assertEquals("[\"default-roles-order-desk\",\"support\"]", realm.at("/users/0/realmRoles").toString());
+        assertEquals("[\"default-roles-order-desk\",\"order-desk:write\",\"support\"]",
+                realm.at("/users/1/realmRoles").toString());
+        assertEquals(1, realm.path("scopeMappings").size(), "roles are not scopes");
+        assertTrue(realm.path("clientScopes").toString().contains("\"claim.name\":\"realm_access.roles\""));
+
+        Files.writeString(yaml, text + "\naccess:\n" + grants);
+        assertEquals(0, repo(hosted), output());
+        realm = realm(app.resolve("try"), "order-desk");
+        assertEquals("support", realm.at("/scopeMappings/1/clientScope").asString());
+        assertTrue(realm.at("/clients/0/defaultClientScopes").toString().contains("support"));
+    }
+
     @Test
     void hostedInsideSpringBootWritesKeycloakOnly() throws Exception {
         Path dir = definition();

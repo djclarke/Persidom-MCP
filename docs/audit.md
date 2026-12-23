@@ -6,7 +6,7 @@ Every server keeps two kinds of evidence of what agents did:
 |---|---|---|---|
 | **Audit line** | One JSON line per tool call, reads included: who, which tool, outcome, timing, and arguments with values masked | stderr | Yes |
 | **Change record** | One row per successful write: who, which tool, which row, versions, and the attributes changed | A table in the same database, in the write's transaction | No |
-| **Security event** | One JSON line per request the HTTP server refuses (`401`, `403`, `429`): why, from where, and who, when known, with one summary line for floods | stderr, with the audit lines | Yes |
+| **Security event** | One JSON line per request the HTTP server refuses (`401`, `403`, `429`, `503`): why, from where, and who, when known, with one summary line for floods | stderr, with the audit lines | Yes |
 
 Together with [row history](history-and-as-of.md), these let an auditor answer who changed what, when, through which
 tool, and what it was before. The precise rules are in [server definition 5.5](../design/server-definition.md#55-health-logging-and-monitoring)
@@ -63,13 +63,14 @@ for write tools.
 
 | Field | Meaning |
 |---|---|
-| `event` | `auth_failure` for a `401` (the caller is not known), `access_denied` for a `403` (the caller is known, or a browser page was refused), `rate_limited` for a `429` ([request limits](remote-http-oauth.md#request-limits)) |
+| `event` | `auth_failure` for a `401` (the caller is not known), `access_denied` for a `403` (the caller is known, or a browser page was refused) or `access_undecided`, `rate_limited` for a `429` ([request limits](remote-http-oauth.md#request-limits)) |
 | `status`, `reason` | The HTTP status and why (below) |
 | `source` | The address the request came from ([behind a proxy](remote-http-oauth.md#behind-a-load-balancer)) |
 | `userAgent`, `method`, `path` | From the request. The query string is never written |
-| `caller`, `client` | Only on a `403` or a `caller_limit`, from the valid token. On a `401` nothing from the token is trusted, so nothing is written |
+| `caller`, `client` | Only on a `403`, `access_undecided` or a `caller_limit`, from the valid token. On a `401` nothing from the token is trusted, so nothing is written |
 | `retryAfter` | On a `429`, the seconds sent in `Retry-After` |
-| `tool` | For `write_not_allowed`, the write tool that was called |
+| `tool` | For `write_not_allowed`, `tool_not_allowed` and `entity_not_allowed`, the tool that was called |
+| `entity` | For `entity_not_allowed`, the entity that was asked for |
 | `requestId`, `definition` | As on an audit line |
 
 | Reason | Status | Means |
@@ -84,6 +85,9 @@ for write tools.
 | `keys_unavailable` | 401 | The server couldn't reach the identity provider's keys, so it couldn't check any token. Look at the identity provider, not the caller |
 | `missing_read_scope` | 403 | A valid token without `readScope` |
 | `write_not_allowed` | 403 | A valid token called a write tool without the write scope or role |
+| `tool_not_allowed` | 403 | A valid token called a tool that its [grants](remote-http-oauth.md#tools-and-entities-per-caller) don't give |
+| `entity_not_allowed` | 403 | A valid token asked for an entity that its grants don't give |
+| `access_undecided` | 503 | Your own access policy failed, so the caller was refused. Look at the policy, not the caller |
 | `origin_not_allowed` | 403 | A browser page from an origin not in `allowedOrigins` |
 | `not_local` | 403 | A server without sign-in (`--no-auth`, or an [embedded server](embedding.md) that allows only local callers) got a request from another machine, or through a proxy or tunnel |
 | `sign_in_limit` | 429 | The address presented too many failing tokens (`failedSignIns`), so its requests are refused unchecked for a while. Someone is guessing |

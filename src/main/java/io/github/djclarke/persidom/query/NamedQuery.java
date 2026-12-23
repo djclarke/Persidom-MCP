@@ -14,6 +14,7 @@ package io.github.djclarke.persidom.query;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import jakarta.persistence.EntityManager;
 
@@ -79,8 +80,8 @@ public final class NamedQuery {
             checkShown(def, root, p);
         }
         try {
-            EntityJson.Selection graph = EntityJson.Selection.parse(root, paths);
-            LoadGraph loadGraph = LoadGraph.of(root, graph);
+            EntityJson.Selection graph = EntityJson.Selection.parse(root, paths, EntityJson.View.CURRENT);
+            LoadGraph loadGraph = LoadGraph.of(root, graph, EntityJson.View.CURRENT);
             JpqlQuery customized = q.customized(query -> {
                 ReadAllQuery r = (ReadAllQuery) query;
                 ExpressionBuilder eb = r.getExpressionBuilder();
@@ -133,6 +134,20 @@ public final class NamedQuery {
         return graphPaths;
     }
 
+    /** The attribute paths of the entity graph that {@code view} shows. */
+    public List<String> graphPaths(EntityJson.View view) {
+        return graphPaths.stream().filter(p -> AttributePath.resolve(root, p).mappings().stream()
+                .allMatch(m -> view.shows(m.getDescriptor(), m))).toList();
+    }
+
+    /**
+     * The entities its JPQL reads. Those its graph adds are not among them: a caller who may not read one gets the
+     * items without it.
+     */
+    public Set<String> entities() {
+        return jpql.entities();
+    }
+
     /** The JSON shape of each item; null for the default shape. */
     public EntityJson.Selection graph() {
         return graph;
@@ -147,12 +162,15 @@ public final class NamedQuery {
         return jpql.inputSchema(maxPageSize);
     }
 
-    /** JSON Schema of the tool's result: items in the shape of the query's entity graph (spec 4.2.2). */
-    public Map<String, Object> outputSchema() {
+    /**
+     * JSON Schema of the tool's result: items in the shape of the query's entity graph (spec 4.2.2), as far as
+     * {@code view} shows it.
+     */
+    public Map<String, Object> outputSchema(EntityJson.View view) {
         return OutputSchemas.object(
                 "query", OutputSchemas.type("string"),
                 "entity", OutputSchemas.type("string"),
-                "items", OutputSchemas.list(EntityJson.schema(root, graph)),
+                "items", OutputSchemas.list(EntityJson.schema(root, graph, view)),
                 "nextCursor?", OutputSchemas.nextCursor());
     }
 

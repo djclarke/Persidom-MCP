@@ -20,6 +20,7 @@ import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.expressions.Expression;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 
+import io.github.djclarke.persidom.json.EntityJson;
 import io.github.djclarke.persidom.tools.ToolException;
 
 /**
@@ -29,6 +30,11 @@ import io.github.djclarke.persidom.tools.ToolException;
 public record AttributePath(String text, List<DatabaseMapping> mappings) {
 
     public static AttributePath resolve(ClassDescriptor root, String text) {
+        return resolve(root, text, EntityJson.View.CURRENT);
+    }
+
+    /** As {@link #resolve(ClassDescriptor, String)}, where a relationship {@code view} does not show is unknown. */
+    private static AttributePath resolve(ClassDescriptor root, String text, EntityJson.View view) {
         if (text == null || text.isBlank()) {
             throw new ToolException(ToolException.Code.UNKNOWN_ATTRIBUTE, "Empty attribute path");
         }
@@ -41,7 +47,7 @@ public record AttributePath(String text, List<DatabaseMapping> mappings) {
                         "'" + text + "': '" + segments[i - 1] + "' is not a relationship, so it has no attributes");
             }
             DatabaseMapping mapping = current.getMappingForAttributeName(segments[i]);
-            if (mapping == null || !Mappings.isSupported(mapping)) {
+            if (mapping == null || !Mappings.isSupported(mapping) || !view.shows(current, mapping)) {
                 throw new ToolException(ToolException.Code.UNKNOWN_ATTRIBUTE,
                         "'" + text + "': " + current.getAlias() + " has no attribute '" + segments[i] + "'");
             }
@@ -53,10 +59,11 @@ public record AttributePath(String text, List<DatabaseMapping> mappings) {
 
     /**
      * As {@link #resolve}, for a path an agent names: a hidden attribute is as unknown as one that is not mapped, so
-     * the answer does not say that it is there.
+     * the answer does not say that it is there. So is a relationship that {@code view} does not show, such as one to an
+     * entity the caller may not read.
      */
-    public static AttributePath resolveVisible(ClassDescriptor root, String text) {
-        AttributePath path = resolve(root, text);
+    public static AttributePath resolveVisible(ClassDescriptor root, String text, EntityJson.View view) {
+        AttributePath path = resolve(root, text, view);
         if (Visibility.of(path.last()).isHidden()) {
             throw new ToolException(ToolException.Code.UNKNOWN_ATTRIBUTE, "'" + text + "': "
                     + path.last().getDescriptor().getAlias() + " has no attribute '" + path.last().getAttributeName()
