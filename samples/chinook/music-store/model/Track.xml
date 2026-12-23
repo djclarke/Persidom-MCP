@@ -45,19 +45,19 @@
         <property name="mcp.kind" value="writable"/>
         <attributes>
             <id attribute-type="Integer" name="id"><column name="track_id"/><generated-value strategy="IDENTITY"/></id>
-            <basic attribute-type="String" name="name"><column name="name"/></basic>
+            <basic attribute-type="String" name="name"><column name="name" nullable="false"/></basic>
             <basic attribute-type="String" name="composer"><column name="composer"/></basic>
-            <basic attribute-type="Integer" name="milliseconds"><column name="milliseconds"/>
+            <basic attribute-type="Integer" name="milliseconds"><column name="milliseconds" nullable="false"/>
                 <property name="mcp.description" value="Length of the track in milliseconds"/>
             </basic>
             <basic attribute-type="Integer" name="bytes"><column name="bytes"/>
                 <property name="mcp.description" value="Size of the track's file in bytes"/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="unitPrice"><column name="unit_price" precision="10" scale="2"/>
+            <basic attribute-type="java.math.BigDecimal" name="unitPrice"><column name="unit_price" nullable="false" precision="10" scale="2"/>
                 <property name="mcp.description" value="Current price of one copy in USD; each invoice line keeps the price it was sold at"/>
                 <property name="mcp.audit" value="values"/>
             </basic>
-            <version attribute-type="Integer" name="version"><column name="version"/></version>
+            <version attribute-type="Integer" name="version"><column name="version" nullable="false"/></version>
             <many-to-one fetch="LAZY" name="album" target-entity="chinook.Album">
                 <join-column name="album_id" referenced-column-name="album_id"/>
             </many-to-one>

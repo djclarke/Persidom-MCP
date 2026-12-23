@@ -39,7 +39,7 @@ if [ -z "$JAR" ]; then
 fi
 if ! ls "$DRIVERS"/*.jar >/dev/null 2>&1; then
   step "Fetch the PostgreSQL JDBC driver"
-  mvn -q dependency:copy -Dartifact=org.postgresql:postgresql:42.7.4 -DoutputDirectory="$DRIVERS"
+  mvn -q dependency:copy -Dartifact=org.postgresql:postgresql:42.7.15 -DoutputDirectory="$DRIVERS"
 fi
 rm -rf "$OUT"
 

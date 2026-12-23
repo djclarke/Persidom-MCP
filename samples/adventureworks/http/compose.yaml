@@ -36,7 +36,8 @@ services:
 
   keycloak:
     # The authorization server: signs people in and issues access tokens. It imports the demo realm at startup:
-    # a public client, mcp-demo, and two users, analyst (reads) and orderdesk (realm role adventureworks:write).
+    # a public client, mcp-demo, and three users: analyst (realm role sales-analyst), orderdesk (order-desk and
+    # adventureworks:write) and colleague (no role: the product catalogue only).
     image: quay.io/keycloak/keycloak:26.8.2
     command: ["start-dev", "--import-realm", "--http-port", "8080", "--health-enabled", "true",
               # One fixed issuer, http://localhost:8180/realms/adventureworks, however Keycloak is reached.
@@ -84,12 +85,12 @@ services:
         condition: service_healthy
 
   mcp:
-    # The Persidom MCP server: one deployment for every caller. Any valid token reads; the write tools need
-    # adventureworks:write in the token's realm roles.
+    # The Persidom MCP server: one deployment for every caller. The realm roles in the token decide which
+    # entities and tools a caller gets (access in ../definition/persidom.yaml); a write needs adventureworks:write too.
     build:
       context: ../../..
       dockerfile: samples/adventureworks/http/Dockerfile
-    image: persidom-mcp/adventureworks-mcp:0.1.0-SNAPSHOT
+    image: persidom-mcp/adventureworks-mcp:0.2.0-SNAPSHOT
     stop_grace_period: 30s                    # running calls get up to 25 seconds to finish
     environment:
       AW_DB_URL: jdbc:postgresql://db:5432/adventureworks

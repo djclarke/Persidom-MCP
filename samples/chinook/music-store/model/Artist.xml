@@ -23,7 +23,7 @@
         <attributes>
             <id attribute-type="Integer" name="id"><column name="artist_id"/><generated-value strategy="IDENTITY"/></id>
             <basic attribute-type="String" name="name"><column name="name"/></basic>
-            <version attribute-type="Integer" name="version"><column name="version"/></version>
+            <version attribute-type="Integer" name="version"><column name="version" nullable="false"/></version>
             <one-to-many attribute-type="java.util.List" mapped-by="artist" name="albums" target-entity="chinook.Album"/>
         </attributes>
     </entity>

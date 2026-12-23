@@ -20,31 +20,31 @@
     <entity access="VIRTUAL" class="SpecialOffer" read-only="true">
         <table name="specialoffer" schema="sales"/>
         <cache isolation="SHARED" type="FULL"><expiry>3600000</expiry></cache>
-        <property name="mcp.description" value="Sale discounts lookup table."/>
         <property name="mcp.kind" value="reference"/>
+        <property name="mcp.description" value="Sale discounts lookup table."/>
         <attributes>
             <id attribute-type="Integer" name="specialOfferId"><column name="specialofferid"/><generated-value strategy="IDENTITY"/>
                 <property name="mcp.description" value="Primary key for SpecialOffer records."/>
             </id>
-            <basic attribute-type="String" name="description"><column name="description"/>
+            <basic attribute-type="String" name="description"><column name="description" nullable="false"/>
                 <property name="mcp.description" value="Discount description."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="discountPct"><column name="discountpct"/>
+            <basic attribute-type="java.math.BigDecimal" name="discountPct"><column name="discountpct" nullable="false"/>
                 <property name="mcp.description" value="Discount precentage."/>
             </basic>
-            <basic attribute-type="String" name="type"><column name="type"/>
+            <basic attribute-type="String" name="type"><column name="type" nullable="false"/>
                 <property name="mcp.description" value="Discount type category."/>
             </basic>
-            <basic attribute-type="String" name="category"><column name="category"/>
+            <basic attribute-type="String" name="category"><column name="category" nullable="false"/>
                 <property name="mcp.description" value="Group the discount applies to such as Reseller or Customer."/>
             </basic>
-            <basic attribute-type="java.time.LocalDateTime" name="startDate"><column name="startdate"/>
+            <basic attribute-type="java.time.LocalDateTime" name="startDate"><column name="startdate" nullable="false"/>
                 <property name="mcp.description" value="Discount start date."/>
             </basic>
-            <basic attribute-type="java.time.LocalDateTime" name="endDate"><column name="enddate"/>
+            <basic attribute-type="java.time.LocalDateTime" name="endDate"><column name="enddate" nullable="false"/>
                 <property name="mcp.description" value="Discount end date."/>
             </basic>
-            <basic attribute-type="Integer" name="minQty"><column name="minqty"/>
+            <basic attribute-type="Integer" name="minQty"><column name="minqty" nullable="false"/>
                 <property name="mcp.description" value="Minimum discount percent allowed."/>
             </basic>
             <basic attribute-type="Integer" name="maxQty"><column name="maxqty"/>

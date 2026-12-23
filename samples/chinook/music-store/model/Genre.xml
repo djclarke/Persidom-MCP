@@ -17,9 +17,9 @@
 
     <entity access="VIRTUAL" class="Genre" read-only="true">
         <table name="genre"/>
-        <cache isolation="ISOLATED"/>
+        <cache isolation="SHARED" type="FULL"/>
         <property name="mcp.description" value="A music genre, such as Rock or Jazz"/>
-        <property name="mcp.kind" value="external"/>
+        <property name="mcp.kind" value="reference"/>
         <attributes>
             <id attribute-type="Integer" name="id"><column name="genre_id"/></id>
             <basic attribute-type="String" name="name"><column name="name"/></basic>

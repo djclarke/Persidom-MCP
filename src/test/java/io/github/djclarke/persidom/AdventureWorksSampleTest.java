@@ -29,14 +29,16 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import org.eclipse.persistence.jpa.JpaHelper;
 
+import io.github.djclarke.persidom.access.GrantPolicy;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
 import io.github.djclarke.persidom.model.ModelRuntime;
+import io.github.djclarke.persidom.tools.Json;
 import io.github.djclarke.persidom.tools.ToolException;
 import io.github.djclarke.persidom.tools.ToolService;
 
 /**
  * The AdventureWorks sample (samples/adventureworks): one definition, read-only for callers without writes
- * and with five write tools for those allowed them. The offline check runs in every build. The database tests
+ * and with five write tools for those allowed them, and over HTTP a grant per role. The offline checks run in every build. The database tests
  * run only when {@code AW_DB_URL} points at the sample's PostgreSQL database (its README), with the PostgreSQL
  * driver in samples/adventureworks/drivers: they change data, so reset the database afterwards.
  */
@@ -53,6 +55,30 @@ class AdventureWorksSampleTest {
                 Set.copyOf(definition.writes().stream().map(w -> w.name()).toList()));
         assertEquals(Set.of("SalesOrderHeader", "SalesOrderDetail", "EmailAddress", "Address"),
                 definition.descriptor().tools().writes().keySet());
+    }
+
+    /** Each role the definition grants something to is one the demo's Keycloak has, and gives to a user. */
+    @Test
+    void theDemoRealmHasTheGrantedRoles() throws java.io.IOException {
+        var descriptor = new DefinitionLoader(Map.of("AW_DB_PASSWORD", "unused")::get).load(DEFINITION).descriptor();
+        Set<String> granted = new java.util.TreeSet<>(descriptor.access().grants().keySet());
+        assertEquals(Set.of("*", "sales-analyst", "order-desk"), granted);
+        granted.remove("*");
+        granted.add("adventureworks:write");
+
+        Map<?, ?> realm = (Map<?, ?>) Json.read(java.nio.file.Files.readString(
+                SAMPLE.resolve("http/keycloak/adventureworks-realm.json")));
+        Set<Object> roles = new java.util.HashSet<>();
+        ((List<?>) ((Map<?, ?>) realm.get("roles")).get("realm")).forEach(r -> roles.add(((Map<?, ?>) r).get("name")));
+        assertEquals(granted, roles);
+        Map<Object, Set<Object>> users = new java.util.HashMap<>();
+        for (Object u : (List<?>) realm.get("users")) {
+            Set<Object> held = new java.util.HashSet<>((List<?>) ((Map<?, ?>) u).get("realmRoles"));
+            held.retainAll(roles);
+            users.put(((Map<?, ?>) u).get("username"), held);
+        }
+        assertEquals(Map.of("analyst", Set.of("sales-analyst"), "orderdesk", Set.of("order-desk", "adventureworks:write"),
+                "colleague", Set.of()), users);
     }
 
     @Nested
@@ -90,6 +116,31 @@ class AdventureWorksSampleTest {
 
                 List<?> open = (List<?>) tools.call("query_open_orders", Map.of()).get("items");
                 assertFalse(open.isEmpty(), "overlay.sql seeds open orders");
+            }
+        }
+
+        /** What each role gets (http/README.md, "Who gets what"). */
+        @Test
+        void eachRoleGetsItsOwnToolsAndEntities() {
+            try (ModelRuntime model = start()) {
+                ToolService tools = new ToolService(model);
+                GrantPolicy policy = (GrantPolicy) tools.accessPolicy();
+
+                var everyone = policy.holding("none");
+                assertEquals(Set.of("Product", "ProductCategory", "ProductSubcategory", "ProductListPriceHistory",
+                        "SpecialOffer"), everyone.entities());
+                assertFalse(everyone.tools().stream().anyMatch(t -> t.startsWith("report_")));
+
+                var analyst = policy.holding("sales-analyst");
+                assertEquals(4, analyst.tools().stream().filter(t -> t.startsWith("report_")).count());
+                assertFalse(analyst.tools().contains("create_sales_order"));
+                assertFalse(analyst.entities().contains("Person"), "no personal data");
+
+                var orderDesk = policy.holding("order-desk");
+                assertTrue(orderDesk.tools().containsAll(Set.of("create_sales_order", "update_address",
+                        "query_customer_addresses")));
+                assertFalse(orderDesk.tools().stream().anyMatch(t -> t.startsWith("report_")), "no reports");
+                assertFalse(orderDesk.entities().contains("SalesPerson"), "not what sales people earn");
             }
         }
 

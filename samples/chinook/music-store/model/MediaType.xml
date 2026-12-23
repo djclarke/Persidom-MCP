@@ -17,9 +17,9 @@
 
     <entity access="VIRTUAL" class="MediaType" read-only="true">
         <table name="media_type"/>
-        <cache isolation="ISOLATED"/>
+        <cache isolation="SHARED" type="FULL"/>
         <property name="mcp.description" value="The file format a track is sold in, such as MPEG audio or AAC"/>
-        <property name="mcp.kind" value="external"/>
+        <property name="mcp.kind" value="reference"/>
         <attributes>
             <id attribute-type="Integer" name="id"><column name="media_type_id"/></id>
             <basic attribute-type="String" name="name"><column name="name"/></basic>

@@ -20,8 +20,8 @@
     <entity access="VIRTUAL" class="SalesPerson" read-only="true">
         <table name="salesperson" schema="sales"/>
         <cache isolation="ISOLATED"/>
-        <property name="mcp.description" value="Sales representative current information."/>
         <property name="mcp.kind" value="external"/>
+        <property name="mcp.description" value="Sales representative current information."/>
         <attributes>
             <id attribute-type="Integer" name="businessEntityId"><column name="businessentityid"/>
                 <property name="mcp.description" value="Primary key for SalesPerson records. Foreign key to Employee.BusinessEntityID"/>
@@ -29,16 +29,16 @@
             <basic attribute-type="java.math.BigDecimal" name="salesQuota"><column name="salesquota"/>
                 <property name="mcp.description" value="Projected yearly sales."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="bonus"><column name="bonus"/>
+            <basic attribute-type="java.math.BigDecimal" name="bonus"><column name="bonus" nullable="false"/>
                 <property name="mcp.description" value="Bonus due if quota is met."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="commissionPct"><column name="commissionpct"/>
+            <basic attribute-type="java.math.BigDecimal" name="commissionPct"><column name="commissionpct" nullable="false"/>
                 <property name="mcp.description" value="Commision percent received per sale."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="salesYtd"><column name="salesytd"/>
+            <basic attribute-type="java.math.BigDecimal" name="salesYtd"><column name="salesytd" nullable="false"/>
                 <property name="mcp.description" value="Sales total year to date."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="salesLastYear"><column name="saleslastyear"/>
+            <basic attribute-type="java.math.BigDecimal" name="salesLastYear"><column name="saleslastyear" nullable="false"/>
                 <property name="mcp.description" value="Sales total of previous year."/>
             </basic>
             <many-to-one fetch="LAZY" name="territory" target-entity="adventureworks.SalesTerritory">

@@ -1222,7 +1222,7 @@
           "sort": "desc"
         }
       },
-      "description": "By reason: bad_signature, unknown_key or wrong_audience point at forged or stolen tokens; write_not_allowed at a signed-in caller probing for writes; keys_unavailable at the identity provider. The alert rules in monitoring/alerts.yaml fire on bursts"
+      "description": "By reason: bad_signature, unknown_key or wrong_audience point at forged or stolen tokens; write_not_allowed, tool_not_allowed or entity_not_allowed at a signed-in caller probing for what they may not use; keys_unavailable at the identity provider. The alert rules in monitoring/alerts.yaml fire on bursts"
     }
   ],
   "templating": {

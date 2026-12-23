@@ -119,7 +119,7 @@ final class BuildFile {
         }
         if (driver != null && !driver.matches("[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+")) {
             throw new IllegalArgumentException("--driver is groupId:artifactId:version, such as "
-                    + "org.postgresql:postgresql:42.7.4");
+                    + "org.postgresql:postgresql:42.7.15");
         }
         Path dir = definitionDir.toAbsolutePath().normalize();
         ServerDefinition definition;

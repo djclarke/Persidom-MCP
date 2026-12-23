@@ -18,6 +18,6 @@ Remember whether the tables have rows. Step 4 says what to do when they are empt
 
 `init` writes only the place into the definition, as `${env:<NAME>_DB_PASSWORD:-${keychain:sales-db}}`: the variable where the server is hosted, and the keychain on this computer.
 
-Only the H2 driver is bundled. For any other database, ask where the driver JAR is. If the user has none, offer to fetch it from Maven Central with the same script, which checks Central's checksum and prints the JAR's path (for PostgreSQL, `sh <this skill's folder>/scripts/persidom-runtime.sh driver org.postgresql:postgresql:42.7.4`), and pass that path with `--drivers`. A `No suitable driver` error means the driver is missing or does not match the URL.
+Only the H2 driver is bundled. For any other database, ask where the driver JAR is. If the user has none, offer to fetch it from Maven Central with the same script, which checks Central's checksum and prints the JAR's path (for PostgreSQL, `sh <this skill's folder>/scripts/persidom-runtime.sh driver org.postgresql:postgresql:42.7.15`), and pass that path with `--drivers`. A `No suitable driver` error means the driver is missing or does not match the URL.
 
 Then confirm the driver and the database answer: `java -jar $JAR check --url <jdbc-url> --user <user> --password-from keychain:sales-db --drivers <jar>`. It says when the password is not where you said, names a missing driver's Maven coordinates, and shows the database's product, version and the user it connected as.

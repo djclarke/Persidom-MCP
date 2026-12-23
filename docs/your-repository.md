@@ -27,7 +27,7 @@ Below, `persidom` stands for `java -jar persidom-mcp-server.jar`; the skill find
 ```sh
 persidom secret set keychain:sales-db        # once: asks for the password, without showing it
 persidom check --url jdbc:postgresql://localhost/sales --user mcp_reader --password-from keychain:sales-db \
-  --drivers postgresql-42.7.4.jar
+  --drivers postgresql-42.7.15.jar
 ```
 
 ```
@@ -38,7 +38,7 @@ Persidom MCP 0.1.0 prerequisites on mac:
   ok        gh        gh version 2.63.0, signed in to github.com
   optional  glab      glab not installed (only needed to create the repository or open a pull request; plain git works without it)
             -> brew install glab, then glab auth login (optional)
-  ok        driver    org.postgresql.Driver 42.7 (from postgresql-42.7.4.jar)
+  ok        driver    org.postgresql.Driver 42.7 (from postgresql-42.7.15.jar)
   ok        password  found in ${keychain:sales-db}
   ok        database  PostgreSQL 16.4 at jdbc:postgresql://localhost/sales as mcp_reader
 Everything the skill needs is here.

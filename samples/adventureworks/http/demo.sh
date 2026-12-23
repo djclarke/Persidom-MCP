@@ -75,21 +75,26 @@ curl -s "$metadata" | jq .
 say "authorization_servers is Keycloak: that is where the client signs the user in."
 pause
 
-step "2. Two people sign in to Keycloak"
+step "2. Three people sign in to Keycloak"
 ANALYST=$(token analyst)
 ORDERDESK=$(token orderdesk)
+COLLEAGUE=$(token colleague)
 claims() { jq -R 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson
   | {preferred_username, aud, azp, roles: .realm_access.roles}' <<< "$1"; }
 say "analyst's token (decoded):"; claims "$ANALYST"
-say "orderdesk's token: the same audience, plus the realm role adventureworks:write"; claims "$ORDERDESK"
+say "orderdesk's token: the same audience, with the realm roles order-desk and adventureworks:write"; claims "$ORDERDESK"
+say "colleague's token: signed in, with no role of this server's"; claims "$COLLEAGUE"
 pause
 
-step "3. Same server, different tools per caller"
-for who in analyst orderdesk; do
-  if [[ $who == analyst ]]; then t=$ANALYST; else t=$ORDERDESK; fi
+step "3. Same server, different tools and entities per caller (access in ../definition/persidom.yaml)"
+for who in analyst orderdesk colleague; do
+  case $who in analyst) t=$ANALYST ;; orderdesk) t=$ORDERDESK ;; *) t=$COLLEAGUE ;; esac
   r=$(mcp "$t" tools/list)
   echo "${bold}${who}${reset}: $(body "$r" | jq -r '[.result.tools[].name] | length') tools; write tools: $(body "$r" \
     | jq -r '[.result.tools[] | select(.annotations.readOnlyHint != true) | .name] | if length == 0 then "none" else join(", ") end')"
+  echo "  reports and queries: $(body "$r" \
+    | jq -r '[.result.tools[].name | select(startswith("report_") or startswith("query_")) | select(. != "query_entities")] | join(", ")')"
+  echo "  entities: $(call "$t" list_entities '{}' | jq -r '[.entities[].name] | join(", ")')"
 done
 pause
 
@@ -98,7 +103,7 @@ call "$ANALYST" report_sales_by_territory '{"fromDate":"2024-07-01T00:00:00","to
   | jq -c '.rows[]?' | head -10
 pause
 
-step "5. The analyst tries to approve an order: refused with 403 before the database is touched"
+step "5. The same order, read by two people: each sees only what it relates to that they may read"
 order=$(call "$ANALYST" query_open_orders '{"pageSize":50}' \
   | jq '[.items[] | select(.status == 1)][0] | {salesOrderId, revisionNumber, status, customer: .customer.store.name}')
 if [[ "$(jq .salesOrderId <<< "$order")" == null ]]; then
@@ -107,17 +112,27 @@ if [[ "$(jq .salesOrderId <<< "$order")" == null ]]; then
 fi
 echo "$order" | jq -c .
 id=$(jq .salesOrderId <<< "$order"); rev=$(jq .revisionNumber <<< "$order")
+for who in analyst orderdesk; do
+  if [[ $who == analyst ]]; then t=$ANALYST; else t=$ORDERDESK; fi
+  echo "${bold}${who}${reset}: order $id with its $(call "$t" find_entity "{\"entity\":\"SalesOrderHeader\",\"id\":$id}" \
+    | jq -r '[.item | to_entries[] | select(.value | type == "object" or type == "array") | .key] | join(", ")')"
+done
+r=$(mcp "$ORDERDESK" tools/call '{"name":"query_entities","arguments":{"entity":"SalesPerson"}}')
+echo "The order desk asks for the sales people themselves: HTTP $(status "$r") ${red}$(body "$r" | jq -r .error_description)${reset}"
+pause
+
+step "6. The analyst tries to approve it: refused with 403 before the database is touched"
 r=$(mcp "$ANALYST" tools/call "{\"name\":\"update_sales_order\",\"arguments\":{\"id\":$id,\"revisionNumber\":$rev,\"status\":2}}")
 echo "HTTP $(status "$r") ${red}$(body "$r" | jq -r .error_description)${reset}"
 pause
 
-step "6. The order desk approves it, with the revision it read"
+step "7. The order desk approves it, with the revision it read"
 call "$ORDERDESK" update_sales_order "{\"id\":$id,\"revisionNumber\":$rev,\"status\":2}" \
   | jq -c '.item | {salesOrderId, status, revisionNumber}'
 echo "${green}Approved: revisionNumber went up by one.${reset}"
 pause
 
-step "7. A second, stale write of the same order (revision $rev) gets CONFLICT, not a lost update"
+step "8. A second, stale write of the same order (revision $rev) gets CONFLICT, not a lost update"
 call "$ORDERDESK" update_sales_order "{\"id\":$id,\"revisionNumber\":$rev,\"status\":6}" \
   | jq '{code: .error.code, currentVersion: .error.details.currentVersion,
          refresh: {tool: .error.details.refresh.tool, entity: .error.details.refresh.arguments.entity,
@@ -125,14 +140,14 @@ call "$ORDERDESK" update_sales_order "{\"id\":$id,\"revisionNumber\":$rev,\"stat
 say "The agent must re-read (details.refresh bypasses the cache) and decide with the user. Nothing was changed."
 pause
 
-step "8. Who did what: the server's audit lines carry the token's subject and client"
+step "9. Who did what: the server's audit lines carry the token's subject and client"
 if command -v docker > /dev/null && docker compose ps mcp > /dev/null 2>&1; then
   docker compose logs mcp 2>/dev/null | grep '"event":"tool_call"' | tail -4 | sed 's/^[^|]*| //' || true
 else
   say "(see the server's stderr: JSON lines with \"event\":\"tool_call\")"
 fi
 
-step "9. Refused requests are security events: a forged token, then the analyst's 403 from step 5"
+step "10. Refused requests are security events: a forged token, after the 403s from steps 5 and 6"
 head=${ANALYST%.*}; sig=${ANALYST##*.}
 if [[ ${sig:0:1} == A ]]; then forged="$head.B${sig:1}"; else forged="$head.A${sig:1}"; fi
 r=$(mcp "$forged" tools/list)
@@ -146,7 +161,7 @@ fi
 say "No token is ever written. A log collector takes these lines to your SIEM; persidom_auth_refusals_total counts them."
 pause
 
-step "10. Guessing tokens gets slowed down: after 10 failed sign-ins in a minute, 429 with Retry-After"
+step "11. Guessing tokens gets slowed down: after 10 failed sign-ins in a minute, 429 with Retry-After"
 codes=()
 for _ in $(seq 1 11); do
   r=$(mcp "$forged" tools/list)
@@ -176,5 +191,5 @@ MCP Inspector:   npx @modelcontextprotocol/inspector
                  Authentication: header Authorization, value Bearer <AW_TOKEN>
 Claude Code:     claude mcp add --transport http adventureworks $MCP_URL --header "Authorization: Bearer \$AW_TOKEN"
 
-Use username analyst instead of orderdesk to see the read-only view.
+Use analyst or colleague instead of orderdesk (the password is the username) to see what they get.
 HELP

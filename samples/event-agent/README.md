@@ -271,7 +271,7 @@ AGENT_SKIP_OLLAMA=1 LLM_API_KEY=... ./demo.sh --set llm.provider=openai --set ll
 sh db/setup-postgresql.sh
 
 # The PostgreSQL JDBC driver, which the runtime does not bundle
-mvn -q dependency:copy -Dartifact=org.postgresql:postgresql:42.7.4 -DoutputDirectory=target/drivers
+mvn -q dependency:copy -Dartifact=org.postgresql:postgresql:42.7.15 -DoutputDirectory=target/drivers
 
 # The server on its own: check the definition, or call the watched query directly
 export ORDERS_DB_PASSWORD=orders

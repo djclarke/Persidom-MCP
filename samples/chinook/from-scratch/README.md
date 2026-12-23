@@ -41,7 +41,7 @@ in Docker (`docker run -d --name chinook-db -p 127.0.0.1:5432:5432 -e POSTGRES_P
 
 ```sh
 mvn -q package -DskipTests
-mvn -q dependency:copy -Dartifact=org.postgresql:postgresql:42.7.4 -DoutputDirectory=target/chinook/drivers
+mvn -q dependency:copy -Dartifact=org.postgresql:postgresql:42.7.15 -DoutputDirectory=target/chinook/drivers
 ```
 
 **3. Load stock Chinook**, about five seconds. It replaces any `chinook` database on the server, including the music
@@ -129,7 +129,7 @@ Wrote .../target/chinook/from-scratch/support-desk
   entities: Album, Artist, Customer, Employee, Genre, Invoice, InvoiceLine, MediaType, Track
   relationships: 10
   tools: 4
-  drivers: postgresql-42.7.4.jar copied to drivers/, so later commands need no --drivers
+  drivers: postgresql-42.7.15.jar copied to drivers/, so later commands need no --drivers
 ```
 
 Then it summarizes the generated `README.md` and runs one call so you see what an agent gets:

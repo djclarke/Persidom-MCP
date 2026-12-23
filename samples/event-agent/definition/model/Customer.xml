@@ -48,9 +48,9 @@
         <property name="mcp.kind" value="external"/>
         <attributes>
             <id name="id" attribute-type="Long"><column name="id"/></id>
-            <basic name="name" attribute-type="String"><column name="name"/></basic>
+            <basic name="name" attribute-type="String"><column name="name" nullable="false"/></basic>
             <basic name="region" attribute-type="String">
-                <column name="region"/>
+                <column name="region" nullable="false"/>
                 <property name="mcp.description"
                           value="Canadian province the customer is in: Ontario, Quebec, British Columbia or Alberta"/>
             </basic>

@@ -14,7 +14,7 @@ dates, and the order ids if the build differs, will not match yours exactly.
 | 2 | [A customer's change request](#2-order-desk-a-customers-change-request) | Order desk, may write | A negotiated price, confirmed before it is written; versions carried in the JSON; a line locked through its order |
 | 3 | [Someone else changed the order first](#3-order-desk-someone-else-changed-the-order-first) | Order desk, may write | `CONFLICT` with a forced refresh, and the three ways to decide |
 | 4 | [Pricing review](#4-pricing-review-is-the-open-order-priced-as-the-store-pays) | Analyst, read-only | Effective-dated history; comparing an order with what the customer has always paid |
-| 5 | [An analyst asks for a change](#5-an-analyst-asks-for-a-change) | Analyst, read-only | One deployment, write tools only for callers allowed to write |
+| 5 | [An analyst asks for a change](#5-an-analyst-asks-for-a-change) | Analyst, read-only | One deployment, where each caller gets only the tools and entities they were granted |
 | 6 | [Correct an address that has no version](#6-order-desk-correct-an-address-that-has-no-version) | Order desk, may write | Changed-attributes locking on a table with no version column: different columns both succeed, the same column is `CONFLICT` |
 
 ## 1. Sales analyst: why did France dip?
@@ -154,8 +154,8 @@ cancels 75128 (`update_sales_order`, status 6) and places it again with `unitPri
 **What it shows.**
 
 - **Effective-dated history the database already keeps.** `ProductListPriceHistory` has a start and end date
-  per price; a named query returns it in order. History maintained by EclipseLink, and `asOf` reads of any
-  entity, are on the roadmap.
+  per price; a named query returns it in order. For tables without such dates, the runtime can keep every version
+  of a row and read entities [as of a time](../../docs/history-and-as-of.md); this sample doesn't turn that on.
 - **Snapshots on write.** Each line keeps the price it was sold at, so a later change to the list price never
   alters an order, and the review can compare what was charged with what the price was.
 - **Deep paths for one-off questions.** `query_entities` filters on `salesOrder.customer.customerId` and selects
@@ -164,24 +164,28 @@ cancels 75128 (`update_sales_order`, status 6) and places it again with `unitPri
 
 ## 5. An analyst asks for a change
 
-**Prompt**, from an analyst whose token has no write scope (on stdio: a server started with `--writes none`):
+**Prompt**, from an analyst signed in with the role `sales-analyst` (on stdio: a server started with `--writes none`):
 *"Cancel order 75138, the customer called to say they don't need it."*
 
 | Step | Tool | Arguments | What comes back |
 |---|---|---|---|
-| 1 | (`tools/list`) | | Read tools only: `list_entities`, `describe_entity`, `find_entity`, `query_entities`, the four reports and three queries. No `update_sales_order` |
+| 1 | (`tools/list`) | | Read tools only: `list_entities`, `describe_entity`, `find_entity`, `query_entities`, the four reports, `query_open_orders` and `query_list_price_history`. No `update_sales_order` |
 | 2 | `find_entity` | `SalesOrderHeader` 75138, its status and customer | In process (status 1), for Top of the Line Bikes |
 | 3 | | | The agent explains it can't cancel orders and who can |
 
 **Outcome.** *"I can read orders but not change them. Order 75138 for Top of the Line Bikes is still in process, so it can be
-cancelled: please pass it to the order desk."* A client that calls `update_sales_order` anyway gets `Unknown
-tool`, before the database is touched.
+cancelled: please pass it to the order desk."* A client that calls `update_sales_order` anyway gets `403` over HTTP (on stdio, `Unknown
+tool`), before the database is touched.
 
 **What it shows.**
 
 - **One deployment, access per caller.** The analyst and the order desk use the same server and the same
-  definition. Over HTTP the write tools appear only for a token with `adventureworks:write` (roadmap H2 and
-  S6); on stdio, `--writes none` does the same for the whole process.
+  definition. Over HTTP the definition's `access` block grants each role its entities and tools, and a write also needs
+  `adventureworks:write` in the token ([Who gets what](http/README.md#who-gets-what)); on stdio, `--writes none` turns
+  the write tools off for the whole process.
+- **It works both ways.** The order desk doesn't get the reports or the sales people's quotas, bonuses and commission,
+  and the analyst doesn't get people's names, email addresses or street addresses. For each, what they weren't granted
+  is missing from `list_entities` and from the orders they read, so the agent doesn't offer it.
 - **Read-only by default.** Write tools are opt-in, named, and listed per entity in `tools.writes`; there is no
   generic update tool for an agent to misuse.
 - **Defence in depth.** The database account can only insert and update orders and lines and update email

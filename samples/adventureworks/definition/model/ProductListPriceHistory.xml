@@ -29,8 +29,8 @@
             </query>
             <hint name="mcp.title" value="A product's list price history"/>
         </named-query>
-        <property name="mcp.description" value="Changes in the list price of a product over time."/>
         <property name="mcp.kind" value="external"/>
+        <property name="mcp.description" value="Changes in the list price of a product over time."/>
         <named-entity-graph name="ProductListPriceHistory.listPriceHistory">
             <named-attribute-node name="startDate"/>
             <named-attribute-node name="endDate"/>
@@ -50,7 +50,7 @@
             <basic attribute-type="java.time.LocalDateTime" name="endDate"><column name="enddate"/>
                 <property name="mcp.description" value="List price end date"/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="listPrice"><column name="listprice"/>
+            <basic attribute-type="java.math.BigDecimal" name="listPrice"><column name="listprice" nullable="false"/>
                 <property name="mcp.description" value="Product list price."/>
             </basic>
             <many-to-one fetch="LAZY" name="product" target-entity="adventureworks.Product">

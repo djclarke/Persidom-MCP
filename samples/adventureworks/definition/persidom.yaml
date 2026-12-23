@@ -28,8 +28,8 @@ server:
     change with the user first.
 
 connection:
-  # One account for every caller. Who may change data is decided per caller, by the write scope on their
-  # token over HTTP, or by --writes on stdio (see ../README.md); the account limits what any write can touch.
+  # One account for every caller. What a caller may read and change is decided by their token over HTTP (access,
+  # below), or by --writes on stdio (see ../README.md); the account limits what any write can touch.
   url: ${env:AW_DB_URL:-jdbc:postgresql://localhost:5432/adventureworks}
   user: ${env:AW_DB_USER:-mcp_adventureworks}
   password: ${env:AW_DB_PASSWORD}
@@ -56,6 +56,26 @@ tools:
     SalesOrderDetail: [create]
     EmailAddress: [update]
     Address: [update]
+
+access:
+  # Who may use what over HTTP, by the realm roles (or scopes) in the caller's token; ../http/README.md signs in a user
+  # of each kind. The grants add up. On stdio nobody signs in, so whoever starts the server gets everything, and
+  # the server says so when it starts. Everyone who may read an entity sees the same rows of it.
+  claim: ${env:AW_OAUTH_WRITE_CLAIM:-scope}      # the same claim as the write scope below
+  grants:
+    "*":                              # everyone who signs in: the product catalogue
+      entities: [Product, ProductCategory, ProductSubcategory, ProductListPriceHistory, SpecialOffer]
+      # A grant without tools gives every read tool whose entities the caller may read, those of their other grants
+      # included. So this one names its tools too, or the order desk would get the reports through it.
+      tools: [list_entities, describe_entity, find_entity, query_entities, query_list_price_history]
+    sales-analyst:                    # sales and sales people, with every report; no personal data
+      entities: [SalesOrderHeader, SalesOrderDetail, Customer, Store, SalesTerritory, StateProvince, SalesPerson,
+                 SalesPersonQuotaHistory, ShipMethod]
+    order-desk:                       # what taking an order needs; not the reports, nor what sales people earn
+      entities: [SalesOrderHeader, SalesOrderDetail, Customer, Store, SalesTerritory, StateProvince, ShipMethod,
+                 Person, EmailAddress, BusinessEntity, BusinessEntityAddress, Address, AddressType]
+      tools: [list_entities, describe_entity, find_entity, query_entities, "query_*"]
+      writes: ["*"]                   # the token needs adventureworks:write as well
 
 audit:
   # One change record per write call, in the same transaction (see db/overlay.sql for the table and grants).
@@ -96,7 +116,7 @@ transport:
       # Required over HTTP. To try the server on this machine without sign-in, start it with --no-auth.
       issuer: ${env:AW_OAUTH_ISSUER:-}
       jwksUri: ${env:AW_OAUTH_JWKS_URI:-}        # default: from the issuer's discovery document
-      # Every caller with a valid token reads. Writes need adventureworks:write: by default an OAuth scope;
-      # the Keycloak demo grants it per user as a realm role (AW_OAUTH_WRITE_CLAIM=realm_access.roles).
+      # A write needs adventureworks:write in the token, and a grant above that names the tool. By default it is an
+      # OAuth scope; the Keycloak demo grants it per user as a realm role (AW_OAUTH_WRITE_CLAIM=realm_access.roles).
       writeScope: adventureworks:write
       writeClaim: ${env:AW_OAUTH_WRITE_CLAIM:-scope}

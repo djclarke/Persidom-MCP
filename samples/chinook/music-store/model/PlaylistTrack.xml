@@ -27,7 +27,7 @@
             <basic attribute-type="java.time.LocalDateTime" name="addedAt"><column name="added_at"/>
                 <property name="mcp.description" value="When the track was added (empty for the original playlists)"/>
             </basic>
-            <basic attribute-type="Integer" name="position"><column name="position"/>
+            <basic attribute-type="Integer" name="position"><column name="position" nullable="false"/>
                 <property name="mcp.description" value="Where the track plays in the playlist, 0 for the first"/>
             </basic>
             <many-to-one fetch="LAZY" name="playlist" target-entity="chinook.Playlist">

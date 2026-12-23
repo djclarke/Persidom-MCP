@@ -4,10 +4,13 @@ The [AdventureWorks sample](../README.md) as a shared server: one deployment tha
 streamable HTTP, signing in through an identity provider. What each caller may do comes from their access
 token, not from which server they reach:
 
-| User (password) | Keycloak realm role | Tools |
-|---|---|---|
-| `analyst` (`analyst`) | none | 11 read tools: entities, reports, named queries |
-| `orderdesk` (`orderdesk`) | `adventureworks:write` | The same, plus `create_sales_order`, `add_order_line`, `update_sales_order`, `update_email_address`, `update_address` |
+| User (password) | Keycloak realm roles | Reads | Tools |
+|---|---|---|---|
+| `analyst` (`analyst`) | `sales-analyst` | 14 entities: orders, customers, stores, sales people and the product catalogue; no personal data | 10 read tools, with all four reports |
+| `orderdesk` (`orderdesk`) | `order-desk`, `adventureworks:write` | 18 entities: orders, customers, people, addresses and the product catalogue; not the sales people's pay | 7 read tools without the reports, and the five write tools: `create_sales_order`, `add_order_line`, `update_sales_order`, `update_email_address`, `update_address` |
+| `colleague` (`colleague`) | none | 5 entities: the product catalogue | 5 read tools |
+
+[Who gets what](#who-gets-what) shows where that is written down.
 
 Four containers and a one-shot setup, started by one Compose file:
 
@@ -47,26 +50,51 @@ subject and client, and a security event line for every refused request. `docker
 1. **No token, no access.** `POST /mcp` without a token gets `401` with
    `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource/mcp"`. That document
    (RFC 9728) names Keycloak as the authorization server, which is how an MCP client finds where to sign in.
-2. **Two people sign in.** Both tokens carry the server's URL, `http://localhost:8080/mcp`, as audience; only
-   the order desk's carries the realm role `adventureworks:write`.
-3. **Same server, different tools.** `tools/list` gives the analyst 11 tools and the order desk 16.
-4. **Reads for everyone.** The analyst runs `report_sales_by_territory`.
-5. **Writes refused by token.** The analyst calls `update_sales_order` anyway: `403 insufficient_scope`,
+2. **Three people sign in.** Every token carries the server's URL, `http://localhost:8080/mcp`, as audience. They
+   differ in their realm roles.
+3. **Same server, different tools and entities.** `tools/list` gives the analyst 10 tools, the order desk 12 and the
+   colleague 5, and `list_entities` lists only what each may read.
+4. **A report for those who have it.** The analyst runs `report_sales_by_territory`.
+5. **The same order, two views.** For the analyst it comes with its sales person and without addresses, for the order
+   desk the other way round. The order desk asks for `SalesPerson` itself and gets `403`.
+6. **Writes refused by token.** The analyst calls `update_sales_order` anyway: `403 insufficient_scope`,
    before the database is touched.
-6. **Writes allowed by token.** The order desk approves an open order with the `revisionNumber` it read; the
+7. **Writes allowed by token.** The order desk approves an open order with the `revisionNumber` it read; the
    revision goes up by one.
-7. **No lost updates.** A second write with the old revision gets `CONFLICT`, with the call that re-reads the
+8. **No lost updates.** A second write with the old revision gets `CONFLICT`, with the call that re-reads the
    order past the cache. Each server instance reads writable entities from the database every time, so several
    instances behind a load balancer cannot serve each other stale orders.
-8. **Audit.** Each call is logged with the token's subject and client id, never the token.
-9. **Security events.** A forged token gets `401`, and it and the analyst's `403` from step 5 are written as
+9. **Audit.** Each call is logged with the token's subject and client id, never the token.
+10. **Security events.** A forged token gets `401`, and it and the `403`s from steps 5 and 6 are written as
    [security events](../../../docs/audit.md#security-events) (`auth_failure`, `access_denied`) with a reason
-   such as `bad_signature` or `write_not_allowed`, ready for a SIEM to collect.
-10. **Request limits.** Ten more forged tokens, and the address is held back: `429` with `Retry-After`, even for the
+   such as `bad_signature`, `entity_not_allowed` or `tool_not_allowed`, ready for a SIEM to collect.
+11. **Request limits.** Ten more forged tokens, and the address is held back: `429` with `Retry-After`, even for the
     analyst's valid token, until the limit lets it try again a few seconds later
     ([request limits](../../../docs/remote-http-oauth.md#request-limits), on by default for failed sign-ins). Past
     10 lines a minute per address, the rest become one `refusal_summary` line
     ([flood control](../../../docs/audit.md#flood-control)).
+
+## Who gets what
+
+The `access` block of [`../definition/persidom.yaml`](../definition/persidom.yaml) grants entities and tools to the
+roles in the caller's token ([Tools and entities per caller](../../../docs/remote-http-oauth.md#tools-and-entities-per-caller)):
+
+| Grant | Goes to | Gives |
+|---|---|---|
+| `"*"` | Everyone who signs in | The product catalogue and its price history |
+| `sales-analyst` | Callers with that role | Orders, customers, stores, territories, and sales people with their quotas; every report |
+| `order-desk` | Callers with that role | Orders, customers, stores, people, email addresses and addresses; no reports; every write tool |
+
+- **The grants add up,** so the analyst and the order desk also have the catalogue.
+- **Writing needs two roles.** `adventureworks:write` says that the caller may write at all, `order-desk` names the
+  tools. Take either away from `orderdesk` in Keycloak, sign in again, and the write tools are gone.
+- **A tool needs every entity it reads.** `report_store_sales` groups by sales person, so nobody can call it who may
+  not read `SalesPerson`.
+- **It is about entities, not rows.** Everyone who may read orders sees all of them.
+
+`--validate` prints what each grant gives, and what it doesn't and why. To change a grant, edit the definition and run
+`docker compose up -d --build mcp`. To change who holds a role, use the admin console; to add a role, add it in
+Keycloak and use its name as a grant.
 
 ## The wallet
 
@@ -169,9 +197,9 @@ it into your own Grafana as it is.
 The **Security** row counts requests refused with `401`, `403` or `429`, by reason
 ([security events](../../../docs/audit.md#security-events)). Prometheus also loads the alert rules in
 [`monitoring/alerts.yaml`](monitoring/alerts.yaml): a forged or foreign token, a burst of refusals, a signed-in
-caller probing for write tools, an address held back for failed sign-ins, and an unreachable identity provider. With
+caller probing for tools or entities their roles don't include, an address held back for failed sign-ins, and an unreachable identity provider. With
 no Alertmanager in the sample, they show as firing at <http://localhost:9090/alerts> and in Grafana's alert list;
-steps 9 and 10 of `./demo.sh` fire the first, the second and the address alert.
+steps 10 and 11 of `./demo.sh` fire the first, the second and the address alert.
 
 To push to an OpenTelemetry collector instead of being scraped, set `monitoring.metrics: otlp` and the standard
 `OTEL_EXPORTER_OTLP_*` variables (see the guide).
@@ -417,7 +445,7 @@ What else it showed:
 
 ## Connect an MCP client
 
-Get a token (it lasts an hour; use `analyst` for the read-only view):
+Get a token (it lasts an hour; use `analyst` or `colleague` to see what they get):
 
 ```sh
 export AW_TOKEN=$(curl -s -d grant_type=password -d client_id=mcp-demo -d username=orderdesk -d password=orderdesk \
@@ -446,7 +474,7 @@ under `transport.http`, filled from environment variables that [`compose.yaml`](
 | `AW_OAUTH_ISSUER` | `http://localhost:8180/realms/adventureworks` | Tokens must come from this issuer (`iss`) |
 | `AW_OAUTH_JWKS_URI` | `http://keycloak:8080/.../certs` | Where the server fetches the signing keys. Needed here because the server reaches Keycloak on the Compose network, not at `localhost:8180`; by default the keys are found through the issuer's discovery document |
 | `AW_ALLOW_PLAIN_HTTP` | `true` | Accept that `http://` address. It stays on the private Compose network; leave it out of a real deployment, where every address is `https://` |
-| `AW_OAUTH_WRITE_CLAIM` | `realm_access.roles` | The claim that must hold `adventureworks:write`. Default `scope`, an OAuth scope; Keycloak grants per-user permissions as roles, so the demo reads the realm roles |
+| `AW_OAUTH_WRITE_CLAIM` | `realm_access.roles` | The claim that must hold `adventureworks:write`, and that names the caller's `access` grants. Default `scope`, an OAuth scope; Keycloak grants per-user permissions as roles, so the demo reads the realm roles |
 | `AW_METRICS`, `AW_METRICS_HOST` | `prometheus`, `0.0.0.0` | Serve Prometheus metrics on port 9464, on every interface of the container. Unset, metrics are off |
 | `AW_SLOW_QUERY_MILLIS` | `50` | Queries slower than this are counted and logged as slow (default 1000; low here so the demo shows some) |
 | `AW_POOL_MAX`, `AW_POOL_WAIT_SECONDS` | empty | Pool size and wait. Empty keeps the HTTP defaults (10 connections, 10 s); `load.sh` sets 3 and 0 |
@@ -454,8 +482,8 @@ under `transport.http`, filled from environment variables that [`compose.yaml`](
 Every port is published on `127.0.0.1` only, because the demo's passwords are in this repository.
 
 The Keycloak realm, [`keycloak/adventureworks-realm.json`](keycloak/adventureworks-realm.json), is imported at
-startup: the public client `mcp-demo` (with an audience mapper that puts the server's URL in `aud`), the role
-`adventureworks:write` and the two users. The admin console is at http://localhost:8180/admin (`admin` /
+startup: the public client `mcp-demo` (with an audience mapper that puts the server's URL in `aud`), the roles
+`sales-analyst`, `order-desk` and `adventureworks:write`, and the three users. The admin console is at http://localhost:8180/admin (`admin` /
 `admin`).
 
 To run the server outside Docker against the same Keycloak, with the database from [../compose.yaml](../compose.yaml)
@@ -469,7 +497,7 @@ java -jar "$JAR" --definition samples/adventureworks/definition --transport http
 
 Without `AW_OAUTH_ISSUER` the server refuses to start on HTTP. To try it with MCP Inspector on one machine without
 Keycloak, replace the `AW_OAUTH_` variables with `--no-auth` at the end of the command: it then listens on 127.0.0.1
-only and is read-only.
+only, is read-only, and gives every entity and read tool, since nobody signs in.
 
 ## An image for your own definition
 

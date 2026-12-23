@@ -36,7 +36,7 @@ tools:
   # Entities that may be written and the actions allowed on each (default: none, read-only). Update and delete
   # need an optimistic lock: Order and Customer have their own version. create_order creates an order's lines
   # with it, so Order: [create] covers them. OrderLine: [create] exposes add_order_line, which adds a line to
-  # an open order through the order's version. An operation in writes/ becomes a tool only when its action is
+  # an open order through the order's version. An operation (model/*_write.yaml) becomes a tool only when its action is
   # listed for its entity: changing or removing a line and reprice_product stay hidden (existing lines are
   # immutable), and nothing can be deleted.
   writes:

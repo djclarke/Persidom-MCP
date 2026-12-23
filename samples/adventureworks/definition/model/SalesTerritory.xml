@@ -20,31 +20,31 @@
     <entity access="VIRTUAL" class="SalesTerritory" read-only="true">
         <table name="salesterritory" schema="sales"/>
         <cache isolation="ISOLATED"/>
-        <property name="mcp.description" value="Sales territory lookup table."/>
         <property name="mcp.kind" value="external"/>
+        <property name="mcp.description" value="Sales territory lookup table."/>
         <attributes>
             <id attribute-type="Integer" name="territoryId"><column name="territoryid"/><generated-value strategy="IDENTITY"/>
                 <property name="mcp.description" value="Primary key for SalesTerritory records."/>
             </id>
-            <basic attribute-type="String" name="name"><column name="name"/>
+            <basic attribute-type="String" name="name"><column name="name" nullable="false"/>
                 <property name="mcp.description" value="Sales territory description"/>
             </basic>
-            <basic attribute-type="String" name="countryRegionCode"><column name="countryregioncode"/>
+            <basic attribute-type="String" name="countryRegionCode"><column name="countryregioncode" nullable="false"/>
                 <property name="mcp.description" value="ISO standard country or region code. Foreign key to CountryRegion.CountryRegionCode."/>
             </basic>
-            <basic attribute-type="String" name="group"><column name="&quot;group&quot;"/>
+            <basic attribute-type="String" name="group"><column name="&quot;group&quot;" nullable="false"/>
                 <property name="mcp.description" value="Geographic area to which the sales territory belong."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="salesYtd"><column name="salesytd"/>
+            <basic attribute-type="java.math.BigDecimal" name="salesYtd"><column name="salesytd" nullable="false"/>
                 <property name="mcp.description" value="Sales in the territory year to date."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="salesLastYear"><column name="saleslastyear"/>
+            <basic attribute-type="java.math.BigDecimal" name="salesLastYear"><column name="saleslastyear" nullable="false"/>
                 <property name="mcp.description" value="Sales in the territory the previous year."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="costYtd"><column name="costytd"/>
+            <basic attribute-type="java.math.BigDecimal" name="costYtd"><column name="costytd" nullable="false"/>
                 <property name="mcp.description" value="Business costs in the territory year to date."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="costLastYear"><column name="costlastyear"/>
+            <basic attribute-type="java.math.BigDecimal" name="costLastYear"><column name="costlastyear" nullable="false"/>
                 <property name="mcp.description" value="Business costs in the territory the previous year."/>
             </basic>
             <one-to-many attribute-type="java.util.List" mapped-by="territory" name="salesPeople" target-entity="adventureworks.SalesPerson"/>

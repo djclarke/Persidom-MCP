@@ -20,13 +20,13 @@
     <entity access="VIRTUAL" class="AddressType" read-only="true">
         <table name="addresstype" schema="person"/>
         <cache isolation="SHARED" type="FULL"/>
-        <property name="mcp.description" value="Types of addresses stored in the Address table."/>
         <property name="mcp.kind" value="reference"/>
+        <property name="mcp.description" value="Types of addresses stored in the Address table."/>
         <attributes>
             <id attribute-type="Integer" name="addressTypeId"><column name="addresstypeid"/><generated-value strategy="IDENTITY"/>
                 <property name="mcp.description" value="Primary key for AddressType records."/>
             </id>
-            <basic attribute-type="String" name="name"><column name="name"/>
+            <basic attribute-type="String" name="name"><column name="name" nullable="false"/>
                 <property name="mcp.description" value="Address type description. For example, Billing, Home, or Shipping."/>
             </basic>
         </attributes>

@@ -20,13 +20,13 @@
     <entity access="VIRTUAL" class="ProductSubcategory" read-only="true">
         <table name="productsubcategory" schema="production"/>
         <cache isolation="SHARED" type="FULL"/>
-        <property name="mcp.description" value="Product subcategories. See ProductCategory table."/>
         <property name="mcp.kind" value="reference"/>
+        <property name="mcp.description" value="Product subcategories. See ProductCategory table."/>
         <attributes>
             <id attribute-type="Integer" name="productSubcategoryId"><column name="productsubcategoryid"/><generated-value strategy="IDENTITY"/>
                 <property name="mcp.description" value="Primary key for ProductSubcategory records."/>
             </id>
-            <basic attribute-type="String" name="name"><column name="name"/>
+            <basic attribute-type="String" name="name"><column name="name" nullable="false"/>
                 <property name="mcp.description" value="Subcategory description."/>
             </basic>
             <many-to-one fetch="LAZY" name="productCategory" target-entity="adventureworks.ProductCategory">

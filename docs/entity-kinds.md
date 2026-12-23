@@ -155,8 +155,8 @@ The [AdventureWorks sample](../samples/adventureworks/README.md) classifies its 
 | Kind | Entities | Reasoning |
 |---|---|---|
 | `reference` | ProductCategory, ProductSubcategory, ShipMethod, AddressType; SpecialOffer with `--ttl 1h` | Catalogue and lookup tables change only with a release. Marketing adds offers now and then, so they expire hourly |
-| `external` | Product, Customer, Store, SalesPerson, SalesTerritory, Person, Address, StateProvince and others | Prices, people and stores change during the day. A territory's sales totals change with every order, so the provinces that refer to it cannot be cached either |
-| `writable` | SalesOrderHeader, SalesOrderDetail, EmailAddress | What the sample's write tools change |
+| `external` | Product, Customer, Store, SalesPerson, SalesTerritory, Person, StateProvince and others | Prices, people and stores change during the day. A territory's sales totals change with every order, so the provinces that refer to it cannot be cached either |
+| `writable` | SalesOrderHeader, SalesOrderDetail, EmailAddress, Address | What the sample's write tools change |
 
 Two things it had to do to satisfy the rules:
 

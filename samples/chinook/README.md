@@ -13,7 +13,7 @@ This sample stands on its own: everything it uses is in this folder, plus the ru
 | [db/history-postgresql.sql](db/history-postgresql.sql) | What a DBA adds to turn row history on, a separate step |
 | [chinook-generated](chinook-generated) | The raw `init` output for all 11 tables, untouched. A golden test keeps it current. |
 | [shape-music-store.sh](shape-music-store.sh) | The validated `edit` commands that turn that output into the music-store model |
-| [music-store](music-store) | The finished server: the shaped model, 7 named reports, 4 named queries and 14 write operations |
+| [music-store](music-store) | The finished server: the shaped model, 7 named reports, 4 named queries and 15 write operations |
 | [enable-history.sh](enable-history.sh) | Turns row history on in a copy of the music store |
 | [from-scratch](from-scratch/README.md) | A demo walkthrough: generate a server for stock Chinook with the Claude skill, from an empty folder |
 | [h2](h2) | The H2 copy the automated tests use. You do not need it to run the sample. |
@@ -141,7 +141,7 @@ every command from the repository root, in one terminal (bash or zsh). Once it i
 
 ```sh
 mvn -q package -DskipTests                                 # builds target/persidom-mcp-server-*.jar
-mvn -q dependency:copy -Dartifact=org.postgresql:postgresql:42.7.4 -DoutputDirectory=target/chinook/drivers
+mvn -q dependency:copy -Dartifact=org.postgresql:postgresql:42.7.15 -DoutputDirectory=target/chinook/drivers
 ```
 
 **2. A PostgreSQL server you can reach as a superuser**, version 14 or later, with `psql` on your `PATH`. Any of:
@@ -210,10 +210,10 @@ A golden test keeps [chinook-generated](chinook-generated) in step with `init` (
 `id`; `Invoice.invoiceLines` renamed to `lines`; the collections agents use with their parent added with
 `add-inverse` (an album's tracks, an artist's albums, a customer's invoices, an employee's customers and
 `directReports`, a playlist's `tracks`), while a genre's 1,297 tracks stay out as `init` left them; a playlist's tracks kept in `position` order with `ordered`; employees' birth dates and everyone's fax numbers removed; `PlaylistTrack` locked through its playlist;
-descriptions added; and what audit lines may show: customers' phone and email marked `confidential`, track prices
+[each entity's kind](#entity-kinds-and-tenancy) set; descriptions added; and what audit lines may show: customers' phone and email marked `confidential`, track prices
 marked `values`. Row history is a later, separate step ([Turn on history](#turn-on-history)). Each edit is validated
 against the database and undone if it breaks anything. The model in
-[music-store/model](music-store/model) is the script's output, with the licence header added.
+[music-store/model](music-store/model) is the script's output, with the licence header and the named queries of step 4 added.
 
 ```sh
 DRIVERS=target/chinook/drivers sh samples/chinook/shape-music-store.sh    # writes target/chinook/music-store
@@ -392,7 +392,7 @@ into the definition, so `--test` on `target/chinook/music-store-history` runs el
 | Database | Chinook plus versions, keys and accounts | Also an `audit` schema: a `<table>_hist` table for each of the 8 tables agents change, and `mcp_change` |
 | Storage | 2.3 MB of tables | Plus 2.0 MB: one first version of each of the 15,569 shipped rows, then one row per change |
 | Definition | No `mcp.history` | `mcp.history` on 8 entities (ORM XML properties) and `audit.changes` in the descriptor |
-| Tools | 29 | 30: `entity_history` added, and `find_entity` and `query_entities` gain `asOf` |
+| Tools | 30 | 31: `entity_history` added, and `find_entity` and `query_entities` gain `asOf` |
 | `update_track` | 1 `UPDATE` | 1 `UPDATE`, then `SELECT NOW()`, `UPDATE track_hist` (close the old version), `INSERT track_hist` (the new one) and `INSERT mcp_change`: 5 statements, one transaction |
 | `create_customer` | 1 `INSERT` | Plus `SELECT NOW()`, `INSERT customer_hist` and `INSERT mcp_change` |
 | `add_playlist_track` | `UPDATE playlist` (its version) and `INSERT playlist_track`, plus an `UPDATE playlist_track` for each track whose position moves | Plus a new playlist version in `playlist_hist`, a version in `playlist_track_hist` for the new entry and for each track that moved, and the change record |
@@ -446,14 +446,14 @@ To go back to plain read-write, use `samples/chinook/music-store` again; the aud
 
 ### Entity kinds and tenancy
 
-Recorded here until the runtime supports `set-kind` (roadmap K1); until then every entity is read fresh from the
-database on each call, which is always safe.
+`edit set-kind` records in the model who changes each entity's rows, and so what the server may cache
+([Entity kinds](../../docs/entity-kinds.md)):
 
 | Entity | Kind | Why |
 |---|---|---|
-| Genre, MediaType | `reference` | Changed only by a release of the catalog |
-| Employee | `external` | Changed by the HR system, never by agents |
-| Customer, Invoice, Artist, Album, Track, Playlist, PlaylistTrack | `writable` | Agents change them through this server |
+| Genre, MediaType | `reference`: read only, cached | Changed only by a release of the catalog |
+| Employee | `external`: read only, read on every call | Changed by the HR system, never by agents |
+| Customer, Invoice, InvoiceLine, Artist, Album, Track, Playlist, PlaylistTrack | `writable`: never cached | Agents change them through this server |
 
 Chinook is one store, so nothing is multitenant.
 
@@ -475,8 +475,8 @@ the built-in tool with a filter, `select`, `orderBy` and paging.
 |---|---|
 | [SELECT](https://www.sqlitetutorial.net/sqlite-select/) | `query_entities` with `select: ["id","name","composer","unitPrice"]` on `Track` |
 | [ORDER BY](https://www.sqlitetutorial.net/sqlite-order-by/) | `orderBy` in `query_entities`, reports and queries |
-| [SELECT DISTINCT](https://www.sqlitetutorial.net/sqlite-distinct/) | A report with `groupBy` and no aggregates; not ad hoc |
-| [Column and table aliases](https://www.sqlitetutorial.net/sqlite-tutorial/sqlite-column-aliases-and-table-aliases/) | `as` in report columns; mapped attribute names replace column names everywhere |
+| [SELECT DISTINCT](https://www.sqlitetutorial.net/sqlite-distinct/) | `SELECT DISTINCT c.country AS country FROM Customer c` as a named report; not ad hoc |
+| [Column and table aliases](https://www.sqlitetutorial.net/sqlite-tutorial/sqlite-column-aliases-and-table-aliases/) | `AS` in a report's JPQL names its columns; mapped attribute names replace column names everywhere |
 | [WHERE](https://www.sqlitetutorial.net/sqlite-where/), [AND](https://www.sqlitetutorial.net/sqlite-and-operator/), [OR](https://www.sqlitetutorial.net/sqlite-or-operator/) | The filter grammar: `and`, `or`, `not` over `eq`, `ne`, `lt`, `le`, `gt`, `ge` |
 | [LIMIT](https://www.sqlitetutorial.net/sqlite-limit/) | `pageSize` and the returned `nextCursor`, capped by `limits.maxPageSize` |
 | [BETWEEN](https://www.sqlitetutorial.net/sqlite-between/) | `between`, or `ge` and `lt` as in the sales reports' date ranges |
@@ -485,23 +485,23 @@ the built-in tool with a filter, `select`, `orderBy` and paging.
 | [GLOB](https://www.sqlitetutorial.net/sqlite-glob/) | Not covered: SQLite-specific; use `like` |
 | [IS NULL](https://www.sqlitetutorial.net/sqlite-is-null/) | `isNull` and `isNotNull`, e.g. tracks with no composer |
 | [JOIN](https://www.sqlitetutorial.net/sqlite-join/), [INNER JOIN](https://www.sqlitetutorial.net/sqlite-inner-join/) | Paths through relationships: `album.artist.name` in a filter, `select`, report or query `graph` |
-| [LEFT JOIN](https://www.sqlitetutorial.net/sqlite-left-join/) | Relationships in a `graph` or `select` keep rows with no match (`genre: null`); `joins: { path: outer }` in a report |
+| [LEFT JOIN](https://www.sqlitetutorial.net/sqlite-left-join/) | Relationships in a `graph` or `select` keep rows with no match (`genre: null`); `LEFT JOIN` in a report's JPQL |
 | [RIGHT JOIN](https://www.sqlitetutorial.net/sqlite-right-join/), [FULL OUTER JOIN](https://www.sqlitetutorial.net/sqlite-full-outer-join/) | Not covered: start from the other entity instead |
 | [CROSS JOIN](https://www.sqlitetutorial.net/sqlite-cross-join/) | Not covered: no relationship to follow, by design |
 | [SELF JOIN](https://www.sqlitetutorial.net/sqlite-self-join/) | `Employee.reportsTo` and `directReports`: `query_org_chart` |
 | [GROUP BY](https://www.sqlitetutorial.net/sqlite-group-by/) | Named reports: `report_album_summary` is the lesson's tracks per album, with sum, min/max/avg of length and size |
-| [HAVING](https://www.sqlitetutorial.net/sqlite-having/) | Not yet: reports filter rows before grouping, not groups after it. "Albums with more than 15 tracks" is `report_album_summary` sorted by `trackCount`. |
+| [HAVING](https://www.sqlitetutorial.net/sqlite-having/) | `HAVING COUNT(t.id) > :minTracks` in a report's JPQL. Without one, "albums with more than 15 tracks" is `report_album_summary`, whose rows come most tracks first. |
 | [UNION](https://www.sqlitetutorial.net/sqlite-union/), [EXCEPT](https://www.sqlitetutorial.net/sqlite-except/), [INTERSECT](https://www.sqlitetutorial.net/sqlite-intersect/) | Not covered: one entity per call; agents combine results themselves |
-| [Subquery](https://www.sqlitetutorial.net/sqlite-subquery/) | Usually a path: "tracks of the album 'Let There Be Rock'" is a filter on `album.title`; "customers supported by employees in Canada" is a filter on `supportRep.country`. Subqueries in `FROM` or `SELECT` are not covered. |
-| [Correlated subquery](https://www.sqlitetutorial.net/sqlite-subquery/), [EXISTS](https://www.sqlitetutorial.net/sqlite-exists/) | Mostly a report: "albums under 10 MB" is `report_album_summary` by `totalBytes`. No ad hoc EXISTS. |
-| [CASE](https://www.sqlitetutorial.net/sqlite-case/) | Not covered: no computed columns |
+| [Subquery](https://www.sqlitetutorial.net/sqlite-subquery/) | Usually a path: "tracks of the album 'Let There Be Rock'" is a filter on `album.title`; "customers supported by employees in Canada" is a filter on `supportRep.country`. A named query can also have a subquery in its `WHERE`. |
+| [Correlated subquery](https://www.sqlitetutorial.net/sqlite-subquery/), [EXISTS](https://www.sqlitetutorial.net/sqlite-exists/) | Mostly a report: "albums under 10 MB" is `report_album_summary` by `totalBytes`. A named query can use `EXISTS`, such as artists with no album; not ad hoc. |
+| [CASE](https://www.sqlitetutorial.net/sqlite-case/) | `CASE WHEN ... THEN ... ELSE ... END AS name` in a report's JPQL; not ad hoc |
 | [INSERT](https://www.sqlitetutorial.net/sqlite-insert/) | `create_*` write operations: one named operation per scenario, never a free-form insert |
 | [UPDATE](https://www.sqlitetutorial.net/sqlite-update/) | `update_*` operations: only the attributes listed, with the `version` read |
 | [DELETE](https://www.sqlitetutorial.net/sqlite-delete/) | `delete_playlist`, `remove_playlist_track`; nothing else can be deleted |
 | [REPLACE](https://www.sqlitetutorial.net/sqlite-replace-statement/), [UPSERT](https://www.sqlitetutorial.net/sqlite-upsert/) | Not covered, by design: a create of an existing key gets `ALREADY_EXISTS`, and an update needs the version read |
 | [RETURNING](https://www.sqlitetutorial.net/sqlite-returning/) | Every write returns the row as written, with its generated id and new version |
 | [Transaction](https://www.sqlitetutorial.net/sqlite-transaction/) | Each write call is one transaction, including an invoice with its lines; `call` without `--commit` rolls back |
-| [Aggregate functions](https://www.sqlitetutorial.net/sqlite-avg/) (avg, count, max, min, sum) | `aggregate:` in named reports |
+| [Aggregate functions](https://www.sqlitetutorial.net/sqlite-avg/) (avg, count, max, min, sum) | `AVG`, `COUNT`, `MAX`, `MIN` and `SUM` in a report's JPQL |
 
 The lessons on creating and altering tables, views, indexes, triggers and full-text search are about the database
 itself, not about reading or changing its data, so they have no counterpart here.

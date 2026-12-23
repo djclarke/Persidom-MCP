@@ -167,7 +167,7 @@ jobs:
       - name: Build the server
         run: mvn -B -ntp -DskipTests package
       - name: Get the PostgreSQL JDBC driver
-        run: mvn -B -ntp dependency:copy -Dartifact=org.postgresql:postgresql:42.7.4 -DoutputDirectory=target/chinook/drivers
+        run: mvn -B -ntp dependency:copy -Dartifact=org.postgresql:postgresql:42.7.15 -DoutputDirectory=target/chinook/drivers
       - name: Create the chinook database
         run: sh samples/chinook/db/setup-postgresql.sh
       - name: init on PostgreSQL gives the committed chinook-generated

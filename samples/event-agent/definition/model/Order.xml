@@ -133,11 +133,11 @@
         <attributes>
             <id name="id" attribute-type="Long"><column name="id"/></id>
             <basic name="orderDate" attribute-type="java.time.LocalDate">
-                <column name="order_date"/>
+                <column name="order_date" nullable="false"/>
                 <property name="mcp.description" value="When the customer placed the order. Revenue is counted by this date"/>
             </basic>
             <basic name="promisedDate" attribute-type="java.time.LocalDate">
-                <column name="promised_date"/>
+                <column name="promised_date" nullable="false"/>
                 <property name="mcp.description" value="The delivery date promised to the customer"/>
             </basic>
             <basic name="shippedDate" attribute-type="java.time.LocalDate">
@@ -145,7 +145,7 @@
                 <property name="mcp.description" value="When the order shipped; null while it is OPEN or if CANCELLED"/>
             </basic>
             <basic name="status" attribute-type="String">
-                <column name="status"/>
+                <column name="status" nullable="false"/>
                 <property name="mcp.description" value="OPEN, SHIPPED or CANCELLED"/>
             </basic>
             <basic name="shippedLate" attribute-type="Boolean">

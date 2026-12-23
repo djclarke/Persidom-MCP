@@ -272,7 +272,7 @@ runtime_jar() {
 driver_jar() { # group:artifact:version
     coords="${1:-}"
     printf '%s\n' "$coords" | grep -Eq '^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+$' \
-        || die "usage: persidom-runtime.sh driver <groupId:artifactId:version>, for example org.postgresql:postgresql:42.7.4"
+        || die "usage: persidom-runtime.sh driver <groupId:artifactId:version>, for example org.postgresql:postgresql:42.7.15"
     g=${coords%%:*}; rest=${coords#*:}; a=${rest%%:*}; v=${rest#*:}
     dir="$home/drivers"
     jar="$dir/$a-$v.jar"

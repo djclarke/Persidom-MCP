@@ -20,13 +20,13 @@
     <entity access="VIRTUAL" class="ProductCategory" read-only="true">
         <table name="productcategory" schema="production"/>
         <cache isolation="SHARED" type="FULL"/>
-        <property name="mcp.description" value="High-level product categorization."/>
         <property name="mcp.kind" value="reference"/>
+        <property name="mcp.description" value="High-level product categorization."/>
         <attributes>
             <id attribute-type="Integer" name="productCategoryId"><column name="productcategoryid"/><generated-value strategy="IDENTITY"/>
                 <property name="mcp.description" value="Primary key for ProductCategory records."/>
             </id>
-            <basic attribute-type="String" name="name"><column name="name"/>
+            <basic attribute-type="String" name="name"><column name="name" nullable="false"/>
                 <property name="mcp.description" value="Category description."/>
             </basic>
             <one-to-many attribute-type="java.util.List" mapped-by="productCategory" name="productSubcategories" target-entity="adventureworks.ProductSubcategory"/>
