@@ -144,9 +144,9 @@ class UuidTest {
         }
 
         void init(String... more) {
-            int code = run((o, e) -> InitCommand.run(Stream.concat(Stream.of("--url", url, "--user", user, "--password-env",
-                    "PW", "--schema", SCHEMA, "--include", "*", "--force", "--out", dir.toString()), Stream.of(more))
-                    .toArray(String[]::new), env(), o));
+            int code = run((o, e) -> InitCommand.run(args(Stream.concat(Stream.of("--url", url, "--user", user,
+                    "--password-env", "PW", "--schema", SCHEMA, "--include", "*", "--force", "--out", dir.toString()),
+                    Stream.of(more)).toArray(String[]::new)), env(), o));
             assertEquals(0, code, out);
         }
 
