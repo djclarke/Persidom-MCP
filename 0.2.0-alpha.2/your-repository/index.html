@@ -1,0 +1,1855 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Dynamic, codeless MCP for any relational database, built on EclipseLink™. An incubator project, independent and not an official Eclipse Foundation or EclipseLink project.">
+      
+      
+      
+        <link rel="canonical" href="https://djclarke.github.io/Persidom-MCP/0.2.0-alpha.2/your-repository/">
+      
+      
+        <link rel="prev" href="../testing-a-definition/">
+      
+      
+        <link rel="next" href="../upgrading/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Your own repository - Persidom MCP</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#your-own-repository" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+  Incubator project: independent, not an official Eclipse Foundation or EclipseLink project. Formats and tool names
+  may change before a release.
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  This is not the latest release of these docs.
+  <a href="../.."><strong>Go to the latest.</strong></a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL(".."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Persidom MCP" class="md-header__button md-logo" aria-label="Persidom MCP" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Persidom MCP
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Your own repository
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/djclarke/Persidom-MCP" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    djclarke/Persidom-MCP
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Persidom MCP" class="md-nav__button md-logo" aria-label="Persidom MCP" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Persidom MCP
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/djclarke/Persidom-MCP" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    djclarke/Persidom-MCP
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start here
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Start here
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../what-the-skill-does/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What the skill does on your computer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing a database to design against
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../building-a-definition/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building a server definition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-a-definition/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing a definition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your own repository
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your own repository
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-check-what-runs-locally" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Check what runs locally
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-choose-or-create-the-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Choose or create the repository
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-one-commit-per-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. One commit per step
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. One commit per step">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#carry-on-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Carry on later
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#take-back-a-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Take back a step
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#merging" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Merging
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-test-and-package-with-maven" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Test and package with Maven
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-host-it-and-try-it-in-docker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Host it, and try it in Docker
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading a definition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using a server
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using a server
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sensitive-columns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensitive columns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reading-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reading data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../queries-and-reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Named queries and reports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../interactive-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interactive results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code Mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../entity-kinds/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Entity kinds: reference, external and writable
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multitenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multitenancy: data that belongs to tenants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writes-and-locking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writes and optimistic locking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../history-and-as-of/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Row history and as-of reads
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit log and change records
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running a server for others
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Running a server for others
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../packaging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packaging a server for others
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../connecting-clients/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connecting agents and clients
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remote-http-oauth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote HTTP with OAuth
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clustered-deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several instances
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../embedding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedding a server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spring-boot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spring Boot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../connections-and-monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connections, pool and monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../running-the-jvm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running the JVM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../load-testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Load testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-check-what-runs-locally" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Check what runs locally
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-choose-or-create-the-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Choose or create the repository
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-one-commit-per-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. One commit per step
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. One commit per step">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#carry-on-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Carry on later
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#take-back-a-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Take back a step
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#merging" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Merging
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-test-and-package-with-maven" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Test and package with Maven
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-host-it-and-try-it-in-docker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Host it, and try it in Docker
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="your-own-repository">Your own repository<a class="headerlink" href="#your-own-repository" title="Permanent link">&para;</a></h1>
+<p>A server definition is a folder of reviewable files, so it belongs in git, next to the application that owns the
+database. The design-time skill generates it straight into a repository you choose: it checks what your machine has,
+works on its own branch, commits each step you accept with the decision behind it, and writes a Maven build so you
+test and package the server from your own code base. You need no clone of Persidom MCP.</p>
+<p>The skill runs the commands on this page for you, and you can run every one of them yourself. The precise rules are in
+<a href="https://github.com/djclarke/Persidom-MCP/blob/v0.2.0-alpha.2/design/server-definition.md#36-generating-into-a-git-repository">server definition 3.6</a>.</p>
+<p>The journey, from the user's side (<a href="https://github.com/djclarke/Persidom-MCP/blob/v0.2.0-alpha.2/design/decisions.md#j-the-new-user-journey">decision J</a>):</p>
+<ol>
+<li><a href="../building-a-definition/#install-the-skill">Install the skill</a>.</li>
+<li><a href="#1-check-what-runs-locally">Check what runs locally</a>.</li>
+<li><a href="#2-choose-or-create-the-repository">Choose or create the repository</a>.</li>
+<li><a href="#3-one-commit-per-step">Build the server, one commit per step</a> (<a href="../building-a-definition/">Building a server definition</a>).</li>
+<li><a href="#4-test-and-package-with-maven">Test and package it with your own build</a>.</li>
+<li><a href="#5-host-it-and-try-it-in-docker">Host it, and try that on your machine first</a> (recommended), or run it directly from
+   the JAR or the desktop bundle.</li>
+<li>Later, <a href="../upgrading/">move it to a newer runtime release</a> in one reviewed commit.</li>
+</ol>
+<p>Below, <code>persidom</code> stands for <code>java -jar persidom-mcp-server.jar</code>; the skill finds the JAR with its
+<code>scripts/persidom-runtime.sh</code>.</p>
+<h2 id="1-check-what-runs-locally">1. Check what runs locally<a class="headerlink" href="#1-check-what-runs-locally" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>keychain:sales-db<span class="w">        </span><span class="c1"># once: asks for the password, without showing it</span>
+persidom<span class="w"> </span>check<span class="w"> </span>--url<span class="w"> </span>jdbc:postgresql://localhost/sales<span class="w"> </span>--user<span class="w"> </span>mcp_reader<span class="w"> </span>--password-from<span class="w"> </span>keychain:sales-db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--drivers<span class="w"> </span>postgresql-42.7.4.jar
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>Persidom MCP 0.1.0 prerequisites on mac:
+  ok        java      21.0.5 (Eclipse Adoptium) at /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home
+  ok        git       git version 2.47.1
+  ok        maven     Apache Maven 3.9.9
+  ok        gh        gh version 2.63.0, signed in to github.com
+  optional  glab      glab not installed (only needed to create the repository or open a pull request; plain git works without it)
+            -&gt; brew install glab, then glab auth login (optional)
+  ok        driver    org.postgresql.Driver 42.7 (from postgresql-42.7.4.jar)
+  ok        password  found in ${keychain:sales-db}
+  ok        database  PostgreSQL 16.4 at jdbc:postgresql://localhost/sales as mcp_reader
+Everything the skill needs is here.
+</code></pre></div>
+<p><code>check</code> looks for Java 21 or later, git, Maven, the database's JDBC driver and the database itself, and for <code>gh</code> and
+<code>glab</code>, which are optional. For each missing piece it says how to get it on your platform (Eclipse Temurin for Java),
+and it exits with code 1 while anything required is missing. It installs nothing. The password can also be in a file or a
+variable (<a href="../building-a-definition/#where-the-password-comes-from">Where the password comes from</a>). With an existing definition, give
+<code>--definition &lt;dir&gt;</code> instead of the connection options, and it reads them from the descriptor.</p>
+<p>Java older than 21 cannot start the runtime at all: <code>java -jar</code> fails with <code>UnsupportedClassVersionError</code>. The skill looks
+for Java before it runs this, and <a href="../building-a-definition/#use-the-skill">offers to download one</a>. Without the skill,
+install Java 21 or later (<a href="https://adoptium.net">Eclipse Temurin</a>) first.</p>
+<h2 id="2-choose-or-create-the-repository">2. Choose or create the repository<a class="headerlink" href="#2-choose-or-create-the-repository" title="Permanent link">&para;</a></h2>
+<p>Use a repository you already have, a local checkout or a URL that git clones with your own credentials:</p>
+<div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>repo<span class="w"> </span>start<span class="w"> </span>--repo<span class="w"> </span>~/work/sales-app<span class="w"> </span>--path<span class="w"> </span>mcp/sales
+persidom<span class="w"> </span>repo<span class="w"> </span>start<span class="w"> </span>--repo<span class="w"> </span>https://github.com/acme/sales-app.git<span class="w"> </span>--path<span class="w"> </span>mcp/sales<span class="w">   </span><span class="c1"># clones into ./sales-app</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>Repository: /Users/me/work/sales-app (default branch main)
+Branch:     persidom/sales (new, from main)
+Definition: /Users/me/work/sales-app/mcp/sales
+</code></pre></div>
+<p><code>repo start</code> refuses a working tree with uncommitted changes, a path that already holds other files, and a repository
+with no commits yet. It switches to the definition's own branch, <code>persidom/&lt;name&gt;</code> unless you give <code>--branch</code>, and
+never works on the default branch. To carry on later, <a href="#carry-on-later">run it again</a>.</p>
+<p>For a new repository, create it on your host. Or, when <code>gh</code> (GitHub) or <code>glab</code> (GitLab) is installed and signed in,
+the skill asks whether to create it for you:</p>
+<div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>repo<span class="w"> </span>create<span class="w"> </span>sales-mcp<span class="w">                    </span><span class="c1"># private, with a README, cloned into ./sales-mcp</span>
+persidom<span class="w"> </span>repo<span class="w"> </span>create<span class="w"> </span>acme/sales-mcp<span class="w"> </span>--host<span class="w"> </span>gitlab
+</code></pre></div>
+<p>It uses your own sign-in and stores no token. Repositories are private unless you pass <code>--public</code>. A cloud session
+without your sign-in asks you to create the repository yourself.</p>
+<h2 id="3-one-commit-per-step">3. One commit per step<a class="headerlink" href="#3-one-commit-per-step" title="Permanent link">&para;</a></h2>
+<p>Each step you accept is one commit: <code>init</code>, each <code>edit</code>, the entity kinds, queries, reports and writes. On the skill's
+<a href="../building-a-definition/#the-short-path-to-a-first-server">short path</a> the first commit holds the whole first server, and
+its body lists what was left at a default without asking you. <code>repo commit</code>
+first validates the whole definition against the database, as <code>--validate</code> does, then runs its
+<a href="../testing-a-definition/">tests</a>, as <code>--test</code> does, and commits only if both pass, so every commit in the history is
+a working definition. A right that only a write needs doesn't stop a commit, because the account you design with often
+has none. The Maven build below runs <code>--validate</code> itself, which does check them. A query, report or write is committed
+together with <a href="../testing-a-definition/#tests-the-skill-writes">the test the skill writes for it</a>.</p>
+<div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>repo<span class="w"> </span>commit<span class="w"> </span>--definition<span class="w"> </span>mcp/sales<span class="w"> </span>--step<span class="w"> </span>kinds<span class="w"> </span>--subject<span class="w"> </span><span class="s2">"Country and Currency are reference data"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--body<span class="w"> </span><span class="s2">"Asked: can countries or currencies change while the server runs?</span>
+<span class="s2">Answer: only with a release.</span>
+<span class="s2">Applied: edit set-kind Country,Currency reference</span>
+<span class="s2">Checked: --validate passed"</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>kinds: Country and Currency are reference data
+
+Asked: can countries or currencies change while the server runs?
+Answer: only with a release.
+Applied: edit set-kind Country,Currency reference
+Checked: --validate passed
+
+Skill-Step: kinds
+Runtime: 0.1.0
+Definition-Fingerprint: sha256:4f1c...e9
+</code></pre></div>
+<ul>
+<li>The subject is <code>&lt;step&gt;: &lt;change&gt;</code>, at most 72 characters. The steps are <code>init</code>, <code>edit</code>, <code>kinds</code>, <code>tenancy</code>,
+  <code>queries</code>, <code>reports</code>, <code>writes</code>, <code>history</code>, <code>tests</code>, <code>build</code>, <code>ci</code> and <code>runtime</code>.</li>
+<li>The body records what the skill asked and what you answered, so the history is the design record: a reviewer reads
+  why each tool and write exists without the conversation that produced it.</li>
+<li>The trailers name the step, the runtime release and the definition's fingerprint, the same fingerprint the
+  <a href="../audit/">audit log</a> records for every call. Read them with <code>git log --format='%(trailers)'</code>. Add your own, such
+  as a co-author, with <code>--trailer 'Key: value'</code>.</li>
+<li>Only the definition folder (and any <code>--include</code> paths) is committed; other changes in your working tree stay as
+  they are.</li>
+<li>The first commit writes a <code>.gitignore</code> in the definition folder for JDBC driver JARs, local secret files and build
+  output. The definition itself holds no secret, so it is safe to commit as it is.</li>
+</ul>
+<h3 id="carry-on-later">Carry on later<a class="headerlink" href="#carry-on-later" title="Permanent link">&para;</a></h3>
+<p>Run the same <code>repo start</code> again (with the same <code>--branch</code>, if you gave one). It switches to the definition's branch and
+shows where you stopped:</p>
+<div class="highlight"><pre><span></span><code>Repository: /Users/me/work/sales-app (default branch main)
+Branch:     persidom/sales (already checked out)
+Definition: /Users/me/work/sales-app/mcp/sales (existing definition)
+Steps committed so far, newest first (git log -- mcp/sales has each question and answer):
+  9b1f0c2 kinds: Country and Currency are reference data
+  41d7e3a init: 6 entities from sales
+Not committed, in the definition:
+   M mcp/sales/model/Customer.xml
+  The last edit was: edit describe Customer "A customer account"
+  See them with git diff; keep them with repo commit, or take back the last edit with edit undo.
+</code></pre></div>
+<p>An edit you had not committed when a session closed is still there. On the definition's own branch, <code>repo start</code> shows
+uncommitted changes, inside and outside the definition's folder, and leaves them as they are. On any other branch it
+still refuses them, because switching branches could carry them along.</p>
+<h3 id="take-back-a-step">Take back a step<a class="headerlink" href="#take-back-a-step" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>edit<span class="w"> </span>--definition<span class="w"> </span>mcp/sales<span class="w"> </span>undo<span class="w">        </span><span class="c1"># the last edit, not committed yet</span>
+persidom<span class="w"> </span>repo<span class="w"> </span>undo<span class="w"> </span>--definition<span class="w"> </span>mcp/sales<span class="w">        </span><span class="c1"># the last committed step</span>
+</code></pre></div>
+<ul>
+<li><strong><a href="../building-a-definition/#take-back-an-edit"><code>edit undo</code></a></strong> puts back the mapping files the last edit changed.</li>
+<li><strong><code>repo undo</code></strong> takes back everything in the last step's commit, its tests, write files and <code>--include</code> files too. It
+  makes a new commit, <code>&lt;step&gt;: take back &lt;change&gt;</code>, so the history keeps both the decision and its reversal. Give the
+  reason with <code>--body</code>. Run it again to take back the step before.</li>
+</ul>
+<p><code>repo undo</code> validates and tests the older definition first, and changes nothing if that fails. It also refuses when the
+definition has uncommitted changes, when the last commit to the definition was not made with <code>repo commit</code> (use <code>git
+revert</code>), and for the first step, which made the definition. Your changes in other files stay as they are.</p>
+<h3 id="merging">Merging<a class="headerlink" href="#merging" title="Permanent link">&para;</a></h3>
+<p>Keep the step commits when you merge: use a merge commit or a rebase merge rather than a squash, so the trail stays.
+Changes you make by hand need no special form.</p>
+<h2 id="4-test-and-package-with-maven">4. Test and package with Maven<a class="headerlink" href="#4-test-and-package-with-maven" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>repo<span class="w"> </span>build-file<span class="w"> </span>--definition<span class="w"> </span>mcp/sales
+persidom<span class="w"> </span>repo<span class="w"> </span>commit<span class="w"> </span>--definition<span class="w"> </span>mcp/sales<span class="w"> </span>--step<span class="w"> </span>build<span class="w"> </span>--include<span class="w"> </span>pom.xml<span class="w"> </span>--include<span class="w"> </span>.gitignore<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--subject<span class="w"> </span><span class="s2">"validate and package with Maven"</span>
+</code></pre></div>
+<p><code>repo build-file</code> writes a <code>pom.xml</code> at the root of the repository, with no code to compile:</p>
+<p><code>mvn package</code> (or <code>mvn verify</code>, which runs the same steps) then:</p>
+<ol>
+<li>downloads the pinned Persidom MCP release from <a href="https://github.com/djclarke/Persidom-MCP/releases">GitHub Releases</a>
+   into <code>~/.persidom-mcp/runtime/</code> (the same cache as the skill) and checks it against the release's <code>SHA256SUMS</code>;</li>
+<li>copies the JDBC driver from Maven Central into the definition's <code>drivers/</code>;</li>
+<li>validates the definition against its database, then runs its <a href="../testing-a-definition/">tests</a> with <code>--test</code>
+   (each rolled back), with a JUnit report in <code>target/persidom-tests/</code>;</li>
+<li><a href="../packaging/">packages</a> the server in <code>target/packages/</code>:</li>
+<li>as one runnable JAR;</li>
+<li>as a <a href="../packaging/#desktop-bundle-mcpb">desktop bundle</a> (<code>.mcpb</code>) with its own Java runtime, which Claude Desktop
+     installs as an extension and which connects straight to the database;</li>
+<li>
+<p>with <code>repo build-file --hosted</code>, also as the files of a <a href="../packaging/#container-image">container image</a>, which
+     <code>docker build</code> turns into the hosted server (<a href="#5-host-it-and-try-it-in-docker">section 5</a>).</p>
+</li>
+<li>
+<p><strong>The runtime is pinned</strong> in the <code>persidom-mcp.version</code> property: the definition's <code>runtime:</code> release (see
+  <a href="../upgrading/">Upgrading a definition</a>), or for a definition with none, the release that wrote the build file. A
+  release that fails its checksum is deleted and not used. Move both with <code>persidom upgrade</code>, in its own commit with
+  step <code>runtime</code>; <code>repo build-file --runtime</code> refuses a release other than the definition's.</p>
+</li>
+<li><strong>The database settings</strong> come from the environment, as the descriptor says, so the same build runs on your
+  machine and in CI with the CI system's secrets. <code>-DskipTests</code> skips the database check and the tests.</li>
+<li><strong>The desktop bundle is for one platform.</strong> By default that is the platform the build runs on, so the file you build
+  installs on your own machine. To build for other people, name their platforms with
+  <code>repo build-file --target macos-aarch64,windows-x64</code>, which sets the <code>mcpb.targets</code> property in the <code>pom.xml</code>, or
+  for one build with <code>-Dmcpb.targets=...</code>. Each platform is its own file, larger than the JAR because of the Java
+  runtime in it. The first build for a platform downloads that runtime from Eclipse Adoptium; later ones use the copy
+  in <code>~/.persidom/runtimes</code>.</li>
+<li><strong>Without the bundle:</strong> <code>mvn package -Dmcpb.skip=true</code>, or set <code>mcpb.skip</code> to <code>true</code> in the <code>pom.xml</code>, for example
+  on a CI machine that cannot reach <code>api.adoptium.net</code>. The build file sets it for a definition with <code>${file:...}</code>
+  secrets, which a bundle cannot read, and the bundle is also left out on a platform that has no bundle (for example
+  Windows on ARM) unless you name targets.</li>
+<li><strong>Your own runtime build:</strong> <code>mvn verify -Dpersidom-mcp.jar=&lt;path to the JAR&gt;</code>.</li>
+<li><strong>A repository that already has a <code>pom.xml</code></strong> (a Java application) keeps it: <code>repo build-file</code> never overwrites a
+  build file it did not write. Give <code>--out mcp/pom.xml</code> to write it beside the definition instead. If that application is
+  on Spring Boot, it can also <a href="../spring-boot/">serve the definition itself</a>.</li>
+<li><strong>Behind a proxy,</strong> give Maven <code>-Dhttps.proxyHost=... -Dhttps.proxyPort=...</code> (for example in <code>MAVEN_OPTS</code>).</li>
+<li>The driver comes from the JAR in the definition's <code>drivers/</code> folder, or the usual driver for the URL; give
+  <code>--driver groupId:artifactId:version</code> for another. H2 needs none, since the runtime bundles it.</li>
+</ol>
+<p>The runtime must be a release: in a development build of the runtime, give <code>--runtime &lt;release&gt;</code>.</p>
+<h2 id="5-host-it-and-try-it-in-docker">5. Host it, and try it in Docker<a class="headerlink" href="#5-host-it-and-try-it-in-docker" title="Permanent link">&para;</a></h2>
+<p>The recommended way to run a server for others is one hosted server that clients reach over HTTP, each caller signed in
+with OAuth: nobody else needs access to the database or its password
+(<a href="../connecting-clients/#which-one-to-choose">Which one to choose</a>). One command prepares the repository for it:</p>
+<div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>repo<span class="w"> </span>hosted<span class="w"> </span>--definition<span class="w"> </span>mcp/sales
+persidom<span class="w"> </span>repo<span class="w"> </span>build-file<span class="w"> </span>--definition<span class="w"> </span>mcp/sales<span class="w"> </span>--hosted
+mvn<span class="w"> </span>package
+docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>hosted/sales/compose.yaml<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--build
+</code></pre></div>
+<p><code>repo hosted</code> needs <code>server.version</code> in the descriptor, and does two things:</p>
+<ul>
+<li><strong>It adds <code>transport.http</code> with OAuth to <code>persidom.yaml</code>.</strong> The public URL and the identity provider come from the
+  environment (<code>MCP_PUBLIC_URL</code>, <code>MCP_OAUTH_ISSUER</code>), so your machine and production run the same package. Callers who
+  may write need the scope <code>&lt;name&gt;:write</code>; <code>MCP_OAUTH_WRITE_CLAIM</code> names another claim, such as a role. <code>type: stdio</code>
+  stays the default, so the same definition still runs directly. A transport with settings of its own is not changed:
+  the command prints what to put there.</li>
+<li><strong>It writes <code>hosted/&lt;name&gt;/</code></strong>, a local test: a Compose file that runs your packaged server beside
+  <a href="https://www.keycloak.org">Keycloak</a>, an open source identity provider, with a realm made for this definition. Both
+  listen on <code>127.0.0.1</code> only. <code>--out</code> names another folder, outside the definition.</li>
+</ul>
+<p>The realm has a user <code>reader</code> (password <code>reader</code>), and <code>writer</code> (password <code>writer</code>) when the definition has writes. They,
+and Keycloak's development mode, are for this test only. Run the command again after you add writes.</p>
+<p><strong>The database.</strong> The Compose file passes on the variables your descriptor reads, so set them as for <code>mvn package</code>, or
+keep them in <code>hosted/&lt;name&gt;/.env</code>, which git ignores. Inside a container <code>localhost</code> is the container, so a database on
+your own machine is <code>host.docker.internal</code>. The Compose file makes that change to the default URL in the descriptor; for
+any other URL, set <code>DOCKER_DB_URL</code>. The database must also accept connections from Docker's network.</p>
+<p><strong>Connect a client.</strong> With Claude Code, for example:</p>
+<div class="highlight"><pre><span></span><code>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>--transport<span class="w"> </span>http<span class="w"> </span>--client-id<span class="w"> </span>mcp-client<span class="w"> </span>sales<span class="w"> </span>http://localhost:8080/mcp
+claude<span class="w"> </span>mcp<span class="w"> </span>login<span class="w"> </span>sales<span class="w">          </span><span class="c1"># opens the browser: sign in as reader / reader</span>
+</code></pre></div>
+<p>Other clients on your machine take the same URL and client ID (<a href="../connecting-clients/">Connecting agents and clients</a>).
+Claude's custom connectors can't reach this test, because they call from Anthropic's servers. If the server doesn't
+start, <code>docker compose -f hosted/sales/compose.yaml logs mcp</code> says why. <code>docker compose -f hosted/sales/compose.yaml down</code>
+stops both.</p>
+<p><strong>In production</strong> you run the same image with your own <code>MCP_PUBLIC_URL</code> (an HTTPS address), <code>MCP_OAUTH_ISSUER</code> and
+database settings, and register your clients at your identity provider (<a href="../remote-http-oauth/">Remote HTTP with OAuth</a>).</p>
+<p><strong>In a Spring Boot application</strong> (<code>target: spring-boot</code>), the application is the server, so <code>repo hosted</code> writes only the
+Keycloak part and prints the Spring Security settings that go with it (<a href="../spring-boot/">Spring Boot</a>). Signing in to a
+Spring Boot application with this Keycloak has not been tried yet.</p>
+<h2 id="not-yet">Not yet<a class="headerlink" href="#not-yet" title="Permanent link">&para;</a></h2>
+<p>These are on the <a href="https://github.com/djclarke/Persidom-MCP/blob/v0.2.0-alpha.2/design/roadmap.md#definition-repositories-spec-server-definition-36">roadmap</a>:</p>
+<ul>
+<li>Pushing the branch and opening the pull or merge request from the skill (D3). Push with <code>git push -u origin
+  persidom/&lt;name&gt;</code> and open it on your host; ask for a merge commit or rebase merge.</li>
+<li>A CI template that runs the same build, tests included, on every pull request (D4, T4).</li>
+<li>Gradle, on request.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../testing-a-definition/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Testing a definition">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Testing a definition
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../upgrading/" class="md-footer__link md-footer__link--next" aria-label="Next: Upgrading a definition">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Upgrading a definition
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright (c) 2026 Doug Clarke. EPL-2.0 OR BSD-3-Clause. EclipseLink™ is a trademark of the Eclipse Foundation, Inc. Maintained by Doug Clarke, <a href="https://www.dcdconsulting.ca/services/engineering">DCD Consulting</a>.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "content.code.copy", "search.highlight"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": ["latest", "0.2-draft"], "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

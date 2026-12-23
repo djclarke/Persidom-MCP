@@ -1,0 +1,2044 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Dynamic, codeless MCP for any relational database, built on EclipseLink™. An incubator project, independent and not an official Eclipse Foundation or EclipseLink project.">
+      
+      
+      
+        <link rel="canonical" href="https://djclarke.github.io/Persidom-MCP/0.2.0-alpha.2/remote-http-oauth/">
+      
+      
+        <link rel="prev" href="../connecting-clients/">
+      
+      
+        <link rel="next" href="../clustered-deployment/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Remote HTTP with OAuth - Persidom MCP</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#remote-http-with-oauth" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+  Incubator project: independent, not an official Eclipse Foundation or EclipseLink project. Formats and tool names
+  may change before a release.
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  This is not the latest release of these docs.
+  <a href="../.."><strong>Go to the latest.</strong></a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL(".."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Persidom MCP" class="md-header__button md-logo" aria-label="Persidom MCP" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Persidom MCP
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Remote HTTP with OAuth
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/djclarke/Persidom-MCP" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    djclarke/Persidom-MCP
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Persidom MCP" class="md-nav__button md-logo" aria-label="Persidom MCP" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Persidom MCP
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/djclarke/Persidom-MCP" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    djclarke/Persidom-MCP
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start here
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Start here
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../what-the-skill-does/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What the skill does on your computer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing a database to design against
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../building-a-definition/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building a server definition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-a-definition/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing a definition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../your-repository/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your own repository
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading a definition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using a server
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using a server
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sensitive-columns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensitive columns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reading-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reading data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../queries-and-reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Named queries and reports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../interactive-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interactive results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code Mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../entity-kinds/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Entity kinds: reference, external and writable
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multitenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multitenancy: data that belongs to tenants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writes-and-locking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writes and optimistic locking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../history-and-as-of/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Row history and as-of reads
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit log and change records
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running a server for others
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Running a server for others
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../packaging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packaging a server for others
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../connecting-clients/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connecting agents and clients
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote HTTP with OAuth
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote HTTP with OAuth
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#how-it-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How it works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-your-own-machine-without-sign-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        On your own machine, without sign-in
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#behind-a-load-balancer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behind a load balancer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#request-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Request limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#who-can-read-and-who-can-write" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who can read and who can write
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Who can read and who can write">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#everyone-reads-the-same-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Everyone reads the same rows
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tools-and-entities-per-caller" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tools and entities per caller
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#health-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Health checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stopping-and-restarting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stopping and restarting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-up-keycloak" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setting up Keycloak
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#adding-it-to-claude" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding it to Claude
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-built-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not built yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clustered-deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several instances
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../embedding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedding a server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spring-boot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spring Boot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../connections-and-monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connections, pool and monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../running-the-jvm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running the JVM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../load-testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Load testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#how-it-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How it works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-your-own-machine-without-sign-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        On your own machine, without sign-in
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#behind-a-load-balancer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behind a load balancer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#request-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Request limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#who-can-read-and-who-can-write" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who can read and who can write
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Who can read and who can write">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#everyone-reads-the-same-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Everyone reads the same rows
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tools-and-entities-per-caller" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tools and entities per caller
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#health-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Health checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stopping-and-restarting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stopping and restarting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#setting-up-keycloak" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setting up Keycloak
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#adding-it-to-claude" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding it to Claude
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-built-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not built yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="remote-http-with-oauth">Remote HTTP with OAuth<a class="headerlink" href="#remote-http-with-oauth" title="Permanent link">&para;</a></h1>
+<p>Over stdio, each user runs their own copy of the server. Over HTTP, you deploy one server and colleagues add its URL
+to their MCP client, signing in through your organization's identity provider: for example Claude (web, desktop or
+mobile) as a custom connector, or VS Code, Eclipse Theia or Claude Code with a token.
+Nothing is installed on their machines. The precise rules are in
+<a href="https://github.com/djclarke/Persidom-MCP/blob/v0.2.0-alpha.2/design/server-definition.md#54-http-endpoint-and-oauth">server definition 5.4</a>.</p>
+<p>The quickest way to see it working is the <a href="https://github.com/djclarke/Persidom-MCP/blob/v0.2.0-alpha.2/samples/adventureworks/http/README.md">AdventureWorks HTTP sample</a>:
+one <code>docker compose up</code> starts the server, PostgreSQL and Keycloak with a ready-made realm and two test users.</p>
+<h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Streamable HTTP</strong> at <code>/mcp</code>, served by embedded Eclipse Jetty.</li>
+<li><strong>Stateless.</strong> No MCP session and no sticky sessions. Paging cursors and lock versions travel in the JSON, so
+  any instance behind a load balancer can serve any call.</li>
+<li><strong>An OAuth resource server.</strong> The server never issues tokens or sees passwords. Your identity provider signs
+  users in and issues JWT access tokens. The server checks each token's signature against the provider's public
+  keys, its expiry, its issuer, and that its audience is this server's URL, so a token issued for another service
+  is refused.</li>
+<li><strong>Discovery.</strong> A call without a valid token gets <code>401</code> with a pointer to the server's protected resource
+  metadata, which names your identity provider. That is how Claude finds where to sign in.</li>
+<li><strong>No token passthrough.</strong> The token is never sent to the database. The server connects with its own account.</li>
+</ul>
+<h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
+<p>Two settings make a working setup: the URL clients use, and the issuer. Both are required: without them the server
+refuses to start on HTTP.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">transport</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http</span>
+<span class="w">  </span><span class="nt">http</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">publicUrl</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://mcp.example.com/mcp</span><span class="w">           </span><span class="c1"># the URL clients reach, and the token audience</span>
+<span class="w">    </span><span class="c1"># host: 0.0.0.0                                  # default 0.0.0.0</span>
+<span class="w">    </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8080</span><span class="w">                                       </span><span class="c1"># default 8080</span>
+<span class="w">    </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/mcp</span><span class="w">                                       </span><span class="c1"># default /mcp</span>
+<span class="w">    </span><span class="nt">allowedOrigins</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span><span class="w">                               </span><span class="c1"># browser origins allowed to call it. Default: none</span>
+<span class="w">    </span><span class="c1"># trustedProxies: [10.0.0.0/8]                   # your load balancer's addresses (below). Default: none</span>
+<span class="w">    </span><span class="c1"># allowPlainHttp: false                          # accept http:// addresses other than localhost (below)</span>
+<span class="w">    </span><span class="c1"># rateLimits:                                    # request limits (below)</span>
+<span class="w">    </span><span class="c1">#   failedSignIns: 10/min                        # default 10/min per address</span>
+<span class="w">    </span><span class="c1">#   perSource: 100/s                             # default off</span>
+<span class="w">    </span><span class="c1">#   perCaller: 20/s                              # default off</span>
+<span class="w">    </span><span class="nt">auth</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">issuer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://login.example.com/realms/acme</span><span class="w">  </span><span class="c1"># required. Signing keys are found through discovery</span>
+<span class="w">      </span><span class="c1"># jwksUri: https://sso.internal/realms/acme/protocol/openid-connect/certs   # when the server reaches the</span>
+<span class="w">      </span><span class="c1">#                                              #   issuer at a different address than clients do</span>
+<span class="w">      </span><span class="c1"># audience: &lt;publicUrl&gt;                        # default: publicUrl</span>
+<span class="w">      </span><span class="c1"># readScope: sales:read                        # default: none, any signed-in caller may read</span>
+<span class="w">      </span><span class="c1"># writeScope: sales:write                      # default: &lt;server.name&gt;:write</span>
+<span class="w">      </span><span class="c1"># writeClaim: scope                            # default scope. Or a claim such as realm_access.roles</span>
+</code></pre></div>
+<ul>
+<li>Every value accepts <code>${env:...}</code> and <code>${file:...}</code> references, so one definition serves several environments.</li>
+<li>An <code>issuer</code> that resolves to empty (<code>${env:ISSUER:-}</code>) counts as missing. Over stdio that is fine, since OAuth is
+  not used there. Over HTTP the server doesn't start, and <code>--validate</code> fails, so a forgotten variable never opens the
+  server.</li>
+<li><code>publicUrl</code>, <code>issuer</code> and <code>jwksUri</code> must be <code>https://</code> addresses. Only localhost may use <code>http://</code>. On a private
+  container network, such as a Compose file where the server fetches keys from <code>http://keycloak:8080</code>, set
+  <code>allowPlainHttp: true</code>. The server then logs a warning at each start, because anyone on that network could read
+  tokens or replace the signing keys.</li>
+<li>No secret is needed to validate tokens: the issuer's keys are public. The only secret is still the database
+  password.</li>
+<li><code>--transport http</code> and <code>--port</code> on the command line override the descriptor.</li>
+<li>TLS is terminated by your ingress or load balancer.</li>
+</ul>
+<h3 id="on-your-own-machine-without-sign-in">On your own machine, without sign-in<a class="headerlink" href="#on-your-own-machine-without-sign-in" title="Permanent link">&para;</a></h3>
+<p>To try HTTP before you have an identity provider, turn sign-in off on the command line:</p>
+<div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>--definition<span class="w"> </span>defs/sales<span class="w"> </span>--transport<span class="w"> </span>http<span class="w"> </span>--no-auth
+</code></pre></div>
+<p><code>--no-auth</code> is the only way to run HTTP without OAuth. It is an argument and never a setting in the definition, so a
+definition can't be deployed open by mistake. With it, the server:</p>
+<ul>
+<li>turns off OAuth even if the definition configures it, and listens on <code>127.0.0.1</code> only, whatever <code>host</code> says;</li>
+<li>refuses, with <code>403</code>, a request that came through a proxy or a tunnel;</li>
+<li>is read-only, unless you also pass <code>--writes definition</code>;</li>
+<li>logs a warning, since every program on the machine can call it.</li>
+</ul>
+<p>It is for trying things out, never for shared data. It doesn't work inside a container, where nothing outside can reach
+<code>127.0.0.1</code>. A client that starts the server itself, over stdio, needs neither OAuth nor <code>--no-auth</code>:
+see <a href="../connecting-clients/">Connecting agents and clients</a>.</p>
+<h3 id="behind-a-load-balancer">Behind a load balancer<a class="headerlink" href="#behind-a-load-balancer" title="Permanent link">&para;</a></h3>
+<p>Behind an ingress or load balancer, every request reaches the server from the balancer's address. To have
+<a href="../audit/#security-events">security events</a> name the real client, list the balancer's addresses or ranges in
+<code>trustedProxies</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="w">    </span><span class="nt">trustedProxies</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">10.0.0.0/8</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">192.168.1.20</span><span class="p p-Indicator">]</span><span class="w">       </span><span class="c1"># addresses, CIDR ranges, or ranges such as 10.0.0.1-10.0.0.9</span>
+</code></pre></div>
+<p>The server then believes <code>X-Forwarded-For</code> only on requests from those addresses, and takes the nearest address in it
+that isn't one of them. A client can write anything into that header, so without <code>trustedProxies</code> the server ignores
+it. Make sure your balancer sets or appends <code>X-Forwarded-For</code>.</p>
+<p>Set <code>trustedProxies</code> before you turn on request limits (below): without it, every client behind the balancer
+counts as one address. The server logs a warning when requests carry <code>X-Forwarded-For</code> and <code>trustedProxies</code> is not
+set.</p>
+<h3 id="request-limits">Request limits<a class="headerlink" href="#request-limits" title="Permanent link">&para;</a></h3>
+<p>Three limits slow an attacker down rather than only reporting them. A refused request gets <code>429 Too Many Requests</code>
+with a <code>Retry-After</code> header in seconds, and is written as a <a href="../audit/#security-events">security event</a>
+(<code>"event":"rate_limited"</code>).</p>
+<div class="highlight"><pre><span></span><code><span class="w">    </span><span class="nt">rateLimits</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">failedSignIns</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10/min</span><span class="w">     </span><span class="c1"># per address: tokens that fail validation. Default 10/min</span>
+<span class="w">      </span><span class="nt">perSource</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100/s</span><span class="w">          </span><span class="c1"># per address: every request except health checks. Default off</span>
+<span class="w">      </span><span class="nt">perCaller</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">20/s</span><span class="w">           </span><span class="c1"># per caller: requests with a valid token, counted by its subject. Default off</span>
+</code></pre></div>
+<ul>
+<li><strong>Failed sign-ins</strong> are limited hardest, and on by default. Once an address has presented more failing tokens
+  than the limit, its requests are refused before their token is even checked, valid or not, until the limit lets
+  it try again. A request without a token doesn't count (every new client sends one to find the sign-in), nor
+  does an expired token (that is how a client learns to refresh it), nor a failure to reach the identity provider's
+  keys.</li>
+<li><strong>Per source</strong> covers every request from one address, before anything else runs, with Eclipse Jetty's own
+  <code>DoSHandler</code>. <code>/health/*</code> is never limited, since an orchestrator probes from one address.</li>
+<li><strong>Per caller</strong> covers one signed-in caller, wherever their requests come from: a stolen token, or an agent stuck
+  in a loop.</li>
+</ul>
+<p>A rate is a count per second, minute or hour (<code>50/s</code>, <code>10/min</code>, <code>600/h</code>), or <code>off</code>. Bursts of up to the count are
+allowed; after that the requests flow at the steady rate. Set <code>perSource</code> and <code>perCaller</code> well above what a busy agent
+does: an MCP client sees a <code>429</code> as a transport error, not as advice it can act on. When the server itself is
+overloaded it answers with the <a href="../connections-and-monitoring/#busy"><code>BUSY</code></a> tool error instead, which an agent can wait
+on and retry. A load test from one machine needs <code>perSource</code> off or high.</p>
+<p>Limits are counted per server instance. Behind a balancer with several instances, each instance counts on its own
+(<a href="../clustered-deployment/">Running several instances</a>).</p>
+<p>Run it with the usual command. <code>--validate</code> shows the URL, the bind address and the OAuth settings:</p>
+<div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>--definition<span class="w"> </span>defs/sales<span class="w"> </span>--transport<span class="w"> </span>http
+</code></pre></div>
+<h2 id="who-can-read-and-who-can-write">Who can read and who can write<a class="headerlink" href="#who-can-read-and-who-can-write" title="Permanent link">&para;</a></h2>
+<p>There is one deployment per definition. What each caller may do comes from their token, not from which server
+they reach.</p>
+<ul>
+<li><strong>Reading.</strong> Any signed-in caller can read what the server's database account can read, unless you
+  <a href="#tools-and-entities-per-caller">grant tools and entities per caller</a>. <code>readScope</code> limits who may connect at all.</li>
+<li><strong>Writing.</strong> Write tools also need the write scope, <code>&lt;server.name&gt;:write</code> by default. A caller without it doesn't
+  see the write tools in the tool list, and a direct call is refused with <code>403 insufficient_scope</code> before the
+  database is touched.</li>
+<li><strong>Roles instead of scopes.</strong> Many identity providers grant permissions as roles or groups. <code>writeClaim</code> names the
+  claim to look in, and can be a dotted path such as <code>realm_access.roles</code> for Keycloak realm roles.</li>
+<li><strong>Narrowing only.</strong> The token can only narrow access. The definition's <code>tools.writes</code>, <code>--writes none</code>, and the
+  database account's grants still apply.</li>
+</ul>
+<h3 id="everyone-reads-the-same-rows">Everyone reads the same rows<a class="headerlink" href="#everyone-reads-the-same-rows" title="Permanent link">&para;</a></h3>
+<p>The server connects with one database account, through one connection pool, whoever is calling. OAuth decides who may
+connect, who may write, and which tools and entities each caller gets. It doesn't choose rows: <strong>everyone who may read an
+entity sees the same rows of it</strong>, with the same attributes hidden or masked.</p>
+<ul>
+<li><strong>So give the account only what every reader of that data may see.</strong> Its grants, and any view or row policy your DBA puts on
+  it, limit all callers alike.</li>
+<li><strong>If groups of people must see different rows,</strong> one server can't do that. What works today is a server for each group,
+  with its own database account and its own sign-in rules.</li>
+<li><strong>Tenants</strong> are the exception, only in an <a href="../embedding/#tenants">embedded server</a> or a <a href="../spring-boot/">Spring Boot</a>
+  application, which names each caller's tenant.</li>
+</ul>
+<p>This is the design for 1.0. Rows by caller, enforced by the database, are planned for
+<a href="https://github.com/djclarke/Persidom-MCP/blob/v0.2.0-alpha.2/design/roadmap.md#rows-by-caller-after-10">after 1.0</a>. If you need it, please
+<a href="https://github.com/djclarke/Persidom-MCP/issues">say so</a>, and which database you use.</p>
+<p>Every <a href="../audit/">audit line</a> carries the token's subject and client id, never the token. Every refused request
+(<code>401</code> or <code>403</code>) is a <a href="../audit/#security-events">security event</a> on the same stream, with the reason and the source
+address, for your SIEM.</p>
+<h2 id="tools-and-entities-per-caller">Tools and entities per caller<a class="headerlink" href="#tools-and-entities-per-caller" title="Permanent link">&para;</a></h2>
+<p>Without more settings, everyone who signs in reads everything the definition maps. When people should see different
+parts of it, list who gets what in an <code>access</code> block in <code>persidom.yaml</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">access</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">claim</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">realm_access.roles</span><span class="w">              </span><span class="c1"># the token claim that names a caller's grants. Default: scope</span>
+<span class="w">  </span><span class="nt">grants</span><span class="p">:</span>
+<span class="w">    </span><span class="s">"*"</span><span class="p p-Indicator">:</span><span class="w">                                 </span><span class="c1"># everyone who signs in</span>
+<span class="w">      </span><span class="nt">entities</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">Product</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">support</span><span class="p">:</span><span class="w">                             </span><span class="c1"># callers whose claim holds "support"</span>
+<span class="w">      </span><span class="nt">entities</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">Customer</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">Order</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">OrderLine</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="nt">writes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">update_customer</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">dashboard</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">entities</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">Order</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="nt">tools</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">report_monthly_sales</span><span class="p p-Indicator">]</span><span class="w">      </span><span class="c1"># only this tool</span>
+<span class="w">    </span><span class="nt">sales-managers</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">entities</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"*"</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="nt">writes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"*"</span><span class="p p-Indicator">]</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Gives</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>entities</code></td>
+<td>The entities the caller may read</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>tools</code></td>
+<td>The read tools they may call</td>
+<td>All whose entities they may read</td>
+</tr>
+<tr>
+<td><code>writes</code></td>
+<td>The write tools they may call</td>
+<td>None</td>
+</tr>
+</tbody>
+</table>
+<p><code>"*"</code> in a list means all of them, and <code>report_*</code> every tool whose name starts that way. <code>claim</code> works like
+<code>writeClaim</code>: a scope, a group or a role, with a dotted path for a nested claim.</p>
+<ul>
+<li><strong>The grants add up.</strong> A caller with two roles gets what both give. A caller with none, where there is no <code>"*"</code> grant,
+  sees no tools at all, and the server tells their agent why.</li>
+<li><strong>What a caller may not use isn't there.</strong> Its tools are missing from the tool list, and its entities from
+  <code>list_entities</code>, <code>describe_entity</code> and the resources. Relationships into such an entity are missing too: for a
+  caller who may read <code>Order</code> but not <code>Customer</code>, an order comes without its customer, and filtering on <code>customer.name</code>
+  answers that there is no such attribute.</li>
+<li><strong>Calling it anyway is refused</strong> with <code>403</code> before the database is touched, and is a
+  <a href="../audit/#security-events">security event</a>: <code>tool_not_allowed</code> or <code>entity_not_allowed</code>.</li>
+<li><strong>A tool needs every entity it uses.</strong> A named query or report needs each entity its JPQL reads, in conditions and
+  subqueries too. A write tool needs each entity it changes, and those deleted with it. An entity that a write only
+  refers to by key isn't needed: a caller can create an order for customer 3 without being able to read customers.</li>
+<li><strong>Writing needs both.</strong> The write scope says what the client may do, the grant what the user may do. A write tool
+  needs the two together.</li>
+</ul>
+<p>The server checks the block when it starts, and doesn't start if a grant names an entity or a tool that doesn't exist, or
+a tool whose entities it doesn't include. Without an <code>access</code> block nothing changes: every caller reads everything.
+<code>--validate</code> prints what each grant gives, and what it doesn't and why:</p>
+<div class="highlight"><pre><span></span><code>    dashboard: Order, Product
+      tools: report_monthly_sales
+</code></pre></div>
+<p>Descriptions and <code>instructions</code> are your own words, and every caller who gets the tool or the server reads them as
+written. Don't put in them what some callers shouldn't know.</p>
+<p><code>access</code> applies to callers who sign in. Over stdio and with <code>--no-auth</code> the person running the server sees everything,
+and the server warns about it at startup. The database account still decides what the server itself can reach.</p>
+<p><strong>A policy of your own.</strong> If your rules live elsewhere, implement <code>io.github.djclarke.persidom.access.AccessPolicy</code>,
+register it for Java's <code>ServiceLoader</code>, and name it in place of <code>grants</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">access</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">policy</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-policy</span><span class="w">                      </span><span class="c1"># what its name() returns</span>
+<span class="w">  </span><span class="nt">settings</span><span class="p">:</span><span class="w">                              </span><span class="c1"># handed to it at startup</span>
+<span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${env:POLICY_URL}</span>
+</code></pre></div>
+<p>It is asked on every request, with the caller's claims, which entities and tools they may use. If it fails or gives no
+answer, the request is refused with <code>503</code> and the security event <code>access_undecided</code>. A ready-made connection to a policy
+engine such as Open Policy Agent is on the <a href="https://github.com/djclarke/Persidom-MCP/blob/v0.2.0-alpha.2/design/roadmap.md#enterprise-integration">roadmap</a> (F4).</p>
+<h2 id="health-checks">Health checks<a class="headerlink" href="#health-checks" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /health/live</code></td>
+<td>The process is up</td>
+</tr>
+<tr>
+<td><code>GET /health/ready</code></td>
+<td>The definition is loaded and a database connection works. The body includes the pool's state</td>
+</tr>
+</tbody>
+</table>
+<p>When every connection is busy with tool calls and none has found the database down, readiness still answers <code>200</code>, with <code>"busy": true</code>, so a load
+balancer doesn't drop a busy instance and push its load onto the others. It answers at once: it never waits for a
+connection or queues behind tool calls, so a probe with a one-second timeout works even when the server is
+overloaded and refusing calls with <code>BUSY</code>.</p>
+<p>When the database is down, readiness answers <code>503</code> with <code>"status": "DOWN"</code>, always in JSON and without the database's
+error text. A database that accepts connections but never answers counts as down after 3 seconds, so give the probe a
+timeout of 4 seconds or more if you want the JSON answer; a shorter timeout fails the probe just the same. After a
+database restart, readiness replaces the dead connections it finds and answers <code>200</code>. A server that starts while its
+database is down is live but not ready until it connects
+(<a href="../connections-and-monitoring/#starting-while-the-database-is-down">Starting while the database is down</a>). See
+<a href="../connections-and-monitoring/">Connections, pool and monitoring</a>.</p>
+<h2 id="stopping-and-restarting">Stopping and restarting<a class="headerlink" href="#stopping-and-restarting" title="Permanent link">&para;</a></h2>
+<p>An upgrade or a new definition needs a restart. When the server is told to stop (<code>SIGTERM</code>, as <code>docker stop</code> and
+Kubernetes send), it takes no new requests, lets the running calls finish, and then exits. It waits only as long as
+they need, and at most 25 seconds.</p>
+<p>Give it 30 seconds before the process is killed. A call that is cut off gets no answer, even when its change was saved.</p>
+<table>
+<thead>
+<tr>
+<th>Where it runs</th>
+<th>Grace period</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kubernetes</td>
+<td>30 seconds by default, so nothing to set (<code>terminationGracePeriodSeconds</code>)</td>
+</tr>
+<tr>
+<td>Docker Compose</td>
+<td>10 seconds by default: set <code>stop_grace_period: 30s</code> on the server</td>
+</tr>
+<tr>
+<td><code>docker stop</code></td>
+<td>10 seconds by default: use <code>docker stop -t 30</code></td>
+</tr>
+</tbody>
+</table>
+<p>A server inside your own application stops with it, so set the wait there.</p>
+<p>With several instances behind a load balancer, calls can go on during a restart:
+<a href="../clustered-deployment/#restart-without-losing-calls">Restart without losing calls</a>.</p>
+<h2 id="setting-up-keycloak">Setting up Keycloak<a class="headerlink" href="#setting-up-keycloak" title="Permanent link">&para;</a></h2>
+<p>For your own definition, <code>repo hosted</code> writes a realm and a Compose file that runs it beside your server
+(<a href="../your-repository/#5-host-it-and-try-it-in-docker">Host it, and try it in Docker</a>). Its public client signs people in
+through the browser, and it gives the write scope only to users with the matching realm role: a client scope that has a
+role scope mapping is left out of the tokens of everyone else, so the default <code>writeClaim</code> works. If the definition has
+<a href="#tools-and-entities-per-caller"><code>access</code> grants</a>, the realm has a role for each, which its users hold. It is for local use;
+copy the client, the scopes and the audience mapper to the realm you run in production, not the users.</p>
+<p>The AdventureWorks sample's realm, in <code>samples/adventureworks/http/keycloak</code>, is a working template:</p>
+<ul>
+<li>a public client, <code>mcp-demo</code>, with an audience mapper that puts the server's <code>publicUrl</code> in <code>aud</code>;</li>
+<li>a realm role, <code>adventureworks:write</code>, matched by <code>writeClaim: realm_access.roles</code>;</li>
+<li>two users, <code>analyst</code> (reads only) and <code>orderdesk</code> (reads and writes).</li>
+</ul>
+<p>For another identity provider, create an API or resource whose identifier is the server's <code>publicUrl</code>, a write
+scope or role, and a client for each MCP client, then copy the issuer URL into the descriptor.</p>
+<h2 id="adding-it-to-claude">Adding it to Claude<a class="headerlink" href="#adding-it-to-claude" title="Permanent link">&para;</a></h2>
+<p>Add a custom connector with the server's <code>publicUrl</code>. Claude discovers the identity provider from the server's
+metadata and asks the user to sign in. Claude connects from Anthropic's servers, so the server and the identity
+provider must be reachable at public HTTPS addresses, and the provider must let Claude register as a client. This
+has not been tried end to end yet (roadmap H5). <a href="../connecting-clients/">Connecting agents and clients</a> covers this and
+the other ways to connect, such as signing in from Claude Code.</p>
+<h2 id="not-built-yet">Not built yet<a class="headerlink" href="#not-built-yet" title="Permanent link">&para;</a></h2>
+<ul>
+<li>TLS served from a keystore, and maximum concurrent calls.</li>
+<li>Dynamic client registration in the sample realm, so clients register themselves.</li>
+<li>Opaque tokens (introspection). Only JWT access tokens are supported.</li>
+<li>Notifications from server to client over HTTP.</li>
+<li>Row filters and field visibility per caller, which come after 1.0. <a href="#everyone-reads-the-same-rows">Everyone reads the same rows</a>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../connecting-clients/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Connecting agents and clients">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Connecting agents and clients
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../clustered-deployment/" class="md-footer__link md-footer__link--next" aria-label="Next: Running several instances">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Running several instances
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright (c) 2026 Doug Clarke. EPL-2.0 OR BSD-3-Clause. EclipseLink™ is a trademark of the Eclipse Foundation, Inc. Maintained by Doug Clarke, <a href="https://www.dcdconsulting.ca/services/engineering">DCD Consulting</a>.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "content.code.copy", "search.highlight"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": ["latest", "0.2-draft"], "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

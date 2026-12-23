@@ -1,0 +1,2205 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Dynamic, codeless MCP for any relational database, built on EclipseLink™. An incubator project, independent and not an official Eclipse Foundation or EclipseLink project.">
+      
+      
+      
+        <link rel="canonical" href="https://djclarke.github.io/Persidom-MCP/0.2.0-alpha.2/sensitive-columns/">
+      
+      
+        <link rel="prev" href="../upgrading/">
+      
+      
+        <link rel="next" href="../reading-data/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Sensitive columns - Persidom MCP</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#sensitive-columns" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+  Incubator project: independent, not an official Eclipse Foundation or EclipseLink project. Formats and tool names
+  may change before a release.
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  This is not the latest release of these docs.
+  <a href="../.."><strong>Go to the latest.</strong></a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL(".."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Persidom MCP" class="md-header__button md-logo" aria-label="Persidom MCP" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Persidom MCP
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Sensitive columns
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/djclarke/Persidom-MCP" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    djclarke/Persidom-MCP
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Persidom MCP" class="md-nav__button md-logo" aria-label="Persidom MCP" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Persidom MCP
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/djclarke/Persidom-MCP" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    djclarke/Persidom-MCP
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start here
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Start here
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../what-the-skill-does/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What the skill does on your computer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design-database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing a database to design against
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../building-a-definition/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building a server definition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-a-definition/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing a definition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../your-repository/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your own repository
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading a definition
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using a server
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using a server
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensitive columns
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensitive columns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-can-happen-to-a-column" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What can happen to a column
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-default-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The default rules
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The default rules">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#built-in-names-stored-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Built-in names: stored credentials
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#built-in-names-personal-and-payment-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Built-in names: personal and payment data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keys-and-relationships" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keys and relationships
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-a-name-check-cant-find" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a name check can't find
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-own-patterns-and-handling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Your own patterns and handling
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Your own patterns and handling">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#changing-the-rules-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changing the rules later
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#masks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Masks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-agents-can-do-with-them" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What agents can do with them
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What agents can do with them">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#in-writes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In writes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-named-queries-and-reports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In named queries and reports
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-this-does-not-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What this does not do
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reading-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reading data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../queries-and-reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Named queries and reports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../interactive-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interactive results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code Mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../entity-kinds/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Entity kinds: reference, external and writable
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multitenancy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multitenancy: data that belongs to tenants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writes-and-locking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writes and optimistic locking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../history-and-as-of/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Row history and as-of reads
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit log and change records
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running a server for others
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Running a server for others
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../packaging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packaging a server for others
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../connecting-clients/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connecting agents and clients
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remote-http-oauth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote HTTP with OAuth
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clustered-deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several instances
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../embedding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedding a server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spring-boot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spring Boot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../connections-and-monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connections, pool and monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../running-the-jvm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running the JVM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../load-testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Load testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-can-happen-to-a-column" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What can happen to a column
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-default-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The default rules
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The default rules">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#built-in-names-stored-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Built-in names: stored credentials
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#built-in-names-personal-and-payment-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Built-in names: personal and payment data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keys-and-relationships" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keys and relationships
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-a-name-check-cant-find" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a name check can't find
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-own-patterns-and-handling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Your own patterns and handling
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Your own patterns and handling">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#changing-the-rules-later" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changing the rules later
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#masks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Masks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-agents-can-do-with-them" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What agents can do with them
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What agents can do with them">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#in-writes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In writes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-named-queries-and-reports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In named queries and reports
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-this-does-not-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What this does not do
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="sensitive-columns">Sensitive columns<a class="headerlink" href="#sensitive-columns" title="Permanent link">&para;</a></h1>
+<p>Many databases store passwords, tokens and personal data beside ordinary data. This page says how Persidom MCP
+recognizes such columns, what agents see of them, and how you change both, at any time.</p>
+<ul>
+<li><strong>Stored credentials</strong> (a password or its hash, a token, a key) are <strong>mapped and hidden</strong>: the entity has the
+  attribute, and no result shows it.</li>
+<li><strong>Personal and payment data</strong> (a birth date, a card number) is <strong>mapped and shown</strong>, and listed for you to decide on.</li>
+<li>You can add your own naming patterns, replace the built-in ones, and choose what happens to the columns they match.</li>
+</ul>
+<p><code>init</code> names every column it treats this way, in its output and in the generated <code>README.md</code>.</p>
+<h2 id="what-can-happen-to-a-column">What can happen to a column<a class="headerlink" href="#what-can-happen-to-a-column" title="Permanent link">&para;</a></h2>
+<p>First, a column is <strong>mapped</strong> (its entity has an attribute for it) or <strong>not mapped</strong>. Then, a mapped attribute is shown,
+hidden or masked in the JSON that agents get.</p>
+<table>
+<thead>
+<tr>
+<th>Handling</th>
+<th>In the entity</th>
+<th>In results</th>
+<th>An agent can write it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>shown</code></td>
+<td>Mapped</td>
+<td>The value</td>
+<td>Yes, where a write tool allows it</td>
+</tr>
+<tr>
+<td><code>masked</code></td>
+<td>Mapped</td>
+<td>Part of the value, or <code>****</code> (<a href="#masks">masks</a>)</td>
+<td>Yes, with the full value</td>
+</tr>
+<tr>
+<td><code>hidden</code></td>
+<td>Mapped</td>
+<td>Nothing: agents aren't told that it exists</td>
+<td>Yes, where a write tool allows it</td>
+</tr>
+<tr>
+<td><code>not-mapped</code></td>
+<td>Not mapped</td>
+<td>Nothing</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The choice between hidden and not mapped matters for creates.</strong> When a column is <code>NOT NULL</code> and has no default, a row
+can't be created without a value for it. A hidden attribute can take that value, so creates still work. If the column is
+not mapped, agents can't create rows of that entity. Updates and deletes don't touch the column, so they still work.
+<code>init</code> and <code>edit sensitive</code> <a href="../building-a-definition/#columns-that-are-not-mapped-and-creates">warn you</a> about each such
+column before you decide.</p>
+<p>Choose <code>not-mapped</code> when the server should not read the column at all, for example because its database account has no
+<code>SELECT</code> on it. A hidden column is still read from the database.</p>
+<h2 id="the-default-rules">The default rules<a class="headerlink" href="#the-default-rules" title="Permanent link">&para;</a></h2>
+<p>A column is compared with these rules in order, and the first match decides:</p>
+<ol>
+<li>Your own patterns, if you gave any, in the order you gave them.</li>
+<li>The built-in names of stored credentials: <strong>mapped, hidden</strong>.</li>
+<li>The built-in names of personal and payment data: <strong>mapped, shown, and listed for you to review</strong>.</li>
+<li>Anything else is mapped and shown.</li>
+</ol>
+<p>Names are compared without case and without separators, so <code>API_KEY</code>, <code>apiKey</code> and <code>api-key</code> are the same name. A name is
+split into words at separators and capitals: <code>AuthToken</code> and <code>AUTH_TOKEN</code> are the words auth and token.</p>
+<h3 id="built-in-names-stored-credentials">Built-in names: stored credentials<a class="headerlink" href="#built-in-names-stored-credentials" title="Permanent link">&para;</a></h3>
+<p>Handled as <code>hidden</code> unless you change it.</p>
+<table>
+<thead>
+<tr>
+<th>Where in the name</th>
+<th>Names</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Credential, anywhere in the name</td>
+<td><code>password</code>, <code>passwd</code>, <code>passphrase</code>, <code>passcode</code>, <code>passwort</code>, <code>kennwort</code>, <code>motdepasse</code>, <code>contrasena</code>, <code>contraseña</code>, <code>wachtwoord</code>, <code>credential</code>, <code>secret</code>, <code>apikey</code>, <code>privatekey</code>, <code>accesskey</code>, <code>encryptionkey</code>, <code>signingkey</code>, <code>sessionkey</code>, <code>authkey</code>, <code>activationkey</code>, <code>authtoken</code>, <code>accesstoken</code>, <code>refreshtoken</code>, <code>resettoken</code>, <code>sessiontoken</code>, <code>remembertoken</code>, <code>recoverycode</code>, <code>backupcode</code>, <code>verificationcode</code>, <code>activationcode</code>, <code>securityanswer</code>, <code>connectionstring</code>, <code>snmpcommunity</code>, <code>passhash</code>, <code>passsalt</code>, <code>pwdhash</code>, <code>pwdsalt</code>, <code>pwhash</code>, <code>pwsalt</code></td>
+</tr>
+<tr>
+<td>Credential, at the end of the name</td>
+<td><code>token</code>, <code>pwd</code>, <code>dbpass</code>, <code>userpass</code>, <code>loginpass</code>, <code>adminpass</code>, <code>smtppass</code>, <code>mailpass</code>, <code>ftppass</code>, <code>ldappass</code>, <code>proxypass</code></td>
+</tr>
+<tr>
+<td>Credential, as a word of its own</td>
+<td><code>pwd</code>, <code>token</code>, <code>tokens</code>, <code>otp</code>, <code>totp</code>, <code>psk</code>, <code>creds</code></td>
+</tr>
+<tr>
+<td>Credential, as the last word</td>
+<td><code>pass</code>, <code>pw</code>, <code>salt</code></td>
+</tr>
+</tbody>
+</table>
+<p>So <code>PASSWORD_HASH</code>, <code>userpwd</code>, <code>smtp_password</code>, <code>authToken</code>, <code>client_secret</code> and <code>api_key</code> are all recognized.</p>
+<p>A column that only says something <strong>about</strong> a credential is not one:</p>
+<table>
+<thead>
+<tr>
+<th>Not a credential when</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The last word is</td>
+<td><code>id</code>, <code>type</code>, <code>name</code>, <code>label</code>, <code>description</code>, <code>count</code>, <code>status</code>, <code>state</code>, <code>policy</code>, <code>algorithm</code>, <code>algo</code>, <code>method</code>, <code>format</code>, <code>length</code>, <code>expiry</code>, <code>expires</code>, <code>expiration</code>, <code>changed</code>, <code>updated</code>, <code>created</code>, <code>date</code>, <code>at</code>, <code>enabled</code>, <code>required</code></td>
+</tr>
+<tr>
+<td>The type is</td>
+<td>a flag, a date or time, an interval, a small integer or a floating point number</td>
+</tr>
+<tr>
+<td>It is a whole number, unless the name ends in</td>
+<td><code>password</code>, <code>passcode</code>, <code>token</code>, <code>otp</code></td>
+</tr>
+<tr>
+<td>It is text of at most</td>
+<td>3 characters (7 for <code>pass</code>, <code>pw</code> and <code>salt</code>)</td>
+</tr>
+<tr>
+<td>The name contains</td>
+<td><code>secretary</code></td>
+</tr>
+<tr>
+<td>It is a foreign key to</td>
+<td>a column that is not a credential itself, such as <code>API_KEY</code> referring to <code>API_KEYS.ID</code></td>
+</tr>
+</tbody>
+</table>
+<p>So <code>password_changed_at</code>, <code>must_change_password</code>, <code>max_tokens</code> and <code>api_key_id</code> are ordinary columns.</p>
+<h3 id="built-in-names-personal-and-payment-data">Built-in names: personal and payment data<a class="headerlink" href="#built-in-names-personal-and-payment-data" title="Permanent link">&para;</a></h3>
+<p>Shown, and listed for you to review, unless you change it.</p>
+<table>
+<thead>
+<tr>
+<th>Where in the name</th>
+<th>Names</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Personal, anywhere in the name</td>
+<td><code>birthdate</code>, <code>birthday</code>, <code>dateofbirth</code>, <code>socialsecurity</code>, <code>socialinsurance</code>, <code>nationalid</code>, <code>passport</code>, <code>driverlicense</code>, <code>driverslicense</code>, <code>driverlicence</code>, <code>driverslicence</code>, <code>taxid</code>, <code>taxpayer</code>, <code>creditcard</code>, <code>debitcard</code>, <code>bankaccount</code>, <code>routingnumber</code>, <code>securitycode</code></td>
+</tr>
+<tr>
+<td>Personal, at the end of the name</td>
+<td><code>cardnumber</code>, <code>cardnum</code>, <code>cardno</code></td>
+</tr>
+<tr>
+<td>Personal, as a word of its own</td>
+<td><code>dob</code>, <code>ssn</code>, <code>iban</code>, <code>cvv</code>, <code>cvc</code>, <code>cvv2</code>, <code>pan</code></td>
+</tr>
+<tr>
+<td>Personal, as the whole name</td>
+<td><code>pin</code>, <code>pincode</code>, <code>pinnumber</code>, <code>sin</code>, <code>sinnumber</code>, <code>ccnumber</code>, <code>ccnum</code></td>
+</tr>
+</tbody>
+</table>
+<p>Flags are not listed, and neither is a name whose last word is in the "about" list above, except for <code>national_id</code>,
+<code>tax_id</code> and a date of birth. Names, email addresses, phone numbers and salaries are <strong>not</strong> in the built-in names, because
+they are often what a server is for. Add a pattern for them if agents should not see them in full.</p>
+<h3 id="keys-and-relationships">Keys and relationships<a class="headerlink" href="#keys-and-relationships" title="Permanent link">&para;</a></h3>
+<p>Every result and every call names a row by its key, so a key can't be hidden or masked. A table with a sensitive column in
+its key, such as sessions keyed by their token, is not mapped at all, and <code>init</code> names it. To map it anyway, say that the
+column is <code>shown</code>.</p>
+<p>A sensitive column that is a foreign key becomes a plain attribute with its handling, not a relationship, because a
+relationship shows its target's key. A foreign key to a sensitive column that isn't the target's key (a unique email, say)
+stays a relationship: agents see the target's key, not the sensitive value. When it can't be a relationship, it is handled
+like the column it refers to, whatever its own name is.</p>
+<h3 id="what-a-name-check-cant-find">What a name check can't find<a class="headerlink" href="#what-a-name-check-cant-find" title="Permanent link">&para;</a></h3>
+<p><strong>Only names and types are compared, never the data.</strong> A password in a column called <code>VALUE</code> or <code>DATA</code>, as in a table of
+settings, is not recognized, and neither is one inside a JSON document or a comment. Look through the model yourself, and
+don't give the server's database account access to columns nobody should read through it.</p>
+<h2 id="your-own-patterns-and-handling">Your own patterns and handling<a class="headerlink" href="#your-own-patterns-and-handling" title="Permanent link">&para;</a></h2>
+<p>The same options work with <code>init</code> and, later, with <a href="#changing-the-rules-later"><code>edit sensitive</code></a>:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--sensitive &lt;pattern&gt;=&lt;handling&gt;</code></td>
+<td>Columns that match the pattern are handled this way. Repeatable</td>
+</tr>
+<tr>
+<td><code>--sensitive &lt;pattern&gt;</code></td>
+<td>The same, with the default handling for credentials</td>
+</tr>
+<tr>
+<td><code>--sensitive &lt;pattern&gt;=none</code></td>
+<td>Drops a pattern given earlier</td>
+</tr>
+<tr>
+<td><code>--sensitive-handling &lt;handling&gt;</code></td>
+<td>The handling for built-in credential names, and for your patterns that name none. Default <code>hidden</code></td>
+</tr>
+<tr>
+<td><code>--personal-handling &lt;handling&gt;</code></td>
+<td>The handling for built-in personal and payment names. Default: shown, and listed</td>
+</tr>
+<tr>
+<td><code>--built-in-names off</code></td>
+<td>Use your patterns <strong>instead of</strong> the built-in names. The default, <code>on</code>, uses them <strong>as well</strong></td>
+</tr>
+</tbody>
+</table>
+<p>A pattern is a glob (<code>*_SALARY</code>) or a regular expression (<code>re:.*(SALARY|BONUS).*</code>), compared without case with the whole
+column name, with <code>TABLE.COLUMN</code>, or with <code>SCHEMA.TABLE.COLUMN</code>. A handling is <code>not-mapped</code>, <code>hidden</code>, <code>shown</code>, <code>masked</code>,
+or <code>masked:&lt;mask&gt;</code>.</p>
+<div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>init<span class="w"> </span>...<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--sensitive<span class="w"> </span><span class="s1">'*_SALARY=hidden'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--sensitive<span class="w"> </span><span class="s1">'EMAIL=masked:email'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--sensitive<span class="w"> </span><span class="s1">'USERS.API_TOKEN=shown'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--personal-handling<span class="w"> </span>masked
+</code></pre></div>
+<ul>
+<li>To not map credentials by default: <code>--sensitive-handling not-mapped</code>.</li>
+<li>To use only your own names: <code>--built-in-names off</code> with your <code>--sensitive</code> patterns.</li>
+<li>To treat one column as ordinary: <code>--sensitive TABLE.COLUMN=shown</code>.</li>
+</ul>
+<p>The rules are kept in the definition's <code>selection.yaml</code>, so later commands use them too:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">sensitive</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">builtIn</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">              </span><span class="c1"># false: only the rules below</span>
+<span class="w">  </span><span class="nt">handling</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hidden</span><span class="w">           </span><span class="c1"># built-in credential names, and rules with no handling</span>
+<span class="w">  </span><span class="nt">personal</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">masked</span><span class="w">           </span><span class="c1"># built-in personal and payment names</span>
+<span class="w">  </span><span class="nt">rules</span><span class="p">:</span><span class="w">                     </span><span class="c1"># the first match decides, before the built-in names</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> columns</span><span class="p">:</span><span class="w"> </span><span class="s">"*_SALARY"</span><span class="p p-Indicator">,</span><span class="nt"> handling</span><span class="p">:</span><span class="w"> </span><span class="nv">hidden</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> columns</span><span class="p">:</span><span class="w"> </span><span class="nv">EMAIL</span><span class="p p-Indicator">,</span><span class="nt"> handling</span><span class="p">:</span><span class="w"> </span><span class="nv">masked email</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> columns</span><span class="p">:</span><span class="w"> </span><span class="nv">USERS.API_TOKEN</span><span class="p p-Indicator">,</span><span class="nt"> handling</span><span class="p">:</span><span class="w"> </span><span class="nv">shown</span><span class="w"> </span><span class="p p-Indicator">}</span>
+</code></pre></div>
+<h3 id="changing-the-rules-later">Changing the rules later<a class="headerlink" href="#changing-the-rules-later" title="Permanent link">&para;</a></h3>
+<p>You can change patterns or handling at any time, without generating the model again. <code>edit sensitive</code> compares <strong>every
+mapped entity</strong> with the rules and shows what would change. It changes nothing until you add <code>--apply</code>:</p>
+<div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>edit<span class="w"> </span>--definition<span class="w"> </span>defs/bank<span class="w"> </span>sensitive<span class="w"> </span>--sensitive<span class="w"> </span><span class="s1">'*SALARY*=masked'</span><span class="w"> </span>--sensitive<span class="w"> </span><span class="s1">'CARD_NUMBER=masked'</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>How sensitive columns are handled:
+  *SALARY*: masked
+  CARD_NUMBER: masked
+  built-in credential names: hidden
+  built-in personal and payment names: shown, and listed for you to review
+2 columns would change:
+  Account.cardNumber (PUBLIC.ACCOUNT.CARD_NUMBER): shown -&gt; masked last-4, your pattern CARD_NUMBER
+  Account.salary (PUBLIC.ACCOUNT.SALARY): shown -&gt; masked full, your pattern *SALARY*
+Personal or payment data that agents see (edit visibility hides or masks one, --personal-handling all):
+  Account.birthDate (PUBLIC.ACCOUNT.BIRTH_DATE)
+Nothing was changed. To make these changes and keep the rules, run this again with --apply. ...
+</code></pre></div>
+<ul>
+<li>With no options it checks the model against the rules it already has, which is useful after adding entities.</li>
+<li>New patterns go before the ones you gave earlier.</li>
+<li>An attribute you set to <code>shown</code> yourself stays shown when only a built-in name matches it. Your own pattern overrides it.</li>
+<li>A key or a relationship can't simply be hidden. Those are listed with the command that settles each one.</li>
+<li>If a change would break a named query or a write, nothing is changed and the message names it.</li>
+<li><a href="../building-a-definition/#take-back-an-edit"><code>edit undo</code></a> takes back the changes and the rules together.</li>
+</ul>
+<p>To change one attribute, or to map a column that is not mapped:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>edit visibility Customer.email masked email</code></td>
+<td>Shows, hides or masks one attribute</td>
+</tr>
+<tr>
+<td><code>edit add-attribute Users PASSWORD_HASH</code></td>
+<td>Maps a column that is not mapped. A sensitive one starts hidden or masked</td>
+</tr>
+<tr>
+<td><code>edit remove-attribute Users passwordHash</code></td>
+<td>The column is no longer mapped</td>
+</tr>
+</tbody>
+</table>
+<p>The model file holds the setting as a property of the attribute, <code>&lt;property name="mcp.visibility" value="masked last-4"/&gt;</code>.
+A mistake in it stops the server from starting.</p>
+<h2 id="masks">Masks<a class="headerlink" href="#masks" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Mask</th>
+<th>A result shows</th>
+<th>For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>full</code></td>
+<td><code>****</code></td>
+<td>Any value</td>
+</tr>
+<tr>
+<td><code>last-4</code> (also <code>last-3</code>, <code>last-2</code>, <code>last-1</code>)</td>
+<td><code>****1234</code></td>
+<td>Text and whole numbers</td>
+</tr>
+<tr>
+<td><code>email</code></td>
+<td><code>d***@example.com</code></td>
+<td>Text</td>
+</tr>
+<tr>
+<td><code>year</code></td>
+<td><code>1990</code></td>
+<td>Dates and times</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>A masked value is always text, and its length says nothing about the value's length.</li>
+<li>A value too short to mask, such as six characters with <code>last-4</code>, is shown as <code>****</code>.</li>
+<li>An empty value stays <code>null</code>, so agents can see that there is no value.</li>
+</ul>
+<p><code>masked</code> alone picks a mask from the column's type and name:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Mask</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A date or time</td>
+<td><code>year</code></td>
+</tr>
+<tr>
+<td>Text with <code>mail</code> in the name</td>
+<td><code>email</code></td>
+</tr>
+<tr>
+<td>Text or a whole number with <code>card</code>, <code>account</code>, <code>iban</code>, <code>phone</code>, <code>mobile</code>, <code>fax</code>, <code>ssn</code>, <code>social security</code>, <code>social insurance</code>, <code>passport</code>, <code>national id</code>, <code>tax id</code>, <code>license</code> or <code>routing</code> in the name, but not a security code or PIN</td>
+<td><code>last-4</code></td>
+</tr>
+<tr>
+<td>Anything else</td>
+<td><code>full</code></td>
+</tr>
+</tbody>
+</table>
+<p>If a pattern's mask doesn't suit a column it matches, such as <code>email</code> for a number, the column gets the mask from this table.</p>
+<h2 id="what-agents-can-do-with-them">What agents can do with them<a class="headerlink" href="#what-agents-can-do-with-them" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Hidden</th>
+<th>Masked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>describe_entity</code>, output schemas</td>
+<td>Not there</td>
+<td>Named, as text, with the mask and an example</td>
+</tr>
+<tr>
+<td><code>select</code></td>
+<td>"No such attribute"</td>
+<td>The masked value</td>
+</tr>
+<tr>
+<td>Filter</td>
+<td>"No such attribute"</td>
+<td>Only <code>isNull</code> and <code>isNotNull</code></td>
+</tr>
+<tr>
+<td><code>orderBy</code></td>
+<td>"No such attribute"</td>
+<td>Refused, because an order gives values away</td>
+</tr>
+<tr>
+<td><code>entity_history</code> and <code>asOf</code> reads</td>
+<td>Not there</td>
+<td>The masked value</td>
+</tr>
+<tr>
+<td>Named queries and reports</td>
+<td><a href="#in-named-queries-and-reports">See below</a></td>
+<td><a href="#in-named-queries-and-reports">See below</a></td>
+</tr>
+</tbody>
+</table>
+<p>The same holds for related entities, write results and interactive results.</p>
+<h3 id="in-writes">In writes<a class="headerlink" href="#in-writes" title="Permanent link">&para;</a></h3>
+<p>A write tool can set a hidden or masked attribute if its file lists the attribute under <code>set</code>. The tool's schema says that
+results don't show the value, or show it masked.</p>
+<table>
+<thead>
+<tr>
+<th>The agent sends</th>
+<th>On an update</th>
+<th>On a create</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The masked value it read</td>
+<td>The stored value stays</td>
+<td>Error</td>
+</tr>
+<tr>
+<td>Another masked value</td>
+<td>Error, and nothing is changed</td>
+<td>Error</td>
+</tr>
+<tr>
+<td>A full value</td>
+<td>Saved</td>
+<td>Saved</td>
+</tr>
+<tr>
+<td><code>null</code></td>
+<td>Cleared, if the column allows it</td>
+<td>Empty, if the column allows it</td>
+</tr>
+<tr>
+<td>Nothing</td>
+<td>The stored value stays</td>
+<td>Error if it is required</td>
+</tr>
+</tbody>
+</table>
+<p><strong>A date or time masked to its year</strong> must be whole to be saved. The year the agent read (<code>1990</code>) keeps the stored
+value. Anything else with a part missing is an error, and nothing is changed: another year (<code>1991</code>), a year and month, a
+date without its time for a timestamp, or a time without its offset where the column has one. The server never keeps the
+stored month and day under a new year, and never assumes January 1. It can't tell a guess from a real value, though: if
+an agent sends <code>1991-01-01</code>, that is saved. The tool tells agents not to fill in a missing part, and to ask the user.
+For a date where that risk matters, leave the attribute out of the update tool's <code>set</code>.</p>
+<p>So an agent can read an item, change one field and send everything back. The lock is checked first, so a row that someone
+else changed gives the usual <a href="../writes-and-locking/#when-a-write-conflicts">conflict</a>. Errors never show the stored value.</p>
+<p>Three rules for write files and locks:</p>
+<ul>
+<li><code>copy</code> can't copy a hidden or masked attribute into one that shows more of it. The server refuses to start.</li>
+<li>With <a href="../writes-and-locking/#choosing-a-lock">changed-attributes locking</a>, a masked attribute is compared only by what the
+  mask shows, and a hidden one is not compared, so a change that keeps the last four digits is not noticed. Use a version
+  column where that matters.</li>
+<li>A <code>min</code> or <code>max</code> on a hidden or masked attribute is enforced, and the error does not say the limit.</li>
+</ul>
+<h3 id="in-named-queries-and-reports">In named queries and reports<a class="headerlink" href="#in-named-queries-and-reports" title="Permanent link">&para;</a></h3>
+<p>The definition's own JPQL may use hidden and masked attributes in conditions, for example to find a user by an API key the
+caller passes. What it may return is checked when the server starts:</p>
+<ul>
+<li>A query that returns entities hides and masks their attributes as usual.</li>
+<li>A report column that selects a masked attribute shows it masked.</li>
+<li><code>COUNT</code>, <code>SUM</code> and <code>AVG</code> of a hidden or masked attribute are allowed.</li>
+<li>Anything else that would show a value is refused: a hidden attribute as a column, or a hidden or masked one in <code>MIN</code>,
+  <code>MAX</code>, <code>CONCAT</code>, <code>SUBSTRING</code>, <code>CASE</code> and other functions, or in a subquery that is selected.</li>
+</ul>
+<p>A <code>SUM</code> or <code>AVG</code> over a single row is that row's value. Group a report over sensitive amounts so that each group has
+enough rows.</p>
+<h2 id="what-this-does-not-do">What this does not do<a class="headerlink" href="#what-this-does-not-do" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>It is the same for every caller.</strong> Showing a value to some users and not to others is
+  <a href="https://github.com/djclarke/Persidom-MCP/issues/203">not built yet</a>.</li>
+<li><strong>The database still holds the value, and the server can read it.</strong> For a column that nobody should reach through the
+  server, choose <code>not-mapped</code> and give the server's account no access to it.</li>
+<li><strong>Audit lines are separate.</strong> They mask every value by default, but an attribute you mark <code>values</code> with
+  <a href="../audit/#what-an-audit-line-may-show"><code>edit audit</code></a> is written in full. Don't mark a hidden or masked one.</li>
+<li><strong>A mask does not by itself make a server compliant</strong> with PCI DSS, HIPAA or a privacy law.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../upgrading/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Upgrading a definition">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Upgrading a definition
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../reading-data/" class="md-footer__link md-footer__link--next" aria-label="Next: Reading data">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Reading data
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright (c) 2026 Doug Clarke. EPL-2.0 OR BSD-3-Clause. EclipseLink™ is a trademark of the Eclipse Foundation, Inc. Maintained by Doug Clarke, <a href="https://www.dcdconsulting.ca/services/engineering">DCD Consulting</a>.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "content.code.copy", "search.highlight"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": ["latest", "0.2-draft"], "provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
