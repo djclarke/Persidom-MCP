@@ -210,7 +210,7 @@ Compared with [the spec](design/server-definition.md): JSON is produced from the
 
 ## Stack
 
-Java 21, Maven, EclipseLink 5.0.2 (dynamic persistence), the official [MCP Java SDK](https://github.com/modelcontextprotocol/java-sdk) 2.2.0 core (no Spring), Eclipse Jetty 12.1 for streamable HTTP, Nimbus JOSE+JWT for OAuth access tokens, OpenTelemetry for metrics, Jackson 3 for YAML, H2 for the sample and tests.
+Java 21, Maven, EclipseLink 5.0.2 (dynamic persistence), the official [MCP Java SDK](https://github.com/modelcontextprotocol/java-sdk) 2.2.1 core (no Spring), Eclipse Jetty 12.1 for streamable HTTP, Nimbus JOSE+JWT for OAuth access tokens, OpenTelemetry for metrics, Jackson 3 for YAML, H2 for the sample and tests.
 
 ## Maintainer
 

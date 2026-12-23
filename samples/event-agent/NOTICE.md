@@ -14,7 +14,7 @@ PostgreSQL driver through Maven, and Maven downloads the agent's libraries, when
 | PostgreSQL | You install it (`brew install postgresql@17`); the sample only connects to it | PostgreSQL License | [postgresql.org](https://www.postgresql.org) |
 | PostgreSQL JDBC driver (pgjdbc) 42.7.4 | Maven (`dependency:copy`), run by `demo.sh` into `target/drivers/`; not bundled | BSD-2-Clause | [jdbc.postgresql.org](https://jdbc.postgresql.org) |
 | LangChain4j 1.25.0 (`langchain4j-mcp`, `langchain4j-ollama`, `langchain4j-open-ai`) and their dependencies | Maven, when `demo.sh` builds the agent; bundled into `agent/target/event-agent.jar` | Apache-2.0 (LangChain4j) | [github.com/langchain4j/langchain4j](https://github.com/langchain4j/langchain4j) |
-| SLF4J Simple 2.0.17 | Maven, bundled into the agent JAR | MIT | [slf4j.org](https://www.slf4j.org) |
+| SLF4J Simple 2.0.20 | Maven, bundled into the agent JAR | MIT | [slf4j.org](https://www.slf4j.org) |
 | JUnit 6.0.3 | Maven, for the agent's tests only; not bundled | EPL-2.0 | [junit.org](https://junit.org) |
 
 If you point the agent at another model (`llm.model`) or endpoint, that model's own licence applies.
