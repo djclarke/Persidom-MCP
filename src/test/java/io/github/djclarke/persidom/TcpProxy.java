@@ -117,13 +117,19 @@ final class TcpProxy implements AutoCloseable {
                     close(client);
                     continue;
                 }
-                Socket server = new Socket(host, port);
+                Socket server;
+                try {
+                    server = new Socket(host, port);
+                } catch (IOException e) {
+                    close(client); // the database is not there
+                    continue;
+                }
                 open.add(client);
                 open.add(server);
                 daemon(() -> pass(client, server, true));
                 daemon(() -> pass(server, client, false));
             } catch (IOException e) {
-                // closed, or the database is not there: the client sees its connection end
+                // closed
             }
         }
     }

@@ -320,7 +320,7 @@ public final class McpServerFactory {
 
     /** How many calls a program should run at once: few enough to leave connections for other callers. */
     private static int atOnce(ModelRuntime model) {
-        return Math.max(1, Math.min(3, model.definition().descriptor().connection().pool().max() - 1));
+        return Math.max(1, Math.min(3, model.connections().settings().max() - 1));
     }
 
     private static String overview(ModelRuntime model, ToolService tools) {

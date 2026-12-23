@@ -50,6 +50,9 @@ class DatabaseFailureTest {
         assertEquals(DatabaseFailure.READ_ONLY, of("90097", 90097), "H2");
         assertEquals(DatabaseFailure.READ_ONLY, of("HY000", 1290), "MySQL and MariaDB with --read-only");
         assertEquals(DatabaseFailure.STATEMENT_TIMEOUT, of("57014", 0));
+        assertEquals(DatabaseFailure.STATEMENT_TIMEOUT, of("55P03", 0), "PostgreSQL, lock_timeout");
+        assertEquals(DatabaseFailure.STATEMENT_TIMEOUT, of("40001", 1205), "MySQL, a lock not given in time");
+        assertEquals(DatabaseFailure.STATEMENT_TIMEOUT, of("HY000", 1205), "MariaDB, the same");
         assertEquals(DatabaseFailure.STATEMENT_TIMEOUT, DatabaseFailure.of(new SQLTimeoutException("slow")));
         for (String own : new String[] {"23505", "22001", "42P01", "42501", "40001", "HY000", null}) {
             assertNull(of(own, 0), "the statement's own fault: " + own);

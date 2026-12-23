@@ -50,6 +50,9 @@ Persidom MCP @VERSION@, built from @COMMIT@.
   longer holds calls for ever. A write cut off as it commits says that its outcome is unknown and how to find out. In 0.1.0
   these were all `DATABASE_ERROR`, and a read-only account was `PERMISSION_DENIED`, so change a program that relies on that
   ([Database outages](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connections-and-monitoring.md#database-outages)).
+- **Follow a call into PostgreSQL.** Audit lines name the database session each call used, which PostgreSQL's log prints
+  too. `audit.session` can also write the request id, or the caller for row security policies, into the session
+  ([Following a call into the database](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/audit.md#following-a-call-into-the-database)).
 - **JVM settings.** Desktop bundles and container images come with memory settings, and
   [Running the JVM](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/running-the-jvm.md) helps you size your own.
 - **Fixed:** a container image packaged with `metrics: none` could not start.

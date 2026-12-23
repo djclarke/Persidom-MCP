@@ -22,6 +22,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -50,14 +51,94 @@ class UnavailableTest {
         }
     }
 
-    /** With the tests that need to see a statement in the network traffic, or a server of its own. */
     @Nested
-    class OnPostgreSql extends Tests {
+    class OnPostgreSql extends NetworkTests {
 
         @Override
         Database database() {
             return Database.POSTGRESQL;
         }
+
+        @Override
+        void readOnly(Statement admin, boolean on) throws Exception {
+            admin.execute("ALTER ROLE " + user + (on ? " SET default_transaction_read_only = on"
+                    : " RESET default_transaction_read_only"));
+            proxy.cut(); // new connections are read-only
+        }
+
+        @Override
+        String lockTable() {
+            return "LOCK TABLE " + SCHEMA + ".customer IN ACCESS EXCLUSIVE MODE";
+        }
+
+        @Override
+        void lockTimeout(Statement admin, boolean on) throws Exception {
+            admin.execute("ALTER ROLE " + user + (on ? " SET lock_timeout = '1s'" : " RESET lock_timeout"));
+        }
+    }
+
+    /** MariaDB or MySQL, whichever is given. */
+    @Nested
+    class OnMySql extends NetworkTests {
+
+        @Override
+        Database database() {
+            return Database.MYSQL;
+        }
+
+        /** As an administrator does for maintenance or a switchover; open connections notice at once. */
+        @Override
+        void readOnly(Statement admin, boolean on) throws Exception {
+            admin.execute("SET GLOBAL read_only = " + (on ? "1" : "0"));
+        }
+
+        @Override
+        String lockTable() {
+            return "LOCK TABLES " + SCHEMA + ".customer WRITE";
+        }
+
+        @Override
+        void lockTimeout(Statement admin, boolean on) throws Exception {
+            admin.execute("SET GLOBAL innodb_lock_wait_timeout = " + (on ? "1" : "DEFAULT"));
+        }
+    }
+
+    /** Closing a TLS connection waits for the database once more, for as long as the network timeout says. */
+    @Nested
+    class OnMySqlOverTls extends Tests {
+
+        @Override
+        Database database() {
+            return Database.MYSQL;
+        }
+
+        @Override
+        boolean encrypted() {
+            return true;
+        }
+
+        @Test
+        void aCallToADatabaseThatHangsEnds() throws Exception {
+            proxy.freeze();
+            long start = System.nanoTime();
+            unavailable(assertThrows(ToolException.class, () -> name(1)), "timeout");
+            // 7 s for the answer, and for the driver to close that connection. The pool's others add nothing to it.
+            assertTrue(millisSince(start) < 18_000, "took " + millisSince(start));
+            proxy.thaw();
+            assertEquals("Ann", eventually());
+        }
+    }
+
+    /** With the tests that need to see a statement in the network traffic, or a server of its own. */
+    abstract static class NetworkTests extends Tests {
+
+        /** Makes the database refuse every change from the server's account, or accept them again. */
+        abstract void readOnly(Statement admin, boolean on) throws Exception;
+
+        abstract String lockTable();
+
+        /** Gives new connections one second to wait for a lock, less than the query timeout, or the default again. */
+        abstract void lockTimeout(Statement admin, boolean on) throws Exception;
 
         /** The driver's own way to end a slow query opens a second connection, which hangs too. */
         @Test
@@ -140,10 +221,9 @@ class UnavailableTest {
         @Test
         void aReadOnlyDatabaseRefusesChangesForNow() throws Exception {
             try (var writable = java.sql.DriverManager.getConnection(url, user, password)) {
-                String role = "ALTER ROLE " + user;
-                writable.createStatement().execute(role + " SET default_transaction_read_only = on");
+                Statement admin = writable.createStatement();
+                readOnly(admin, true);
                 try {
-                    proxy.cut(); // new connections are read-only
                     assertEquals("Ann", name(1));
                     for (int i = 0; i < 2; i++) {
                         ToolException e = assertThrows(ToolException.class, () -> create("Bob"));
@@ -164,9 +244,34 @@ class UnavailableTest {
                     assertTrue(out.toString(StandardCharsets.UTF_8).contains("0 failed, 1 skipped"), "a definition's "
                             + "write test can't run here: " + out.toString(StandardCharsets.UTF_8));
                 } finally {
-                    writable.createStatement().execute(role + " RESET default_transaction_read_only");
+                    readOnly(admin, false);
                 }
             }
+        }
+
+        /** The database's own limit on the wait for a row, or a key, that another transaction holds. */
+        @Test
+        void aChangeThatWaitsTooLongForALockIsNotAnOutage() throws Exception {
+            try (var other = java.sql.DriverManager.getConnection(url, user, password)) {
+                Statement admin = other.createStatement();
+                lockTimeout(admin, true);
+                try {
+                    proxy.cut(); // new connections have the limit
+                    name(1);
+                    other.setAutoCommit(false);
+                    admin.execute("UPDATE " + SCHEMA + ".customer SET name = 'Eve' WHERE id = 1");
+                    ToolException e = assertThrows(ToolException.class,
+                            () -> tools.call("rename_customer", Map.of("id", 1, "version", 1, "name", "Zoe")));
+                    assertEquals(Code.TIMEOUT, e.code(), e.getMessage());
+                    assertTrue(e.getMessage().contains("Nothing was changed"), e.getMessage());
+                    assertFalse(model.outage().isDown());
+                    other.rollback();
+                } finally {
+                    other.setAutoCommit(true);
+                    lockTimeout(admin, false);
+                }
+            }
+            assertEquals("Ann", name(1));
         }
 
         /** A slow query on a database that works is the query's fault, and no outage. */
@@ -174,7 +279,7 @@ class UnavailableTest {
         void aSlowStatementIsNotAnOutage() throws Exception {
             try (var blocker = java.sql.DriverManager.getConnection(url, user, password)) {
                 blocker.setAutoCommit(false);
-                blocker.createStatement().execute("LOCK TABLE " + SCHEMA + ".customer IN ACCESS EXCLUSIVE MODE");
+                blocker.createStatement().execute(lockTable());
                 ToolException e = assertThrows(ToolException.class, () -> name(1));
                 assertEquals(Code.TIMEOUT, e.code(), e.getMessage());
                 assertTrue(e.getMessage().contains("narrow the filter"), e.getMessage());

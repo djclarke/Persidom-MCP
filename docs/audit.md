@@ -31,6 +31,7 @@ and [2.10](../design/server-definition.md#210-change-history-and-change-records)
 | `tool`, `kind` | The tool, and `read`, `create`, `update` or `delete` |
 | `outcome` | `ok`, or the error code (`CONFLICT`, `BUSY`, `UNAVAILABLE`, ...) |
 | `ms`, `waitMs` | Time taken, and time spent waiting for a database connection (only when there was a wait) |
+| `dbSession` | On PostgreSQL, the process ids of the database sessions the call used ([below](#following-a-call-into-the-database)) |
 | `rows` | Items or report rows returned, or 1 for a single item or a write |
 | `arguments` | The call's arguments, with values masked (below) |
 | `test` | `true` for a call made by a [definition test](testing-a-definition.md), which was rolled back |
@@ -127,6 +128,83 @@ share one summary with the source `other`, so even a spread-out attack writes a 
 **Not yet.** OCSF format, OpenTelemetry log export and ready-made detection rules are on the
 [roadmap](../design/roadmap.md#security-events-and-attack-detection) (X4 to X6). Ask for the one you need.
 
+## Following a call into the database
+
+Every call reaches the database through the server's one account, so the database alone can't tell whose query it is
+running or refusing. On PostgreSQL there are two ways to connect the two. Other databases don't have this yet. If you
+want it for yours, please [ask for it](https://github.com/djclarke/Persidom-MCP/issues).
+
+**Always on, at no cost.** Each audit line has `dbSession`, the process ids of the PostgreSQL sessions the call used.
+PostgreSQL's log prints the same id in brackets, in its default `log_line_prefix`. So when a query fails, is cancelled
+or loses its connection, take the time and the id from one log and find them in the other:
+
+```text
+2026-12-23 09:13:26.361 UTC [3487] ERROR:  permission denied for table product
+```
+
+```json
+{"time":"2026-12-23T09:13:26.374Z","event":"tool_call","requestId":"f0840abf-3040-41cf-9fd4-154b935a458a",
+ "caller":"analyst","tool":"find_entity","outcome":"DATABASE_ERROR","ms":16,"dbSession":[3487]}
+```
+
+The server's own `Database error in ...` line has the request id, the session and PostgreSQL's error code (SQLState,
+such as `42501` here). Every connection also carries the server's name as its `application_name`, unless your JDBC URL
+sets `ApplicationName`, so `pg_stat_activity` shows which server holds it.
+
+Calls take turns on a connection, so the id alone doesn't name a call: match the time as well. An id is also the
+wrong one when the server connects through a pooler such as PgBouncer.
+
+**On request: write the call into the session.** To see in the database itself which call a session is running, while it
+runs, set `audit.session`:
+
+```yaml
+audit:
+  session: request          # off (default) | request | caller
+```
+
+| Setting | What the PostgreSQL session holds |
+|---|---|
+| `off` | The server's name only |
+| `request` | `application_name` is the server's name and the request id, such as `sales f0840abf-3040-...`. It shows in `pg_stat_activity`, and in the log if `log_line_prefix` has `%a` |
+| `caller` | The same, and the settings `persidom.request`, `persidom.caller`, `persidom.client` and `persidom.tenant`, for row security policies and triggers. Empty when a call has no such value |
+
+**What it costs.** With `request` or `caller`, each call sends one more small statement before its first query, so it
+takes one more round trip to the database. A call that runs several queries still pays once, as long as they use the
+same connection. Measured on one machine with 4 CPUs, shared by the server and PostgreSQL:
+
+| | `off` | `request` | `caller` |
+|---|---|---|---|
+| One row by key, database on the same machine | 0.27 ms | 0.31 ms | 0.35 ms |
+| One row by key, 0.5 ms network delay | 1.4 ms | 2.2 ms | 2.4 ms |
+| One row by key, calls per second with 10 callers at full speed | 6,150 | 5,150 | 5,250 |
+| An order and its lines, calls per second with 10 callers at full speed | 4,850 | 3,550 | 3,750 |
+| A report of about 15 ms | no clear difference | | |
+
+These time the tool calls alone, without HTTP and sign-in, so the difference an agent sees is smaller in proportion.
+
+Inside an [application of your own](embedding.md), on its `DataSource`, the values are written each time the server
+takes a connection and cleared before it goes back, so a call pays two round trips for each connection it takes.
+
+**Rows by caller.** With `session: caller`, a DBA can let PostgreSQL's row security decide which rows each caller sees:
+
+```sql
+ALTER TABLE note ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own_notes ON note
+  USING (owner = current_setting('persidom.caller', true));
+```
+
+- The server's account must not own the table, or be a superuser: PostgreSQL's policies don't apply to them.
+- The caller is the token's subject over HTTP, and `audit.caller` on stdio, which whoever starts the server chooses. Rely
+  on it only over HTTP with sign-in.
+- Keep such tables `external` or `writable`. A `reference` entity is answered from a cache that all callers share, so its
+  reads may never reach the database, and one caller could be given rows read for another.
+- If the values can't be written, the server closes that connection. A query never runs under another caller's values.
+- Don't use `caller` through a pooler in transaction mode, such as PgBouncer's `pool_mode = transaction`: the settings
+  can land in a different session from the query.
+
+**Personal data.** `caller` can put user ids into the database's own logs, for example when PostgreSQL logs statements
+with their parameters. `request` puts only the random request id there, which the audit log resolves to a caller.
+
 ## What an audit line may show
 
 By default, every argument value is masked as `"***"`. Entity names, attribute paths, filter operators, `select`,
@@ -165,6 +243,7 @@ descriptor:
 audit:
   changes: audit.mcp_change       # table for change records, in the same database
   caller: ${env:USER}             # who a stdio call is recorded as. HTTP uses the token's subject
+  session: off                    # what each call writes into its PostgreSQL session (see above)
 ```
 
 The server checks at startup that the table exists and can be read. If it doesn't, startup fails and prints the

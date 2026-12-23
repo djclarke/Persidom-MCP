@@ -43,17 +43,6 @@ project ([Q18](decisions.md#q18-repo-relationship)).
 
 ## Proposed, awaiting confirmation
 
-### S39. Caller identity in the database
-
-*Proposed 2026-12-21 (roadmap [F1 and F2](roadmap.md#enterprise-integration), [#202](https://github.com/djclarke/Persidom-MCP/issues/202)).*
-For F1 (0.2.0): `application_name` holds only the server name and request id, since PostgreSQL shows it to every
-user of `pg_stat_activity` and cuts it at 63 bytes; the subject, client id and request id go in transaction-local
-settings (`persidom.caller`, `persidom.client`, `persidom.request`) that only the session reads. Open: whether the
-subject is written by default (proposed: yes, with a setting to leave it out, since database logs may then hold
-personal data), and the setting names. Other databases get only the portable client info at first. For F2 (Later):
-whether a database role per caller comes from a claim mapping in the descriptor or a naming rule, and whether a
-caller with no mapped role is refused (proposed: refused, failing closed).
-
 ### S40. A policy engine for authorization
 
 *Proposed 2026-12-21 (roadmap [F3 and F4](roadmap.md#enterprise-integration), [#203](https://github.com/djclarke/Persidom-MCP/issues/203)).*

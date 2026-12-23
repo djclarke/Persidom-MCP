@@ -35,7 +35,7 @@ java -jar persidom-mcp-server.jar --definition defs/sales --drivers ~/jdbc/postg
 |---|---|---|
 | H2 | Every change | The whole test suite |
 | PostgreSQL 16 | Every change | The Chinook sample: `init`, `--validate`, and its reads and writes, with and without row history |
-| MariaDB 11.4 | Every change | `init`, `--validate`, reads, a create and an update, with MariaDB's own driver |
+| MariaDB 11.4 | Every change | `init`, `--validate`, reads, a create and an update, and [outages](#database-outages), with MariaDB's own driver |
 | MySQL 8.0 | Every change | The same as MariaDB, with MySQL's own driver |
 | Others with a JDBC driver, such as Oracle, SQL Server and Db2 | No | Expected to work through EclipseLink's support for them. Check a new definition with `--validate` and a few calls |
 
@@ -307,15 +307,17 @@ UNAVAILABLE: The database can't be reached. Nothing was read or changed, and not
 - **`retryAfterSeconds` grows** with the outage, from 5 to 60 seconds, so agents ask less often during a long one.
 - **`list_entities` and `describe_entity` still work.** They need no database.
 - **A database that hangs can't hold a call for ever.** A call waits for an answer for `limits.queryTimeoutSeconds` plus
-  5 seconds, 35 by default. PostgreSQL's driver can add to that while it closes the connection: expect about 40 seconds,
-  or about 70 over TLS. Until the first call gives up, hung calls hold their connections, and others can get `BUSY`.
+  5 seconds, 35 by default. The database's driver can add to that while it closes the connection: expect up to about 45
+  seconds, or about 75 over TLS, which MySQL's driver uses by default. Until the first call gives up, hung calls hold their connections, and others can get `BUSY`.
   Setting `queryTimeoutSeconds: 0` turns this limit off too. Opening a connection may take 10 seconds, or 60 while the
   server starts.
 - **A slow query isn't an outage.** When the database answers but a statement takes longer than
-  `limits.queryTimeoutSeconds`, the call gets `TIMEOUT`.
+  `limits.queryTimeoutSeconds`, the call gets `TIMEOUT`. So does a change that waits for a lock for longer than the
+  database itself allows (`innodb_lock_wait_timeout` on MySQL and MariaDB, `lock_timeout` on PostgreSQL).
 - **A write cut off as it commits** has an unknown outcome, and [its own answer](writes-and-locking.md#when-a-writes-outcome-is-unknown).
 
 The network limit uses JDBC's `setNetworkTimeout`, which the PostgreSQL, MySQL and MariaDB drivers support; H2 ignores it.
+Restarts, outages, hangs and read-only mode are tested on PostgreSQL, MySQL and MariaDB on every change.
 In a [host application](embedding.md), it is set on your `DataSource`'s connections while a call uses them, and put back
 afterwards. How long opening a connection may take is your pool's setting.
 
@@ -326,6 +328,8 @@ afterwards. How long opening a connection may take is your pool's setting.
   once even under overload: readiness never waits for a connection. When the database is down or doesn't answer,
   readiness is `503` within about 3 seconds, also when calls that hang hold every connection. On stdio, `--validate` does the same job.
 - Logs and [audit lines](audit.md) are JSON lines on stderr. `logging.level` sets the level.
+- To find the call behind a line in PostgreSQL's log or a session in `pg_stat_activity`, see
+  [Following a call into the database](audit.md#following-a-call-into-the-database).
 
 ## Metrics with OpenTelemetry
 

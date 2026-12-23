@@ -95,7 +95,8 @@ Calls run in their own transactions, never in your application's.
 `server.health()` checks the database and reports the pool's use, for your application's own health endpoint. It
 answers within about 3 seconds, also when the database hangs, and never throws. The body
 size limit, allowed origins, per-caller [request limit](remote-http-oauth.md#request-limits), paging limits, audit lines
-and metrics come from the definition. The address, TLS, and limits per source address or on failed sign-ins are your
+and metrics come from the definition, and so does what a call
+[writes into its PostgreSQL session](audit.md#following-a-call-into-the-database). The address, TLS, and limits per source address or on failed sign-ins are your
 application's to set.
 
 ## Your application's own JPA code

@@ -17,6 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -57,7 +61,37 @@ class DatabaseOutageTest {
         @Test
         void aReadSurvivesTheDatabaseEndingItsConnections() throws Exception {
             sql("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid <> pg_backend_pid() "
-                    + "AND datname = current_database() AND application_name = 'PostgreSQL JDBC Driver'");
+                    + "AND datname = current_database() AND backend_type = 'client backend'");
+            assertEquals("Ann", name(1));
+        }
+    }
+
+    /** MariaDB or MySQL, whichever is given. */
+    @Nested
+    class OnMySql extends Tests {
+
+        @Override
+        Database database() {
+            return Database.MYSQL;
+        }
+
+        /** As a restart does: MariaDB also leaves a last message on the connection, which the next call reads. */
+        @Test
+        void aReadSurvivesTheDatabaseEndingItsConnections() throws Exception {
+            try (Connection admin = DriverManager.getConnection(url, user, password);
+                 Statement kill = admin.createStatement()) {
+                List<Long> ids = new ArrayList<>();
+                try (ResultSet rs = kill.executeQuery("SELECT id FROM information_schema.processlist WHERE user = '"
+                        + serverUser + "'")) {
+                    while (rs.next()) {
+                        ids.add(rs.getLong(1));
+                    }
+                }
+                assertEquals(POOL, ids.size());
+                for (long id : ids) {
+                    kill.execute("KILL " + id);
+                }
+            }
             assertEquals("Ann", name(1));
         }
     }

@@ -77,7 +77,8 @@ public enum DatabaseFailure {
         if (readOnly(state, e.getErrorCode())) {
             return READ_ONLY;
         }
-        return state.equals("57014") || e instanceof SQLTimeoutException ? STATEMENT_TIMEOUT : null;
+        return state.equals("57014") || e instanceof SQLTimeoutException || lockTimeout(state, e.getErrorCode())
+                ? STATEMENT_TIMEOUT : null;
     }
 
     private static boolean lostConnection(String state) {
@@ -90,6 +91,12 @@ public enum DatabaseFailure {
             case "40003" -> true;
             default -> false;
         };
+    }
+
+    /** The database's own limit on waiting for a lock, where it is shorter than the query timeout. */
+    private static boolean lockTimeout(String state, int code) {
+        // PostgreSQL's lock_timeout. MySQL and MariaDB: innodb_lock_wait_timeout, 50 seconds by default.
+        return state.equals("55P03") || code == 1205 && (state.equals("HY000") || state.equals("40001"));
     }
 
     private static boolean readOnly(String state, int code) {

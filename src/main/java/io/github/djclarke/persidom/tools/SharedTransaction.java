@@ -123,6 +123,11 @@ public final class SharedTransaction implements AutoCloseable {
     }
 
     /** Rolls everything back: a test leaves no rows, history or change records. */
+    /** The one connection every step uses. */
+    Connection connection() {
+        return connection;
+    }
+
     @Override
     public void close() {
         try {
