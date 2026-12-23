@@ -87,7 +87,7 @@ public final class CallCommand {
                 return 1;
             }
         } catch (DefinitionException e) {
-            err.println("Invalid server definition: " + e.getMessage());
+            err.println(e.report());
             return 1;
         }
     }

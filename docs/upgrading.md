@@ -113,6 +113,7 @@ no title, so add one that says what the data is ([the descriptor](building-a-def
 | A password encrypted with EclipseLink's own tool was decrypted | It is not. Give the password itself, through a [reference](connections-and-monitoring.md#credentials) |
 | A `${file:...}` secret that its group or other users could read was accepted | It is refused, on Linux and macOS. Run `chmod 600` on the file ([Secret file permissions](connections-and-monitoring.md#secret-file-permissions)) |
 | The server started with a mapped table or column missing or unreadable, and only calls that used it failed | It doesn't start, and lists each one. Run `--validate` against the database before you deploy |
+| An HTTP server whose database was down when it started exited | It starts, isn't ready, and connects when the database is back. Set `connection.startup: fail` to keep the old behaviour ([Starting while the database is down](connections-and-monitoring.md#starting-while-the-database-is-down)) |
 
 Desktop bundles and clients that start the server over stdio need no change for the first three. See
 [Remote HTTP with OAuth](remote-http-oauth.md#configuration).

@@ -408,7 +408,7 @@ declares maintenance in a control file that the running server reads.
 - **Maintenance refuses reads and writes** unless the file says `block: writes`. Why: the aim is no database traffic.
 - **Maintenance ends by itself at `until`.** Without `until` it lasts until the file changes, which is the choice for
   work that may overrun. Why: a forgotten file must not keep the server closed.
-- **A server can start while its database is down** (M22, [#287](https://github.com/djclarke/Persidom-MCP/issues/287)), in the same release. Why: servers are often
+- **A server can start while its database is down** (M22, [#287](https://github.com/djclarke/Persidom-MCP/issues/287)), since moved ahead to 0.2.0 ([S36](#s36-starting-without-the-database)). Why: servers are often
   restarted during maintenance, and would otherwise fail to start.
 
 ### S58. Several instances share nothing but the database
@@ -551,6 +551,19 @@ Doing it in the database differs on each one, and needs design and testing that 
   server, and nothing that works is removed.
 - **`audit.session: caller` is for tracing** ([S39](#s39-caller-identity-in-the-database-session)). A row policy that reads
   its values is not a supported way to choose rows in 1.0.
+
+### S36. Starting without the database
+
+*Decided 2026-12-23 (Doug), for 0.2.0 (roadmap [M22](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56), [#287](https://github.com/djclarke/Persidom-MCP/issues/287)).*
+`connection.startup: wait | fail` says what a server does when its database can't be reached as it starts. The default is
+`wait` over HTTP and `fail` over stdio. `--validate` and `--test` always fail without the database.
+
+Why: over HTTP an orchestrator would restart a failed process in a loop, and readiness already says when to send traffic.
+Over stdio a desktop user should see the problem at once. The two commands exist to check against the database.
+
+As built: only an outage is waited for. A mistake in the definition or a login that the database refuses stops the server
+in both modes, and so does a database that doesn't fit the model once it is reached, because time doesn't solve those. An
+embedded server doesn't use the setting: its host decides.
 
 ### Q13a. Multi-caller database identity
 

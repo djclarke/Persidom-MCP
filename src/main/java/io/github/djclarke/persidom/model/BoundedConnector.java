@@ -15,6 +15,7 @@ package io.github.djclarke.persidom.model;
 import java.io.PrintWriter;
 import java.net.SocketTimeoutException;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.SQLNonTransientConnectionException;
 import java.util.Properties;
@@ -24,6 +25,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 
 import org.eclipse.persistence.exceptions.DatabaseException;
 import org.eclipse.persistence.sessions.Connector;
@@ -43,6 +45,8 @@ final class BoundedConnector implements Connector {
     static final long STARTUP_MILLIS = TimeUnit.SECONDS.toMillis(60);
     /** Afterwards. EclipseLink opens connections one at a time, so calls wait for each other here. */
     static final long CONNECT_MILLIS = TimeUnit.SECONDS.toMillis(10);
+
+    private static final int CLOSE_MILLIS = 1000;
 
     private final Connector connector;
     private final int networkMillis;
@@ -70,11 +74,39 @@ final class BoundedConnector implements Connector {
         if (outage.justHung()) {
             throw timedOut("The database did not answer a moment ago");
         }
+        return open(() -> {
+            Connection c = connector.connect(properties, session);
+            limitWaits(c, networkMillis);
+            return c;
+        }, connectMillis, outage::hung);
+    }
+
+    /**
+     * Connects once and closes the connection, to find out whether the database is there.
+     *
+     * @throws DatabaseException with the driver's exception as its cause
+     */
+    static void probe(String url, String user, String password) {
+        Connection c = open(() -> {
+            try {
+                return DriverManager.getConnection(url, user, password);
+            } catch (SQLException e) {
+                throw DatabaseException.sqlException(e, true);
+            }
+        }, CONNECT_MILLIS, () -> { });
+        try {
+            limitWaits(c, CLOSE_MILLIS);
+            c.close();
+        } catch (SQLException e) {
+            // it connected, which is what was asked
+        }
+    }
+
+    private static Connection open(Supplier<Connection> connect, long limit, Runnable hung) {
         CompletableFuture<Connection> opened = new CompletableFuture<>();
         Thread thread = new Thread(() -> {
             try {
-                Connection c = connector.connect(properties, session);
-                limitWaits(c, networkMillis);
+                Connection c = connect.get();
                 if (!opened.complete(c)) {
                     c.close(); // too late: nobody waits for it any more
                 }
@@ -84,14 +116,13 @@ final class BoundedConnector implements Connector {
         }, "persidom-connect");
         thread.setDaemon(true);
         thread.start();
-        long limit = connectMillis;
         try {
             return opened.get(limit, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             if (!opened.cancel(false)) {
                 return opened.join(); // it connected at the last moment
             }
-            outage.hung();
+            hung.run();
             throw timedOut("The database did not answer within " + limit + " ms");
         } catch (InterruptedException e) {
             opened.cancel(false);

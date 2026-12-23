@@ -76,6 +76,10 @@ Cloudflare. We have run it in OpenCode, and checked the types that Cloudflare's 
   longer holds calls for ever. A write cut off as it commits says that its outcome is unknown and how to find out. In 0.1.0
   these were all `DATABASE_ERROR`, and a read-only account was `PERMISSION_DENIED`, so change a program that relies on that
   ([Database outages](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connections-and-monitoring.md#database-outages)).
+- **Starts while the database is down.** An HTTP server no longer exits when its database can't be reached at startup. It
+  tells agents that the database is unavailable, and connects when it is back. Over stdio it still stops, and now names the
+  outage instead of blaming the definition. `connection.startup` changes either
+  ([Starting while the database is down](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connections-and-monitoring.md#starting-while-the-database-is-down)).
 - **Restarts let running calls finish.** A stopping server now answers the calls it is running, for up to 25 seconds. In
   0.1.0 a write could be saved while its caller got a dropped connection. With Docker, allow 30 seconds to stop
   ([Stopping and restarting](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/remote-http-oauth.md#stopping-and-restarting)).

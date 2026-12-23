@@ -230,6 +230,12 @@ public final class ToolService {
      *               descriptor can be changed in the next step (docs 2.9)
      */
     public ToolService(ModelRuntime model, boolean dryRun, boolean writesEnabled, boolean validating) {
+        this(model, dryRun, writesEnabled, validating, null);
+    }
+
+    /** @param started the access policy to go on with, when the service this one takes over from has started it */
+    private ToolService(ModelRuntime model, boolean dryRun, boolean writesEnabled, boolean validating,
+                        AccessPolicy started) {
         this.whole = this;
         this.allowed = null;
         this.model = model;
@@ -299,7 +305,8 @@ public final class ToolService {
         addWriteTools();
         this.surface = surfaceOf();
         List<String> accessProblems = new ArrayList<>();
-        this.accessPolicy = d.access() == null || model.offline() && d.access().policy() != null ? null
+        this.accessPolicy = started != null ? started : d.access() == null
+                || model.offline() && !model.waiting() && d.access().policy() != null ? null
                 : GrantPolicy.of(d.access(), surface, ToolService.class.getClassLoader(), accessProblems);
         if (!accessProblems.isEmpty()) {
             String message = "access does not fit the definition:" + list(accessProblems);
@@ -332,6 +339,43 @@ public final class ToolService {
         if (multitenant) {
             Multitenancy.checkTables(model, configuredTenant, warnings);
         }
+    }
+
+    /** The service on the real database, once a server that waited for it has it ({@link #startConnected}). */
+    private volatile ToolService connected;
+
+    /**
+     * On the service of a {@linkplain ModelRuntime#waiting waiting} model: the same tools on {@code live}, with the
+     * startup checks that need the database.
+     *
+     * @throws DefinitionException when the definition does not fit the database
+     */
+    public ToolService startConnected(ModelRuntime live) {
+        ToolService ready = new ToolService(live, dryRun, writesEnabled, false, accessPolicy);
+        if (!ready.fingerprint.equals(fingerprint)) {
+            // Clients, and the access policy, know the definition as it was.
+            throw new DefinitionException("The definition's files changed while the server waited for its database. "
+                    + "Start the server again to use them");
+        }
+        ready.auditLog = auditLog;
+        return ready;
+    }
+
+    /** From now on every call goes to {@code ready}. */
+    public void connected(ToolService ready) {
+        this.connected = ready;
+    }
+
+    /** What serves this service's calls once the database is there; null while waiting, or when it always was. */
+    private ToolService live() {
+        ToolService live = whole.connected;
+        if (live == null || allowed == null) {
+            return live;
+        }
+        if (connected == null) {
+            connected = live.forCaller(allowed);
+        }
+        return connected;
     }
 
     private void addReadTools() {
@@ -832,6 +876,10 @@ public final class ToolService {
      *                request id is assigned here
      */
     public Map<String, Object> call(String name, Map<String, Object> args, CallContext context) {
+        ToolService live = live();
+        if (live != null) {
+            return live.call(name, args, context);
+        }
         CallContext c = context == null ? CallContext.LOCAL : context;
         // The tenant: the caller's own (from a token, roadmap K4), else the descriptor's one tenant (stdio).
         String tenant = !multitenant ? null : c.tenant() != null ? c.tenant() : configuredTenant;
@@ -862,6 +910,9 @@ public final class ToolService {
                 tenantOf(c);
             }
             if (outer == null && usesDatabase(name)) {
+                if (model.waiting()) {
+                    throw unavailable(model.outage().reason(), call);
+                }
                 if (!model.outage().over(() -> model.databaseCheck().check())) {
                     throw unavailable(model.outage().reason(), call);
                 }

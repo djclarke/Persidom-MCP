@@ -57,6 +57,40 @@ public enum DatabaseFailure {
         return found;
     }
 
+    /**
+     * What a failure to connect while starting says: {@link #UNREACHABLE} or {@link #TIMEOUT} when the database may
+     * come back, or null when waiting would not help: a wrong password, a database that does not exist, no driver for
+     * the URL. Reads the driver's own exceptions only, because EclipseLink calls any failure to log in a
+     * communication failure.
+     */
+    public static DatabaseFailure whileStarting(Throwable failure) {
+        DatabaseFailure found = null;
+        for (Throwable t = failure; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof SQLException e && refusedForGood(e)) {
+                return null;
+            }
+            DatabaseFailure here = t instanceof DatabaseException ? null : ofOne(t);
+            if (here != null && here.isOutage() && found != TIMEOUT) {
+                found = here;
+            }
+        }
+        return found;
+    }
+
+    /** Failures that share the SQLStates or types of a lost connection, but come from the settings. */
+    private static boolean refusedForGood(SQLException e) {
+        String state = e.getSQLState() == null ? "" : e.getSQLState();
+        return state.startsWith("28")
+                // H2 gives this type to a database that does not exist, or whose file another process has open
+                || e instanceof SQLNonTransientConnectionException && !state.isEmpty() && !state.startsWith("08")
+                        && !lostConnection(state)
+                // DriverManager's own error, 08001
+                || String.valueOf(e.getMessage()).startsWith("No suitable driver")
+                // PostgreSQL's driver: no password given, no TLS on the server. MySQL and MariaDB: too many
+                // connections (1040), which passes.
+                || state.equals("08004") && e.getErrorCode() != 1040;
+    }
+
     private static DatabaseFailure ofOne(Throwable t) {
         if (t instanceof SocketTimeoutException) {
             return TIMEOUT;
