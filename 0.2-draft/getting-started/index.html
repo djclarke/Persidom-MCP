@@ -1649,6 +1649,11 @@ only sets the skill's runtime version.</p>
 Vulnerability scanners and tools such as Dependency-Track read it. A library that another one has built into its own
 JAR is not listed separately: for example, Nimbus JOSE + JWT carries a copy of Gson. JDBC drivers you add yourself are
 not in it either.</p>
+<p>A scanner can report a vulnerability that doesn't affect the runtime, because it is in code the runtime doesn't have or
+use. The project lists those, with the reason, in a <a href="https://github.com/djclarke/Persidom-MCP/blob/main/.vex/persidom-mcp-server.openvex.json">VEX file</a>
+in <a href="https://openvex.dev">OpenVEX</a> format, and the SBOM links to it. For example, <a href="https://trivy.dev">Trivy</a> reads both:</p>
+<div class="highlight"><pre><span></span><code>trivy<span class="w"> </span>sbom<span class="w"> </span>persidom-mcp-server-0.1.0.cdx.json<span class="w"> </span>--vex<span class="w"> </span>sbom-ref<span class="w"> </span>--show-suppressed
+</code></pre></div>
 <h2 id="a-server-is-a-definition-plus-the-runtime">A server is a definition plus the runtime<a class="headerlink" href="#a-server-is-a-definition-plus-the-runtime" title="Permanent link">&para;</a></h2>
 <p>The runtime is the same for every server. What makes a server is its <strong>server definition</strong>: a folder of files you
 can review in git, with no code and no passwords.</p>
