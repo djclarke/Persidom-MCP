@@ -17,6 +17,7 @@ import java.io.FileOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.security.Security;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -67,6 +68,9 @@ import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
  */
 public final class Main {
 
+    /** How long Java remembers that a host name wasn't found: a security property. */
+    static final String MISSING_HOST_SECONDS = "networkaddress.cache.negative.ttl";
+
     private Main() {
     }
 
@@ -75,6 +79,7 @@ public final class Main {
         // started without LANG) the JVM would print every non-ASCII character as '?'. The stdio transport
         // writes UTF-8 bytes itself, so only the command line output needs this.
         System.setErr(utf8(FileDescriptor.err));
+        lookUpMissingHostsAgainSoon();
         if ((args.length > 0 && List.of("tables", "init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "spring-boot", "secret", "test", "sample-db").contains(args[0]))
                 || List.of(args).contains("--validate") || List.of(args).contains("--test")) {
             System.setOut(utf8(FileDescriptor.out));
@@ -402,6 +407,17 @@ public final class Main {
             System.err.println("The database can be reached now, but the server can't use it, and stops. " + e.report());
             System.exit(1);
         });
+    }
+
+    /**
+     * Java remembers for 10 seconds that a host name wasn't found. A stopped database container has no name, so that
+     * would hold up the server's return after the database's (ServerStartup tries every 5 seconds at most). A value
+     * other than Java's default is the operator's own, and stays. Call before the first lookup, which reads it.
+     */
+    static void lookUpMissingHostsAgainSoon() {
+        if ("10".equals(Security.getProperty(MISSING_HOST_SECONDS))) {
+            Security.setProperty(MISSING_HOST_SECONDS, "1");
+        }
     }
 
     /** slf4j-simple writes to stderr; set its level from the descriptor before any logger is created. */
