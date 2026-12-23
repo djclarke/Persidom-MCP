@@ -1,7 +1,7 @@
 # Connecting agents and clients
 
 A Persidom MCP server speaks the Model Context Protocol, so any MCP client can use it: an IDE such as the
-Eclipse Theia IDE or VS Code, Claude Desktop, Claude Code, Claude on the web, MCP Inspector, or an agent you write
+Eclipse Theia IDE or VS Code, Claude Desktop, Claude Code, Claude on the web, ChatGPT, MCP Inspector, or an agent you write
 yourself. Nothing in the server is specific to one client or model. This page explains the ways a client can reach a
 server, which [package](packaging.md) fits each way, and what works today. Claude gets the most detail because it is
 the client we test with; the same commands, arguments and URLs work in the others.
@@ -28,7 +28,7 @@ can connect to a database anywhere the laptop can reach.
 | Claude custom connector | Streamable HTTP | A public HTTPS URL; users sign in through the browser | Claude on the web, Claude Desktop, Claude mobile | Not tried end to end yet (roadmap H5) |
 | Hosted server, token in a header | Streamable HTTP | A URL and a way to get a token (`package --as image`) | Claude Code, VS Code, MCP Inspector, any client that can send an `Authorization` header | Works. Tried end to end with the [AdventureWorks HTTP sample](../samples/adventureworks/http/README.md) |
 | Local server over HTTP, no sign-in (`--no-auth`) | Streamable HTTP | Nothing: the server listens on `127.0.0.1` only | MCP Inspector or Claude Code on the same machine | Works, for testing only |
-| Client config with a JAR | stdio | The bundled JAR (`package --as jar`), or the runtime JAR plus a definition folder | Eclipse Theia, VS Code, Claude Code, Claude Desktop, MCP Inspector, your own agent, any stdio client | Works. Needs Java 21 on the user's machine |
+| Client config with a JAR | stdio | The bundled JAR (`package --as jar`), or the runtime JAR plus a definition folder | Eclipse Theia, VS Code, Claude Code, Claude Desktop, the ChatGPT desktop app, MCP Inspector, your own agent, any stdio client | Works. Needs Java 21 on the user's machine |
 | Desktop bundle (Claude Desktop extension) | stdio | A `.mcpb` per platform, with its own Java runtime (`package --as mcpb`) | Claude Desktop and other [MCP Bundle](https://github.com/modelcontextprotocol/mcpb) clients | Works |
 
 ## Which one to choose
@@ -70,6 +70,37 @@ config. Over HTTP, VS Code can sign in through the browser: register the redirec
 <token>` header. VS Code can prompt for a password or token and keep it
 in its secret storage instead of the config file. VS Code's [MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)
 has the file formats. This has not been tried with Persidom MCP yet ([roadmap N3](../design/roadmap.md#agent-neutral)).
+
+## ChatGPT and Codex
+
+**ChatGPT desktop app.** The app, which includes Codex, starts a server on your machine over stdio. Add it under
+**Settings → MCP servers → Add server**, or in `~/.codex/config.toml`, the file the app shares with the Codex command
+line:
+
+```toml
+[mcp_servers.sales]
+command = "java"
+args = ["-jar", "/path/to/sales-1.0.0.jar", "--writes", "none"]
+
+[mcp_servers.sales.env]
+DB_URL = "jdbc:postgresql://db:5432/sales"
+DB_USER = "mcp_reader"
+DB_PASSWORD = "..."
+```
+
+Give the full path to `java` if the app doesn't find it, and restart the app after a change. `/mcp` in the message box
+lists the connected servers. `--writes none` gives a read-only view of a definition that has writes; leave it out to
+allow them. The password stays in that file unless the descriptor reads it from your computer's keychain with
+`${keychain:...}` or from a `${file:...}` secret ([Credentials](connections-and-monitoring.md#credentials)). This was
+tried on a Mac with the [Chinook sample](../samples/chinook/README.md) (2026-12-23), including its
+[interactive results](interactive-results.md). OpenAI's [MCP page](https://learn.chatgpt.com/docs/extend/mcp) has the
+other settings.
+
+**ChatGPT on the web.** ChatGPT calls servers from OpenAI's side, so it needs a hosted server with a public HTTPS
+address, or OpenAI's [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). Which plans
+allow a custom server, and whether they allow writes, is on OpenAI's
+[help page](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt). This has not been
+tried with Persidom MCP yet.
 
 ## Claude Desktop
 

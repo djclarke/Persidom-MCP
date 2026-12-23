@@ -206,7 +206,7 @@ is the only one that has gone up since."*
 ## 8. Store owner: how are sales doing?
 
 A short demo of [interactive results](../../docs/interactive-results.md). Use a client that supports MCP Apps, such as
-Claude Desktop, and give it these prompts in one conversation.
+Claude Desktop or the ChatGPT desktop app, and give it these prompts in one conversation.
 
 | Step | Prompt | Tool | What to show |
 |---|---|---|---|
