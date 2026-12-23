@@ -60,6 +60,8 @@ Persidom MCP @VERSION@, built from @COMMIT@.
   hides them from agents. You can add your own name patterns, and choose for each whether it is mapped, and shown, hidden or
   masked (`****1234`). `edit sensitive` reviews an existing definition, so run it on the ones you have
   ([Sensitive columns](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/sensitive-columns.md)).
+- **Carry on, and undo.** The skill picks up where a closed session stopped. `edit undo` takes back the last edit, and
+  `repo undo` the last committed step ([Your own repository](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/your-repository.md)).
 - **Desktop bundle on every build.** `mvn package` also writes the `.mcpb`. Run `repo build-file` again to get this in
   an existing repository.
 - **Fixed:** a named query that selects by primary key stopped the server from starting.
