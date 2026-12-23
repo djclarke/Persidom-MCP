@@ -30,6 +30,7 @@ import java.util.stream.Stream;
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.internal.databaseaccess.DatabasePlatform;
 import org.eclipse.persistence.internal.helper.DatabaseField;
+import org.eclipse.persistence.internal.helper.DatabaseTable;
 import org.eclipse.persistence.jpa.JpaHelper;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 
@@ -37,10 +38,16 @@ import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
 import io.github.djclarke.persidom.definition.MappingFiles;
 import io.github.djclarke.persidom.definition.ServerDefinition;
+import io.github.djclarke.persidom.generate.DefinitionGenerator;
+import io.github.djclarke.persidom.generate.Identifiers;
+import io.github.djclarke.persidom.generate.SchemaModel;
+import io.github.djclarke.persidom.generate.SensitivePolicy;
+import io.github.djclarke.persidom.generate.TableSelection;
 import io.github.djclarke.persidom.model.KeyGeneration;
 import io.github.djclarke.persidom.model.ModelRuntime;
 import io.github.djclarke.persidom.model.SchemaCheck;
 import io.github.djclarke.persidom.query.Mappings;
+import io.github.djclarke.persidom.query.Visibility;
 import io.github.djclarke.persidom.tools.ToolService;
 
 /**
@@ -75,6 +82,11 @@ public final class EditCommand {
         out.println("  describe <Entity>[.<attribute>] <text>   set mcp.description (\"\" removes it)");
         out.println("  required <Entity>.<attribute> [none]   every row has a value: creates must give it, updates can't clear it");
         out.println("  audit <Entity>.<attribute> values|confidential|none   whether audit logs may show its values");
+        out.println("  visibility <Entity>.<attribute> hidden|shown|masked [full|last-4|email|year]   what agents see of its values");
+        out.println("  sensitive [<options>] [--apply]    compare every mapped entity with the rules for sensitive columns, and show what");
+        out.println("                                     would change; --apply changes it and keeps the options in selection.yaml:");
+        SensitivePolicy.Changes.USAGE.forEach(l -> out.println("    " + l));
+        out.println("  add-attribute <Entity> <COLUMN> [<name>]   map a column that is not mapped; a sensitive one starts hidden");
         out.println("  history <Entity> [<schema.table>|none]   keep row history (default table <TABLE>_HIST)");
         out.println("  set-version <Entity> <attribute>   make an integer attribute the optimistic lock version");
         out.println("  unset-version <Entity>             make the version a basic attribute again");
@@ -101,12 +113,24 @@ public final class EditCommand {
         String description = null;
         String graph = null;
         Map<String, String> hints = new LinkedHashMap<>();
+        SensitivePolicy.Changes policyChanges = new SensitivePolicy.Changes();
+        boolean apply = false;
         List<String> op = new ArrayList<>();
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--definition" -> definition = i + 1 < args.length ? Path.of(args[++i]) : null;
                 case "--drivers" -> drivers = i + 1 < args.length ? Path.of(args[++i]) : null;
                 case "--with-inverse" -> withInverse = true;
+                case "--apply" -> apply = true;
+                case "--sensitive", "--sensitive-handling", "--personal-handling", "--built-in-names" -> {
+                    String flag = args[i];
+                    try {
+                        policyChanges.take(flag, i + 1 < args.length ? args[++i] : "");
+                    } catch (DefinitionException e) {
+                        err.println(flag + ": " + e.getMessage());
+                        return 2;
+                    }
+                }
                 case "--ttl" -> ttl = i + 1 < args.length ? args[++i] : "";
                 case "--description" -> description = i + 1 < args.length ? args[++i] : "";
                 case "--graph" -> graph = i + 1 < args.length ? args[++i] : "";
@@ -130,13 +154,17 @@ public final class EditCommand {
             usage(err);
             return 2;
         }
+        if (!op.get(0).equals("sensitive") && (apply || !policyChanges.isEmpty())) {
+            err.println("--apply and the options for sensitive columns go with: edit sensitive");
+            return 2;
+        }
         Path dir = definition.toAbsolutePath().normalize();
         Map<Path, String> snapshot = new LinkedHashMap<>();
         Path orm = null;
         try {
             ServerDefinition before = new DefinitionLoader(environment).load(dir);
             orm = before.mappings();
-            snapshot(before.mappingFiles(), before.modelFolder(), snapshot);
+            snapshot(dir, before.mappingFiles(), before.modelFolder(), snapshot);
 
             ModelEditor editor = ModelEditor.read(orm);
             String name = op.get(0);
@@ -236,6 +264,42 @@ public final class EditCommand {
                     arity(name, a, 2);
                     editor.audit(a.get(0), a.get(1));
                 }
+                case "visibility" -> {
+                    if (a.size() < 2 || a.size() > 3) {
+                        throw new DefinitionException("visibility takes <Entity>.<attribute> and one of " + Visibility.FORMS
+                                + "; got " + a);
+                    }
+                    editor.visibility(a.get(0), Visibility.parse(String.join(" ", a.subList(1, a.size()))));
+                }
+                case "sensitive" -> {
+                    arity(name, a, 0);
+                    SensitivePolicy policy = TableSelection.sensitiveIn(dir).with(policyChanges);
+                    SensitiveReview review;
+                    Identifiers names;
+                    try (ModelRuntime model = ModelRuntime.start(before, drivers)) {
+                        review = SensitiveReview.of(model, policy);
+                        names = SensitiveReview.names(model);
+                    }
+                    review.describe().forEach(out::println);
+                    if (!apply) {
+                        out.println("Nothing was changed. " + (review.changes().isEmpty() && policyChanges.isEmpty() ? ""
+                                : "To make these changes and keep the rules, run this again with --apply. To treat a "
+                                + "column differently, add --sensitive TABLE.COLUMN=<handling>"));
+                        return 0;
+                    }
+                    review.changes().forEach(c -> c.apply(editor, names));
+                    TableSelection.saveSensitive(dir, policy);
+                }
+                case "add-attribute" -> {
+                    if (a.size() != 2 && a.size() != 3) {
+                        throw new DefinitionException("add-attribute takes an entity, a column of its table and "
+                                + "optionally the attribute's name, got " + a);
+                    }
+                    try (ModelRuntime model = ModelRuntime.start(before, drivers)) {
+                        addAttribute(model, editor, TableSelection.sensitiveIn(dir), a.get(0), a.get(1),
+                                a.size() == 3 ? a.get(2) : null);
+                    }
+                }
                 case "history" -> {
                     if (a.size() == 1) {
                         editor.history(a.get(0), null);
@@ -331,11 +395,11 @@ public final class EditCommand {
             }
             return 0;
         } catch (DefinitionException e) {
-            restore(snapshot, orm);
+            restore(snapshot, orm, dir);
             err.println("Edit not applied: " + e.getMessage());
             return 1;
         } catch (RuntimeException e) {
-            restore(snapshot, orm);
+            restore(snapshot, orm, dir);
             throw e;
         }
     }
@@ -394,6 +458,35 @@ public final class EditCommand {
             }
             return null;
         });
+    }
+
+    /** Maps a column of the entity's table; one the policy calls sensitive is hidden or masked, never shown at once. */
+    private static void addAttribute(ModelRuntime model, ModelEditor editor, SensitivePolicy policy, String entity,
+                                     String column, String name) {
+        ClassDescriptor d = model.entity(entity);
+        if (d == null) {
+            throw new DefinitionException("No entity " + entity + "; entities are " + model.entities().keySet());
+        }
+        Map<String, SchemaModel.Table> tables = SensitiveReview.tables(model);
+        for (DatabaseTable t : d.getTables()) {
+            SchemaModel.Table table = tables.get(t.getQualifiedName());
+            SchemaModel.Column c = table == null ? null : table.columns().stream()
+                    .filter(x -> x.name().equalsIgnoreCase(column)).findFirst().orElse(null);
+            if (c == null) {
+                continue;
+            }
+            DatabaseMapping mapped = SensitiveReview.mapping(d, t, c.name());
+            if (mapped != null) {
+                throw new DefinitionException(c.name() + " is already mapped, as " + entity + "."
+                        + mapped.getAttributeName());
+            }
+            SensitivePolicy.Match m = DefinitionGenerator.matchPlain(policy, List.copyOf(tables.values()), table, c);
+            Visibility v = m == null || m.review() ? null : m.handling().mapped() ? m.handling().of(c) : Visibility.HIDDEN;
+            editor.addAttribute(entity, c, t == d.getTables().get(0) ? null : table.name(), name, v,
+                    SensitiveReview.names(model));
+            return;
+        }
+        throw new DefinitionException("No table of " + entity + " has a column " + column);
     }
 
     /** {@code key <Entity> [strategy [name] [allocation <n>]]}; a null strategy only shows the key. */
@@ -497,7 +590,7 @@ public final class EditCommand {
         try {
             ServerDefinition now = new DefinitionLoader(environment).load(dir);
             Map<Path, String> after = new LinkedHashMap<>();
-            snapshot(now.mappingFiles(), now.modelFolder(), after);
+            snapshot(dir, now.mappingFiles(), now.modelFolder(), after);
             log.add(edit, before, after);
         } catch (IOException | DefinitionException e) {
             err.println("Warning: this edit can't be taken back with edit undo: " + e.getMessage());
@@ -512,9 +605,13 @@ public final class EditCommand {
         }
     }
 
-    /** The ORM files and every named write file, so a failed edit can be undone. */
-    private static void snapshot(List<Path> mappingFiles, Path modelFolder, Map<Path, String> snapshot) {
+    /** The ORM files, every named write file and selection.yaml, so a failed edit can be undone. */
+    private static void snapshot(Path dir, List<Path> mappingFiles, Path modelFolder, Map<Path, String> snapshot) {
         try {
+            Path selection = dir.resolve(TableSelection.FILE);
+            if (Files.isRegularFile(selection)) {
+                snapshot.put(selection, Files.readString(selection));
+            }
             for (Path f : mappingFiles) {
                 snapshot.put(f, Files.readString(f));
             }
@@ -567,7 +664,14 @@ public final class EditCommand {
         return changes;
     }
 
-    private void restore(Map<Path, String> snapshot, Path mappings) {
+    private void restore(Map<Path, String> snapshot, Path mappings, Path dir) {
+        if (mappings != null && !snapshot.containsKey(dir.resolve(TableSelection.FILE))) {
+            try {
+                Files.deleteIfExists(dir.resolve(TableSelection.FILE)); // written by this edit
+            } catch (IOException x) {
+                err.println("Could not remove " + dir.resolve(TableSelection.FILE) + ": " + x.getMessage());
+            }
+        }
         // A renamed entity's files are new: remove them, as their old files come back.
         if (mappings != null && Files.isDirectory(mappings)) {
             List<Path> current = new ArrayList<>(MappingFiles.list(mappings));

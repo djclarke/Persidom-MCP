@@ -225,6 +225,17 @@ class MySqlMariaDbTest {
         return init("--include", "*");
     }
 
+    /** The review looks each mapped table up in the database it is in: the connection's own, or another by name. */
+    @Test
+    void aReviewOfSensitiveColumnsFindsTheTablesOfBothDatabases() throws Exception {
+        Path definition = init("--table", "site,a_persidom_it_other.reading");
+        edit(definition, "sensitive", "--sensitive", "*.name=masked", "--sensitive", "*.elsewhere=hidden", "--apply");
+        String site = Files.readString(definition.resolve("model/Site.xml"));
+        assertTrue(site.contains("value=\"masked"), site);
+        String reading = Files.readString(definition.resolve("model/Reading.xml"));
+        assertTrue(reading.contains("name=\"elsewhere\"") && reading.contains("value=\"hidden\""), reading);
+    }
+
     private Path init(String select, String tables) {
         Path out = dir.resolve("definition");
         ByteArrayOutputStream log = new ByteArrayOutputStream();

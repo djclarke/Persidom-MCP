@@ -63,6 +63,7 @@ import io.github.djclarke.persidom.query.AttributePath;
 import io.github.djclarke.persidom.query.Filters;
 import io.github.djclarke.persidom.query.LoadGraph;
 import io.github.djclarke.persidom.query.Mappings;
+import io.github.djclarke.persidom.query.Visibility;
 import io.github.djclarke.persidom.tools.OutputSchemas;
 import io.github.djclarke.persidom.tools.ToolException;
 import io.github.djclarke.persidom.tools.ToolException.Code;
@@ -133,11 +134,16 @@ public final class NamedWrite {
 
         /** Sets the caller's attributes that are present, then the fixed values, then the snapshots. */
         void apply(Targets targets, DynamicEntity entity, Map<String, Object> args, Action action) {
+            Set<String> unchanged = new java.util.HashSet<>();
             for (Map.Entry<String, Field> e : set.entrySet()) {
                 if (!args.containsKey(e.getKey()) || e.getKey().equals(position)) {
                     continue;
                 }
                 Field f = e.getValue();
+                if (isUnchanged(f, entity, args.get(e.getKey()), e.getKey(), action)) {
+                    unchanged.add(e.getKey());
+                    continue;
+                }
                 entity.set(e.getKey(), resolve(targets, f.mapping(), args.get(e.getKey()), f.allowed(), e.getKey()));
             }
             for (Map.Entry<DatabaseMapping, Object> e : fixed.entrySet()) {
@@ -162,7 +168,8 @@ public final class NamedWrite {
             // Bounds, once every value is in place, so a bound read through a relationship sees the new target.
             for (Map.Entry<String, Field> e : set.entrySet()) {
                 Field f = e.getValue();
-                if (args.get(e.getKey()) == null || (f.min() == null && f.max() == null) || e.getKey().equals(position)) {
+                if (args.get(e.getKey()) == null || (f.min() == null && f.max() == null) || e.getKey().equals(position)
+                        || unchanged.contains(e.getKey())) {
                     continue;
                 }
                 @SuppressWarnings("unchecked")
@@ -170,6 +177,29 @@ public final class NamedWrite {
                 checkBound(e.getKey(), value, f.min(), entity, true);
                 checkBound(e.getKey(), value, f.max(), entity, false);
             }
+        }
+
+        /**
+         * What a masked value sent for a hidden or masked attribute means (spec 4.3.1): in an update, the one the row
+         * now shows leaves the attribute as it is. Any other can't be stored, as the real value is not known.
+         */
+        private static boolean isUnchanged(Field f, DynamicEntity entity, Object sent, String name, Action action) {
+            Visibility v = Visibility.of(f.mapping());
+            boolean incomplete = v.isIncomplete(sent, Mappings.attributeType(f.mapping()));
+            if (!v.looksMasked(sent) && !incomplete) {
+                return false;
+            }
+            if (action == Action.UPDATE && v.isMasked()
+                    && sent.toString().strip().equals(v.json(entity.get(name)))) {
+                return true;
+            }
+            throw new ToolException(Code.INVALID_PARAMETER, "'" + name + "' is " + (incomplete
+                    ? "an incomplete date or time" : "a masked value")
+                    + (action == Action.CREATE ? ". A new row needs the full, unmasked value" + v.example(f.mapping())
+                    : (v.isMasked() ? ", and not the one this row shows" : "") + ". Send the full, unmasked value"
+                            + v.example(f.mapping()) + " to change it, or leave '" + name + "' out to keep it as it is")
+                    + (incomplete ? ". Don't fill in the missing part yourself: ask the user for it" : "")
+                    + ". Nothing was changed.");
         }
 
         private static void checkBound(String name, Comparable<Object> value, Object bound, DynamicEntity entity,
@@ -183,10 +213,12 @@ public final class NamedWrite {
             }
             int c = value.compareTo(limit);
             if (lower ? c < 0 : c > 0) {
-                String source = bound instanceof AttributePath p ? p.text() + ", " : "";
+                String source = bound instanceof AttributePath p ? p.text() : "";
+                boolean told = !(bound instanceof AttributePath p) || Visibility.of(p.last()).isShown();
                 throw new ToolException(Code.INVALID_PARAMETER, "'" + name + "' is " + EntityJson.value(value)
                         + ", " + (lower ? "below" : "above") + " its " + (lower ? "minimum" : "maximum") + " ("
-                        + source + EntityJson.value(limit) + "). Nothing was changed.");
+                        + source + (told ? (source.isEmpty() ? "" : ", ") + EntityJson.value(limit) : "")
+                        + "). Nothing was changed.");
             }
         }
 
@@ -237,16 +269,34 @@ public final class NamedWrite {
             }
             if (!fixed.isEmpty()) {
                 List<String> f = new ArrayList<>();
-                fixed.forEach((m, v) -> f.add(m.getAttributeName() + "="
-                        + (v instanceof Clock c ? c.token : EntityJson.value(v))));
+                fixed.forEach((m, v) -> f.add(m.getAttributeName() + (!Visibility.of(m).isShown() ? ""
+                        : "=" + (v instanceof Clock c ? c.token : EntityJson.value(v)))));
                 sb.append(" Sets ").append(String.join(", ", f)).append('.');
             }
         }
 
-        void schema(Map<String, Object> props, List<String> required) {
+        void schema(Map<String, Object> props, List<String> required, Action action) {
             for (Map.Entry<String, Field> e : set.entrySet()) {
                 Field f = e.getValue();
                 Map<String, Object> s = schemaOf(f.mapping(), f.allowed(), f.description());
+                Visibility v = Visibility.of(f.mapping());
+                if (v.isMasked() && action == Action.UPDATE) {
+                    // It also takes the masked text the agent read, which is not of the attribute's type.
+                    Object words = OutputSchemas.value(Mappings.jsonSchema(f.mapping())).get("description");
+                    Object d = s.get("description");
+                    s.remove("enum");
+                    s.putAll(v.inputSchema(f.mapping()));
+                    s.remove("format");
+                    if (words != null || f.allowed() != null) {
+                        s.put("description", (d == null ? "" : d + ". ") + "The full value is "
+                                + (f.allowed() != null ? "one of " + f.allowed().stream().map(EntityJson::value).toList()
+                                : "a " + words));
+                    }
+                }
+                if (!v.isShown()) {
+                    Object d = s.get("description");
+                    s.put("description", (d == null ? "" : d + ". ") + v.inputNote(action == Action.UPDATE));
+                }
                 if (f.bounds() != null) {
                     Object d = s.get("description");
                     s.put("description", (d == null ? "" : d + ". ") + "Must be " + f.bounds());
@@ -511,7 +561,14 @@ public final class NamedWrite {
             if (!target.isDirectToFieldMapping()) {
                 throw new DefinitionException(where + "copy target '" + e.getKey() + "' must be a basic attribute");
             }
-            copy.put(target, related(d, target, e.getKey(), e.getValue(), set, fixed, where, "copy source"));
+            AttributePath source = related(d, target, e.getKey(), e.getValue(), set, fixed, where, "copy source");
+            Visibility from = Visibility.of(source.last());
+            if (!from.mayCopyTo(Visibility.of(target))) {
+                throw new DefinitionException(where + "copies " + source.text() + ", which is " + from.text()
+                        + ", to '" + e.getKey() + "', where agents would see more of it. Give both the same visibility "
+                        + "(edit visibility), or hide '" + e.getKey() + "'");
+            }
+            copy.put(target, source);
         }
         return new Part(d, set, fixed, copy, ordered != null && ordered.position() != null
                 && set.containsKey(ordered.position().getAttributeName()) ? ordered.position().getAttributeName() : null);
@@ -885,14 +942,19 @@ public final class NamedWrite {
         }
         List<DatabaseMapping> compared = new ArrayList<>();
         if (action == Action.UPDATE) {
-            part.set().forEach((name, f) -> inputs.put(name, f.mapping()));
-            compared.addAll(inputs.values());
+            part.set().forEach((name, f) -> {
+                compared.add(f.mapping());
+                if (!Visibility.of(f.mapping()).isHidden()) { // an agent can't send back what it was never shown
+                    inputs.put(name, f.mapping());
+                }
+            });
             compared.addAll(part.fixed().keySet());
             compared.addAll(part.copy().keySet());
         } else {
             for (DatabaseMapping m : Mappings.of(root)) {
                 if (m.isCollectionMapping() || Mappings.isKey(root, m) || (!m.isDirectToFieldMapping()
-                        && !(m instanceof OneToOneMapping o && o.isForeignKeyRelationship()))) {
+                        && !(m instanceof OneToOneMapping o && o.isForeignKeyRelationship()))
+                        || Visibility.of(m).isHidden()) {
                     continue;
                 }
                 inputs.put(m.getAttributeName(), m);
@@ -1040,17 +1102,17 @@ public final class NamedWrite {
                 sb.append(" No optimistic lock: the last write wins.");
             }
         } else if (lock.changedAttributes()) {
-            if (action == Action.UPDATE) {
+            if (action == Action.UPDATE && !expectedInputs.isEmpty()) {
                 sb.append(" Pass 'expected': for each attribute you set, its current value as you read it before "
                         + "deciding to change it, not the new value (null if it was empty). If you have not read it, "
                         + "read it first. The change is refused if someone has changed those attributes "
                         + "since; changes to other attributes are not checked.");
-            } else if (action == Action.DELETE) {
+            } else if (action == Action.DELETE && !expectedInputs.isEmpty()) {
                 sb.append(" Pass 'expected': the value you read of every attribute (")
                         .append(String.join(", ", expectedInputs.keySet()))
                         .append("), so the row is not deleted if someone has changed it since.");
             }
-            if (action != Action.CREATE) {
+            if (action != Action.CREATE && !expectedInputs.isEmpty()) {
                 sb.append(CONFLICT_HELP.formatted(root.getAlias())
                         .replace("retry with the new version", "retry with the current values in 'expected'"));
             }
@@ -1107,6 +1169,11 @@ public final class NamedWrite {
             Map<String, Object> values = new LinkedHashMap<>();
             expectedInputs.forEach((name, m) -> {
                 Map<String, Object> v = schemaOf(m, null, null);
+                if (Visibility.of(m).isMasked()) {
+                    v.put("type", "string");
+                    v.remove("format");
+                    v.put("description", "As you read it, masked");
+                }
                 if (v.get("type") instanceof String t) {
                     v.put("type", List.of(t, "null"));
                 }
@@ -1133,11 +1200,11 @@ public final class NamedWrite {
             props.put(lock.inputName(), s);
             required.add(lock.inputName());
         }
-        part.schema(props, required);
+        part.schema(props, required, action);
         for (ItemsPart i : items) {
             Map<String, Object> itemProps = new LinkedHashMap<>();
             List<String> itemRequired = new ArrayList<>();
-            i.part().schema(itemProps, itemRequired);
+            i.part().schema(itemProps, itemRequired, Action.CREATE);
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("type", "object");
             item.put("properties", itemProps);
@@ -1687,6 +1754,9 @@ public final class NamedWrite {
      * their values: the agent reads them with the refresh call.
      */
     private void checkExpected(EntityManager em, DynamicEntity entity, Map<String, Object> args, boolean canFind) {
+        if (expectedInputs.isEmpty()) {
+            return; // every attribute compared is hidden; the UPDATE still compares them with the row just read
+        }
         Map<?, ?> expected = (Map<?, ?>) args.get(Lock.EXPECTED);
         List<String> changed = new ArrayList<>();
         for (Map.Entry<?, ?> e : expected.entrySet()) {
@@ -1740,6 +1810,13 @@ public final class NamedWrite {
         }
         if (!m.isDirectToFieldMapping()) {
             return jsonEquals(current, expected);
+        }
+        Visibility v = Visibility.of(m);
+        if (v.isMasked()) {
+            // Only what the agent was shown is compared, so the answer can't confirm a guess at the rest.
+            Object shown = v.looksMasked(expected) ? expected.toString().strip()
+                    : v.json(Mappings.convert(expected, Mappings.attributeType(m), Lock.EXPECTED + "." + name));
+            return v.json(current).equals(shown);
         }
         Object want = Mappings.convert(expected, Mappings.attributeType(m), Lock.EXPECTED + "." + name);
         if (want instanceof BigDecimal a && current instanceof BigDecimal b) {
@@ -1814,7 +1891,8 @@ public final class NamedWrite {
         if (!children.isEmpty()) {
             List<String> select = new ArrayList<>();
             for (DatabaseMapping m : Mappings.of(d)) {
-                if (!m.isCollectionMapping() || children.contains(m.getAttributeName())) {
+                if (!Visibility.of(m).isHidden()
+                        && (!m.isCollectionMapping() || children.contains(m.getAttributeName()))) {
                     select.add(m.getAttributeName());
                 }
             }

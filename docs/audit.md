@@ -153,7 +153,8 @@ java -jar persidom-mcp-server.jar edit --definition defs/sales audit Order.statu
 | `confidential` | Always mask it, even as a key | Name the attribute only, never a value |
 
 Mark `values` on attributes whose values help an audit and aren't sensitive, such as a status or a quantity. Mark
-`confidential` on personal or secret data, such as email addresses, phone numbers or salaries.
+`confidential` on personal or secret data, such as email addresses, phone numbers or salaries. These marks are about the audit trail only.
+What agents see of a value is its [visibility](sensitive-columns.md).
 
 ## Change records
 

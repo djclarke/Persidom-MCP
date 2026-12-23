@@ -124,6 +124,8 @@ With `{ "fromDate": "2026-01-01", "toDate": "2027-01-01" }`, the sample database
 - Paths such as `o.customer.region` are inner joins. Use `LEFT JOIN o.customer c` and select `c.region` to keep rows
   with no related entity.
 - A `<` or `&` in the JPQL goes in a CDATA section, as above, or is written `&lt;` and `&amp;`.
+- A column that selects a masked attribute shows it masked, and one that would show a hidden attribute stops the server from
+  starting ([sensitive columns](sensitive-columns.md#in-named-queries-and-reports)).
 - Reports always read the database, whatever the [kinds](entity-kinds.md) of the entities they use.
 
 ## Parameters

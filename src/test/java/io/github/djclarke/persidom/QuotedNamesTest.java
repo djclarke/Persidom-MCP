@@ -230,6 +230,55 @@ class QuotedNamesTest {
         }
     }
 
+    /** Sensitive columns with quoted names, and a foreign key that holds another row's sensitive value. */
+    @Test
+    void sensitiveColumnsThatNeedQuotes() throws IOException {
+        url = "jdbc:h2:mem:quotedsensitive;DB_CLOSE_DELAY=-1";
+        user = "sa";
+        password = "";
+        sql("""
+                CREATE TABLE "Person" ("Id" INT PRIMARY KEY, "Mail" VARCHAR(40) NOT NULL UNIQUE,
+                    "passwordHash" VARCHAR(40), "Version" INT NOT NULL);
+                CREATE TABLE "Visit" ("Id" INT PRIMARY KEY, "personMail" VARCHAR(40) REFERENCES "Person"("Mail"),
+                    "Version" INT NOT NULL);
+                INSERT INTO "Person" VALUES (1, 'ann@example.com', 'x9', 1);
+                INSERT INTO "Visit" VALUES (7, 'ann@example.com', 1);
+                """);
+        assertEquals(0, init("--include", "*"), output);
+        // Taken out of the model and put back, by name and by the review: quoted each time.
+        assertEquals(0, edit("remove-attribute", "Person", "passwordHash"), output);
+        assertEquals(0, edit("add-attribute", "Person", "passwordHash"), output);
+        String person = Files.readString(dir.resolve("model/Person.xml"));
+        assertTrue(person.contains("&quot;passwordHash&quot;"), person);
+        assertEquals(0, edit("remove-attribute", "Person", "passwordHash"), output);
+        assertEquals(0, edit("sensitive", "--apply"), output);
+        person = Files.readString(dir.resolve("model/Person.xml"));
+        assertTrue(person.contains("&quot;passwordHash&quot;"), person);
+
+        assertEquals(0, edit("set-kind", "Visit", "writable"), output);
+        assertEquals(1, edit("history", "Visit"), output);
+        sql(output.substring(output.indexOf("CREATE TABLE"), output.indexOf("GRANT ")));
+        assertEquals(0, edit("history", "Visit"), output);
+        assertEquals(Map.of("mail", "ann@example.com"), historicPerson());
+        assertEquals(0, edit("visibility", "Person.mail", "masked", "email"), output);
+        String masked = String.valueOf(historicPerson());
+        assertTrue(masked.contains("@example.com") && !masked.contains("ann"), masked);
+        assertEquals(0, edit("visibility", "Person.mail", "hidden"), output);
+        assertEquals(null, historicPerson());
+    }
+
+    /** The person of the visit's first version in its history. */
+    private Object historicPerson() {
+        try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(this::env).load(dir), drivers)) {
+            List<?> versions = (List<?>) new ToolService(model).call("entity_history", Map.of("entity", "Visit", "id", 7))
+                    .get("versions");
+            Map<?, ?> first = item((Map<?, ?>) versions.get(0));
+            String reference = first.keySet().stream().map(String::valueOf).filter(k -> k.startsWith("person"))
+                    .findFirst().orElse(null);
+            return first.get(reference);
+        }
+    }
+
     private static Map<?, ?> item(Map<?, ?> result) {
         return (Map<?, ?>) result.get("item");
     }

@@ -15,40 +15,51 @@ package io.github.djclarke.persidom.generate;
 import java.sql.Types;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Recognizes, by name and type, the columns {@code init} should not serve without a word (roadmap SK16): stored
- * credentials, which it does not map, and personal or payment data, which it maps and lists. Only metadata is read,
- * so a credential under a name that does not say so is not found.
+ * The built-in naming patterns for sensitive columns (roadmap SK16): stored credentials, and personal or payment data.
+ * Only a column's name and type are read, so a credential under a name that does not say so is not found. A user's own
+ * patterns are {@link SensitivePolicy.Rule}s. Every name below is listed in {@code docs/sensitive-columns.md}, and
+ * {@code SensitiveColumnsTest} fails when one is missing there.
+ *
+ * <p>Names are compared without case and separators: {@code API_KEY}, {@code apiKey} and {@code api-key} are the words
+ * api and key, and run together {@code apikey}.
  */
 final class SensitiveColumns {
 
-    /** Credential words long enough to be recognized inside a run-together name, such as {@code userpassword}. */
-    private static final Pattern CREDENTIAL = Pattern.compile("password|passwd|passphrase|passcode|passwort|kennwort"
-            + "|motdepasse|contrasena|contraseña|wachtwoord|credential|secret(?!ar)"
-            + "|(api|private|access|encryption|signing|session|auth|activation)key"
-            + "|(auth|access|refresh|reset|session|remember)token"
-            + "|(recovery|backup|verification|activation)code|securityanswer|connectionstring|snmpcommunity"
-            + "|(pass|pwd|pw)(hash|salt)|(db|user|login|admin|smtp|mail|ftp|ldap|proxy)pass$");
-
-    /** Short credential words, recognized only as a word of their own or at the end of the name. */
-    private static final Set<String> CREDENTIAL_WORDS = Set.of("pwd", "token", "tokens", "otp", "totp", "psk", "creds");
-    private static final Set<String> CREDENTIAL_LAST = Set.of("pass", "pw", "salt");
+    /** Credentials recognized anywhere in the run-together name, such as {@code userpassword}. */
+    static final List<String> CREDENTIAL_PARTS = List.of("password", "passwd", "passphrase", "passcode", "passwort",
+            "kennwort", "motdepasse", "contrasena", "contraseña", "wachtwoord", "credential", "secret", "apikey",
+            "privatekey", "accesskey", "encryptionkey", "signingkey", "sessionkey", "authkey", "activationkey",
+            "authtoken", "accesstoken", "refreshtoken", "resettoken", "sessiontoken", "remembertoken", "recoverycode",
+            "backupcode", "verificationcode", "activationcode", "securityanswer", "connectionstring", "snmpcommunity",
+            "passhash", "passsalt", "pwdhash", "pwdsalt", "pwhash", "pwsalt");
+    /** Credentials recognized at the end of the run-together name. */
+    static final List<String> CREDENTIAL_ENDS = List.of("token", "pwd", "dbpass", "userpass", "loginpass", "adminpass",
+            "smtppass", "mailpass", "ftppass", "ldappass", "proxypass");
+    /** Short credential words, recognized only as a word of their own. */
+    static final List<String> CREDENTIAL_WORDS = List.of("pwd", "token", "tokens", "otp", "totp", "psk", "creds");
+    /** Credential words recognized only as the last word, in a column long enough to hold one. */
+    static final List<String> CREDENTIAL_LAST = List.of("pass", "pw", "salt");
 
     /** A last word that makes the column say something about a credential rather than hold it. */
-    private static final Set<String> ABOUT = Set.of("id", "type", "name", "label", "description", "count", "status",
+    static final List<String> ABOUT = List.of("id", "type", "name", "label", "description", "count", "status",
             "state", "policy", "algorithm", "algo", "method", "format", "length", "expiry", "expires", "expiration",
             "changed", "updated", "created", "date", "at", "enabled", "required");
 
-    private static final Pattern PERSONAL = Pattern.compile("birthdate|birthday|dateofbirth|socialsecurity"
-            + "|socialinsurance|nationalid|passport|driver(s)?licen[cs]e|taxid|taxpayer|creditcard|debitcard"
-            + "|card(number|num|no)$|bankaccount|routingnumber|securitycode");
-    private static final Set<String> PERSONAL_WORDS = Set.of("dob", "ssn", "iban", "cvv", "cvc", "cvv2", "pan");
+    /** Personal and payment data recognized anywhere in the run-together name. */
+    static final List<String> PERSONAL_PARTS = List.of("birthdate", "birthday", "dateofbirth", "socialsecurity",
+            "socialinsurance", "nationalid", "passport", "driverlicense", "driverslicense", "driverlicence",
+            "driverslicence", "taxid", "taxpayer", "creditcard", "debitcard", "bankaccount", "routingnumber",
+            "securitycode");
+    /** Personal and payment data recognized at the end of the run-together name. */
+    static final List<String> PERSONAL_ENDS = List.of("cardnumber", "cardnum", "cardno");
+    /** Personal and payment words, recognized only as a word of their own. */
+    static final List<String> PERSONAL_WORDS = List.of("dob", "ssn", "iban", "cvv", "cvc", "cvv2", "pan");
     /** Names that are also ordinary words or parts of others, so they count only as the whole name. */
-    private static final Set<String> PERSONAL_NAMES = Set.of("pin", "pincode", "pinnumber", "sin", "sinnumber",
-            "ccnumber", "ccnum");
+    static final List<String> PERSONAL_NAMES = List.of("pin", "pincode", "pinnumber", "sin", "sinnumber", "ccnumber",
+            "ccnum");
 
     private SensitiveColumns() {
     }
@@ -61,8 +72,10 @@ final class SensitiveColumns {
         }
         String last = words.getLast();
         String compact = String.join("", words);
-        boolean named = CREDENTIAL.matcher(compact).find() || words.stream().anyMatch(CREDENTIAL_WORDS::contains)
-                || compact.endsWith("token") || compact.endsWith("pwd");
+        String searched = compact.replace("secretar", ""); // a secretary is not a secret
+        boolean named = CREDENTIAL_PARTS.stream().anyMatch(searched::contains)
+                || CREDENTIAL_ENDS.stream().anyMatch(compact::endsWith)
+                || words.stream().anyMatch(CREDENTIAL_WORDS::contains);
         return switch (c.jdbcType()) {
             case Types.BIT, Types.BOOLEAN, Types.TINYINT, Types.SMALLINT, Types.DATE, Types.TIME, Types.TIMESTAMP,
                  Types.TIME_WITH_TIMEZONE, Types.TIMESTAMP_WITH_TIMEZONE, Types.FLOAT, Types.REAL, Types.DOUBLE ->
@@ -91,7 +104,7 @@ final class SensitiveColumns {
         if (PERSONAL_NAMES.contains(compact) || words.stream().anyMatch(PERSONAL_WORDS::contains)) {
             return true;
         }
-        return PERSONAL.matcher(compact).find()
+        return (PERSONAL_PARTS.stream().anyMatch(compact::contains) || PERSONAL_ENDS.stream().anyMatch(compact::endsWith))
                 && (!ABOUT.contains(last) || compact.endsWith("birthdate") || compact.matches(".*(national|tax)id"));
     }
 

@@ -90,6 +90,9 @@ Filters are the same in `query_entities` and write conditions (named queries and
 | `like` | SQL `LIKE`, with `%` and `_` | a pattern |
 | `isNull`, `isNotNull` | null test | none |
 
+A [masked](sensitive-columns.md#what-agents-can-do-with-them) attribute takes only `isNull` and `isNotNull`, and a hidden one
+is unknown to every read tool.
+
 Paths follow mapped relationships: `customer.region`, `lines.product.category`. Values are always bound as
 parameters and converted to the column's type by the server. Agents never write SQL.
 

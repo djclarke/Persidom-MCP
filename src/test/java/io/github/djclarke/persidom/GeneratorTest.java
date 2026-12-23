@@ -254,7 +254,7 @@ class GeneratorTest {
     }
 
     @Test
-    void storedCredentialsAreLeftOutAndPersonalDataIsListed() throws Exception {
+    void storedCredentialsAreHiddenAndPersonalDataIsListed() throws Exception {
         try (Statement s = mem.createStatement()) {
             s.execute("CREATE SCHEMA CRED");
             s.execute("CREATE TABLE CRED.API_KEYS (ID INT PRIMARY KEY, LABEL VARCHAR(20))");
@@ -270,14 +270,18 @@ class GeneratorTest {
         assertEquals(0, InitCommand.run(append(args, out.toString()), Map.of(), new PrintStream(buf, true,
                 StandardCharsets.UTF_8)));
         for (String text : List.of(buf.toString(StandardCharsets.UTF_8), Files.readString(out.resolve("README.md")))) {
-            assertTrue(text.contains("CRED.USERS.Password\n"), text);
-            assertTrue(text.contains("CRED.USERS.AuthToken\n"), text);
-            assertTrue(text.contains("CRED.USERS.SESSION_TOKEN\n"), text);
-            assertTrue(text.contains("CRED.SESSIONS (the whole table: TOKEN is in its key)"), text);
+            assertTrue(text.contains("Users.password (CRED.USERS.Password): hidden, named like a credential\n"), text);
+            assertTrue(text.contains("Users.authToken (CRED.USERS.AuthToken): hidden"), text);
+            assertTrue(text.contains("Users.sessionToken (CRED.USERS.SESSION_TOKEN): hidden"), text);
+            assertTrue(text.contains("CRED.SESSIONS (the whole table: TOKEN is in its key"), text);
             assertTrue(text.contains("Users.birthDate (CRED.USERS.BIRTH_DATE)"), text);
             assertFalse(text.contains("not mapped as a relationship"), text);
         }
-        try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(n -> null).load(out))) {
+        // Served without them; VisibilityTest serves hidden ones.
+        Path bare = dir.resolve("cred-bare");
+        assertEquals(0, init(append(args, bare.toString(), "--sensitive-handling", "not-mapped")));
+        assertFalse(TestModels.read(bare).matches("(?s).*(Password|AuthToken|SESSION_TOKEN).*"), TestModels.read(bare));
+        try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(n -> null).load(bare))) {
             assertEquals(Set.of("ApiKeys", "Users"), model.entities().keySet());
             Map<?, ?> user = (Map<?, ?>) new ToolService(model).call("find_entity",
                     Map.of("entity", "Users", "id", 1)).get("item");
@@ -288,18 +292,19 @@ class GeneratorTest {
         assertTrue(orm.contains("name=\"passwordChanged\""), "when it was changed is not a credential: " + orm);
         assertTrue(orm.contains("<join-column name=\"API_KEY\""), "a reference to a row is not a credential: " + orm);
 
-        // Kept by name, from the command line; the selection records it, so generating again keeps it too.
+        // Shown by name, from the command line; the selection records it, so generating again shows it too.
         Path kept = dir.resolve("cred-kept");
-        assertEquals(0, init(append(args, kept.toString(), "--keep-column", "users.authtoken", "--keep-column",
-                "CRED.SESSIONS.TOKEN")));
+        assertEquals(0, init(append(args, kept.toString(), "--sensitive", "users.authtoken=shown",
+                "--sensitive", "CRED.SESSIONS.TOKEN=shown")));
         assertEquals(List.of("users.authtoken", "CRED.SESSIONS.TOKEN"),
-                TableSelection.load(kept.resolve(TableSelection.FILE)).keepColumns());
+                TableSelection.load(kept.resolve(TableSelection.FILE)).sensitive().rules().stream()
+                        .map(rule -> rule.columns()).toList());
         orm = TestModels.read(kept);
-        assertTrue(orm.contains("name=\"authToken\"") && !orm.contains("name=\"password\""), orm);
+        assertTrue(orm.matches("(?s).*name=\"authToken\"><column name=\"&quot;AuthToken&quot;\"/>\\s*<property name=\"mcp.visibility\" "
+                + "value=\"shown\"/>.*"), orm);
         assertTrue(orm.contains("target-entity=\"credkept.Sessions\""), orm);
 
-        assertEquals(1, init(append(args, dir.resolve("typo").toString(), "--keep-column", "USERS.TOKN")));
-        assertEquals(1, init(append(args, dir.resolve("bare").toString(), "--keep-column", "AuthToken")));
+        assertEquals(1, init(append(args, dir.resolve("typo").toString(), "--sensitive", "USERS.TOKN=shown")));
         assertEquals(1, init("--url", MEM, "--user", "sa", "--schema", "CRED", "--table", "SESSIONS", "--out",
                 dir.resolve("none").toString()), "nothing is left to serve");
     }
@@ -615,14 +620,25 @@ class GeneratorTest {
     }
 
     @Test
-    void aForeignKeyToALeftOutCredentialStaysAPlainColumn() throws Exception {
+    void aForeignKeyToACredentialThatIsNoRelationshipIsHiddenToo() throws Exception {
         String url = unique("uniquetoken", "CREATE TABLE UQ_LOGIN (A INT, B INT, ACCESS_TOKEN VARCHAR(40) NOT NULL UNIQUE, "
                 + "PRIMARY KEY (A, B)); CREATE TABLE UQ_VISIT (ID INT PRIMARY KEY, "
                 + "LOGIN VARCHAR(40) REFERENCES UQ_LOGIN(ACCESS_TOKEN));");
         Path out = dir.resolve("token");
         assertEquals(0, init("--url", url, "--user", "sa", "--out", out.toString(), "--include", "UQ_*"));
-        assertFalse(Files.readString(out.resolve("model/UqLogin.xml")).contains("TOKEN"));
-        assertFalse(Files.readString(out.resolve("model/UqVisit.xml")).contains("many-to-one"));
+        String visit = Files.readString(out.resolve("model/UqVisit.xml"));
+        assertFalse(visit.contains("many-to-one"));
+        // It holds the token itself, so it is handled like the token, whatever its own name is.
+        assertTrue(visit.matches("(?s).*name=\"login\"><column name=\"LOGIN\"/>\\s*<property name=\"mcp.visibility\" "
+                + "value=\"hidden\"/>.*"), visit);
+        assertTrue(Files.readString(out.resolve("README.md"))
+                .contains("hidden, refers to UQ_LOGIN.ACCESS_TOKEN, named like a credential"));
+
+        Path without = dir.resolve("token-not-mapped");
+        assertEquals(0, init("--url", url, "--user", "sa", "--out", without.toString(), "--include", "UQ_*",
+                "--sensitive-handling", "not-mapped"));
+        assertFalse(Files.readString(without.resolve("model/UqLogin.xml")).contains("TOKEN"));
+        assertFalse(Files.readString(without.resolve("model/UqVisit.xml")).contains("LOGIN\"/>"));
     }
 
     /** EclipseLink refuses a one-column foreign key to an entity with a key of several columns. */

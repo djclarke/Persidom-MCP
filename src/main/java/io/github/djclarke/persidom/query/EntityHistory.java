@@ -125,10 +125,14 @@ public final class EntityHistory {
     private static Map<String, Object> item(ResultSet rs, ClassDescriptor d, List<String> kept) throws SQLException {
         Map<String, Object> item = new LinkedHashMap<>();
         for (DatabaseMapping m : Mappings.of(d)) {
+            if (Visibility.of(m).isHidden()) {
+                continue;
+            }
             if (m.isDirectToFieldMapping()) {
                 String col = m.getField().getName();
                 if (kept.contains(col)) {
-                    item.put(m.getAttributeName(), EntityJson.value(read(rs, kept.indexOf(col) + 1, Mappings.attributeType(m))));
+                    item.put(m.getAttributeName(),
+                            Visibility.json(m, read(rs, kept.indexOf(col) + 1, Mappings.attributeType(m))));
                 }
             } else if (m instanceof OneToOneMapping o && o.isForeignKeyRelationship()) {
                 Map<String, Object> ref = new LinkedHashMap<>();
@@ -137,13 +141,14 @@ public final class EntityHistory {
                 ClassDescriptor target = m.getReferenceDescriptor();
                 for (Map.Entry<DatabaseField, DatabaseField> e : o.getSourceToTargetKeyFields().entrySet()) {
                     DatabaseMapping key = target.getObjectBuilder().getMappingForField(e.getValue());
-                    if (key == null || !key.isDirectToFieldMapping() || !kept.contains(e.getKey().getName())) {
+                    if (key == null || !key.isDirectToFieldMapping() || Visibility.of(key).isHidden()
+                            || !kept.contains(e.getKey().getName())) {
                         available = false;
                         break;
                     }
                     Object v = read(rs, kept.indexOf(e.getKey().getName()) + 1, Mappings.attributeType(key));
                     allNull &= v == null;
-                    ref.put(key.getAttributeName(), EntityJson.value(v));
+                    ref.put(key.getAttributeName(), Visibility.json(key, v));
                 }
                 if (available) {
                     item.put(m.getAttributeName(), allNull ? null : ref);

@@ -32,6 +32,7 @@ to know what an agent can and cannot do with it. The precise rules for implement
 
 | Page | What it covers |
 |---|---|
+| [Sensitive columns](sensitive-columns.md) | Passwords, tokens and personal data: every built-in name and rule, your own patterns, and hidden or masked values in reads and writes |
 | [Reading data](reading-data.md) | The read tools (`list_entities`, `describe_entity`, `find_entity`, `query_entities`), filters, paging, `refresh`, resources, and the number and date formats |
 | [Named queries and reports](queries-and-reports.md) | Use-case tools with a fixed shape: `query_<name>` for nested entities, `report_<name>` for aggregates |
 | [Interactive results](interactive-results.md) | Tables and charts in clients that support MCP Apps, the `mcp.chart` hint, and how to turn them off |

@@ -43,9 +43,12 @@ import io.github.djclarke.persidom.audit.RowHistory;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.MappingFiles;
 import io.github.djclarke.persidom.generate.DefinitionGenerator;
+import io.github.djclarke.persidom.generate.Identifiers;
+import io.github.djclarke.persidom.generate.SchemaModel;
 import io.github.djclarke.persidom.model.EntityKind;
 import io.github.djclarke.persidom.model.KindXml;
 import io.github.djclarke.persidom.model.Multitenancy;
+import io.github.djclarke.persidom.query.Visibility;
 
 /**
  * Structural edits to a definition's ORM XML (design/server-definition.md 7.5), so the design-time skill never
@@ -749,6 +752,95 @@ public final class ModelEditor {
             default -> throw new DefinitionException("audit mode must be values, confidential or none, not '"
                     + mode + "'");
         }
+    }
+
+    /**
+     * Sets what agents see of an attribute's value ({@code mcp.visibility}, spec 4.3.1). {@code shown} is written too,
+     * so that the file says that someone decided it and {@code edit sensitive} leaves it.
+     */
+    public void visibility(String target, Visibility visibility) {
+        int dot = target.indexOf('.');
+        if (dot < 0) {
+            throw new DefinitionException("visibility applies to an attribute: visibility <Entity>.<attribute> hidden|"
+                    + "shown|masked [full|last-4|email|year]");
+        }
+        Element a = attribute(entity(target.substring(0, dot)), target.substring(dot + 1));
+        if (!a.getLocalName().equals("basic") && !visibility.isShown()) {
+            throw new DefinitionException(target + " can't be " + visibility.text() + ": " + switch (a.getLocalName()) {
+                case "id", "embedded-id" -> "it is part of the key, which every result and call uses to name the row. "
+                        + "Remove the entity, or give it another key";
+                case "version" -> "it is the version, which agents send back to write";
+                default -> "it is a relationship. Hide or mask attributes of its target, or remove it";
+            });
+        }
+        setProperty(target, Visibility.PROPERTY, visibility.text());
+        changes.add(target + " is now " + switch (visibility.level()) {
+            case SHOWN -> "shown";
+            case HIDDEN -> "hidden: in no result, and agents can't select, filter or sort by it";
+            case MASKED -> visibility.text() + ": results show " + visibility.example() + ", and agents can only filter it "
+                    + "for null";
+        });
+    }
+
+    /**
+     * Maps a column that has no attribute yet, such as one that was left unmapped as sensitive.
+     *
+     * @param table the column's table when it is not the entity's first, else null
+     * @param name the attribute's name, or null to name it after the column
+     * @param visibility what agents see of it, or null to say nothing
+     * @param names how the database reads names, for those the mapping must quote
+     * @return the attribute's name
+     */
+    public String addAttribute(String entity, SchemaModel.Column column, String table, String name,
+                               Visibility visibility, Identifiers names) {
+        Element e = entity(entity);
+        String type = DefinitionGenerator.javaType(column);
+        if (type == null) {
+            throw new DefinitionException(column.name() + " has unsupported type " + column.typeName());
+        }
+        String attribute = name;
+        if (attribute == null) {
+            String base = DefinitionGenerator.lowerCamel(column.name());
+            attribute = base;
+            for (int i = 1; findAttribute(e, attribute) != null; i++) {
+                attribute = base + "Value" + (i == 1 ? "" : String.valueOf(i));
+            }
+        }
+        checkName(attribute);
+        if (findAttribute(e, attribute) != null) {
+            throw new DefinitionException(entity + " already has an attribute " + attribute);
+        }
+        Element attrs = first(e, "attributes");
+        if (attrs == null) {
+            throw new DefinitionException(entity + " has no <attributes>");
+        }
+        Document doc = e.getOwnerDocument();
+        Element basic = doc.createElementNS(e.getNamespaceURI(), "basic");
+        basic.setAttribute("name", attribute);
+        basic.setAttribute("attribute-type", type);
+        Element c = doc.createElementNS(e.getNamespaceURI(), "column");
+        c.setAttribute("name", names.sql(column.name()));
+        if (table != null) {
+            c.setAttribute("table", names.sql(table));
+        }
+        if (!column.nullable()) {
+            c.setAttribute("nullable", "false");
+        }
+        if (type.equals("java.math.BigDecimal") && column.size() > 0) {
+            c.setAttribute("precision", String.valueOf(column.size()));
+            c.setAttribute("scale", String.valueOf(column.scale()));
+        }
+        basic.appendChild(c);
+        insertAttribute(attrs, basic, List.of("description", "id", "embedded-id", "basic"));
+        if (column.remarks() != null) {
+            setProperty(entity + "." + attribute, DESCRIPTION, column.remarks());
+        }
+        if (visibility != null) {
+            setProperty(entity + "." + attribute, Visibility.PROPERTY, visibility.text());
+        }
+        changes.add("Added " + entity + "." + attribute + " for column " + column.name()
+                + (visibility == null ? "" : ", " + visibility.text()));
+        return attribute;
     }
 
     /**

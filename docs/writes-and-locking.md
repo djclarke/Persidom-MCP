@@ -75,6 +75,9 @@ write's `set` requires it for that tool only, and existing rows may still be emp
 <Entity>.<attr>`](building-a-definition.md#refine-it-edit) makes it required across the model, for reads and every
 write, and needs every row to have a value first.
 
+A [hidden or masked](sensitive-columns.md#in-writes) attribute can be under `set` too. An update keeps the stored value when
+the caller sends back the masked value it read, and refuses any other masked value.
+
 Versions can never be set by a caller, and keys can't be changed. On create, a key the database or EclipseLink
 generates is left out, and any other key (a code, a composite key) is a required input. Which applies to each
 entity is its key generation: see [keys on create](building-a-definition.md#keys-on-create). Good patterns:

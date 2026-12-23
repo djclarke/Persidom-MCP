@@ -23,6 +23,7 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -263,6 +264,49 @@ public final class SchemaReader {
                     : identifiers.fold(s.strip()));
         }
         return out;
+    }
+
+    /** A reader for looking up single tables with {@link #find}, for a model that is already mapped. */
+    public static SchemaReader lookups(Connection connection) throws SQLException {
+        return new SchemaReader(connection, new TableSelection(null, null, null, List.of("*"), null, null, null, null,
+                null));
+    }
+
+    /**
+     * A mapped table with its columns, key and foreign keys, trying its name as mapped, then in upper and lower case;
+     * null when it is not found.
+     *
+     * @param schema the schema (or, on MySQL and MariaDB, the database), or null for the connection's own
+     */
+    public SchemaModel.Table find(String schema, String name) throws SQLException {
+        List<String> where = new ArrayList<>(schema != null ? variants(schema) : schemas);
+        if (schema == null && !databases && !where.contains(null)) {
+            where.add(null); // found by the database in another schema, as with a search path
+        }
+        for (String s : where) {
+            for (String n : variants(name)) {
+                try (ResultSet rs = meta.getTables(databases ? s : null,
+                        databases || s == null ? null : escapeLike(s), escapeLike(n), null)) {
+                    while (rs.next()) {
+                        String in = rs.getString(databases ? "TABLE_CAT" : "TABLE_SCHEM");
+                        if (n.equals(rs.getString("TABLE_NAME"))
+                                && (s == null || s.equals(in))) {
+                            Found f = new Found(rs.getString("TABLE_CAT"), in, n,
+                                    rs.getString("TABLE_TYPE"), rs.getString("REMARKS"));
+                            List<SchemaModel.Column> columns = columns(f);
+                            return new SchemaModel.Table(f.catalog(), f.schema(), f.name(), f.type(),
+                                    blankToNull(f.remarks()), columns, primaryKey(f, columns), importedKeys(f));
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static List<String> variants(String name) {
+        String n = name.replace("\"", "");
+        return java.util.stream.Stream.of(n, n.toUpperCase(Locale.ROOT), n.toLowerCase(Locale.ROOT)).distinct().toList();
     }
 
     private boolean excluded(String name) {

@@ -56,6 +56,12 @@ Persidom MCP @VERSION@, built from @COMMIT@.
   [choose a database to design against](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/design-database.md).
 - **Passwords from a keychain or OpenBao.** `${keychain:...}` reads your computer's keychain and `${openbao:...}` a
   secrets server. `secret check` lists what is missing ([Credentials](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connections-and-monitoring.md#credentials)).
+- **Sensitive columns are hidden or masked.** `init` maps columns whose names say they hold a password, token or key, and
+  hides them from agents. You can add your own name patterns, and choose for each whether it is mapped, and shown, hidden or
+  masked (`****1234`). `edit sensitive` reviews an existing definition, so run it on the ones you have
+  ([Sensitive columns](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/sensitive-columns.md)).
+- **Carry on, and undo.** The skill picks up where a closed session stopped. `edit undo` takes back the last edit, and
+  `repo undo` the last committed step ([Your own repository](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/your-repository.md)).
 - **Desktop bundle on every build.** `mvn package` also writes the `.mcpb`. Run `repo build-file` again to get this in
   an existing repository.
 - **Names and foreign keys as the database has them.** `init` quotes mixed-case and special names, such as PostgreSQL's

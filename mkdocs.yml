@@ -85,6 +85,7 @@ nav:
       - your-repository.md
       - upgrading.md
   - Using a server:
+      - sensitive-columns.md
       - reading-data.md
       - queries-and-reports.md
       - interactive-results.md

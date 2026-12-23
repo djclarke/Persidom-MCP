@@ -23,9 +23,12 @@ import jakarta.persistence.EntityManager;
 
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.expressions.Expression;
+import org.eclipse.persistence.expressions.ExpressionBuilder;
 import org.eclipse.persistence.expressions.ExpressionOperator;
+import org.eclipse.persistence.internal.expressions.ExpressionIterator;
 import org.eclipse.persistence.internal.expressions.FunctionExpression;
 import org.eclipse.persistence.internal.expressions.QueryKeyExpression;
+import org.eclipse.persistence.internal.expressions.SubSelectExpression;
 import org.eclipse.persistence.internal.queries.ReportItem;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 import org.eclipse.persistence.queries.ReportQuery;
@@ -34,7 +37,6 @@ import org.eclipse.persistence.sessions.DatabaseRecord;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.NamedQueryDefinition;
-import io.github.djclarke.persidom.json.EntityJson;
 import io.github.djclarke.persidom.model.ModelRuntime;
 import io.github.djclarke.persidom.tools.OutputSchemas;
 
@@ -52,10 +54,11 @@ public final class NamedReport {
     /**
      * One result column: name and JSON Schema type.
      *
+     * @param mask how a masked attribute's values are shown; {@link Visibility#SHOWN} for any other
      * @param typed whether the type is known from the model or the query; otherwise {@code schema} is a guess, such
      *              as for a database function, and values may be of another type
      */
-    public record OutputColumn(String name, Map<String, Object> schema, boolean typed) {
+    public record OutputColumn(String name, Map<String, Object> schema, boolean typed, Visibility mask) {
 
         /** Whether values are numbers; an exact decimal is one, though it travels as a string. */
         public boolean numeric() {
@@ -136,9 +139,95 @@ public final class NamedReport {
                 throw new DefinitionException(def.where() + "select item '" + name + "' is an entity; a report returns "
                         + "values, and a named query returns one entity: SELECT o FROM ...");
             }
-            columns.add(new OutputColumn(name, schema(item, root), typed(item, root)));
+            Visibility mask = visibility(def, item, name, root, model);
+            columns.add(mask.isMasked() ? new OutputColumn(name, Map.of("type", "string"), true, mask)
+                    : new OutputColumn(name, schema(item, root), typed(item, root), mask));
         }
         return new NamedReport(customized, List.copyOf(columns));
+    }
+
+    /**
+     * How the column's values are shown. A masked attribute selected as it is stays masked. Otherwise an item may use a
+     * hidden or masked attribute only inside COUNT, SUM or AVG, which give one figure for many rows: any other
+     * function (MAX, SUBSTRING, CONCAT, CASE) could return the value, or part of it.
+     */
+    private static Visibility visibility(NamedQueryDefinition def, ReportItem item, String name, ClassDescriptor root,
+                                         ModelRuntime model) {
+        Expression e = item.getAttributeExpression();
+        DatabaseMapping direct = e instanceof QueryKeyExpression q ? mappingOf(q, root, model) : null;
+        if (direct != null && Visibility.of(direct).isMasked()) {
+            return Visibility.of(direct);
+        }
+        if (e == null || isAggregate(e)) {
+            return Visibility.SHOWN;
+        }
+        List<QueryKeyExpression> used = new ArrayList<>();
+        new ExpressionIterator() {
+            @Override
+            public void iterate(Expression each) {
+                if (each instanceof QueryKeyExpression q) {
+                    used.add(q);
+                } else if (each instanceof SubSelectExpression s && s.getSubQuery() != null) {
+                    s.getSubQuery().getItems().forEach(i -> {
+                        Expression inner = i.getAttributeExpression();
+                        if (inner != null && !isAggregate(inner)) {
+                            iterateOn(inner);
+                        }
+                    });
+                }
+            }
+        }.iterateOn(e);
+        for (QueryKeyExpression q : used) {
+            DatabaseMapping m = mappingOf(q, root, model);
+            Visibility v = m != null ? Visibility.of(m) : unknown(q.getName(), model);
+            if (!v.isShown()) {
+                String attribute = m == null ? "'" + q.getName() + "'" : m.getDescriptor().getAlias() + "."
+                        + m.getAttributeName();
+                throw new DefinitionException(def.where() + "select item '" + name + "' would show " + attribute
+                        + ", which is " + v.text() + " (" + Visibility.PROPERTY + "). A report can "
+                        + (v.isMasked() ? "select it as it is, masked, or " : "") + "use it in COUNT, SUM or AVG and "
+                        + "in conditions. Take it out of the SELECT, or change it with edit visibility");
+            }
+        }
+        return Visibility.SHOWN;
+    }
+
+    /** COUNT, SUM or AVG of an attribute, or of its distinct values. */
+    private static boolean isAggregate(Expression e) {
+        if (!(e instanceof FunctionExpression f)) {
+            return false;
+        }
+        int op = f.getOperator().getSelector();
+        Expression base = f.getBaseExpression();
+        if (base instanceof FunctionExpression d && d.getOperator().getSelector() == ExpressionOperator.Distinct) {
+            base = d.getBaseExpression();
+        }
+        return base instanceof QueryKeyExpression && (op == ExpressionOperator.Count || op == ExpressionOperator.Sum
+                || op == ExpressionOperator.Average);
+    }
+
+    /** For a path that can't be traced to its entity: what any attribute of that name may show, at the strictest. */
+    private static Visibility unknown(String attribute, ModelRuntime model) {
+        for (ClassDescriptor d : model.entities().values()) {
+            Visibility v = Visibility.of(d.getMappingForAttributeName(attribute));
+            if (!v.isShown()) {
+                return v;
+            }
+        }
+        return Visibility.SHOWN;
+    }
+
+    /** As {@link #mappingOf(Expression, ClassDescriptor)}, from the entity the path itself starts at. */
+    private static DatabaseMapping mappingOf(QueryKeyExpression e, ClassDescriptor root, ModelRuntime model) {
+        Expression base = e;
+        while (base instanceof QueryKeyExpression q) {
+            base = q.getBaseExpression();
+        }
+        if (base instanceof ExpressionBuilder b && b.getQueryClass() != null) {
+            return mappingOf(e, model.entities().values().stream()
+                    .filter(d -> d.getJavaClass() == b.getQueryClass()).findFirst().orElse(null));
+        }
+        return base instanceof ExpressionBuilder ? mappingOf(e, root) : null;
     }
 
     /** Whether values are converted to a known type: a mapped attribute's, or the one EclipseLink gives the item. */
@@ -240,7 +329,8 @@ public final class NamedReport {
     public Map<String, Object> outputSchema() {
         Map<String, Object> row = new LinkedHashMap<>();
         for (OutputColumn c : columns) {
-            row.put(c.name(), c.typed() ? OutputSchemas.nullable(OutputSchemas.value(c.schema())) : Map.of());
+            row.put(c.name(), c.typed() ? c.mask().isMasked() ? c.mask().schema()
+                    : OutputSchemas.nullable(OutputSchemas.value(c.schema())) : Map.of());
         }
         return OutputSchemas.object(
                 "report", OutputSchemas.type("string"),
@@ -259,7 +349,7 @@ public final class NamedReport {
                     : r instanceof Object[] a ? a : new Object[] {r};
             Map<String, Object> row = new LinkedHashMap<>();
             for (int i = 0; i < columns.size(); i++) {
-                row.put(columns.get(i).name(), EntityJson.value(values[i]));
+                row.put(columns.get(i).name(), columns.get(i).mask().json(values[i]));
             }
             rows.add(row);
         }

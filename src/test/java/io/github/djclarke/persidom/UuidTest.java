@@ -31,6 +31,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
@@ -142,9 +143,10 @@ class UuidTest {
             init();
         }
 
-        void init() {
-            int code = run((o, e) -> InitCommand.run(args("--url", url, "--user", user, "--password-env", "PW",
-                    "--schema", SCHEMA, "--include", "*", "--force", "--out", dir.toString()), env(), o));
+        void init(String... more) {
+            int code = run((o, e) -> InitCommand.run(args(Stream.concat(Stream.of("--url", url, "--user", user,
+                    "--password-env", "PW", "--schema", SCHEMA, "--include", "*", "--force", "--out", dir.toString()),
+                    Stream.of(more)).toArray(String[]::new)), env(), o));
             assertEquals(0, code, out);
         }
 
@@ -236,7 +238,7 @@ class UuidTest {
                     + "api_token VARCHAR(40) NOT NULL, spare " + unmappable + ", version INT NOT NULL);"
                     + "CREATE TABLE gadget (id INT PRIMARY KEY, label VARCHAR(20), doubled INT GENERATED ALWAYS AS (id * 2) "
                     + stored + " NOT NULL, api_token VARCHAR(40) DEFAULT 'x' NOT NULL, version INT NOT NULL)");
-            init();
+            init("--sensitive-handling", "not-mapped");
             String readme = Files.readString(dir.resolve("README.md"));
             for (String text : List.of(out, readme)) {
                 String block = text.substring(text.indexOf("gents can't create these"));
