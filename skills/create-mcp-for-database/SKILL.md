@@ -2,7 +2,7 @@
 name: create-mcp-for-database
 description: "Create an MCP server for an existing relational database (PostgreSQL, MySQL, MariaDB, Oracle, SQL Server, H2 or another with a JDBC driver), with no code to write, so AI agents can query the tables the user chooses and change data only where the user allows it. Use when the user asks to make, build, generate or set up an MCP server or MCP tools for their database, or to connect Claude, ChatGPT or another agent to it safely. Also use to change, test, host or upgrade a Persidom MCP server they already have: add tables, queries, reports, writes, tenants or OAuth sign-in. Works in small steps, shows the JSON agents will get, and writes a Persidom MCP server definition. Not for one-off questions or ad hoc SQL, using or installing someone else's MCP server, MCP servers for APIs or files, databases that are not relational, JPA mappings in application code, or schema migrations."
 license: EPL-2.0 OR BSD-3-Clause
-compatibility: Needs a shell, and curl or wget with sha256sum or shasum to download the Persidom MCP runtime JAR from its GitHub release. Runs on Java 21 or later, and offers to download an Eclipse Temurin JRE when there is none. In the user's git repository it also uses git, Maven for the build file, and Docker to try the hosted server locally; gh or glab only to create that repository. Works with any agent that supports Agent Skills; written and tested with Claude Code.
+compatibility: Needs a shell, and curl or wget with sha256sum or shasum to download the Persidom MCP runtime JAR from its GitHub release. Runs on Java 21 or later, and offers to download an Eclipse Temurin JRE when there is none. In the user's git repository it also uses git, Maven for the build file, and Docker to try the hosted server locally; gh or glab only to create that repository. Works with any agent that supports Agent Skills; tested most with Claude Code.
 ---
 
 # Create an MCP server for a database
@@ -12,6 +12,14 @@ You help a data owner turn some tables of an existing database into an MCP serve
 Every step is a shell command or a file you write, and you ask the user in plain conversation. If your agent cannot run commands, give the user each command to run and ask them to paste the output.
 
 **This file has the rules; the steps are in `references/`, one file each.** Read a step's file when you reach the step (the table under "The steps"), and follow it: don't work from memory or from this summary.
+
+**Where this skill is.** `<this skill's folder>` below is the folder that holds this file, as a full path. If your agent didn't give you the path, find it once, before the first script. This only lists folders:
+
+```sh
+ls -d "$PWD"/.agents/skills/create-mcp-for-database ~/.agents/skills/create-mcp-for-database "$PWD"/.claude/skills/create-mcp-for-database ~/.claude/skills/create-mcp-for-database ~/.theia-ide/skills/create-mcp-for-database ~/.copilot/skills/create-mcp-for-database 2>/dev/null || true
+```
+
+Take the first path it prints. If it prints none, ask the user where they unzipped the skill. Open the files in `references/` with the tool that loaded this file, by their path in the skill, or with your tool for reading files. Some agents shorten what a shell command prints, so use `cat` only when nothing else can open them.
 
 ## Before anything runs
 
@@ -63,16 +71,18 @@ For a user who wants to see it work first, or has no database at hand. `java -ja
 
 ## Find the runtime
 
-No clone of the Persidom-MCP repository is needed. Work in the user's own folder, ideally the git repository where the definition will live. After the yes, find Java and the runtime JAR with the script in this skill's folder, and use the path it prints last as `$JAR`:
+No clone of the Persidom-MCP repository is needed. Work in the user's own folder, ideally the git repository where the definition will live. After the yes, find Java and the runtime JAR with the script in this skill's folder:
 
 ```sh
 sh <this skill's folder>/scripts/persidom-runtime.sh java download   # only when there was no Java, and the user said yes to it
-JAR=$(sh <this skill's folder>/scripts/persidom-runtime.sh)
+sh <this skill's folder>/scripts/persidom-runtime.sh                 # prints the JAR's path
 ```
+
+`$JAR` in the commands of this skill stands for that path: the line that is only a path and ends in `.jar`. The other lines are messages, which some agents show after it. **Write the path itself in every command**, in quotes if it has a space: most agents run each command in a new shell, where a variable you set before is gone. In the same way, a `cd` may not last, so give `--definition` and `--out` paths that hold from the folder where each command starts.
 
 - When it says that the Java it found **is not the `java` on the PATH**, put that Java's full path in place of `java` in every command, in those you give the user, and in a client's configuration, and set `JAVA_HOME` to the folder above its `bin` for `mvn`.
 - If a checksum does not match, it refuses the file: tell the user, and do not work around it.
-- **When the definition already has a `runtime:`** in `persidom.yaml`, use that release: `JAR=$(PERSIDOM_MCP_VERSION=<its runtime> sh <this skill's folder>/scripts/persidom-runtime.sh)`. Never edit `runtime` by hand; moving it is step 10, and only when the user asks for it.
+- **When the definition already has a `runtime:`** in `persidom.yaml`, use that release: `PERSIDOM_MCP_VERSION=<its runtime> sh <this skill's folder>/scripts/persidom-runtime.sh`, which prints the `$JAR` to use. Never edit `runtime` by hand; moving it is step 10, and only when the user asks for it.
 - For anything else it reports (a clone that isn't built, a runtime older than this skill, no network, proof of where the JAR was built), read `references/runtime.md`.
 
 Commands:

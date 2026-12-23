@@ -49,7 +49,7 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 | # | Check | | What was found | To do |
 |---|---|:-:|---|---|
 | A1 | The skill passes the Agent Skills validator, and stays under 500 lines and 5,000 tokens | ❌ | Failed the validator (`compatibility` was over 500 characters), corrected with this review. Still about 12,000 words, over a third of them for writes. | [N4](https://github.com/djclarke/Persidom-MCP/issues/244) |
-| A2 | Run from start to finish in at least two agents | ❌ | Only in Claude Code. | [N3](https://github.com/djclarke/Persidom-MCP/issues/245) |
+| A2 | Run from start to finish in at least two agents | ❌ | Only in Claude Code. The steps also work in Eclipse Theia 1.78.1 on the sample data, but no model has followed them there yet. | [N3](https://github.com/djclarke/Persidom-MCP/issues/245) |
 | A3 | Works on macOS, Linux and Windows without extra tools | ❌ | The script needs `sh`, so Windows needs WSL or Git Bash. | SK9 |
 
 ### Safety

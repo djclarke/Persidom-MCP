@@ -6,4 +6,4 @@ The script prints one path, and explains on standard error what it did, starting
 
 ## Which runtime a definition needs
 
-`init` writes `runtime: <version>` in `persidom.yaml`: the Persidom MCP release the definition is built and tested with. A runtime older than that release, or of another major version, refuses the definition and says why. When you continue a definition that has a `runtime`, use that release: `JAR=$(PERSIDOM_MCP_VERSION=<its runtime> sh <this skill's folder>/scripts/persidom-runtime.sh)`. Never edit `runtime` by hand; moving it is the upgrade in step 10, and only when the user asks for it.
+`init` writes `runtime: <version>` in `persidom.yaml`: the Persidom MCP release the definition is built and tested with. A runtime older than that release, or of another major version, refuses the definition and says why. When you continue a definition that has a `runtime`, use that release: `PERSIDOM_MCP_VERSION=<its runtime> sh <this skill's folder>/scripts/persidom-runtime.sh`, which prints the `$JAR` to use. Never edit `runtime` by hand; moving it is the upgrade in step 10, and only when the user asks for it.
