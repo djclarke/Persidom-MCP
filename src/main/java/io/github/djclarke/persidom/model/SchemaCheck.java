@@ -576,7 +576,7 @@ public final class SchemaCheck {
         return readable.getOrDefault(sql(t), Map.of()).get(sql(f));
     }
 
-    private enum Family { NUMBER, TEXT, BOOLEAN, DATE, TIME, DATE_TIME, BINARY }
+    private enum Family { NUMBER, TEXT, BOOLEAN, DATE, TIME, DATE_TIME, BINARY, UUID }
 
     /** How the column no longer fits the attribute, or null. Compared the way {@code init} maps a column. */
     private String typeDifference(DirectToFieldMapping m, Reported r) {
@@ -592,7 +592,9 @@ public final class SchemaCheck {
         }
         if (is != was) {
             // A number as a flag is a common mapping by hand.
-            return was == Family.BOOLEAN && is == Family.NUMBER ? null
+            // So is a UUID column as text or binary: before 0.2.0 init had no type for it, or saw H2's as binary.
+            return was == Family.BOOLEAN && is == Family.NUMBER
+                    || is == Family.UUID && (was == Family.TEXT || was == Family.BINARY) ? null
                     : column + ", which does not fit " + attribute.getSimpleName();
         }
         if (is == Family.NUMBER) {
@@ -650,6 +652,7 @@ public final class SchemaCheck {
             case "LocalTime", "OffsetTime" -> Family.TIME;
             case "LocalDateTime", "OffsetDateTime", "ZonedDateTime", "Instant", "Timestamp" -> Family.DATE_TIME;
             case "byte[]", "[B" -> Family.BINARY;
+            case "UUID" -> Family.UUID;
             default -> null;
         };
     }

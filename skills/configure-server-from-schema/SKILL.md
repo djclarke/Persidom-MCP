@@ -172,7 +172,7 @@ For anything beyond a couple of flags, write a `selection.yaml` (format in spec 
 java -jar $JAR init --url ... --user ... --password-from keychain:sales-db --name sales --title "Acme online store" --out defs/sales --selection selection.yaml
 ```
 
-`init` starts the generated server before it reports success, and pins the definition to this runtime release (`runtime:` in `persidom.yaml`; a development build in a clone writes none). Read the generated `README.md`, which lists entities, tables, relationships, each key's generation and warnings, and summarize it for the user. Name the columns it left out as stored credentials, and say that `--keep-column TABLE.COLUMN` keeps one that is not (`init` again, before any `edit`). Never suggest keeping a real one. If it lists personal or payment data, ask once, for all of them together: "Do agents need any of these?" Remove the others in step 4, before a sample call shows them. Tell them how foreign keys were mapped: each one from the table that holds it (`OrderLine.order`), as one-to-one when its columns are unique, and a collection on the other side (`Order.orderLines`) only where the rows belong to their parent. The README names the relationships it mapped one way only; step 4 settles them. Mention key generation only briefly here; it matters when a create is enabled (step 8c). Also run one sample call so they see the shape:
+`init` starts the generated server before it reports success, and pins the definition to this runtime release (`runtime:` in `persidom.yaml`; a development build in a clone writes none). Read the generated `README.md`, which lists entities, tables, relationships, each key's generation and warnings, and summarize it for the user. Name the columns it left out as stored credentials, and say that `--keep-column TABLE.COLUMN` keeps one that is not (`init` again, before any `edit`). Never suggest keeping a real one. If it lists personal or payment data, ask once, for all of them together: "Do agents need any of these?" Remove the others in step 4, before a sample call shows them. Tell them how foreign keys were mapped: each one from the table that holds it (`OrderLine.order`), as one-to-one when its columns are unique, and a collection on the other side (`Order.orderLines`) only where the rows belong to their parent. The README names the relationships it mapped one way only; step 4 settles them. **Name every column and table `init` skipped**, from the README's warnings, with its type and what agents won't see: "Customer's `prefs` is a JSON column, which can't be served yet, so agents won't see customers' preferences." Ask whether agents need any of it. If they do, propose a view that gives the needed parts plain columns (`prefs->>'language' AS language`), for the user or their DBA to create, then select it with a key under `keys:`. Mention key generation only briefly here; it matters when a create is enabled (step 8c). Also run one sample call so they see the shape:
 
 ```sh
 java -jar $JAR call --definition defs/sales query_entities '{"entity":"Orders","pageSize":2}'
@@ -180,7 +180,7 @@ java -jar $JAR call --definition defs/sales query_entities '{"entity":"Orders","
 
 ## 4. Simplify the model
 
-Walk the user through the model one entity at a time, and propose simplifications. Typical ones:
+Walk the user through the model one entity at a time, and propose simplifications. Start each entity with the columns `init` skipped on it, if any (step 3). Typical ones:
 
 | Situation | Operation |
 |---|---|
@@ -402,7 +402,7 @@ Most entities need no question. Ask only for a single numeric `caller` key, or w
 
 - A database sequence: `edit key Customer sequence CUSTOMER_SEQ`. Leave out `allocation`: it is set to the sequence's increment, the only safe value. If the user wants fewer round trips, the DBA raises the sequence's `INCREMENT BY` first.
 - A counter table (`SEQ_NAME`, `SEQ_COUNT` columns): `edit key Customer table ID_GEN`. If the row is missing or below the highest key, give the user the SQL from the error for their DBA.
-- New UUIDs in a character key: `edit key Token uuid`.
+- New UUIDs in a `uuid` or character key: `edit key Token uuid`.
 - The caller really does choose it: `edit key Customer caller`, and add a `description` to the key attribute that tells agents where the number comes from.
 
 Never pick a sequence, table or allocation size on the user's behalf without saying so. A wrong one is caught by the check, but the user should know which one agents' new rows draw from. `describe_entity`'s `keyGeneration` then tells agents whether to leave the key out.

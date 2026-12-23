@@ -1016,8 +1016,8 @@ public final class ModelEditor {
      * Sets how the entity's key is assigned on create (roadmap G2), with EclipseLink's {@code <generated-value>}
      * and its generators: {@code identity} (the database fills it in), {@code sequence} (a database sequence,
      * {@code allocation} keys per value), {@code table} (a counter row in a sequence table, columns
-     * {@code SEQ_NAME} and {@code SEQ_COUNT}, row named after the entity's table), {@code uuid} (a random UUID in a
-     * character key) or {@code caller} (the caller supplies it). Only {@code caller} applies to a composite key.
+     * {@code SEQ_NAME} and {@code SEQ_COUNT}, row named after the entity's table), {@code uuid} (a new UUID in a
+     * uuid or character key) or {@code caller} (the caller supplies it). Only {@code caller} applies to a composite key.
      * Whether the database agrees (the sequence exists and its increment matches, the column is an identity, the
      * counter row exists) is checked when the edited definition is validated.
      *
@@ -1071,11 +1071,12 @@ public final class ModelEditor {
         String attribute = id.getAttribute("name");
         String type = id.getAttribute("attribute-type").replace("java.lang.", "");
         boolean number = type.isEmpty() || NUMBER_TYPES.contains(type);
-        if (strategy.equals("uuid") ? !type.isEmpty() && !type.equals("String") : !number) {
+        boolean text = type.equals("String") || type.equals("java.util.UUID");
+        if (strategy.equals("uuid") ? !type.isEmpty() && !text : !number) {
             throw new DefinitionException(entity + "." + attribute + " is " + type + "; "
-                    + (strategy.equals("uuid") ? "a UUID key needs a String attribute on a character column of at "
+                    + (strategy.equals("uuid") ? "a UUID key needs a uuid column, or a character column of at "
                     + "least 36 characters" : strategy + " generates numbers, so a " + type + " key is caller "
-                    + "input" + (type.equals("String") ? " or uuid" : "")));
+                    + "input" + (text ? " or uuid" : "")));
         }
         String generator = entity + "Key";
         Element gv = child(id, "generated-value");

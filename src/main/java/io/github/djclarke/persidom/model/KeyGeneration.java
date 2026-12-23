@@ -42,11 +42,11 @@ import io.github.djclarke.persidom.query.Mappings;
 /**
  * How an entity's key is assigned on create (design/server-definition.md 7.5, roadmap G1 to G4): by the database
  * ({@code identity}), from a database sequence or a sequence table that EclipseLink reads before the insert
- * ({@code sequence}, {@code table}), as a random UUID EclipseLink makes ({@code uuid}), or by the caller
+ * ({@code sequence}, {@code table}), as a new UUID EclipseLink gets before the insert ({@code uuid}), or by the caller
  * ({@code caller}). The mapping says which; {@link #problems} checks it against the database.
  *
  * <p>Only a single-attribute key can be generated. A composite key, or a key that is not a number (a code, a
- * name, a date), is always caller input, except that a character key can hold a UUID.
+ * name, a date), is always caller input, except that a uuid or character key can hold a UUID.
  */
 public record KeyGeneration(Strategy strategy, List<String> keys, String generator, Integer allocationSize,
                             String reason) {
@@ -79,7 +79,7 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
             s = ds.getDefaultSequence();
         }
         if (s instanceof UUIDSequence) {
-            return new KeyGeneration(Strategy.UUID, keys, null, null, "EclipseLink makes a random UUID on create");
+            return new KeyGeneration(Strategy.UUID, keys, null, null, "EclipseLink gets a new UUID before the insert");
         }
         if (s instanceof TableSequence t) {
             return new KeyGeneration(Strategy.TABLE, keys, t.getQualifiedTableName() + "." + t.getCounterFieldName()
@@ -165,7 +165,7 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
             case IDENTITY -> {
                 if (!isNumber(type)) {
                     problems.add(entity + "." + keys.get(0) + " is " + Mappings.typeName(type) + "; an identity "
-                            + "column generates numbers. Use uuid (character keys) or caller");
+                            + "column generates numbers. Use uuid (uuid and character keys) or caller");
                 } else if (col != null && !filledIn) {
                     problems.add(entity + " maps its key as identity, but " + where + " is not an identity or "
                             + "auto-increment column and has no default, so an insert would leave it empty. If a "
@@ -175,7 +175,7 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
             case SEQUENCE -> {
                 if (!isNumber(type)) {
                     problems.add(entity + "." + keys.get(0) + " is " + Mappings.typeName(type) + "; a sequence "
-                            + "generates numbers. Use uuid (character keys) or caller");
+                            + "generates numbers. Use uuid (uuid and character keys) or caller");
                     break;
                 }
                 Long increment = increment(c, generator);
@@ -192,10 +192,10 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
             }
             case TABLE -> problems.addAll(tableProblems(c, d, table, field));
             case UUID -> {
-                if (type != String.class) {
+                if (type != String.class && type != java.util.UUID.class) {
                     problems.add(entity + "." + keys.get(0) + " is " + Mappings.typeName(type) + "; a UUID key "
-                            + "needs a character column of at least 36 characters");
-                } else if (col != null && col.size() > 0 && col.size() < 36) {
+                            + "needs a uuid column, or a character column of at least 36 characters");
+                } else if (type == String.class && col != null && col.size() > 0 && col.size() < 36) {
                     problems.add(where + " holds " + col.size() + " characters; a UUID needs 36");
                 }
             }

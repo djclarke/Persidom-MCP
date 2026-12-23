@@ -136,6 +136,22 @@ public final class DefinitionGenerator {
     private record EntityPlan(SchemaModel.Table table, String entity, Set<String> names, List<Attr> attrs) {
     }
 
+    /**
+     * Why the table is left out for its key, or null when every key column can be mapped. One such table does not
+     * stop the others: it is skipped with a warning, as a table without a key is.
+     */
+    private static String unmappableKey(SchemaModel.Table t) {
+        for (String k : t.primaryKey()) {
+            SchemaModel.Column c = t.column(k);
+            if (c != null && javaType(c) == null) {
+                return t.qualifiedName() + " has key column " + c.name() + " of unsupported type " + c.typeName()
+                        + "; skipped. If other columns are unique together, give them under 'keys' in the selection "
+                        + "to include it.";
+            }
+        }
+        return null;
+    }
+
     private static boolean isNullable(SchemaModel.Table t, String column) {
         return t.columns().stream().noneMatch(c -> c.name().equals(column) && !c.nullable());
     }
@@ -198,6 +214,11 @@ public final class DefinitionGenerator {
                 // Every result shows an entity's key, so a table keyed by a token can't be served without it.
                 leftOut.add(t.qualifiedName() + " (the whole table: " + String.join(", ", credentialKey)
                         + " is in its key)");
+                continue;
+            }
+            String unmappable = unmappableKey(t);
+            if (unmappable != null) {
+                warnings.add(unmappable);
                 continue;
             }
             String entity = unique(upperCamel(t.name()), entityNames, t.schema() == null ? "2" : upperCamel(t.schema()));
@@ -313,10 +334,6 @@ public final class DefinitionGenerator {
                 String type = version ? versionType(c) : javaType(c);
                 if (type == null) {
                     warnings.add(t.qualifiedName() + "." + c.name() + " has unsupported type " + c.typeName() + "; skipped");
-                    if (t.primaryKey().contains(c.name())) {
-                        throw new DefinitionException(t.qualifiedName() + " key column " + c.name()
-                                + " has unsupported type " + c.typeName());
-                    }
                     continue;
                 }
                 boolean key = t.primaryKey().contains(c.name());
@@ -374,9 +391,11 @@ public final class DefinitionGenerator {
         }
         if (byTable.isEmpty()) {
             throw new DefinitionException(leftOut.isEmpty()
-                    ? "None of the selected tables has a primary key; give keys in the selection"
+                    ? "None of the selected tables has a primary key the server can map; give keys in the selection"
+                            + (warnings.isEmpty() ? "" : ". " + String.join(" ", warnings))
                     : "No table is left to serve. Left out as stored credentials: " + String.join(", ", leftOut)
-                            + ". To keep one, name its column with --keep-column TABLE.COLUMN");
+                            + ". To keep one, name its column with --keep-column TABLE.COLUMN"
+                            + (warnings.isEmpty() ? "" : ". " + String.join(" ", warnings)));
         }
         return new Mapping(files, entityTables, relationships);
     }
@@ -485,10 +504,18 @@ public final class DefinitionGenerator {
         }
         boolean number = "Integer".equals(type) || "Long".equals(type) || "java.math.BigDecimal".equals(type)
                 || "java.math.BigInteger".equals(type);
+        boolean parentKey = t.foreignKeys().stream().anyMatch(fk -> fk.columns().contains(c.name()));
+        if (UUID_TYPE.equals(type) && c.defaultValue() != null && !parentKey) {
+            // The database would fill the key in, but EclipseLink cannot read a UUID back after the insert, so it
+            // makes the UUID first. Either way a create leaves the key out.
+            return new KeyPlan("<generated-value strategy=\"UUID\"/>", "uuid: the default of " + column + " is "
+                    + c.defaultValue() + ", so a create gets a new UUID before the insert");
+        }
         if (!number) {
             String note = "caller: " + c.typeName() + " key " + column + " is not a number, so no sequence or "
                     + "identity column applies; the caller supplies it on create";
-            if ("String".equals(type) && (c.size() == 0 || c.size() >= 36)) {
+            if (!parentKey && (UUID_TYPE.equals(type)
+                    || "String".equals(type) && (c.size() == 0 || c.size() >= 36))) {
                 note += ". If new keys should be UUIDs the server makes, run: edit key " + entity + " uuid";
             }
             return new KeyPlan("", note);
@@ -598,12 +625,19 @@ public final class DefinitionGenerator {
         return lowerCamel(targetEntity);
     }
 
+    /** The attribute type of a column of the database's own UUID type. */
+    static final String UUID_TYPE = "java.util.UUID";
+
     /**
      * Java type for a column, or null when unsupported. An unsigned integer (MySQL, MariaDB) is known by its type
      * name: most drivers report it under the JDBC type of the signed one, which would bring the upper half back
      * negative, and some (MariaDB's 3.5.1, for a result set) under a larger one.
      */
     public static String javaType(SchemaModel.Column c) {
+        // JDBC has no UUID type: drivers report the column as OTHER (PostgreSQL) or BINARY (H2), named uuid.
+        if ("uuid".equalsIgnoreCase(c.typeName())) {
+            return UUID_TYPE;
+        }
         String name = typeName(c);
         if (name.contains("UNSIGNED")) {
             switch (name.split("[ (]")[0]) {
