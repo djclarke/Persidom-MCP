@@ -33,9 +33,21 @@ Persidom MCP is an incubator project: the definition format can still change. Wh
 > - **Send to my model's provider** what I see, as with everything in this chat: table and column names, comments, row counts, and the rows sample calls return. Persidom MCP itself sends nothing anywhere. I never need your password in this chat.
 > - **Not without asking you first:** install software, create a repository, push, or let agents change data.
 >
-> Shall I go on?
+> Shall I go on? And shall we use your own database, or try it on sample data first: a small made-up sales database that I create on this computer?
+
+Ask the second question only once, and not when the user has named a database or already has a definition.
 
 If the user wants to read more, the page is `docs/what-the-skill-does.md`. If they say no to the download, they can get the JAR themselves (below) or stop here. Later steps download more only when the user asks for them (Maven's plugins for the build, container images for the Docker test, a Java runtime for a desktop bundle): say so before each.
+
+## On sample data
+
+For a user who wants to see it work first, or has no database at hand. `java -jar $JAR sample-db` creates the database (H2, whose driver is bundled) and prints the `--url`, `--user` and `--password-from` to use as they are. Then follow the short path below, with these differences:
+
+- **Ask none of its first questions.** The rows are made up, there is one tenant, and nobody stores a password. Say what the data is (customers, products, orders and order lines) and offer two or three questions it can answer, such as "What did Acme Corp order?" and "Which orders are still open?".
+- Work in a new plain folder, `sales-mcp`, with no repository and no commits. Take all four tables: `init --table CUSTOMER,PRODUCT,ORDERS,ORDER_LINE --name sales --title "Sample online sales"`.
+- Still show the model once for a yes, then answer one of the questions with `call`.
+- Then offer what is next: their own database, from the first questions of the short path and in a folder of its own; or this server in their client, with the direct configuration. Don't offer hosting: a container can't reach this file.
+- Before a write (step 8), put the second account that `sample-db` printed in `persidom.yaml`'s `connection`.
 
 ## Ground rules
 
@@ -60,6 +72,7 @@ The script prints one path, and explains on standard error what it did. It uses,
 Commands:
 
 ```sh
+java -jar $JAR sample-db                                    # a made-up database to try this on
 java -jar $JAR tables --url <jdbc-url> --user <user> --password-from keychain:<name> [<word>...]   # tables to choose from (step 2)
 java -jar $JAR init --url <jdbc-url> --user <user> --password-from keychain:<name> --out <dir> [selection flags]
 java -jar $JAR edit --definition <dir> <operation> ...      # validated model change

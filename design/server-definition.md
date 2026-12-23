@@ -2154,6 +2154,18 @@ For a write tool, `call` is a **dry run** by default: it runs the operation in a
 
 The skill itself is in `skills/create-mcp-for-database/SKILL.md`.
 
+### 7.6 A sample database: `sample-db`
+
+```sh
+java -jar persidom-mcp-server.jar sample-db [--dir <dir>] [--reset]
+```
+
+`sample-db` creates the sample sales database (customers, products, orders, order lines) as an H2 file, `sales.mv.db`, for trying the skill and the commands with no database, driver or account. The default folder is `~/.persidom-mcp/sample`; `PERSIDOM_MCP_HOME` moves it, as it does for the skill's script. It prints the `--url`, `--user` and `--password-from` that `tables`, `init` and `check` take.
+
+- The SQL is in the runtime JAR (`src/main/resources/io/github/djclarke/persidom/sample/`), the same that the tests and `mvn -Psample-db` run.
+- The passwords of its two accounts are public. They are still written to files that only the user can read, `reader.pw` and `order-desk.pw`, because a definition takes only the place of a password ([decision S59](decisions.md#s59-the-sample-database-comes-from-the-runtime)). A generated definition starts with no variable set.
+- A sample that is already there is left as it is. `--reset` builds it again. A `sales.mv.db` that isn't the sample is refused, with or without `--reset`.
+
 ## 8. Open decisions in this spec
 
 The decisions this spec depends on are in [decisions.md](decisions.md), and the questions still open in

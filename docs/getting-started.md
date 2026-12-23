@@ -1,11 +1,12 @@
 # Getting started
 
-There are two ways to start:
+There are three ways to start:
 
 | You want to | Do this |
 |---|---|
+| See it work, with no database of your own | [Try it on sample data](#try-it-on-sample-data), below. The skill creates the database and a server on it, and answers your questions through that server. |
 | Create an MCP server for your own database | [Install the skill](building-a-definition.md#install-the-skill), open your coding agent in your own folder, and ask it to "create an MCP server for my database". You need Java 21 or later, but no clone and no Maven build: the skill downloads the released runtime for you. [Building a server definition](building-a-definition.md) explains the steps, and the [Chinook walkthrough](../samples/chinook/from-scratch/README.md) runs them on stock Chinook in PostgreSQL. |
-| See a server working first | Clone this repository and carry on with this page, which builds the runtime and runs the small H2 sample. The [Chinook](../samples/chinook/README.md) and [AdventureWorks](../samples/adventureworks/README.md) samples are larger, on PostgreSQL. |
+| Work from the source code | Clone this repository and carry on with this page, which builds the runtime and runs the small H2 sample. The [Chinook](../samples/chinook/README.md) and [AdventureWorks](../samples/adventureworks/README.md) samples are larger, on PostgreSQL. |
 
 The skill, [create-mcp-for-database](../skills/create-mcp-for-database/SKILL.md), works in any agent that supports
 [Agent Skills](https://agentskills.io), and Claude Code can install it as a plugin. It can generate the server into your
@@ -13,6 +14,37 @@ own git repository, one commit per step, with a Maven build that tests and packa
 ([Your own repository](your-repository.md)). In a clone you don't install it: Claude Code and OpenAI Codex find it
 through `.claude/skills/` and `.agents/skills/`, and [other agents](building-a-definition.md#use-the-skill) take it from
 their own skills folder.
+
+## Try it on sample data
+
+This is the shortest path, from release 0.2.0. You need a coding agent that supports Agent Skills and Java 21 or later,
+but no database, no driver and no clone.
+
+1. [Install the skill](building-a-definition.md#install-the-skill).
+2. Open your agent in an empty folder and ask it to "create an MCP server on the sample data". It first says what it
+   will download and run, and waits for your yes. Then it shows you the model it built, to accept or correct.
+3. Ask a question about the data, such as "What did Acme Corp order?" or "Which orders are still open?".
+
+The next step is a server on [your own database](building-a-definition.md#use-the-skill), which the skill offers when you
+are done.
+
+The sample is a small sales database with made-up customers, products, orders and order lines, in one H2 file. No database
+server is installed or started. One command creates it, which you can also run yourself, with the runtime JAR
+[from a release](#from-a-release):
+
+```sh
+java -jar persidom-mcp-server.jar sample-db              # in ~/.persidom-mcp/sample, or --dir <dir>
+java -jar persidom-mcp-server.jar sample-db --reset      # build it again, without the changes made to it
+```
+
+It prints the options that connect [`init`](building-a-definition.md) and the other commands to the database. The file
+has two accounts: `MCP_READER` may only read, and `MCP_ORDER_DESK` may also change customers, products and orders, for
+trying [writes](writes-and-locking.md). Their passwords are public, because the data is made up. They are in files beside
+the database, so a server on the sample starts with nothing to set.
+
+The sample is for your own computer: a server in a container can't reach the file. To remove it, delete its folder.
+
+## From a clone
 
 The rest of this page starts from a clone. To run the runtime without one, see [From a release](#from-a-release); the
 newest is `{{ release }}`.

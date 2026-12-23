@@ -44,6 +44,8 @@ Your agent decides how much it asks before each command. Most ask the first time
   [undoing an edit](building-a-definition.md#take-back-an-edit) needs; git ignores it.
 - **Git commits**, if you choose a repository: on a branch of their own, `persidom/<name>`, one for each step you
   accept. They record what you were asked and what you answered.
+- **The sample database**, only if you choose to [try it on sample data](getting-started.md#try-it-on-sample-data): one
+  H2 file with made-up rows and two small password files, in `~/.persidom-mcp/sample/`.
 - **Your password, in one place**, by you: see [below](#your-password).
 - **In your database, nothing.** `init` opens a read-only connection. Previews and tests of write tools are rolled back.
   Tables for change history are statements for your administrator to run. A read-only account makes sure of it, and is

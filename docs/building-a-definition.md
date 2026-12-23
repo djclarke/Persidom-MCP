@@ -5,7 +5,8 @@ a form they understand. This page covers the three commands that do that, `init`
 skill that drives them with you. The precise rules are in [server definition section 7](../design/server-definition.md#7-generating-a-starter-definition-init).
 
 You need a database to design against: a test copy with production's tables, not production itself
-([Choosing a database to design against](design-database.md)).
+([Choosing a database to design against](design-database.md)). If you have none at hand, `sample-db` creates one with
+made-up sales data ([Try it on sample data](getting-started.md#try-it-on-sample-data)).
 
 The loop is:
 
@@ -55,6 +56,9 @@ After your yes you have a working read-only server, and the skill answers one of
 safe default, it lists for you to refine next, in any order: every entity is [`external`](entity-kinds.md) (read from the
 database on each call), and there are no named queries, reports or writes. In a git repository, the first server is one
 commit, which records those defaults as defaults and not as your decisions.
+
+To see all this before you point it at your own database, choose the
+[sample data](getting-started.md#try-it-on-sample-data) when the skill asks. It then asks none of these questions.
 
 If you prefer to go through the model table by table from the start, say so. Writes always get the full steps, one entity at
 a time.
