@@ -42,14 +42,14 @@ jobs:
       matrix:
         java: ["25"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
       # Restores the test workflow's cache for this Java version but never saves one, so the release adds no
       # cache of its own (and can't race the test workflow for a key).
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository
           key: maven-verify-java${{ matrix.java }}-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
@@ -71,7 +71,7 @@ jobs:
       JAVA_TESTED: "Java 21 and Java 25"
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check the version is not released
         run: |
@@ -80,7 +80,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
