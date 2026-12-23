@@ -1741,6 +1741,7 @@ keys: { ORDER_SUMMARY_V: [ORDER_ID] }  # key for views and tables that declare n
                                        # instead of a composite key, so the database assigns new keys)
 versions: { LEGACY_ORDERS: REV_NO, AUDIT_LOG: none }   # version column per table, or none (7.4)
 maxTables: 200                         # fail rather than generate a huge model
+keepColumns: [USERS.API_TOKEN]         # TABLE.COLUMN, glob or regex: mapped although it looks like a credential (7.4)
 ```
 
 | Flag | Selection key |
@@ -1751,6 +1752,7 @@ maxTables: 200                         # fail rather than generate a huge model
 | `--type` (repeatable) | `types` |
 | `--follow-fks <n>`, `--fk-direction` | `followForeignKeys` |
 | `--max-tables` | `maxTables` |
+| `--keep-column` (repeatable) | `keepColumns` |
 
 **Foreign key expansion** lets a user start from a few tables and pull in their neighbours. From the seeds (named tables and pattern matches), the generator follows foreign keys breadth first to `depth` hops. It follows outgoing keys (tables the seeds reference), plus incoming ones with `direction: both`. It stays inside the selected schemas and table types, and excludes still apply. For example, `--table ORDERS --follow-fks 1 --fk-direction both` selects ORDERS, CUSTOMER and ORDER_LINE.
 
@@ -1786,6 +1788,12 @@ Column, key and foreign key metadata is never read for tables outside the select
 
 - **Entities:** one VIRTUAL entity per selected table with a key. Table names become `UpperCamel` (`ORDER_LINE` → `OrderLine`) and columns become `lowerCamel`. Names are not singularized: renaming `Orders` to `Order` is the skill's first suggestion. A schema is written on `<table>` only when the selection names schemas.
 - **Types** come from `java.sql.Types`: integers → `Integer`/`Long`, `DECIMAL` with scale → `BigDecimal`, `DATE`/`TIME`/`TIMESTAMP` → `java.time`, character → `String`, binary → `byte[]`. A distinct type (a PostgreSQL `DOMAIN`, such as AdventureWorks' `Phone`) maps as the type it is based on (`SOURCE_DATA_TYPE`). A column of another type (`uuid`, `xml`, ...) is skipped with a warning.
+- **Stored credentials are left out** (*built 2026-12-22*, roadmap SK16): a column whose name says it holds a password, its hash or salt, a token, a secret or a credential key is not mapped, and is named in the `init` output and the README.
+  - The type decides doubtful names: dates, flags, small numbers and texts of up to 3 characters never count, and a larger whole number counts only when the name ends in the credential word. A name ending in `id`, `type`, `count` and similar describes a credential and stays.
+  - A foreign key to a column that is not a credential itself stays: `API_KEY` referencing `API_KEYS.ID`.
+  - A table with a credential in its primary key is left out whole, since results always show the key.
+  - `keepColumns` keeps the columns it matches; an entry that matches no column of the selected tables stops `init`.
+  - Personal and payment data (birth date, social insurance number, card number and similar) is mapped and listed.
 - **Names that are SQL reserved words** (`GROUP`, `ORDER`, `USER`, ...) are written quoted in the mapping, with the case the database reported, so EclipseLink's SQL stays valid.
 - **Relationships:**
   - A foreign key to a selected table's primary key becomes a lazy `many-to-one`, or `one-to-one` when its columns are unique (the table's primary key, or exactly the columns of a unique index or constraint, read with `getIndexInfo`; a partial index does not count), named from the column without its `_ID`, `_KEY`, `_FK` or `ID` suffix (`CUSTOMER_ID` → `customer`), or after the whole column when it has none (`REPORTS_TO` → `reportsTo`, `MANAGER` → `manager`); a key of several columns is named after the target entity. Its columns are no longer basic attributes. When the key columns are also part of the primary key, the join columns are written read-only.

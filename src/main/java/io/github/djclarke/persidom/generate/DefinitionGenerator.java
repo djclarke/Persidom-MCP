@@ -55,9 +55,15 @@ public final class DefinitionGenerator {
         }
     }
 
-    /** What was written, for the command's summary. */
+    /**
+     * What was written, for the command's summary.
+     *
+     * @param leftOut columns and tables not mapped because they look like stored credentials
+     * @param personal mapped attributes that look like personal or payment data
+     */
     public record Result(Path directory, Map<String, String> entities, List<String> relationships,
-                         Map<String, String> keys, List<String> warnings) {
+                         Map<String, String> keys, List<String> warnings, List<String> leftOut,
+                         List<String> personal) {
     }
 
     private final SchemaModel schema;
@@ -71,6 +77,10 @@ public final class DefinitionGenerator {
     private final List<String> associations = new ArrayList<>();
     /** Entity to how its key is generated and why, for the README and the command's summary (G1). */
     private final Map<String, String> keyNotes = new LinkedHashMap<>();
+
+    /** Columns and tables left out as stored credentials, and mapped attributes with personal data (SK16). */
+    private final List<String> leftOut = new ArrayList<>();
+    private final List<String> personal = new ArrayList<>();
 
     public DefinitionGenerator(SchemaModel schema, TableSelection selection, Options options) {
         this.schema = schema;
@@ -107,7 +117,8 @@ public final class DefinitionGenerator {
             Files.writeString(dir.resolve(TableSelection.FILE), "# Tables this definition was generated from. "
                     + "Re-run init with --selection " + TableSelection.FILE + " to regenerate.\n" + selection.toYaml());
             Files.writeString(dir.resolve("README.md"), readme(mapping));
-            return new Result(dir, mapping.entityTables(), mapping.relationships(), keyNotes, List.copyOf(warnings));
+            return new Result(dir, mapping.entityTables(), mapping.relationships(), keyNotes, List.copyOf(warnings),
+                    List.copyOf(leftOut), List.copyOf(personal));
         } catch (IOException e) {
             throw new DefinitionException("Cannot write " + dir + ": " + e.getMessage(), e);
         }
@@ -129,13 +140,65 @@ public final class DefinitionGenerator {
         return t.columns().stream().noneMatch(c -> c.name().equals(column) && !c.nullable());
     }
 
+    /**
+     * Is the column left out as a stored credential (SK16)? Not when the selection keeps it, nor when it is a
+     * foreign key to a column that is not one: {@code API_KEY} referencing {@code API_KEYS.ID} holds a row's key.
+     */
+    private boolean isLeftOut(SchemaModel.Table t, SchemaModel.Column c) {
+        if (!SensitiveColumns.isCredential(c) || isKept(t, c)) {
+            return false;
+        }
+        for (SchemaModel.ForeignKey fk : t.foreignKeys()) {
+            int i = fk.columns().indexOf(c.name());
+            if (i < 0) {
+                continue;
+            }
+            SchemaModel.Table target = schema.tables().stream().filter(x -> x.name().equals(fk.targetTable())
+                    && java.util.Objects.equals(x.schema(), fk.targetSchema())).findFirst().orElse(null);
+            SchemaModel.Column to = target == null ? null : target.column(fk.targetColumns().get(i));
+            if (to != null && (!SensitiveColumns.isCredential(to) || isKept(target, to))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean isKept(SchemaModel.Table t, SchemaModel.Column c) {
+        return selection.keepColumns().stream().anyMatch(p -> keeps(p, t, c));
+    }
+
+    private static boolean keeps(String pattern, SchemaModel.Table t, SchemaModel.Column c) {
+        java.util.regex.Pattern re = TableSelection.pattern(pattern);
+        return re.matcher(t.name() + "." + c.name()).matches()
+                || re.matcher(t.qualifiedName() + "." + c.name()).matches();
+    }
+
+    /** A {@code keepColumns} entry that names nothing is a typing mistake, and the column would be missed later. */
+    private void checkKeepColumns() {
+        for (String p : selection.keepColumns()) {
+            if (schema.tables().stream().noneMatch(t -> t.columns().stream().anyMatch(c -> keeps(p, t, c)))) {
+                throw new DefinitionException("keepColumns: no selected table has a column " + p
+                        + " (write it as TABLE.COLUMN)");
+            }
+        }
+    }
+
     private Mapping map() {
+        checkKeepColumns();
         String pkg = javaPackage(options.name());
         Map<String, EntityPlan> byTable = new LinkedHashMap<>();
         Set<String> entityNames = new HashSet<>();
         for (SchemaModel.Table t : schema.tables()) {
             if (t.primaryKey().isEmpty()) {
                 continue; // warned by the reader
+            }
+            List<String> credentialKey = t.columns().stream()
+                    .filter(c -> t.primaryKey().contains(c.name()) && isLeftOut(t, c)).map(SchemaModel.Column::name).toList();
+            if (!credentialKey.isEmpty()) {
+                // Every result shows an entity's key, so a table keyed by a token can't be served without it.
+                leftOut.add(t.qualifiedName() + " (the whole table: " + String.join(", ", credentialKey)
+                        + " is in its key)");
+                continue;
             }
             String entity = unique(upperCamel(t.name()), entityNames, t.schema() == null ? "2" : upperCamel(t.schema()));
             byTable.put(t.qualifiedName(), new EntityPlan(t, entity, new HashSet<>(), new ArrayList<>()));
@@ -154,6 +217,9 @@ public final class DefinitionGenerator {
                 EntityPlan target = byTable.get(fk.targetSchema() == null ? fk.targetTable()
                         : fk.targetSchema() + "." + fk.targetTable());
                 if (target == null || !new HashSet<>(fk.targetColumns()).equals(new HashSet<>(target.table().primaryKey()))) {
+                    if (fk.columns().stream().map(p.table()::column).anyMatch(c -> c != null && isLeftOut(p.table(), c))) {
+                        continue; // the column is left out, and listed with the others
+                    }
                     warnings.add(p.table().qualifiedName() + " foreign key " + fk.columns() + " -> " + fk.targetTable()
                             + " is not to a selected table's primary key; its columns stay basic attributes");
                     continue;
@@ -239,6 +305,10 @@ public final class DefinitionGenerator {
                 if (skip.contains(c.name())) {
                     continue;
                 }
+                if (!c.name().equals(versionColumn) && isLeftOut(t, c)) {
+                    leftOut.add(t.qualifiedName() + "." + c.name());
+                    continue;
+                }
                 String type = javaType(c);
                 if (type == null) {
                     warnings.add(t.qualifiedName() + "." + c.name() + " has unsupported type " + c.typeName() + "; skipped");
@@ -252,6 +322,9 @@ public final class DefinitionGenerator {
                 boolean version = c.name().equals(versionColumn);
                 String element = key ? "id" : version ? "version" : "basic";
                 String name = unique(lowerCamel(c.name()), taken, "Value");
+                if (SensitiveColumns.isPersonal(c)) {
+                    personal.add(p.entity() + "." + name + " (" + t.qualifiedName() + "." + c.name() + ")");
+                }
                 StringBuilder xml = new StringBuilder("            <").append(element)
                         .append(" name=\"").append(name).append("\" attribute-type=\"").append(type).append("\">");
                 xml.append("<column name=\"").append(esc(identifier(c.name()))).append('"');
@@ -300,7 +373,10 @@ public final class DefinitionGenerator {
             files.put(p.entity(), orm.toString());
         }
         if (byTable.isEmpty()) {
-            throw new DefinitionException("None of the selected tables has a primary key; give keys in the selection");
+            throw new DefinitionException(leftOut.isEmpty()
+                    ? "None of the selected tables has a primary key; give keys in the selection"
+                    : "No table is left to serve. Left out as stored credentials: " + String.join(", ", leftOut)
+                            + ". To keep one, name its column with --keep-column TABLE.COLUMN");
         }
         return new Mapping(files, entityTables, relationships);
     }
@@ -619,6 +695,16 @@ public final class DefinitionGenerator {
                     + "sequence <name> | table <TABLE> | uuid | caller`):\n\n| Entity | Generation and basis |\n|---|---|\n");
             keyNotes.forEach((e, n) -> r.append("| ").append(e).append(" | ").append(n.replace("|", "\\|"))
                     .append(" |\n"));
+        }
+        if (!leftOut.isEmpty()) {
+            r.append("\nLeft out, because the name says it holds a password, token or key, so agents never see it. To keep "
+                    + "one, generate again with `--keep-column TABLE.COLUMN` (`keepColumns` in `selection.yaml`):\n\n");
+            leftOut.forEach(c -> r.append("- ").append(c).append('\n'));
+        }
+        if (!personal.isEmpty()) {
+            r.append("\nPersonal or payment data, by name, which agents see. Remove what they don't need with `edit "
+                    + "remove-attribute <Entity> <attribute>`:\n\n");
+            personal.forEach(c -> r.append("- ").append(c).append('\n'));
         }
         r.append("\nOptimistic lock versions: ").append(versionNotes.isEmpty() ? "none found"
                 : String.join(", ", versionNotes)).append(". The server is read-only; write operations need a "

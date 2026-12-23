@@ -71,6 +71,8 @@ public final class InitCommand {
         out.println("  --type <t>              JDBC table type, e.g. TABLE or VIEW (repeatable; default TABLE)");
         out.println("  --follow-fks <n>        add tables up to n foreign key hops from the selected ones");
         out.println("  --fk-direction <d>      outgoing (default) or both");
+        out.println("  --keep-column <c>       keep a column init would leave out as a stored credential, as TABLE.COLUMN");
+        out.println("                          (repeatable; patterns as in --include)");
         out.println("  --max-tables <n>        fail when more tables match (default 200)");
         out.println("  --drivers <dir|jar>     JDBC driver JAR, or a folder of them; copied to the definition's drivers/");
         out.println("  --force                 write into a non-empty --out directory");
@@ -96,6 +98,7 @@ public final class InitCommand {
         List<String> include = new ArrayList<>();
         List<String> exclude = new ArrayList<>();
         List<String> types = new ArrayList<>();
+        List<String> keepColumns = new ArrayList<>();
         try {
             for (int i = 0; i < args.length; i++) {
                 String a = args[i];
@@ -132,6 +135,7 @@ public final class InitCommand {
                     case "--include" -> include.add(v);
                     case "--exclude" -> exclude.add(v);
                     case "--type" -> types.add(v);
+                    case "--keep-column" -> keepColumns.add(v);
                     case "--follow-fks" -> depth = Integer.parseInt(v);
                     case "--fk-direction" -> direction = v;
                     case "--max-tables" -> maxTables = Integer.parseInt(v);
@@ -156,7 +160,7 @@ public final class InitCommand {
                     ? new TableSelection(null, null, null, null, null, null, null, null, null)
                     : TableSelection.load(selectionFile);
             TableSelection selection = base.with(catalog, schemas, tables, include, exclude, types, depth, direction,
-                    maxTables);
+                    maxTables).withKeepColumns(keepColumns);
             String password = passwordSource == null ? "" : passwordSource.resolve(loader);
             // An embedded H2 file is locked to one process; share it so init works beside a running server and
             // the generated server can run as several copies.
@@ -202,6 +206,16 @@ public final class InitCommand {
                 out.println("  tools: " + tools.tools().size());
                 out.println("  key generation (how a create gets each key; check before enabling creates):");
                 result.keys().forEach((e, n) -> out.println("    " + e + ": " + n));
+                if (!result.leftOut().isEmpty()) {
+                    out.println("  left out, because the name says it holds a password, token or key (to keep one, run init "
+                            + "again with --keep-column TABLE.COLUMN):");
+                    result.leftOut().forEach(c -> out.println("    " + c));
+                }
+                if (!result.personal().isEmpty()) {
+                    out.println("  personal or payment data, by name, which agents will see (to remove one: edit "
+                            + "remove-attribute):");
+                    result.personal().forEach(c -> out.println("    " + c));
+                }
                 tools.warnings().forEach(w -> out.println("  warning: " + w));
             }
             if (!copiedDrivers.isEmpty()) {
