@@ -76,6 +76,9 @@ writes CycloneDX SBOMs, including from a running JVM, but is not a Maven plugin;
 (Apache-2.0) is a licence and vulnerability review toolkit, better suited to a later licence audit than to a release
 step. Alternatives to attestations: Sigstore `cosign` signatures (Apache-2.0) or the SLSA GitHub generator
 (Apache-2.0). Open: whether the SBOM is CycloneDX only or also SPDX (proposed: CycloneDX only).
+Built as proposed on 2026-12-23 with F5; it moves to the decisions with Doug's yes to the tools.
+Doug asked for OWASP Dependency-Check and Dependabot, and agreed to OSV-Scanner, on 2026-12-23
+([S55](decisions.md#s55-vulnerability-scanners)).
 
 ### S34. UNAVAILABLE as its own error code
 

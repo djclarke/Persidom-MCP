@@ -15,6 +15,7 @@
 #   persidom-mcp-server-<version>.jar   the runtime, built and tested at that version
 #   persidom-mcp-skills-<version>.zip   the design-time skills, one folder per skill (Agent Skills format),
 #                                          each pinned to this release's runtime JAR
+#   persidom-mcp-server-<version>.cdx.json the runtime's SBOM: every library in the JAR, in CycloneDX JSON
 #   LICENSE.md, NOTICE.md                  what the runtime is distributed under
 #   SHA256SUMS                             SHA-256 of every file above
 #
@@ -37,11 +38,16 @@ trap 'mv -f pom.xml.release-backup pom.xml' EXIT
 mvn -B -ntp -q org.codehaus.mojo:versions-maven-plugin:2.26.0:set \
     -DnewVersion="$version" -DgenerateBackupPoms=false
 # The commit's date in every JAR entry, so building the same commit again gives the same JAR (etc/release/central.sh).
-mvn -B -ntp clean verify -Dproject.build.outputTimestamp="$(git log -1 --format=%cI)" "$@"
+timestamp="$(git log -1 --format=%cI)"
+mvn -B -ntp clean verify -Dproject.build.outputTimestamp="$timestamp" "$@"
+# The SBOM lists the compile and runtime dependencies, which are what the shade plugin puts in the JAR.
+sbom="persidom-mcp-server-$version.cdx.json"
+mvn -B -ntp org.cyclonedx:cyclonedx-maven-plugin:makeBom -DprojectType=application -DoutputFormat=json \
+    -DoutputName="${sbom%.json}" -Dproject.build.outputTimestamp="$timestamp" "$@"
 
 rm -rf "$out"
 mkdir -p "$out"
-cp "target/persidom-mcp-server-$version.jar" "$out/"
+cp "target/persidom-mcp-server-$version.jar" "target/$sbom" "$out/"
 # The skills zip carries this release's version in each skill's runtime-version file, so a skill unzipped from it
 # downloads the runtime JAR of the same release (scripts/persidom-runtime.sh).
 stage=target/release-skills
