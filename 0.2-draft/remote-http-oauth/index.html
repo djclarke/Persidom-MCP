@@ -1132,6 +1132,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#stopping-and-restarting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stopping and restarting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#setting-up-keycloak" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1430,6 +1441,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#stopping-and-restarting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stopping and restarting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#setting-up-keycloak" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1644,6 +1666,34 @@ error text. A database that accepts connections but never answers counts as down
 timeout of 4 seconds or more if you want the JSON answer; a shorter timeout fails the probe just the same. After a
 database restart, readiness replaces the dead connections it finds and answers <code>200</code>. See
 <a href="../connections-and-monitoring/">Connections, pool and monitoring</a>.</p>
+<h2 id="stopping-and-restarting">Stopping and restarting<a class="headerlink" href="#stopping-and-restarting" title="Permanent link">&para;</a></h2>
+<p>An upgrade or a new definition needs a restart. When the server is told to stop (<code>SIGTERM</code>, as <code>docker stop</code> and
+Kubernetes send), it takes no new requests, lets the running calls finish, and then exits. It waits only as long as
+they need, and at most 25 seconds.</p>
+<p>Give it 30 seconds before the process is killed. A call that is cut off gets no answer, even when its change was saved.</p>
+<table>
+<thead>
+<tr>
+<th>Where it runs</th>
+<th>Grace period</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kubernetes</td>
+<td>30 seconds by default, so nothing to set (<code>terminationGracePeriodSeconds</code>)</td>
+</tr>
+<tr>
+<td>Docker Compose</td>
+<td>10 seconds by default: set <code>stop_grace_period: 30s</code> on the server</td>
+</tr>
+<tr>
+<td><code>docker stop</code></td>
+<td>10 seconds by default: use <code>docker stop -t 30</code></td>
+</tr>
+</tbody>
+</table>
+<p>A server inside your own application stops with it, so set the wait there.</p>
 <h2 id="setting-up-keycloak">Setting up Keycloak<a class="headerlink" href="#setting-up-keycloak" title="Permanent link">&para;</a></h2>
 <p>For your own definition, <code>repo hosted</code> writes a realm and a Compose file that runs it beside your server
 (<a href="../your-repository/#5-host-it-and-try-it-in-docker">Host it, and try it in Docker</a>). Its public client signs people in
