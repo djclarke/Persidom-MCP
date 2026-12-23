@@ -70,6 +70,9 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 
 - **The Claude Code plugin works again.** The 0.1.0 plugin couldn't start its skill. This is fixed from
   0.2.0: run `/plugin update persidom-mcp@persidom`. Pre-releases don't change the plugin.
+- **A first server sooner.** The skill now asks a few questions, builds a read-only server and shows it once for you to
+  correct, then lists what to refine
+  ([The short path](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/building-a-definition.md#the-short-path-to-a-first-server)).
 - **Tests for your tools.** `--test` runs the tests in a definition and rolls back their writes. The skill writes one
   for each query, report and write you accept ([Testing a definition](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/testing-a-definition.md)).
 - **Runtime pin and `upgrade`.** A definition names the release it was built with, and `upgrade` moves it to a newer one

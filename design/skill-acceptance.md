@@ -9,7 +9,7 @@ release candidate, on at least one database the skill has not met before, and it
 
 ## Results: round 1, 2026-12-22
 
-Of 31 checks, **21 pass, 9 fail and 1 was not tried** (8 and 22 before SK5, SK12, SK13, SK14, SK15, SK16, SK17, SK18 and SK19 were fixed). The runtime holds up well on large, untidy schemas, and refuses bad
+Of 31 checks, **23 pass, 7 fail and 1 was not tried** (8 and 22 before SK4, SK5, SK12, SK13, SK14, SK15, SK16, SK17, SK18 and SK19 were fixed). The runtime holds up well on large, untidy schemas, and refuses bad
 changes cleanly. The failures are of two kinds: databases that `init` can't serve at all or serves incompletely
 (D3), and a first use that asks too much of someone new (F1 to F5).
 
@@ -18,7 +18,7 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 | # | Check | | What was found | To do |
 |---|---|:-:|---|---|
 | F1 | With only the skill installed, a new user gets an answer from sample data, with no database of their own | ❌ | There is no sample data without a clone. | [SK3](https://github.com/djclarke/Persidom-MCP/issues/242) |
-| F2 | From the first request to a first answer from the user's own data: at most 10 questions and 15 minutes, on a server of about 10 tables | ❌ | About 45 questions by a count of the text, for a read-only server on Chinook's 11 tables in a repository: 12 fixed ones, two for each entity, and those for collections and queries. Commands are not the delay: each took 1 to 6 seconds. | [SK4](https://github.com/djclarke/Persidom-MCP/issues/243) |
+| F2 | From the first request to a first answer from the user's own data: at most 10 questions and 15 minutes, on a server of about 10 tables | ❌ | About 45 questions by a count of the text, for a read-only server on Chinook's 11 tables in a repository: 12 fixed ones, two for each entity, and those for collections and queries. Commands are not the delay: each took 1 to 6 seconds. Since SK4, the short path asks 9 things in 4 messages on the nine tables of the [Chinook walkthrough](../samples/chinook/from-scratch/README.md) (one more for each table without a key), and its commands, `init` to the first call, take about 20 seconds together. Still failing only because the 15 minutes have not been timed with a person. | Time it in the next round; [SK4](https://github.com/djclarke/Persidom-MCP/issues/243) |
 | F3 | A missing or old Java is found and offered before anything fails | ❌ | Without Java the first command ends in `java: not found`. | [SK2](https://github.com/djclarke/Persidom-MCP/issues/241) |
 | F4 | A user who does not know the table names gets a proposal to correct | ✅ | Failed at first: no command listed tables. Now `tables` does, and the skill proposes a set from it. Its commands were run on LedgerSMB (170 tables and views, where `invoice` finds `ar` by its comment) and Cacti (113). |  |
 | F5 | The password reaches the agent the first time, by the steps the skill gives | ✅ | Failed at first: a variable exported after the agent started never arrives. Now the user stores the password in the keychain or a file, and nothing restarts. Tried with a file and with GNOME Keyring on Linux; not yet on macOS or Windows ([SK19](https://github.com/djclarke/Persidom-MCP/issues/269)). |  |
@@ -27,8 +27,8 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 
 | # | Check | | What was found | To do |
 |---|---|:-:|---|---|
-| L1 | Every question is in the user's terms, and a term of ours is explained where it is first used | ❌ | The example questions are good. "Entity", "attribute", "named query", "inverse" and "to-one" are used with no plain explanation to give the user. | [SK4](https://github.com/djclarke/Persidom-MCP/issues/243) |
-| L2 | A yes or no and one recommendation is enough to answer any question of the read-only path | ❌ | Most have a recommendation. The table choice, the names and each entity's kind are left open. | [SK4](https://github.com/djclarke/Persidom-MCP/issues/243) |
+| L1 | Every question is in the user's terms, and a term of ours is explained where it is first used | ✅ | Failed at first: "entity", "attribute", "named query", "inverse" and "to-one" had no plain explanation to give the user. The skill now has one for each ([SK4](https://github.com/djclarke/Persidom-MCP/issues/243)). |  |
+| L2 | A yes or no and one recommendation is enough to answer any question of the read-only path | ✅ | Failed at first: the table choice, the names and each entity's kind were left open. The skill now proposes all three ([SK4](https://github.com/djclarke/Persidom-MCP/issues/243)). Facts only the user has, such as the database's address or what identifies a row, still need an answer. |  |
 | L3 | What the skill says about itself and the tools is true for the release it ships with | ✅ | Failed at first: it said that row history was not built, and that the account never gets `UPDATE` on a history table. Both corrected with this review. |  |
 
 ### Real databases
@@ -127,7 +127,7 @@ Proposed after round 1. Doug (2026-12-22) put all nine new items, SK11 to SK19, 
 1. **Databases that fail**: [SK11](https://github.com/djclarke/Persidom-MCP/issues/261) (names), [SK12](https://github.com/djclarke/Persidom-MCP/issues/262) (UUID keys), [SK13](https://github.com/djclarke/Persidom-MCP/issues/263) (unsigned numbers), [SK14](https://github.com/djclarke/Persidom-MCP/issues/264) (lost relationships). Nothing else in the skill matters to a user whose database doesn't get through `init`, and one of these gives wrong values without a word.
 2. **Credentials not served by default** (done): [SK16](https://github.com/djclarke/Persidom-MCP/issues/266). A safety failure on ordinary databases.
 3. **The slimmer skill**: [N4](https://github.com/djclarke/Persidom-MCP/issues/244). Everything after it edits the same file, so splitting it later means doing that work twice.
-4. **The first ten minutes**: [SK2](https://github.com/djclarke/Persidom-MCP/issues/241) (Java), [SK19](https://github.com/djclarke/Persidom-MCP/issues/269) (password), [SK15](https://github.com/djclarke/Persidom-MCP/issues/265) (list the tables), then [SK4](https://github.com/djclarke/Persidom-MCP/issues/243) (short path) and [SK3](https://github.com/djclarke/Persidom-MCP/issues/242) (sample data). The short path proposes the tables, so it needs the list first.
+4. **The first ten minutes**: [SK2](https://github.com/djclarke/Persidom-MCP/issues/241) (Java), [SK19](https://github.com/djclarke/Persidom-MCP/issues/269) (password), [SK15](https://github.com/djclarke/Persidom-MCP/issues/265) (list the tables), then ~~[SK4](https://github.com/djclarke/Persidom-MCP/issues/243) (short path)~~ (done) and [SK3](https://github.com/djclarke/Persidom-MCP/issues/242) (sample data). The short path proposes the tables, so it needs the list first.
 5. **What a cautious or new user reads**: [SK18](https://github.com/djclarke/Persidom-MCP/issues/268) (what it does, and fit) and [SK5](https://github.com/djclarke/Persidom-MCP/issues/246) (name and description). The name is settled: `create-mcp-for-database`.
 6. ~~**Carrying on and going back**: [SK17](https://github.com/djclarke/Persidom-MCP/issues/267).~~ Done.
 7. **Proof**: [N3](https://github.com/djclarke/Persidom-MCP/issues/245) (Theia), a second round of this bar, SK9 (Windows), then [SK8](https://github.com/djclarke/Persidom-MCP/issues/250) (outside users). Trials are worth most once the known failures are gone.

@@ -80,14 +80,18 @@ claude
 
 Each act lists what you say, what the skill runs, and what to point out. Claude's wording varies from run to run;
 the commands and their output do not. If Claude skips ahead, ask it to go one step at a time, which is what the
-skill asks of it anyway.
+skill does when you ask to go table by table (act 1).
 
 ### Act 1. Connect
 
 **Say:** "Use the create-mcp-for-database skill to build a Persidom MCP server for the Chinook music store
 in PostgreSQL. It's at `jdbc:postgresql://localhost:5432/chinook`, the account is `mcp_reader`, the password is in
 `CHINOOK_DB_PASSWORD`, and the driver is in `target/chinook/drivers`. Put the definition in
-`target/chinook/from-scratch/support-desk`."
+`target/chinook/from-scratch/support-desk`. Go through it with me table by table."
+
+The last sentence matters. Without it the skill takes its
+[short path](../../../docs/building-a-definition.md#the-short-path-to-a-first-server): it builds acts 2 to 4 in one go and
+shows you the result once, which is quicker but leaves less to point out.
 
 **Point out:**
 
