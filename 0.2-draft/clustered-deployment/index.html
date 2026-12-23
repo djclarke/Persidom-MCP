@@ -1531,8 +1531,9 @@ poor signal, since a slow database causes it too.</p>
 </code></pre></div>
 <p>With <code>pool.max: 10</code>, three instances and one extra during an update need 40. PostgreSQL allows 100 in total by default,
 shared with everything else that uses the server.</p>
-<p>An instance that can't open its connections doesn't start: it exits with the database's message, such as
-<code>too many connections</code>. The instances that already run aren't affected. So check the total before you raise the number of
+<p>An instance that finds no connection to spare when it starts isn't ready: its log has the database's message, such as
+<code>too many connections</code>, and it <a href="../connections-and-monitoring/#starting-while-the-database-is-down">keeps trying</a>. With
+<code>connection.startup: fail</code> it exits instead. The instances that already run aren't affected. So check the total before you raise the number of
 instances, and lower <code>pool.max</code> if there isn't room for it.</p>
 <h2 id="what-each-instance-keeps-to-itself">What each instance keeps to itself<a class="headerlink" href="#what-each-instance-keeps-to-itself" title="Permanent link">&para;</a></h2>
 <table>

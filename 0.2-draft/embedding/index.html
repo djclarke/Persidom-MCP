@@ -1538,7 +1538,8 @@ with a restricted account.</p>
 </code></pre></div>
 <p><code>fromClasspath</code> finds the definition folder in your application's resources (<code>src/main/resources/mcp/orders/</code>), and
 <code>fromDirectory</code> reads one from disk. <code>start()</code> checks the definition against the database, as the standalone server
-does at startup, and throws a <code>DefinitionException</code> that says what is wrong.</p>
+does at startup, and throws a <code>DefinitionException</code> that says what is wrong. It is a <code>DatabaseUnavailableException</code> when
+the database can't be reached, so your application can decide to try again later.</p>
 <p>Call <code>server.close()</code> when the application stops. It leaves your <code>DataSource</code> open.</p>
 <p>The definition is the same one the standalone server runs, unchanged. Your application replaces its <code>connection</code>
 (except <code>pool</code>) and its OAuth issuer and audience, so their environment variables don't need to be set. You can keep

@@ -1824,7 +1824,9 @@ overloaded and refusing calls with <code>BUSY</code>.</p>
 <p>When the database is down, readiness answers <code>503</code> with <code>"status": "DOWN"</code>, always in JSON and without the database's
 error text. A database that accepts connections but never answers counts as down after 3 seconds, so give the probe a
 timeout of 4 seconds or more if you want the JSON answer; a shorter timeout fails the probe just the same. After a
-database restart, readiness replaces the dead connections it finds and answers <code>200</code>. See
+database restart, readiness replaces the dead connections it finds and answers <code>200</code>. A server that starts while its
+database is down is live but not ready until it connects
+(<a href="../connections-and-monitoring/#starting-while-the-database-is-down">Starting while the database is down</a>). See
 <a href="../connections-and-monitoring/">Connections, pool and monitoring</a>.</p>
 <h2 id="stopping-and-restarting">Stopping and restarting<a class="headerlink" href="#stopping-and-restarting" title="Permanent link">&para;</a></h2>
 <p>An upgrade or a new definition needs a restart. When the server is told to stop (<code>SIGTERM</code>, as <code>docker stop</code> and

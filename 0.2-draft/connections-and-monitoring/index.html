@@ -1320,6 +1320,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Database outages">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#starting-while-the-database-is-down" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Starting while the database is down
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-the-limits-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the limits work
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
       </ul>
@@ -1617,6 +1645,34 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Database outages">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#starting-while-the-database-is-down" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Starting while the database is down
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-the-limits-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the limits work
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
         
@@ -2059,12 +2115,33 @@ at fault and can tell the user:</p>
   5 seconds, 35 by default. The database's driver can add to that while it closes the connection: expect up to about 45
   seconds, or about 75 over TLS, which MySQL's driver uses by default. Until the first call gives up, hung calls hold their connections, and others can get <code>BUSY</code>.
   Setting <code>queryTimeoutSeconds: 0</code> turns this limit off too. Opening a connection may take 10 seconds, or 60 while the
-  server starts.</li>
+  server starts, unless it <a href="#starting-while-the-database-is-down">starts without the database</a>.</li>
 <li><strong>A slow query isn't an outage.</strong> When the database answers but a statement takes longer than
   <code>limits.queryTimeoutSeconds</code>, the call gets <code>TIMEOUT</code>. So does a change that waits for a lock for longer than the
   database itself allows (<code>innodb_lock_wait_timeout</code> on MySQL and MariaDB, <code>lock_timeout</code> on PostgreSQL).</li>
 <li><strong>A write cut off as it commits</strong> has an unknown outcome, and <a href="../writes-and-locking/#when-a-writes-outcome-is-unknown">its own answer</a>.</li>
 </ul>
+<h4 id="starting-while-the-database-is-down">Starting while the database is down<a class="headerlink" href="#starting-while-the-database-is-down" title="Permanent link">&para;</a></h4>
+<p>A server that starts, or restarts, while its database is down does one of two things:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">connection</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">startup</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">wait</span><span class="w">   </span><span class="c1"># or fail. Default wait (http), fail (stdio)</span>
+</code></pre></div>
+<ul>
+<li><strong><code>wait</code></strong> starts the server without the database. <code>/health/live</code> answers <code>200</code> and <code>/health/ready</code> answers <code>503</code>.
+  Agents can connect and see the tools, <code>list_entities</code> and <code>describe_entity</code> work, and every other call gets
+  <code>UNAVAILABLE</code>. The server keeps trying to connect, every 5 seconds at most, or every minute while the database hangs.
+  Once it connects, it makes the usual startup checks and serves every call, with no restart. A warning at startup, and
+  a line when it has connected, say so in the log.</li>
+<li><strong><code>fail</code></strong> stops the server at once, with exit code 1 and <code>Cannot reach the database: ...</code>. It suits a desktop client,
+  whose user then sees the problem right away.</li>
+</ul>
+<p>Waiting is only for a database that can't be reached or has no connection to spare. These stop the server in both modes,
+also when it finds them only after a wait: a mistake in the definition, missing OAuth settings, a wrong user or password,
+a database name that doesn't exist, or tables that don't fit the model.</p>
+<p>If the definition's files change while the server waits, it stops too, so that it never serves a mix of the old and the
+new. <code>--validate</code> and <code>--test</code> always need the database, and fail without it. In a
+<a href="../embedding/">host application</a> the setting isn't used: <code>start()</code> fails when your <code>DataSource</code> gives no connection.</p>
+<h4 id="how-the-limits-work">How the limits work<a class="headerlink" href="#how-the-limits-work" title="Permanent link">&para;</a></h4>
 <p>The network limit uses JDBC's <code>setNetworkTimeout</code>, which the PostgreSQL, MySQL and MariaDB drivers support; H2 ignores it.
 Restarts, outages, hangs and read-only mode are tested on PostgreSQL, MySQL and MariaDB on every change.
 In a <a href="../embedding/">host application</a>, it is set on your <code>DataSource</code>'s connections while a call uses them, and put back

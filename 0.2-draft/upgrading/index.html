@@ -1535,6 +1535,10 @@ no title, so add one that says what the data is (<a href="../building-a-definiti
 <td>The server started with a mapped table or column missing or unreadable, and only calls that used it failed</td>
 <td>It doesn't start, and lists each one. Run <code>--validate</code> against the database before you deploy</td>
 </tr>
+<tr>
+<td>An HTTP server whose database was down when it started exited</td>
+<td>It starts, isn't ready, and connects when the database is back. Set <code>connection.startup: fail</code> to keep the old behaviour (<a href="../connections-and-monitoring/#starting-while-the-database-is-down">Starting while the database is down</a>)</td>
+</tr>
 </tbody>
 </table>
 <p>Desktop bundles and clients that start the server over stdio need no change for the first three. See
