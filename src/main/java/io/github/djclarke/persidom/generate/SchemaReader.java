@@ -221,7 +221,8 @@ public final class SchemaReader {
     /** True when each row has its own value in these columns, of a type a key can have. */
     private static boolean canBeKey(SchemaModel.Table t, Set<String> columns) {
         return t.isUnique(List.copyOf(columns)) && columns.stream().map(t::column)
-                .allMatch(c -> c != null && !c.nullable() && DefinitionGenerator.javaType(c) != null);
+                .allMatch(c -> c != null && !c.nullable() && DefinitionGenerator.javaType(c) != null
+                        && !SensitiveColumns.isCredential(c));
     }
 
     /**

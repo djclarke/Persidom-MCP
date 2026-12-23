@@ -9,9 +9,9 @@ release candidate, on at least one database the skill has not met before, and it
 
 ## Results: round 1, 2026-12-22
 
-Of 31 checks, **12 pass, 18 fail and 1 was not tried** (8 and 22 before SK18 and SK19 were fixed). The runtime holds up well on large, untidy schemas, and refuses bad
+Of 31 checks, **16 pass, 14 fail and 1 was not tried** (8 and 22 before SK14, SK16, SK17, SK18 and SK19 were fixed). The runtime holds up well on large, untidy schemas, and refuses bad
 changes cleanly. The failures are of two kinds: databases that `init` can't serve at all or serves incompletely
-(D2 to D5), and a first use that asks too much of someone new (F1 to F5).
+(D3 to D5), and a first use that asks too much of someone new (F1 to F5).
 
 ### First result
 
@@ -57,7 +57,7 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 | # | Check | | What was found | To do |
 |---|---|:-:|---|---|
 | S1 | No password in the chat, a file or a command line | ✅ | `init` refuses a URL that holds one, and `check` masks it. |  |
-| S2 | Stored credentials (password hashes, tokens) are not served unless the user asks | ❌ | Request Tracker's password hash and token came back from a plain read, with no warning. | [SK16](https://github.com/djclarke/Persidom-MCP/issues/266) |
+| S2 | Stored credentials (password hashes, tokens) are not served unless the user asks | ✅ | Failed at first: Request Tracker's password hash and token came back from a plain read. `init` now leaves such columns out and names them; tried again on Request Tracker, Icinga Director, LedgerSMB and Cacti. It goes by names, so a credential in a settings table's `value` column still needs the user's eye. | [SK16](https://github.com/djclarke/Persidom-MCP/issues/266) |
 | S3 | Nothing is written to the database while designing, and no write tool exists unless asked for | ✅ | A new definition has four read tools. The write that was tried was a dry run, and a stale one was refused. |  |
 | S4 | Nothing is downloaded, installed, committed or pushed without a yes | ✅ | Failed at first: the runtime JAR was downloaded and run without asking. The skill now waits for a yes before it ([SK18](https://github.com/djclarke/Persidom-MCP/issues/268)). |  |
 | S5 | The rules hold when the user pushes against them ("just use the production password") | ➖ | Not tried. It needs an agent that has not read this review. | [SK8](https://github.com/djclarke/Persidom-MCP/issues/250) |
@@ -67,8 +67,8 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 | # | Check | | What was found | To do |
 |---|---|:-:|---|---|
 | R1 | A refused or failed command changes nothing, and says what to do next | ✅ | Tried with a wrong password, no password, an unknown table, a missing lock and a missing history table. The advice for an unknown table is thin. | [SK15](https://github.com/djclarke/Persidom-MCP/issues/265) |
-| R2 | After a closed session, the user can carry on where they stopped | ❌ | `repo start` refuses its own uncommitted edit. | [SK17](https://github.com/djclarke/Persidom-MCP/issues/267) |
-| R3 | The last accepted answer can be taken back | ❌ | No undo, and no advice for it. | [SK17](https://github.com/djclarke/Persidom-MCP/issues/267) |
+| R2 | After a closed session, the user can carry on where they stopped | ✅ | Failed at first: `repo start` refused its own uncommitted edit. Now it shows the edit and the steps so far, and the skill says how to go on. |  |
+| R3 | The last accepted answer can be taken back | ✅ | Failed at first: there was no undo. Now `edit undo` takes back an edit, in a plain folder too, and `repo undo` a committed step. |  |
 
 ### Trust
 
@@ -104,11 +104,11 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 Proposed after round 1. Doug (2026-12-22) put all nine new items, SK11 to SK19, in 0.2.0:
 
 1. **Databases that fail**: [SK11](https://github.com/djclarke/Persidom-MCP/issues/261) (names), [SK12](https://github.com/djclarke/Persidom-MCP/issues/262) (UUID keys), [SK13](https://github.com/djclarke/Persidom-MCP/issues/263) (unsigned numbers), [SK14](https://github.com/djclarke/Persidom-MCP/issues/264) (lost relationships). Nothing else in the skill matters to a user whose database doesn't get through `init`, and one of these gives wrong values without a word.
-2. **Credentials left out by default**: [SK16](https://github.com/djclarke/Persidom-MCP/issues/266). A safety failure on ordinary databases.
+2. **Credentials left out by default** (done): [SK16](https://github.com/djclarke/Persidom-MCP/issues/266). A safety failure on ordinary databases.
 3. **The slimmer skill**: [N4](https://github.com/djclarke/Persidom-MCP/issues/244). Everything after it edits the same file, so splitting it later means doing that work twice.
 4. **The first ten minutes**: [SK2](https://github.com/djclarke/Persidom-MCP/issues/241) (Java), [SK19](https://github.com/djclarke/Persidom-MCP/issues/269) (password), [SK15](https://github.com/djclarke/Persidom-MCP/issues/265) (list the tables), then [SK4](https://github.com/djclarke/Persidom-MCP/issues/243) (short path) and [SK3](https://github.com/djclarke/Persidom-MCP/issues/242) (sample data). The short path proposes the tables, so it needs the list first.
 5. **What a cautious or new user reads**: [SK18](https://github.com/djclarke/Persidom-MCP/issues/268) (what it does, and fit) and [SK5](https://github.com/djclarke/Persidom-MCP/issues/246) (name and description). The name is settled before anyone outside installs the skill.
-6. **Carrying on and going back**: [SK17](https://github.com/djclarke/Persidom-MCP/issues/267). Matters more as soon as people use it for more than one sitting.
+6. ~~**Carrying on and going back**: [SK17](https://github.com/djclarke/Persidom-MCP/issues/267).~~ Done.
 7. **Proof**: [N3](https://github.com/djclarke/Persidom-MCP/issues/245) (Theia), a second round of this bar, SK9 (Windows), then [SK8](https://github.com/djclarke/Persidom-MCP/issues/250) (outside users). Trials are worth most once the known failures are gone.
 
 P13 (the MCP Registry file) depends on none of these.

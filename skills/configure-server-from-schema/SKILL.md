@@ -62,6 +62,7 @@ Commands:
 ```sh
 java -jar $JAR init --url <jdbc-url> --user <user> --password-from keychain:<name> --out <dir> [selection flags]
 java -jar $JAR edit --definition <dir> <operation> ...      # validated model change
+java -jar $JAR edit --definition <dir> undo                 # take back the last edit
 java -jar $JAR relationships --definition <dir> [<Entity>...]   # to-one relationships, collections, rows per parent
 java -jar $JAR call --definition <dir> <tool> '<json>'      # the JSON an agent would get
 java -jar $JAR --definition <dir> --validate                # summary: entities, reports, queries, tools
@@ -70,6 +71,7 @@ java -jar $JAR --definition <dir> --test                    # run the definition
 java -jar $JAR check [--url <jdbc-url> --user <user> --password-from keychain:<name> --drivers <jar>]   # prerequisites
 java -jar $JAR repo start --repo <dir|url> --path <path>    # the repository, its branch and the definition's folder
 java -jar $JAR repo commit --definition <dir> --step <step> --subject <change> --body <decisions>
+java -jar $JAR repo undo --definition <dir>                 # take back the last committed step, in a new commit
 java -jar $JAR repo build-file --definition <dir>           # pom.xml: mvn verify validates, mvn package packages
 java -jar $JAR spring-boot --definition <dir> [--check]     # serve it from inside a Spring Boot application
 java -jar $JAR upgrade --definition <dir> [--check]         # move the definition to this runtime release (section 10)
@@ -97,7 +99,7 @@ For databases other than H2, add `--drivers <jar or dir>` to `init`. It copies t
 
 **c. Choose the repository, once.** Ask: "Which git repository should the server definition go in, and where in it? For example `mcp/<name>` beside the application that owns the database." Then:
 
-- **An existing repository** (a local checkout, or a URL that git clones with the user's own credentials): `java -jar $JAR repo start --repo <dir or url> --path mcp/<name>`. It refuses uncommitted changes, a path holding other files, and a repository with no commits, and switches to the branch `persidom/<name>` (or `--branch`); it never works on the default branch. Explain a refusal and let the user fix it; do not stash or discard their changes. To continue a definition later, run the same command: it switches back to its branch.
+- **An existing repository** (a local checkout, or a URL that git clones with the user's own credentials): `java -jar $JAR repo start --repo <dir or url> --path mcp/<name>`. It refuses uncommitted changes (except on the definition's own branch, see e), a path holding other files, and a repository with no commits, and switches to the branch `persidom/<name>` (or `--branch`); it never works on the default branch. Explain a refusal and let the user fix it; do not stash or discard their changes. To continue a definition later, run the same command (see e).
 - **A new repository:** if `check` shows `gh` (GitHub) or `glab` (GitLab) signed in, offer to create it: "Shall I create a private repository `<name>` on GitHub with your gh sign-in?" Only after a yes: `java -jar $JAR repo create <name>` (`--host gitlab` for glab; `--public` only if the user asks), then `repo start` on the clone it names. Otherwise, or in a cloud session without the user's sign-in, ask the user to create an empty repository with a README on their host, then use it as above.
 - **No repository:** work in a plain folder; skip every `repo commit`, and suggest committing the folder at the end.
 
@@ -113,6 +115,19 @@ Checked: --validate passed"
 ```
 
 The subject is `<change>`, and the command puts `<step>: ` in front (at most 72 characters in all). Steps: `init`, `edit`, `kinds`, `tenancy`, `queries`, `reports`, `writes`, `history`, `tests`, `build`, `ci`, `runtime`. The body has `Asked` and `Answer` for each question (in the user's words where they gave reasons, or `Answer: accepted the default`), `Applied` with the commands or files, and `Checked` with what you ran. Never put data values beyond the example the user already saw, and never a secret. The command adds the `Skill-Step`, `Runtime` and `Definition-Fingerprint` trailers; add the user's co-author trailer with `--trailer` only if they want one. The first commit writes a `.gitignore` in the definition folder (driver JARs, local secret files, build output). If the command says nothing changed, there is nothing to commit; if it says the definition does not pass `--validate`, fix that first.
+
+**e. Carrying on later.** When the user comes back to a definition, find out where it stopped before you ask anything:
+
+1. In a repository, run the same `repo start` again (with the same `--branch`, if one was given). It lists the committed steps and what is not committed. Read the answers behind the steps with `git log -- <path>`, and an uncommitted change with `git diff`. In a plain folder, read `persidom.yaml` and `model/`.
+2. Run `--validate` and `--test`.
+3. Tell the user in a few lines what is settled and what is still open, going by the steps of this skill. A plain folder doesn't record the answers: an `external` entity may be a decision or only the default, so ask rather than assume. For an uncommitted change, say what it does and ask whether to keep it (`repo commit`) or take it back. Never discard it unasked. Then go on with the first open step, and don't ask again what a commit already answers.
+
+**f. Taking an answer back.** When the user changes their mind about the last step, say what will go, and then:
+
+- **Not committed, or in a plain folder:** `edit undo` takes back the last `edit`, and run again, the one before it. It covers `edit` only: put back yourself what you wrote by hand for that step (a write file, its lines in `persidom.yaml`), and delete the test of a tool that is gone.
+- **Committed:** `repo undo --definition <dir> --body "Asked: ...\nAnswer: ..."` takes back the whole last step, tests and write files included, in a new commit that says why. Run again, it takes back the step before. Never use `git reset` or rewrite the history instead.
+
+Both check the definition first and change nothing if it would no longer work. To change an older answer, make a new `edit` instead of undoing everything after it.
 
 ## 1. Connection
 
@@ -157,7 +172,7 @@ For anything beyond a couple of flags, write a `selection.yaml` (format in spec 
 java -jar $JAR init --url ... --user ... --password-from keychain:sales-db --name sales --title "Acme online store" --out defs/sales --selection selection.yaml
 ```
 
-`init` starts the generated server before it reports success, and pins the definition to this runtime release (`runtime:` in `persidom.yaml`; a development build in a clone writes none). Read the generated `README.md`, which lists entities, tables, relationships, each key's generation and warnings, and summarize it for the user. Tell them how foreign keys were mapped: each one from the table that holds it (`OrderLine.order`), as one-to-one when its columns are unique, and a collection on the other side (`Order.orderLines`) only where the rows belong to their parent. The README names the relationships it mapped one way only; step 4 settles them. Mention key generation only briefly here; it matters when a create is enabled (step 8c). Also run one sample call so they see the shape:
+`init` starts the generated server before it reports success, and pins the definition to this runtime release (`runtime:` in `persidom.yaml`; a development build in a clone writes none). Read the generated `README.md`, which lists entities, tables, relationships, each key's generation and warnings, and summarize it for the user. Name the columns it left out as stored credentials, and say that `--keep-column TABLE.COLUMN` keeps one that is not (`init` again, before any `edit`). Never suggest keeping a real one. If it lists personal or payment data, ask once, for all of them together: "Do agents need any of these?" Remove the others in step 4, before a sample call shows them. Tell them how foreign keys were mapped: each one from the table that holds it (`OrderLine.order`), as one-to-one when its columns are unique, and a collection on the other side (`Order.orderLines`) only where the rows belong to their parent. The README names the relationships it mapped one way only; step 4 settles them. Mention key generation only briefly here; it matters when a create is enabled (step 8c). Also run one sample call so they see the shape:
 
 ```sh
 java -jar $JAR call --definition defs/sales query_entities '{"entity":"Orders","pageSize":2}'
@@ -175,7 +190,7 @@ Walk the user through the model one entity at a time, and propose simplification
 | A collection that turns out not to be needed | `remove-attribute Order orderLines` |
 | A to-one relationship agents never follow | `remove-attribute OrderLine product --with-inverse` |
 | A relationship whose key value is enough | `unlink OrderLine product` (keeps `productId`) |
-| Columns that hold credentials (`password`, `auth_token`, `api_key`, `secret`): `init` maps them like any other. Look for them in every entity, and propose removing them before the first sample call on that entity | `remove-attribute Users password authToken` |
+| Credentials `init` could not recognize by name: it leaves out `password`, `auth_token`, `api_key` and similar columns, but not a `value` or `data` column of a settings table that holds one. Look in every entity before the first sample call on it | `remove-attribute Settings value` |
 | Columns agents should not see or do not need | `remove-attribute Customer email phone` (keys cannot be removed) |
 | A table that turned out to be irrelevant | `remove-entity AuditLog` (references to it become key attributes) |
 | A nullable column that every row should have (the database allows NULL, the business does not) | `required Customer.email` (refused while any row is empty; then suggest `required: true` in the write tools instead). If it warns that nothing was checked, the table has no rows: see "When the tables are empty" below |
