@@ -466,17 +466,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#two-ways-on" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Two ways on
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#a-server-is-a-definition-plus-the-runtime" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1403,17 +1392,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#two-ways-on" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Two ways on
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#a-server-is-a-definition-plus-the-runtime" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1517,19 +1495,37 @@
 
 
 <h1 id="getting-started">Getting started<a class="headerlink" href="#getting-started" title="Permanent link">&para;</a></h1>
-<p>You can run the runtime from a release download (<a href="#from-a-release">From a release</a>; the newest is the pre-release
-<code>0.1.0</code>), but the rest of this page starts from a clone of this repository. The clone holds the
-runtime's source, the samples, and the design-time skill that generates a server for your own database. You build the
-runtime once, then either run a sample or generate your own server, both from the clone.</p>
-<p>A second way needs no clone and no Maven build: install only the skills, as a plain skills download for any agent
-that supports <a href="https://agentskills.io">Agent Skills</a> or as a Claude Code plugin, and the skill downloads the released
-runtime JAR for you (<a href="../building-a-definition/#install-the-skill">Install the skill</a>), and generates the server into
-your own git repository, one commit per step, with a Maven build that tests and packages it
-(<a href="../your-repository/">Your own repository</a>).</p>
+<p>There are two ways to start:</p>
+<table>
+<thead>
+<tr>
+<th>You want to</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Create an MCP server for your own database</td>
+<td><a href="../building-a-definition/#install-the-skill">Install the skill</a>, open your coding agent in your own folder, and ask it to "create an MCP server for my database". You need Java 21 or later, but no clone and no Maven build: the skill downloads the released runtime for you. <a href="../building-a-definition/">Building a server definition</a> explains the steps, and the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/chinook/from-scratch/README.md">Chinook walkthrough</a> runs them on stock Chinook in PostgreSQL.</td>
+</tr>
+<tr>
+<td>See a server working first</td>
+<td>Clone this repository and carry on with this page, which builds the runtime and runs the small H2 sample. The <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/chinook/README.md">Chinook</a> and <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/adventureworks/README.md">AdventureWorks</a> samples are larger, on PostgreSQL.</td>
+</tr>
+</tbody>
+</table>
+<p>The skill, <a href="https://github.com/djclarke/Persidom-MCP/blob/main/skills/create-mcp-for-database/SKILL.md">create-mcp-for-database</a>, works in any agent that supports
+<a href="https://agentskills.io">Agent Skills</a>, and Claude Code can install it as a plugin. It can generate the server into your
+own git repository, one commit per step, with a Maven build that tests and packages it
+(<a href="../your-repository/">Your own repository</a>). In a clone you don't install it: Claude Code and OpenAI Codex find it
+through <code>.claude/skills/</code> and <code>.agents/skills/</code>, and <a href="../building-a-definition/#use-the-skill">other agents</a> take it from
+their own skills folder.</p>
+<p>The rest of this page starts from a clone. To run the runtime without one, see <a href="#from-a-release">From a release</a>; the
+newest is <code>0.1.0</code>.</p>
 <h2 id="what-you-need">What you need<a class="headerlink" href="#what-you-need" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Java 21 and Maven 3.9.10 or later (on a Mac: <code>brew install openjdk@21 maven</code>).</li>
-<li>Git.</li>
+<li>Java 21, and to build from a clone, Maven 3.9.10 or later (on a Mac: <code>brew install openjdk@21 maven</code>).</li>
+<li>Git, for the clone.</li>
 <li>An MCP client. Any client that can start a stdio server works, for example Claude Desktop, Claude Code, VS Code,
   the <a href="https://theia-ide.org">Eclipse Theia IDE</a>, or <a href="https://github.com/modelcontextprotocol/inspector">MCP Inspector</a>
   (<a href="../connecting-clients/">Connecting agents and clients</a>).</li>
@@ -1579,25 +1575,6 @@ from a release after <code>0.1.0-alpha.2</code> downloads and checks the runtime
 download the JAR yourself. The runtime is not in any Maven repository: to run it from a Maven build,
 install the downloaded JAR into your local repository with <code>mvn install:install-file</code>
 (<a href="https://github.com/djclarke/Persidom-MCP/blob/main/RELEASING.md#using-a-release-from-maven">how</a>).</p>
-<h2 id="two-ways-on">Two ways on<a class="headerlink" href="#two-ways-on" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th>You want to</th>
-<th>Do this</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>See a server working</td>
-<td>Carry on with this page, which runs the small H2 sample. The <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/chinook/README.md">Chinook</a> and <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/adventureworks/README.md">AdventureWorks</a> samples are larger, on PostgreSQL.</td>
-</tr>
-<tr>
-<td>Generate a server for your own database</td>
-<td><a href="../building-a-definition/#install-the-skill">Install the skill</a> (a skills download or the Claude Code plugin, no clone needed), open your coding agent in your own folder, and ask it to "configure a Persidom MCP server for my database". Or open your agent in the clone: the clone links the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/skills/configure-server-from-schema/SKILL.md">configure-server-from-schema</a> skill from <code>.claude/skills/</code> and <code>.agents/skills/</code>, so Claude Code and OpenAI Codex find it with no install; <a href="../building-a-definition/#use-the-skill">other agents</a> take it from their own skills folder. <a href="../building-a-definition/">Building a server definition</a> explains the steps, and the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/chinook/from-scratch/README.md">Chinook walkthrough</a> runs them on stock Chinook in PostgreSQL.</td>
-</tr>
-</tbody>
-</table>
 <h2 id="a-server-is-a-definition-plus-the-runtime">A server is a definition plus the runtime<a class="headerlink" href="#a-server-is-a-definition-plus-the-runtime" title="Permanent link">&para;</a></h2>
 <p>The runtime is the same for every server. What makes a server is its <strong>server definition</strong>: a folder of files you
 can review in git, with no code and no passwords.</p>

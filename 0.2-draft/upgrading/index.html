@@ -1435,6 +1435,8 @@ same commit. With a build file, <code>mvn verify</code> runs both on the pinned 
 <p>The skill does all of this as its <code>upgrade</code> step when you ask it to move a definition to a newer release: it reads the
 release notes with you, asks before it changes anything, and commits only a definition that passes.</p>
 <h2 id="from-010">From 0.1.0<a class="headerlink" href="#from-010" title="Permanent link">&para;</a></h2>
+<p>The design-time skill is now <code>create-mcp-for-database</code>; in 0.1.0 it was <code>configure-server-from-schema</code>. If you installed it
+from the skills download, delete the old folder when you unzip the new one. Your definition needs no change for this.</p>
 <p>A definition made with 0.1.0 has no <code>runtime:</code>; its build file's <code>persidom-mcp.version</code> names 0.1.0. Its format is
 unchanged. <code>upgrade</code> with the 0.2.0 runtime adds <code>runtime: 0.2.0</code> and moves the build file to 0.2.0, so from then on
 a 0.1.0 runtime refuses it rather than running it without what it now uses.</p>
