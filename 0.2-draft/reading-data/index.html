@@ -1610,6 +1610,9 @@ for it. For example, a customer whose name and region columns are <code>NOT NULL
 </code></pre></div>
 <p>The result is <code>{ "entity": "Order", "items": [ ... ], "nextCursor": "...", "count": 132 }</code>. <code>count</code> is returned
 only when you ask for it, because it costs a second query.</p>
+<p>Each <code>orderBy</code> entry has <code>by</code>, an attribute path, and optionally <code>dir</code>, <code>asc</code> (the default) or <code>desc</code>. An argument or key
+that the tool doesn't have is refused, not ignored, so a misspelled sort or filter never gives an answer that only looks
+right. The <a href="../building-a-definition/#see-what-agents-get-call"><code>call</code></a> command and <a href="../testing-a-definition/">definition tests</a> refuse the same ones.</p>
 <p>Without <code>select</code>, items hold the entity's basic attributes and the keys of its to-one relationships. With <code>select</code>,
 related data is loaded for the whole page at once: to-one targets, such as an order's customer, in the same statement,
 and each collection, such as its lines with their products, in one more. A row without a target or without lines is
