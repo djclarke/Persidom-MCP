@@ -14,8 +14,12 @@ A release is a **GitHub Release** on this repository, tagged `v<version>`, with 
 |---|---|
 | `persidom-mcp-server-<version>.jar` | The runtime: the shaded JAR from `mvn verify`, with all its dependencies. Its manifest carries `Implementation-Version: <version>`. |
 | `persidom-mcp-skills-<version>.zip` | The contents of `skills/`, one folder per skill, in [Agent Skills](https://agentskills.io) format ([decision N](design/decisions.md#n-agent-neutral-by-default)), to unzip into an agent's skills folder. The build writes the release's version into each skill's `runtime-version` file, so the skill downloads the runtime JAR of the same release. |
+| `persidom-mcp-server-<version>.cdx.json` | The runtime's software bill of materials (SBOM): every library in the JAR, in [CycloneDX](https://cyclonedx.org) JSON, written by the CycloneDX Maven plugin from the dependencies the build puts in the JAR. |
 | `LICENSE.md`, `NOTICE.md` | The licenses and the notices for what the runtime bundles. `NOTICE.md` covers only what ships; sample notices stay in `samples/NOTICE.md`. |
 | `SHA256SUMS` | SHA-256 of every file above, in `sha256sum` format. |
+
+Every file also has a signed **build provenance** attestation ([below](#build-provenance)), which is stored on this
+repository, not in the release.
 
 Final releases and release candidates also go to **Maven Central**, as `io.github.djclarke:persidom-mcp-server`
 ([Maven Central](#maven-central)). Alphas and betas are on GitHub Releases only, and nothing goes to GitHub Packages.
@@ -43,7 +47,8 @@ The same files can be built locally, without GitHub, with `etc/release/build-rel
 
 Every release starts as a **draft**. A draft release on GitHub:
 
-- is visible only to people with write access to the repository, so nothing is public;
+- is visible only to people with write access to the repository, so none of its files are public (its
+  [attestation](#build-provenance) is: the files' names and checksums);
 - **creates no tag** until it is published, so the [docs workflow](.github/workflows/docs.yml), which publishes a
   frozen docs version on every `v*` tag, does not run;
 - can be deleted or rebuilt as often as needed. Its assets can be downloaded only with a signed-in account that has
@@ -71,7 +76,9 @@ This is how to rehearse the whole release, including the install journey from a 
       the files above into `target/release/`;
    5. writes the release notes from [`etc/release/release-notes.md`](etc/release/release-notes.md), naming the Java
       versions it was tested on ([Tested Java versions](docs/running-the-jvm.md#tested-java-versions));
-   6. deletes any earlier **draft** for the same tag (it refuses if a published release exists), and creates a new
+   6. attests the build provenance of every file, and checks the attestation the way users do
+      ([Build provenance](#build-provenance));
+   7. deletes any earlier **draft** for the same tag (it refuses if a published release exists), and creates a new
       draft, targeting the exact commit it built, with the files attached. The run summary lists the checksums.
 
 Running it again for the same version replaces the draft, including any notes edited by hand, so edit the notes
@@ -86,6 +93,8 @@ mkdir -p /tmp/emcp && cd /tmp/emcp
 gh release download v0.1.0-alpha.3 --repo djclarke/Persidom-MCP --clobber
 sha256sum -c SHA256SUMS                       # macOS: shasum -a 256 -c SHA256SUMS
 java -jar persidom-mcp-server-0.1.0-alpha.3.jar --help
+gh attestation verify persidom-mcp-server-0.1.0-alpha.3.jar --repo djclarke/Persidom-MCP \
+    --signer-workflow djclarke/Persidom-MCP/.github/workflows/release.yml
 ```
 
 To try it the way users will, use it from a definition repository. The private `chinook-mcp-sample` repository
@@ -136,6 +145,46 @@ When the rehearsal passes:
    (`pom.xml`, and the skill's `skill-version`, which a test keeps in step).
 
 A draft that is no longer wanted can be deleted under **Releases**; it leaves nothing behind.
+
+## Build provenance
+
+The release workflow signs a statement of where the release's files were built: this repository, `release.yml`, the run
+and `main`'s commit, with the SHA-256 of each file. It uses GitHub's
+[artifact attestations](https://docs.github.com/actions/security-guides/using-artifact-attestations-to-establish-provenance-for-builds)
+(`actions/attest`), which sign with a short-lived Sigstore certificate for that run, so there is no key to keep. Users
+check a file with `gh attestation verify`
+([Check where a download was built](docs/getting-started.md#check-where-a-download-was-built)).
+
+- **The attestation is public at once, also for a draft**, on this repository and in Sigstore's public log, which
+  can't be edited. It shows the version and that a build was made; the files stay in the draft.
+- Running the workflow again for the same version adds another attestation. The earlier ones stay valid for the files
+  of the replaced draft, which nobody can download any more.
+- It names `main`'s commit. The release's tag is one commit on top of it, with the skill's `runtime-version`.
+- Files built on your own computer with `build-release.sh` have an SBOM, but no attestation.
+- An image published later (such as a sample's database image or a public demo) must be attested the same way, by the
+  workflow that builds it.
+
+## Known vulnerabilities
+
+Three things watch the libraries that ship in the JAR:
+
+- **Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) opens a pull request for a library with a known
+  fix, and a grouped update each week.
+- **The [vulnerabilities workflow](.github/workflows/vulnerabilities.yml)** runs every Monday, and by hand. It checks
+  `main`'s SBOM and the last final release's with [OSV-Scanner](https://google.github.io/osv-scanner/), and `main`'s
+  libraries with [OWASP Dependency-Check](https://dependency-check.github.io/DependencyCheck/), which fails from CVSS 7.
+  Two tools, because they read different databases (OSV and the NVD).
+- **People**, through [SECURITY.md](SECURITY.md).
+
+Run the workflow by hand before a release. When it fails, for each finding:
+
+1. If a fixed version of the library exists, update to it. If the last final release is affected too, plan a release.
+2. If the finding is wrong (Dependency-Check sometimes takes one library for another), or the vulnerable code can't be
+   reached in Persidom MCP, a committer decides so and writes the reason in
+   [`etc/security/`](etc/security): `osv-scanner.toml` or `dependency-check-suppressions.xml`. Name the one CVE, and
+   never a whole library.
+3. If it is real and has no fix yet, leave the workflow failing, and open a
+   [security advisory](https://github.com/djclarke/Persidom-MCP/security/advisories) if users must act.
 
 ## Maven Central
 
@@ -191,8 +240,3 @@ version as usual.
 mvn install:install-file -Dfile=persidom-mcp-server-0.1.0-alpha.2.jar \
     -DgroupId=io.github.djclarke -DartifactId=persidom-mcp-server -Dversion=0.1.0-alpha.2 -Dpackaging=jar
 ```
-
-## Not done yet
-
-- An SBOM, signing and build provenance (for example GitHub artifact attestations) for the release files (roadmap
-  F5, [#204](https://github.com/djclarke/Persidom-MCP/issues/204), planned for 0.2.0).

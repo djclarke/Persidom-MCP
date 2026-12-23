@@ -1055,6 +1055,20 @@ the marketplace has room for more plugins later.
 Why: the logic stays in a script that works by hand and in any agent, the skill stays the single source, and a
 checksum guards every download. Pinning to release tags gives plugin users the same tested builds as the zip.
 
+### S55. Vulnerability scanners
+
+*Decided 2026-12-23 (Doug).* Dependabot watches the repositories, and a weekly workflow checks the libraries that ship
+with OWASP Dependency-Check and with OSV-Scanner. OSV-Scanner was agreed on two conditions, checked the same day:
+
+- **Its license fits Eclipse projects.** It is Apache-2.0, the license that Eclipse Steady and Eclipse Apoapsis use too.
+- **No Eclipse project does the same.** Eclipse Steady did, but passed its termination review in October 2026. Eclipse
+  Apoapsis (ORT Server) also reports vulnerabilities, but is a server with its own database, Keycloak and Kubernetes
+  integration, for checking many projects, which is too much for one weekly check.
+
+Both tools only run in the workflow; nothing is added to the JAR. The checks are apart from the test workflow, so a
+vulnerability published overnight doesn't block an unrelated pull request. How to handle a finding is in
+[RELEASING.md](../RELEASING.md#known-vulnerabilities).
+
 ### S22. Docs draft version name
 
 *Decided 2026-12-16 (Doug).* The docs site's live draft from `main` is `0.1-draft`, not `1.0-draft`, matching the

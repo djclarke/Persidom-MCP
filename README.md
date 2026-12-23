@@ -69,6 +69,7 @@ compatibility guarantees yet: expect breaking changes between them. Feedback and
 Current state, a POC: a working MCP server over streamable HTTP with OAuth or over stdio, read-only by default, with opt-in named write operations that use optimistic locking. See:
 
 - the **[user guide](docs/README.md)** for how to build, run and use a server: getting started, building a definition, reading data, named queries and reports, [entity kinds](docs/entity-kinds.md), writes and optimistic locking, row history and as-of reads, audit, remote HTTP with OAuth, and connections and monitoring. It is also published, per version, at <https://djclarke.github.io/Persidom-MCP/>
+- the **[security policy](SECURITY.md)** for how to report a vulnerability
 - the **[design folder](design/README.md)** for the specs and planning behind it:
   - [design/requirements.md](design/requirements.md) for goals, scope and functional/security requirements
   - [design/server-definition.md](design/server-definition.md) for the server definition: packaging, hosting and the full MCP surface (tools, resources, prompts)

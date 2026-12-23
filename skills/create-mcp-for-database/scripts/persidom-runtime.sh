@@ -27,6 +27,8 @@
 #      from GitHub Releases into the cache and checked against the release's SHA256SUMS.
 # A release older than the skill (its skill-version file) is used, with a warning: some of the skill's commands may be
 # missing in it.
+# With PERSIDOM_MCP_ATTESTATION=require, a release's JAR is used only if its signed build provenance shows that the
+# repository's release workflow built it. That needs the GitHub CLI (gh), signed in, and a release after 0.2.0-alpha.1.
 # Drivers are downloaded once from Maven Central into the cache and checked against Central's SHA-1.
 #
 # The cache is $PERSIDOM_MCP_HOME (default ~/.persidom-mcp). Needs curl (or wget), and sha256sum or shasum.
@@ -94,6 +96,18 @@ warn_if_older() { # version: says so when that runtime release is older than the
     fi
 }
 
+check_attestation() { # jar version: with PERSIDOM_MCP_ATTESTATION=require, stops unless the release workflow built it
+    case "${PERSIDOM_MCP_ATTESTATION:-}" in
+        '') return 0 ;;
+        require) ;;
+        *) die "PERSIDOM_MCP_ATTESTATION is '$PERSIDOM_MCP_ATTESTATION'; set it to 'require', or leave it unset" ;;
+    esac
+    command -v gh >/dev/null 2>&1 || die "PERSIDOM_MCP_ATTESTATION=require needs the GitHub CLI (gh), signed in"
+    gh attestation verify "$1" --repo "$repo" --signer-workflow "$repo/.github/workflows/release.yml" >&2 \
+        || die "could not verify the build provenance of persidom-mcp-server-$2.jar; not using it (releases up to 0.2.0-alpha.1 have none)"
+    say "Verified build provenance: built by the release workflow of $repo"
+}
+
 runtime_jar() {
     if [ -n "${PERSIDOM_MCP_JAR:-}" ]; then
         [ -f "$PERSIDOM_MCP_JAR" ] || die "PERSIDOM_MCP_JAR is set but $PERSIDOM_MCP_JAR does not exist"
@@ -108,6 +122,7 @@ runtime_jar() {
     dir="$home/runtime/$v"
     jar="$dir/persidom-mcp-server-$v.jar"
     if [ -f "$jar" ]; then
+        check_attestation "$jar" "$v"
         printf '%s\n' "$jar"
         return
     fi
@@ -122,6 +137,7 @@ runtime_jar() {
     [ -n "$want" ] || die "SHA256SUMS of v$v has no entry for persidom-mcp-server-$v.jar"
     got=$(sha 256 "$tmp/jar")
     [ "$got" = "$want" ] || die "checksum mismatch for persidom-mcp-server-$v.jar (expected $want, got $got); not using it"
+    check_attestation "$tmp/jar" "$v"
     mv "$tmp/jar" "$jar"
     cp "$tmp/sums" "$dir/SHA256SUMS"
     say "Checked SHA-256 $got"
@@ -158,6 +174,6 @@ case "${1:-jar}" in
     jar) runtime_jar ;;
     driver) driver_jar "${2:-}" ;;
     version) release_version ;;
-    -h|--help) sed -n '14,32p' "$0" | sed 's/^# \{0,1\}//' >&2 ;;
+    -h|--help) sed -n '14,34p' "$0" | sed 's/^# \{0,1\}//' >&2 ;;
     *) die "unknown command '$1' (jar, driver, version)" ;;
 esac
