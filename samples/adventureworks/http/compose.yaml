@@ -90,6 +90,7 @@ services:
       context: ../../..
       dockerfile: samples/adventureworks/http/Dockerfile
     image: persidom-mcp/adventureworks-mcp:0.1.0-SNAPSHOT
+    stop_grace_period: 30s                    # running calls get up to 25 seconds to finish
     environment:
       AW_DB_URL: jdbc:postgresql://db:5432/adventureworks
       # The database password comes from OpenBao: the image's definition says
