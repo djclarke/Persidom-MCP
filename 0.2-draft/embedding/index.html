@@ -1609,7 +1609,11 @@ application writes:</p>
 <span class="nt">&lt;/dependency&gt;</span>
 </code></pre></div>
 <p>Use the classifier: the JAR without it is the runnable server, with every library inside. Release candidates and final
-releases, from 0.2.0 on, come from Maven Central. For any other version, run <code>mvn install</code> in a clone.</p>
+releases, from 0.2.0 on, come from Maven Central. Alphas and betas are only on GitHub Releases. Releases after
+<code>0.2.0-alpha.2</code> have this JAR and its POM among their files. Download both, and put them in your local Maven repository:</p>
+<div class="highlight"><pre><span></span><code>mvn<span class="w"> </span>install:install-file<span class="w"> </span>-Dfile<span class="o">=</span>persidom-mcp-server-&lt;version&gt;-embedded.jar<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-DpomFile<span class="o">=</span>persidom-mcp-server-&lt;version&gt;.pom<span class="w"> </span>-Dclassifier<span class="o">=</span>embedded
+</code></pre></div>
 
 
 

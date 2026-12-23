@@ -625,6 +625,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="From 0.1.0">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mark-what-every-row-has" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mark what every row has
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1361,6 +1378,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="From 0.1.0">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mark-what-every-row-has" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mark what every row has
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1536,6 +1570,10 @@ no title, so add one that says what the data is (<a href="../building-a-definiti
 <td>It doesn't start, and lists each one. Run <code>--validate</code> against the database before you deploy</td>
 </tr>
 <tr>
+<td><code>--validate</code> passed with an account that lacks a right the write tools need</td>
+<td>On PostgreSQL it fails, and names each missing right. Use the account the server runs with. To validate with a read-only account, add <code>--writes none</code> (<a href="../getting-started/#check-that-a-database-fits-the-definition">what it checks</a>)</td>
+</tr>
+<tr>
 <td>An HTTP server whose database was down when it started exited</td>
 <td>It starts, isn't ready, and connects when the database is back. Set <code>connection.startup: fail</code> to keep the old behaviour (<a href="../connections-and-monitoring/#starting-while-the-database-is-down">Starting while the database is down</a>)</td>
 </tr>
@@ -1549,14 +1587,15 @@ no title, so add one that says what the data is (<a href="../building-a-definiti
   are JSON in the second text block (<a href="../reading-data/#errors">Errors</a>).</li>
 <li>A database outage is now <code>UNAVAILABLE</code>. In 0.1.0 it was <code>DATABASE_ERROR</code>, or <code>PERMISSION_DENIED</code> for a
   database in read-only mode (<a href="../connections-and-monitoring/#database-outages">Database outages</a>).</li>
-<li>A create tool requires a value for each <code>NOT NULL</code> column, unless the definition fills it or says <code>required: false</code>
-  (<a href="../writes-and-locking/#writing-an-operation">Writing an operation</a>).</li>
+<li>A create tool requires a value for each column the definition marks <code>NOT NULL</code>, unless the definition fills it or says
+  <code>required: false</code> (<a href="../writes-and-locking/#writing-an-operation">Writing an operation</a>).</li>
 <li>An unknown key in <code>orderBy</code>, such as <code>direction</code> for <code>dir</code>, is refused. In 0.1.0 it was ignored, so rows came back in the
   wrong order. <code>call</code> and definition tests also refuse unknown arguments on the built-in read tools, so a test that has one
   fails until you correct it.</li>
 </ul>
 <p>Also check these on an existing definition:</p>
 <ul>
+<li>Mark what is <code>NOT NULL</code> in the database (<a href="#mark-what-every-row-has">below</a>).</li>
 <li>Run <code>edit sensitive</code> to review columns that may hold passwords, tokens or keys. Only <code>init</code> hides them by itself
   (<a href="../sensitive-columns/">Sensitive columns</a>).</li>
 <li>Over HTTP the server now keeps all <code>pool.max</code> connections open, unless you set <code>min</code>
@@ -1564,6 +1603,25 @@ no title, so add one that says what the data is (<a href="../building-a-definiti
 <li>A stopping server finishes its running calls, for up to 25 seconds. With Docker, allow 30 seconds to stop
   (<a href="../remote-http-oauth/#stopping-and-restarting">Stopping and restarting</a>).</li>
 </ul>
+<h3 id="mark-what-every-row-has">Mark what every row has<a class="headerlink" href="#mark-what-every-row-has" title="Permanent link">&para;</a></h3>
+<p>From 0.2.0, <code>init</code> marks every <code>NOT NULL</code> column and foreign key in the mappings, and the server relies on the marks.
+<code>upgrade</code> doesn't add them to an existing definition:</p>
+<ul>
+<li><strong>Foreign keys</strong> are not marked in any definition made before 0.2.0. Such a definition works, but reads the related row
+  with an outer join where an inner join would do.</li>
+<li><strong>Other columns</strong> are not marked in a definition first made with a pre-release of 0.1.0. <code>describe_entity</code> then tells
+  agents <code>"nullable": true</code> for a column such as <code>customer.email</code> that is never empty, and create tools don't ask for it.</li>
+</ul>
+<p>On PostgreSQL, MySQL, MariaDB and H2 this lists the columns, primary keys included. Use your own schema's name:</p>
+<div class="highlight"><pre><span></span><code><span class="k">SELECT</span><span class="w"> </span><span class="k">table_name</span><span class="p">,</span><span class="w"> </span><span class="k">column_name</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">information_schema</span><span class="p">.</span><span class="n">columns</span>
+<span class="k">WHERE</span><span class="w"> </span><span class="n">is_nullable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'NO'</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">table_schema</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'public'</span><span class="w"> </span><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="k">table_name</span><span class="p">,</span><span class="w"> </span><span class="n">ordinal_position</span><span class="p">;</span>
+</code></pre></div>
+<p>For each one that is mapped and is not a key or the lock version, name the attribute, or the relationship for a foreign key:</p>
+<div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>edit<span class="w"> </span>--definition<span class="w"> </span>mcp/sales<span class="w"> </span>required<span class="w"> </span>Customer.email
+persidom<span class="w"> </span>edit<span class="w"> </span>--definition<span class="w"> </span>mcp/sales<span class="w"> </span>required<span class="w"> </span>Order.customer
+</code></pre></div>
+<p>A create tool then requires the attribute. If the database fills the column itself, with a default or a trigger, add
+<code>required: false</code> to it in the write.</p>
 <p>A build file written by 0.1.0 packages only the JAR, and <code>upgrade</code> changes only its pin. To build the desktop bundle
 (<code>.mcpb</code>) on every <code>mvn package</code> as well, run <code>repo build-file</code> again after upgrading. It rewrites the whole file, so
 put back any change you made by hand
