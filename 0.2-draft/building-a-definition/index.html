@@ -1920,6 +1920,8 @@ generated definition keeps a copy, so you can regenerate it later.</p>
 <li>Columns that look like stored credentials are left out, and personal or payment data is listed. See
   <a href="#passwords-tokens-and-personal-data">Passwords, tokens and personal data</a>.</li>
 <li>Columns of types the server can't represent (<code>uuid</code>, <code>xml</code> and similar) are skipped with a warning in the README.</li>
+<li>On MariaDB and MySQL, unsigned integers get a type that holds every value. See
+  <a href="../connections-and-monitoring/#mariadb-and-mysql">MariaDB and MySQL</a>.</li>
 </ul>
 <h3 id="passwords-tokens-and-personal-data">Passwords, tokens and personal data<a class="headerlink" href="#passwords-tokens-and-personal-data" title="Permanent link">&para;</a></h3>
 <p>Many databases store credentials beside ordinary data: a user's password hash, an API token, a device's SNMP password.

@@ -1116,6 +1116,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tested-databases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tested databases
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tested databases">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mariadb-and-mysql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MariaDB and MySQL
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#credentials" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1375,6 +1403,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tested-databases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tested databases
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tested databases">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mariadb-and-mysql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MariaDB and MySQL
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#credentials" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1565,6 +1621,58 @@ into the new definition's <code>drivers/</code> folder, so the commands after it
 <code>--drivers</code>, or, when you did, to check the URL prefix against the driver.</p>
 <div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>--definition<span class="w"> </span>defs/sales<span class="w"> </span>--drivers<span class="w"> </span>~/jdbc/postgresql
 </code></pre></div>
+<h2 id="tested-databases">Tested databases<a class="headerlink" href="#tested-databases" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Database</th>
+<th>Tested</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>H2</td>
+<td>Every change</td>
+<td>The whole test suite</td>
+</tr>
+<tr>
+<td>PostgreSQL 16</td>
+<td>Every change</td>
+<td>The Chinook sample: <code>init</code>, <code>--validate</code>, and its reads and writes, with and without row history</td>
+</tr>
+<tr>
+<td>MariaDB 11.4</td>
+<td>Every change</td>
+<td><code>init</code>, <code>--validate</code>, reads, a create and an update, with MariaDB's own driver</td>
+</tr>
+<tr>
+<td>MySQL 8.0</td>
+<td>Every change</td>
+<td>The same as MariaDB, with MySQL's own driver</td>
+</tr>
+<tr>
+<td>Others with a JDBC driver, such as Oracle, SQL Server and Db2</td>
+<td>No</td>
+<td>Expected to work through EclipseLink's support for them. Check a new definition with <code>--validate</code> and a few calls</td>
+</tr>
+</tbody>
+</table>
+<p>If you use one of the others, please <a href="https://github.com/djclarke/Persidom-MCP/issues">open an issue</a> with what you find.</p>
+<h3 id="mariadb-and-mysql">MariaDB and MySQL<a class="headerlink" href="#mariadb-and-mysql" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Unsigned integers.</strong> <code>INT UNSIGNED</code> is mapped to <code>Long</code> and <code>BIGINT UNSIGNED</code> to <code>java.math.BigInteger</code>, so large
+  values come back as stored. An optimistic lock version stays a <code>Long</code>, since it only counts changes.</li>
+<li><strong>Definitions made with 0.1.0</strong> mapped these columns to <code>Integer</code> and <code>Long</code>, and return large values as negative
+  numbers. <code>--validate</code> names each such column (<code>holds larger numbers than Integer</code>). Change its <code>attribute-type</code> in
+  <code>model/&lt;Entity&gt;.xml</code>, for a key also in any entity that repeats the column as a plain attribute.</li>
+<li><strong><code>TINYINT(1)</code></strong> is read as true or false, as is usual on these databases. If a column holds other numbers, add
+  <code>tinyInt1isBit=false</code> to the JDBC URL before running <code>init</code>.</li>
+<li><strong><code>YEAR</code></strong> is a number. <strong><code>BIT(n)</code></strong> with more than one bit is skipped with a warning.</li>
+<li><strong>Databases on one server.</strong> <code>init</code> reads the database in the JDBC URL. To read another one, put its name in the URL.</li>
+<li><strong>Generated keys above 9223372036854775807.</strong> MariaDB reports such a key as a negative number to the create that made
+  it. The row itself is stored and read correctly.</li>
+</ul>
 <h2 id="credentials">Credentials<a class="headerlink" href="#credentials" title="Permanent link">&para;</a></h2>
 <p>A definition never holds a password. It holds a <strong>reference</strong> to one, resolved when the server starts:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">connection</span><span class="p">:</span>
