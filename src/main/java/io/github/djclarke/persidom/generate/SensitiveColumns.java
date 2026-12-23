@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 
 /**
  * Recognizes, by name and type, the columns {@code init} should not serve without a word (roadmap SK16): stored
- * credentials, which it leaves out, and personal or payment data, which it keeps and lists. Only metadata is read,
+ * credentials, which it does not map, and personal or payment data, which it maps and lists. Only metadata is read,
  * so a credential under a name that does not say so is not found.
  */
 final class SensitiveColumns {

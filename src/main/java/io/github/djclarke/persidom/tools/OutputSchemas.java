@@ -120,6 +120,7 @@ public final class OutputSchemas {
                     case "date-time" -> "ISO date-time with offset";
                     case "local-time" -> "ISO time, no zone";
                     case "time" -> "ISO time with offset";
+                    case "uuid" -> "UUID, lower case";
                     default -> null;
                 };
         if (words != null) {

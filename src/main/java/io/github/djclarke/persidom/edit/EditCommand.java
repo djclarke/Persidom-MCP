@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,7 @@ import io.github.djclarke.persidom.definition.MappingFiles;
 import io.github.djclarke.persidom.definition.ServerDefinition;
 import io.github.djclarke.persidom.model.KeyGeneration;
 import io.github.djclarke.persidom.model.ModelRuntime;
+import io.github.djclarke.persidom.model.SchemaCheck;
 import io.github.djclarke.persidom.query.Mappings;
 import io.github.djclarke.persidom.tools.ToolService;
 
@@ -311,6 +313,12 @@ public final class EditCommand {
                 changes.forEach(c -> out.println(c));
                 if (unchecked != null) {
                     out.println("Warning: " + unchecked);
+                }
+                // Said when the user decides to open an entity to writes or to take a column out, not first by a
+                // create that fails.
+                if (name.equals("remove-attribute") || name.equals("set-kind") && a.get(1).equals("writable")) {
+                    SchemaCheck.noCreates(model, Arrays.stream(a.get(0).split(",")).map(String::strip).toList())
+                            .forEach(w -> out.println("Warning: " + w));
                 }
                 tools.warnings().forEach(w -> out.println("Warning: " + w));
                 out.println("Definition OK: " + model.entities().size() + " entities, " + tools.tools().size()

@@ -273,7 +273,8 @@ public final class SchemaReader {
                         jdbcType(rs.getInt("DATA_TYPE"), sourceDataType(rs)),
                         rs.getString("TYPE_NAME"), rs.getInt("COLUMN_SIZE"), rs.getInt("DECIMAL_DIGITS"),
                         rs.getInt("NULLABLE") != DatabaseMetaData.columnNoNulls, blankToNull(rs.getString("REMARKS")),
-                        "YES".equalsIgnoreCase(autoIncrement(rs)), blankToNull(columnDefault(rs))));
+                        "YES".equalsIgnoreCase(autoIncrement(rs)), blankToNull(columnDefault(rs)),
+                        isGenerated(rs)));
             }
         }
         return out;
@@ -332,6 +333,15 @@ public final class SchemaReader {
     }
 
     /** {@code IS_AUTOINCREMENT}, which older drivers do not report. */
+    /** Whether the row of {@code DatabaseMetaData.getColumns} is a computed column; false when not reported. */
+    public static boolean isGenerated(ResultSet rs) {
+        try {
+            return "YES".equalsIgnoreCase(rs.getString("IS_GENERATEDCOLUMN"));
+        } catch (SQLException e) {
+            return false;
+        }
+    }
+
     private static String autoIncrement(ResultSet rs) {
         try {
             return rs.getString("IS_AUTOINCREMENT");

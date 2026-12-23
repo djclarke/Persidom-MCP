@@ -14,6 +14,8 @@ stay the full reference. Settled design decisions and their reasons are in
   database) and a runtime (serves it). Say persistent domain or domain entities, not "object model".
 - Where a page introduces the project, keep the incubator wording: "independent, not an official Eclipse
   Foundation or EclipseLink project".
+- A column that agents can reach through an entity is **mapped**; any other is **not mapped**. Don't say "skipped" or
+  "left out" for columns and tables.
 - Stay agent-neutral: lead with "any MCP client" and use Claude as the worked example. Skills use the open
   [Agent Skills](https://agentskills.io) format, with their logic in the CLI so the steps also work by hand.
 
