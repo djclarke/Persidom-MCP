@@ -25,6 +25,9 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 - **Error results.** A failed call no longer has `structuredContent`. Its text still starts with the code and message,
   and a second text block holds the code and details as JSON. Change a program that read `structuredContent.error`
   ([Errors](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/reading-data.md#errors)).
+- **Misspelled arguments are refused.** An unknown key in `orderBy`, such as `direction` for `dir`, was ignored, so rows came
+  back in the wrong order. `call` and definition tests now also refuse unknown arguments on the built-in read tools, so a
+  test that has one fails until you correct it.
 - **Required values on create.** A value for a `NOT NULL` column is now required in a create tool's input, unless the
   definition fills it or says `required: false`.
 - **The skill has a new name.** `configure-server-from-schema` is now `create-mcp-for-database`. If you unzipped the old one

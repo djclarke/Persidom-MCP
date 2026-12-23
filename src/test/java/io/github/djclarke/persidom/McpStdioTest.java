@@ -122,6 +122,15 @@ class McpStdioTest {
         assertTrue(result.at("/result/content/0/text").asString().contains("\"totalValue\""));
     }
 
+    /** The SDK checks arguments against the input schema, so the schema must allow no other keys in orderBy. */
+    @Test
+    void aMisspelledSortKeyIsRefused() throws IOException {
+        JsonNode result = request("tools/call", Map.of("name", "query_entities", "arguments", Map.of(
+                "entity", "Order", "orderBy", List.of(Map.of("by", "total", "direction", "desc")))));
+        assertTrue(result.at("/result/isError").asBoolean(), result.toString());
+        assertTrue(result.at("/result/content/0/text").asString().contains("direction"), result.toString());
+    }
+
     @Test
     void toolErrorsComeBackAsErrorResults() throws IOException {
         JsonNode result = request("tools/call", Map.of("name", "find_entity",

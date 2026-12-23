@@ -137,6 +137,29 @@ class ToolServiceTest {
     }
 
     @Test
+    void misspelledArgumentsAreRefusedNotIgnored() {
+        assertRefused("Unknown orderBy key 'direction'; use by and dir", "query_entities",
+                Map.of("entity", "Order", "orderBy", List.of(Map.of("by", "total", "direction", "desc"))));
+        assertRefused("orderBy 'dir' must be asc or desc, not 'descending'", "query_entities",
+                Map.of("entity", "Order", "orderBy", List.of(Map.of("by", "total", "dir", "descending"))));
+        assertRefused("Unknown argument 'where'; query_entities takes count, cursor, entity, filter, orderBy, "
+                + "pageSize, select", "query_entities", Map.of("entity", "Order", "where", Map.of()));
+        assertRefused("'count' must be true or false", "query_entities", Map.of("entity", "Order", "count", "yes"));
+        assertRefused("Unknown argument 'fields'; find_entity takes depth, entity, id, refresh, select",
+                "find_entity", Map.of("entity", "Order", "id", 1005, "fields", List.of("total")));
+        assertRefused("Unknown argument 'name'; describe_entity takes entity",
+                "describe_entity", Map.of("entity", "Order", "name", "x"));
+        assertRefused("Unknown argument 'entity'; list_entities takes none",
+                "list_entities", Map.of("entity", "Order"));
+    }
+
+    private void assertRefused(String message, String tool, Map<String, Object> arguments) {
+        ToolException e = assertThrows(ToolException.class, () -> tools.call(tool, arguments));
+        assertEquals(ToolException.Code.INVALID_PARAMETER, e.code());
+        assertEquals(message, e.getMessage());
+    }
+
+    @Test
     void queryEntitiesThroughToManyIsDistinct() {
         Map<String, Object> result = tools.call("query_entities", Map.of(
                 "entity", "Customer",

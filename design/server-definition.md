@@ -1112,6 +1112,8 @@ Input:
 Filter grammar: `and` / `or` / `not` nodes over leaves `{ path, op, value }`. Operators: `eq ne lt le gt ge in notIn like isNull isNotNull between`. Paths navigate mapped relationships only. Built as a JPA Criteria query; values are always bound parameters (FR-13).
 Output: `{ "entity": "Order", "items": [ ... ], "nextCursor": "..." }`.
 
+*Built 2026-12-23 ([#304](https://github.com/djclarke/Persidom-MCP/issues/304)).* An `orderBy` entry takes only `by` and `dir` (`asc` or `desc`). The built-in read tools refuse an argument they don't have, and a flag that isn't true or false, with `INVALID_PARAMETER`, also when `call` or a definition test calls them without the MCP input schema check.
+
 *Proposed:* no total count by default (it costs a second query); add `"count": true` to request one.
 
 #### `entity_history`

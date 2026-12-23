@@ -215,7 +215,7 @@ class UuidTest {
         }
 
         static List<?> items(ToolService t, String entity, Map<String, Object> filter) {
-            return (List<?>) t.call("query_entities", Map.of("entity", entity, "filter", filter, "depth", 0)).get("items");
+            return (List<?>) t.call("query_entities", Map.of("entity", entity, "filter", filter)).get("items");
         }
 
         static Map<String, Object> where(String path, String op, Object value) {
