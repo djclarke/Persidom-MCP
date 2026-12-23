@@ -151,7 +151,7 @@ Left at default, not asked: every entity external; ownership of Order.lines; Cus
 Checked: --validate passed"
 ```
 
-**5. Answer a first question.** Take one of the user's example questions and answer it with `call`, only through the server's tools, as an agent would, and show the JSON once. Sorting and filters are written like this, and a misspelled key in `orderBy` is ignored without an error, so check that the rows are in the order you asked for:
+**5. Answer a first question.** Take one of the user's example questions and answer it with `call`, only through the server's tools, as an agent would, and show the JSON once. Sorting and filters are written like this:
 
 ```sh
 java -jar $JAR call --definition <dir> query_entities '{"entity":"Order","filter":{"path":"customer.name","op":"eq","value":"Acme"},"orderBy":[{"by":"orderDate","dir":"desc"}],"pageSize":3}'
