@@ -584,6 +584,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#passwords-tokens-and-personal-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Passwords, tokens and personal data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-model-folder" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1487,6 +1498,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#passwords-tokens-and-personal-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Passwords, tokens and personal data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-model-folder" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1874,14 +1896,15 @@ it is <code>"${env:DB_PW}"</code> alone.</p>
 <p><code>--max-tables</code> (default 200) fails rather than generating a huge model.</p>
 <p>For more than a couple of flags, put the selection in a <code>selection.yaml</code> and pass <code>--selection</code>. The format is in
 <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#72-choosing-tables">spec 7.2</a>. It can also name a key for a view or keyless table (<code>keys:</code>),
-which <code>init</code> otherwise skips with a warning, and a version column with a nonstandard name (<code>versions:</code>). The
+which <code>init</code> otherwise skips with a warning, a version column with a nonstandard name (<code>versions:</code>), and columns to
+keep although they look like <a href="#passwords-tokens-and-personal-data">stored credentials</a> (<code>keepColumns:</code>). The
 generated definition keeps a copy, so you can regenerate it later.</p>
 <h3 id="what-you-get">What you get<a class="headerlink" href="#what-you-get" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>defs/sales/
 ├── persidom.yaml     # connection as ${env:...} references, default tools and limits
 ├── model/            # one EclipseLink ORM XML file per entity: Customer.xml, Orders.xml, ...
 ├── selection.yaml           # the selection used
-└── README.md                # tables, relationships, environment variables and warnings
+└── README.md                # tables, relationships, columns left out, environment variables and warnings
 </code></pre></div>
 <ul>
 <li>One entity per table, each in its own mapping file, <code>model/&lt;Entity&gt;.xml</code>. <code>ORDER_LINE</code> becomes <code>OrderLine</code> in
@@ -1894,8 +1917,33 @@ generated definition keeps a copy, so you can regenerate it later.</p>
 <li>Each key gets the best default for how a create gets it, shown in the <code>init</code> output and the README with what it
   was based on. See <a href="#keys-on-create">Keys on create</a>.</li>
 <li>Table and column comments become descriptions that agents see.</li>
+<li>Columns that look like stored credentials are left out, and personal or payment data is listed. See
+  <a href="#passwords-tokens-and-personal-data">Passwords, tokens and personal data</a>.</li>
 <li>Columns of types the server can't represent (<code>uuid</code>, <code>xml</code> and similar) are skipped with a warning in the README.</li>
 </ul>
+<h3 id="passwords-tokens-and-personal-data">Passwords, tokens and personal data<a class="headerlink" href="#passwords-tokens-and-personal-data" title="Permanent link">&para;</a></h3>
+<p>Many databases store credentials beside ordinary data: a user's password hash, an API token, a device's SNMP password.
+Agents don't need them, so <code>init</code> leaves out every column whose name and type say it holds one, and names each in its
+output and in the generated <code>README.md</code>:</p>
+<ul>
+<li><strong>What it recognizes:</strong> passwords, passphrases, PSKs and one-time codes, their hashes and salts, tokens, secrets, API,
+  access, private and other credential keys, connection strings and SNMP communities, in names such as <code>PASSWORD_HASH</code>,
+  <code>authToken</code>, <code>userpwd</code> or <code>api_key</code>. A column that only says something about one stays: a date
+  (<code>password_changed_at</code>), a flag (<code>must_change_password</code>), a count (<code>max_tokens</code>) or an identifier (<code>api_key_id</code>).</li>
+<li><strong>A table with such a column in its key,</strong> such as sessions keyed by their token, is left out whole, because every
+  result shows an entity's key.</li>
+<li><strong>To keep a column</strong> that was left out by mistake, run <code>init</code> again with <code>--keep-column USERS.TOKEN</code>, once for each
+  (patterns work as in <code>--include</code>, so <code>--keep-column '*.TOKEN'</code> keeps it in every table). It is recorded in
+  <code>selection.yaml</code> as <code>keepColumns: [USERS.TOKEN]</code>. Decide this before you refine the model: generating again
+  starts the model over.</li>
+</ul>
+<p>Columns whose names say they hold personal or payment data (birth date, social insurance or tax number, passport,
+card or bank account number, PIN) are kept and listed. Decide which ones agents need, and remove the others:
+<code>edit remove-attribute Employee birthDate</code>.</p>
+<p><strong>This is a check of names, so it can't find everything.</strong> A password in a column called <code>VALUE</code> or <code>DATA</code>, as in a table
+of settings, is served like any other value. So is one inside a JSON document or a comment. Look through the model yourself, and
+give the database account the server uses no access to the columns agents must never see. A left-out column still exists in
+the database: a create on that table needs a default for it when it is <code>NOT NULL</code>.</p>
 <h3 id="the-model-folder">The model folder<a class="headerlink" href="#the-model-folder" title="Permanent link">&para;</a></h3>
 <p>A <code>NOT NULL</code> column is mapped with <code>nullable="false"</code>, so <code>describe_entity</code> tells agents the value is always there:
 the attribute shows <code>"nullable": false</code> and is listed under <code>required</code> in the entity's JSON Schema. Write tools
