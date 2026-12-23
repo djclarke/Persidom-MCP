@@ -691,7 +691,8 @@ repository the user chooses:
   For a new one, the user creates it on their host, or the skill creates it with `gh` or `glab` when that CLI is
   installed and signed in, after asking ([decision J](decisions.md#j-the-new-user-journey), amending
   [decision D](decisions.md#d-the-user-creates-the-target-repository), 2026-12-16).
-- **Branch and commits.** The skill works on a new branch, never the default branch, and refuses a dirty working tree.
+- **Branch and commits.** The skill works on a new branch, never the default branch, and refuses a dirty working tree,
+  except on the definition's own branch, where it shows the uncommitted changes and carries on (3.6.4).
   Each step the user accepts and `--validate` passes is one commit with a message naming the change (`init: 6
   entities from sales`, `edit: rename Custmr to Customer`, `writes: add ship_order`). The history is the review and
   approval trail, and each commit records the decisions behind it (3.6.1).
@@ -847,6 +848,21 @@ starter (I2) on the embedding API (5.8). The skill asks early which it is buildi
   to the user, with the lines to add printed.
 - **What it never touches.** The application's code, JPA mappings and security. It reads sources as text and runs
   nothing of the application, so a mapping in XML is not seen.
+
+#### 3.6.4 Carrying on and going back
+
+*Built 2026-12-22 (roadmap SK17).*
+
+- **Carrying on.** `repo start` on a branch other than the definition's refuses uncommitted changes, since a checkout
+  could carry them along. When the definition's own branch is already checked out and the path holds a definition,
+  nothing is checked out, so it lists the uncommitted changes (in the definition, and outside it, such as a new
+  `pom.xml`) and leaves them. It also lists the committed steps, whose bodies (3.6.1) hold the answers.
+- **`edit undo`** (7.5) takes back the last edit from copies kept in `.persidom/undo/` in the definition folder, so it
+  needs no repository. The folder ignores itself in git, and is hidden, so it is in no fingerprint or package.
+- **`repo undo`** reverts the last commit that has a `Skill-Step` trailer and is not taken back already, validates and
+  tests the result, and commits it as `<step>: take back <change>` with an `Undoes: <commit>` trailer. The history is
+  never rewritten: a decision and its reversal are both part of the record (3.6.1). It refuses a definition with
+  uncommitted changes, staged changes elsewhere, a last commit made by hand, and the commit that made the definition.
 
 ### 3.7 Definition tests: `tests/`
 
@@ -1829,6 +1845,8 @@ java -jar persidom-mcp-server.jar edit --definition <dir> [--drivers <dir>] <ope
 | `history <Entity> [<schema.table>]` | *Built (2.10).* Keeps row history for the entity in the named table (default `<TABLE>_HIST` beside the entity's table). When the table or one of its columns is missing, it changes nothing and prints the `CREATE TABLE` and `GRANT` statements for the DBA; run it again once they have been applied. `history <Entity> none` removes it |
 
 Every edit is **validated and atomic**. The change is written, and then the whole definition is loaded and started against the database, reports and queries included. If anything fails, the ORM file and every report and query file are restored, and the error is printed ("Edit not applied: Report 'by_region': ... region"). A definition is therefore never left broken. One consequence is that renaming or removing an attribute that a report or query uses is refused until that YAML is updated. The skill therefore simplifies the model before writing reports and queries.
+
+`edit undo` takes back the last edit, and again the one before it (50 are kept). It restores each file the edit changed, refuses if any of them differs from what the edit wrote, and is validated and atomic like any other edit (3.6.4).
 
 Edits keep comments and layout outside the elements they change. The XML serializer does not keep the order of attributes within an element.
 

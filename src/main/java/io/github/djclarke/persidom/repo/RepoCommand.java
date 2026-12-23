@@ -26,6 +26,7 @@ import io.github.djclarke.persidom.audit.Fingerprint;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
 import io.github.djclarke.persidom.definition.ServerDefinition;
+import io.github.djclarke.persidom.edit.UndoLog;
 import io.github.djclarke.persidom.model.ModelRuntime;
 import io.github.djclarke.persidom.tools.ToolService;
 
@@ -41,6 +42,7 @@ import io.github.djclarke.persidom.tools.ToolService;
  *   <li>{@code repo commit} validates the definition and commits one accepted step, with the decisions in the
  *       message and the {@code Skill-Step}, {@code Runtime} and {@code Definition-Fingerprint} trailers (D2, 3.6.1);
  *       </li>
+ *   <li>{@code repo undo} takes back the last committed step in a commit of its own (SK17);</li>
  *   <li>{@code repo build-file} writes a Maven build that fetches the pinned runtime and the JDBC driver, validates
  *       the definition in {@code mvn verify} and packages it in {@code mvn package} (D10);</li>
  *   <li>{@code repo hosted} adds HTTP with OAuth to the definition and a Compose file to try it with (D12).</li>
@@ -56,6 +58,12 @@ public final class RepoCommand {
 
     /** The most characters in a commit subject, {@code <step>: <change>}. */
     public static final int MAX_SUBJECT = 72;
+
+    /** The most committed steps {@code repo start} lists. */
+    private static final int MAX_STEPS = 30;
+
+    /** Names the commit that a {@code repo undo} commit takes back. */
+    private static final String UNDOES = "Undoes";
 
     /** Written into the definition folder by the first commit, when there is none. */
     public static final String GITIGNORE = """
@@ -95,7 +103,8 @@ public final class RepoCommand {
         out.println("  repo start --path <path> [--repo <dir|url>] [--dir <clone dir>] [--branch <name>]");
         out.println("      check the repository (clean, has a first commit) and the path (absent, empty, or a");
         out.println("      definition), and switch to the definition's branch (default persidom/<last path part>);");
-        out.println("      a URL is cloned first. Never the default branch.");
+        out.println("      a URL is cloned first. Never the default branch. On a definition's own branch it carries");
+        out.println("      on: it shows the uncommitted changes and the steps committed so far, and changes nothing.");
         out.println("  repo commit --definition <dir> --step <step> --subject <change>");
         out.println("           [--body <text> | --message-file <file>] [--include <path>]... [--trailer 'K: v']...");
         out.println("           [--drivers <dir>]");
@@ -103,6 +112,9 @@ public final class RepoCommand {
         out.println("      --include paths) as '<step>: <change>' with the Skill-Step, Runtime and");
         out.println("      Definition-Fingerprint trailers.");
         out.println("      Steps: " + String.join(", ", STEPS));
+        out.println("  repo undo --definition <dir> [--body <text>] [--drivers <dir>]");
+        out.println("      take back the last committed step, in a new commit that puts its files back; again for the");
+        out.println("      step before it. The history is kept. (edit undo takes back an edit not committed yet.)");
         out.println("  repo build-file --definition <dir> [--out <pom.xml>] [--runtime <version>]");
         out.println("           [--driver <group:artifact:version>] [--hosted] [--target <platforms>]");
         out.println("      write a Maven build (no code) that fetches the pinned runtime and the JDBC driver,");
@@ -127,6 +139,7 @@ public final class RepoCommand {
                 case "create" -> create(rest);
                 case "start" -> start(rest);
                 case "commit" -> commit(rest);
+                case "undo" -> undo(rest);
                 case "build-file" -> new BuildFile(environment, out).run(rest);
                 case "hosted" -> new HostedCommand(out).run(rest);
                 default -> throw new IllegalArgumentException("Unknown repo command " + args[0]);
@@ -254,10 +267,6 @@ public final class RepoCommand {
             throw new RepoException(top + " has no commits yet. Add a first commit on its default branch (for"
                     + " example a README) so the definition's branch has something to be reviewed against.");
         }
-        String dirty = git(top, "status", "--porcelain").output().strip();
-        if (!dirty.isEmpty()) {
-            throw new RepoException(top + " has uncommitted changes; commit or stash them first:\n" + dirty);
-        }
         Path definition = top.resolve(path).normalize();
         if (!definition.startsWith(top) || definition.equals(top)) {
             throw new RepoException("--path must be a folder inside the repository, such as mcp/sales, not " + path);
@@ -276,6 +285,17 @@ public final class RepoCommand {
         }
         String current = git(top, "rev-parse", "--abbrev-ref", "HEAD").firstLine();
         boolean exists = git(top, "rev-parse", "--verify", "--quiet", "refs/heads/" + branch).ok();
+        boolean onBranch = current.equals(branch);
+        // On the definition's own branch no other branch is checked out, so its uncommitted changes, such as an edit
+        // from a session that was closed before the commit, are shown below and left as they are.
+        String dirty = git(top, "status", "--porcelain", "--untracked-files=all").output().stripTrailing();
+        if (!dirty.isEmpty() && !(onBranch && Files.isRegularFile(
+                definition.resolve(DefinitionLoader.DESCRIPTOR_FILE)))) {
+            throw new RepoException(top + " has uncommitted changes on " + current + "; commit or stash them first"
+                    + (onBranch || current.equals(defaultBranch) || current.equals("HEAD") ? ""
+                            : " (to carry on with a definition on this branch, add --branch " + current + ")")
+                    + ":\n" + dirty);
+        }
         boolean resume = false;
         if (Files.exists(definition)) {
             if (!Files.isDirectory(definition)) {
@@ -292,21 +312,66 @@ public final class RepoCommand {
                 resume = true;
             }
         }
-        if (!current.equals(branch)) {
+        if (!onBranch) {
             Processes.Result r = exists ? git(top, "checkout", branch) : git(top, "checkout", "-b", branch);
             if (!r.ok()) {
                 throw new RepoException("git checkout " + branch + " failed:\n" + r.output().strip());
             }
         }
         out.println("Repository: " + top + (defaultBranch == null ? "" : " (default branch " + defaultBranch + ")"));
-        out.println("Branch:     " + branch + (current.equals(branch) ? " (already checked out)"
+        out.println("Branch:     " + branch + (onBranch ? " (already checked out)"
                 : exists ? " (existing, checked out)" : " (new, from " + current + ")"));
-        out.println("Definition: " + definition + (resume ? " (existing definition; continue with edit)" : ""));
-        if (!resume) {
+        out.println("Definition: " + definition + (resume || Files.isRegularFile(
+                definition.resolve(DefinitionLoader.DESCRIPTOR_FILE)) ? " (existing definition)" : ""));
+        // Checking out an existing branch can bring the definition with it.
+        if (resume || Files.isRegularFile(definition.resolve(DefinitionLoader.DESCRIPTOR_FILE))) {
+            progress(top, definition, relative, !dirty.isEmpty());
+        } else {
             out.println("Next: init ... --out " + definition + ", then repo commit --definition " + definition
                     + " --step init --subject '<n> entities from <database>'");
         }
         return 0;
+    }
+
+    /** Where an existing definition stands: its committed steps, and what is not committed yet. */
+    private void progress(Path top, Path definition, String relative, boolean dirty) {
+        List<String> steps = git(top, "log", "--no-merges", "--format=%h %s", "--", literal(relative)).output().lines()
+                .filter(l -> !l.isBlank()).toList();
+        if (steps.isEmpty()) {
+            out.println("Steps:      none committed yet");
+        } else {
+            out.println("Steps committed so far, newest first (git log -- " + relative + " has each question and answer):");
+            steps.stream().limit(MAX_STEPS).forEach(s -> out.println("  " + s));
+            if (steps.size() > MAX_STEPS) {
+                out.println("  and " + (steps.size() - MAX_STEPS) + " more");
+            }
+        }
+        if (!dirty) {
+            out.println("Not committed: nothing");
+            return;
+        }
+        String own = git(top, "status", "--porcelain", "--untracked-files=all", "--", literal(relative)).output()
+                .stripTrailing();
+        String other = git(top, "status", "--porcelain", "--untracked-files=all", "--", ".",
+                ":(exclude,literal)" + relative).output().stripTrailing();
+        if (!own.isEmpty()) {
+            out.println("Not committed, in the definition:");
+            own.lines().forEach(l -> out.println("  " + l));
+            String edit = UndoLog.lastEdit(definition);
+            if (edit != null) {
+                out.println("  The last edit was: edit " + edit);
+            }
+            out.println("  See them with git diff; keep them with repo commit, or take back the last edit with edit undo.");
+        }
+        if (!other.isEmpty()) {
+            out.println("Not committed, outside the definition (repo commit leaves them out without --include):");
+            other.lines().forEach(l -> out.println("  " + l));
+        }
+    }
+
+    /** A path git takes as it is, also when it holds characters that mean something in a pathspec. */
+    private static String literal(String path) {
+        return ":(literal)" + path;
     }
 
     // ---- commit (D2) ----
@@ -357,12 +422,7 @@ public final class RepoCommand {
             throw new RepoException(dir + " has no " + DefinitionLoader.DESCRIPTOR_FILE + "; run init first");
         }
         Path top = topLevel(dir);
-        String current = git(top, "rev-parse", "--abbrev-ref", "HEAD").firstLine();
-        String defaultBranch = defaultBranch(top);
-        if (current.equals("HEAD") || current.equals(defaultBranch)) {
-            throw new RepoException("Refusing to commit on " + (current.equals("HEAD") ? "a detached HEAD"
-                    : "the default branch " + defaultBranch) + "; run repo start to switch to the definition's branch");
-        }
+        String current = committable(top);
 
         try {
             if (messageFile != null) {
@@ -403,8 +463,28 @@ public final class RepoCommand {
             throw new RepoException("Nothing changed in " + String.join(", ", paths) + " since the last commit");
         }
 
+        // "git commit -- <paths>" commits only these paths, whatever else the user has staged.
+        commit(top, message(step, firstLine, body, fingerprint, trailers), paths);
+        out.println("Committed " + git(top, "log", "-1", "--format=%h %s").firstLine() + " on " + current);
+        out.println("  " + fingerprint);
+        return 0;
+    }
+
+    /** The branch checked out, which must not be the default branch or a detached HEAD. */
+    private static String committable(Path top) {
+        String current = git(top, "rev-parse", "--abbrev-ref", "HEAD").firstLine();
+        String defaultBranch = defaultBranch(top);
+        if (current.equals("HEAD") || current.equals(defaultBranch)) {
+            throw new RepoException("Refusing to commit on " + (current.equals("HEAD") ? "a detached HEAD"
+                    : "the default branch " + defaultBranch) + "; run repo start to switch to the definition's branch");
+        }
+        return current;
+    }
+
+    /** A step's commit message (3.6.1). */
+    private static String message(String step, String subject, String body, String fingerprint, List<String> trailers) {
         String version = runtimeVersion();
-        StringBuilder message = new StringBuilder(firstLine).append("\n\n");
+        StringBuilder message = new StringBuilder(subject).append("\n\n");
         if (body != null && !body.isBlank()) {
             message.append(body.strip()).append("\n\n");
         }
@@ -412,7 +492,11 @@ public final class RepoCommand {
         message.append("Runtime: ").append(version == null ? "development build" : version).append('\n');
         message.append("Definition-Fingerprint: ").append(fingerprint).append('\n');
         trailers.forEach(t -> message.append(t).append('\n'));
+        return message.toString();
+    }
 
+    /** Commits {@code paths} only, or what is staged when there are none. */
+    private static void commit(Path top, String message, List<String> paths) {
         Path file;
         try {
             file = Files.createTempFile("persidom-commit", ".txt");
@@ -421,9 +505,11 @@ public final class RepoCommand {
             throw new RepoException("Cannot write the commit message: " + e.getMessage());
         }
         try {
-            // "git commit -- <paths>" commits only these paths, whatever else the user has staged.
-            List<String> cmd = new ArrayList<>(List.of("commit", "--cleanup=strip", "-F", file.toString(), "--"));
-            cmd.addAll(paths);
+            List<String> cmd = new ArrayList<>(List.of("commit", "--cleanup=strip", "-F", file.toString()));
+            if (!paths.isEmpty()) {
+                cmd.add("--");
+                cmd.addAll(paths);
+            }
             Processes.Result r = git(top, cmd.toArray(String[]::new));
             if (!r.ok()) {
                 throw new RepoException("git commit failed:\n" + r.output().strip());
@@ -435,9 +521,119 @@ public final class RepoCommand {
                 // a temporary file
             }
         }
+    }
+
+    // ---- undo (SK17) ----
+
+    /** One commit that changed the definition, with the trailers {@code repo undo} reads. */
+    private record Step(String hash, String subject, String step, String undoes) {
+    }
+
+    /**
+     * Takes back the last committed step that is not taken back already, with {@code git revert}: a new commit, so
+     * the record of what was decided, and undecided, stays. The definition as it was is validated and tested first.
+     */
+    private int undo(String[] args) {
+        Path definitionDir = null;
+        String body = null;
+        Path drivers = null;
+        for (int i = 0; i < args.length; i++) {
+            switch (args[i]) {
+                case "--definition" -> definitionDir = Path.of(value(args, ++i, "--definition"));
+                case "--body" -> body = value(args, ++i, "--body");
+                case "--drivers" -> drivers = Path.of(value(args, ++i, "--drivers"));
+                default -> throw new IllegalArgumentException("Unexpected argument " + args[i]);
+            }
+        }
+        if (definitionDir == null) {
+            throw new IllegalArgumentException("repo undo needs --definition");
+        }
+        Path dir = definitionDir.toAbsolutePath().normalize();
+        if (!Files.isRegularFile(dir.resolve(DefinitionLoader.DESCRIPTOR_FILE))) {
+            throw new RepoException(dir + " has no " + DefinitionLoader.DESCRIPTOR_FILE);
+        }
+        Path top = topLevel(dir);
+        String current = committable(top);
+        String relative = relative(top, dir);
+        String dirty = git(top, "status", "--porcelain", "--untracked-files=all", "--", literal(relative)).output()
+                .stripTrailing();
+        if (!dirty.isEmpty()) {
+            throw new RepoException("The definition has changes that are not committed. Commit them with repo commit, or"
+                    + " take them back first (edit undo takes back the last edit):\n" + dirty);
+        }
+        if (!git(top, "diff", "--cached", "--quiet").ok()) {
+            throw new RepoException("Other changes are staged in " + top + "; commit or unstage them first");
+        }
+        List<Step> steps = steps(top, relative);
+        java.util.Set<String> undone = new java.util.HashSet<>();
+        Step last = null;
+        for (Step s : steps) {
+            if (!s.undoes().isEmpty()) {
+                undone.add(s.undoes());
+            } else if (!undone.contains(s.hash())) {
+                last = s;
+                break;
+            }
+        }
+        if (last == null) {
+            throw new RepoException("There is no committed step to take back in " + relative);
+        }
+        String named = last.hash().substring(0, 8) + " " + last.subject();
+        if (last.step().isEmpty()) {
+            throw new RepoException("The last change to " + relative + " was not committed with repo commit: " + named
+                    + "\nTake it back with git revert if that is what you want.");
+        }
+        if (!git(top, "cat-file", "-e", last.hash() + "^:" + relative + "/" + DefinitionLoader.DESCRIPTOR_FILE).ok()) {
+            throw new RepoException("The only step left is the one that made the definition: " + named
+                    + "\nTo start again, run repo start with a new --path or --branch.");
+        }
+
+        Processes.Result r = git(top, "revert", "--no-commit", last.hash());
+        if (!r.ok()) {
+            git(top, "reset", "--merge");
+            throw new RepoException("Not taken back: git could not revert " + named + ":\n" + r.output().strip());
+        }
+        String subject = last.step() + ": take back " + last.subject().replaceFirst("^[a-z]+: ", "");
+        if (subject.length() > MAX_SUBJECT) {
+            subject = subject.substring(0, MAX_SUBJECT - 3).stripTrailing() + "...";
+        }
+        String fingerprint;
+        try {
+            validate(dir, drivers);
+            test(dir, drivers);
+            fingerprint = Fingerprint.of(dir);
+            String text = "Takes back: " + named + (body == null || body.isBlank() ? "" : "\n" + body.strip());
+            commit(top, message(last.step(), subject, text, fingerprint, List.of(UNDOES + ": " + last.hash())),
+                    List.of());
+        } catch (RuntimeException e) {
+            // Back to the last commit; changes elsewhere in the working tree are kept.
+            git(top, "reset", "--merge");
+            throw e;
+        }
+        out.println("Took back " + named);
+        git(top, "show", "--name-status", "--format=", "HEAD").output().strip().lines()
+                .forEach(l -> out.println("  " + l));
         out.println("Committed " + git(top, "log", "-1", "--format=%h %s").firstLine() + " on " + current);
         out.println("  " + fingerprint);
         return 0;
+    }
+
+    private static List<Step> steps(Path top, String relative) {
+        Processes.Result r = git(top, "log", "--no-merges", "--format=%H%x1f%s%x1f%(trailers:key=Skill-Step,valueonly,"
+                + "separator=%x2C)%x1f%(trailers:key=" + UNDOES + ",valueonly,separator=%x2C)", "--", literal(relative));
+        if (!r.ok()) {
+            throw new RepoException("git log failed:\n" + r.output().strip());
+        }
+        return r.output().lines().map(l -> l.split("\u001f", -1)).filter(f -> f.length == 4)
+                .map(f -> new Step(f[0].strip(), f[1].strip(), f[2].strip(), f[3].strip())).toList();
+    }
+
+    private static String relative(Path top, Path dir) {
+        try {
+            return top.relativize(dir.toRealPath()).toString().replace('\\', '/');
+        } catch (IOException e) {
+            throw new RepoException("Cannot read " + dir + ": " + e.getMessage());
+        }
     }
 
     private void validate(Path dir, Path drivers) {

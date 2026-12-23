@@ -502,4 +502,66 @@ class EditCommandTest {
         assertFalse(customer.contains("class=\"Orders\""), "one entity per file");
         assertTrue(Files.readString(dir.resolve("persidom.yaml")).contains("mappings: model"));
     }
+
+    @Test
+    void undoTakesBackOneEditAtATime() throws Exception {
+        assertEquals(1, edit("undo"));
+        assertTrue(err.contains("There is no edit to undo"), err);
+
+        String first = TestModels.read(orm);
+        assertEquals(0, edit("rename-entity", "Orders", "Order"), err);
+        String second = TestModels.read(orm);
+        assertEquals(0, edit("describe", "Order.status", "OPEN or SHIPPED"), err);
+
+        assertEquals(1, edit("rename-entity", "Order", "Customer"), "a refused edit is not recorded");
+        assertEquals(0, edit("key", "Order"), "showing the key is not an edit");
+
+        assertEquals(0, edit("undo"), err);
+        assertTrue(out.contains("Took back: edit describe Order.status \"OPEN or SHIPPED\""), out);
+        assertTrue(out.contains("model/Order.xml restored") && out.contains("Definition OK"), out);
+        assertEquals(second, TestModels.read(orm));
+
+        assertEquals(0, edit("undo"), err);
+        assertTrue(out.contains("model/Order.xml removed") && out.contains("model/Orders.xml restored"), out);
+        assertEquals(first, TestModels.read(orm));
+        assertFalse(Files.exists(dir.resolve("model/Order.xml")));
+        assertEquals(1, edit("undo"));
+    }
+
+    @Test
+    void undoRefusesToLoseALaterChangeAndToBreakTheDefinition() throws Exception {
+        assertEquals(0, edit("rename-attribute", "Customer", "name", "fullName"), err);
+        Path customer = dir.resolve("model/Customer.xml");
+        String edited = Files.readString(customer);
+        Files.writeString(customer, edited + "<!-- by hand -->\n");
+        assertEquals(1, edit("undo"));
+        assertTrue(err.contains("model/Customer.xml has changed since the last edit"), err);
+        assertEquals(edited + "<!-- by hand -->\n", Files.readString(customer));
+        Files.writeString(customer, edited);
+
+        // A write file made since then uses the new name, so going back would break it.
+        assertEquals(0, edit("rename-attribute", "Orders", "status", "state"), err);
+        assertEquals(0, edit("set-kind", "Orders", "writable"), err);
+        String before = TestModels.read(orm);
+        Files.writeString(dir.resolve("model/Orders.state_write.yaml"),
+                "name: set_order_state\naction: update\nset: { state: {} }\n");
+        assertEquals(0, edit("undo"), err);
+        assertEquals(1, edit("undo"));
+        assertTrue(err.contains("Edit not applied"), err);
+        assertTrue(Files.readString(dir.resolve("model/Orders.xml")).contains("name=\"state\""));
+        Files.delete(dir.resolve("model/Orders.state_write.yaml"));
+        assertEquals(0, edit("undo"), err);
+        assertTrue(Files.readString(dir.resolve("model/Orders.xml")).contains("name=\"status\""));
+        assertTrue(before.contains("name=\"state\""));
+    }
+
+    @Test
+    void theUndoLogIsLeftOutOfGitAndTheFingerprint() throws Exception {
+        assertEquals(0, edit("describe", "Customer", "A customer"), err);
+        String fingerprint = io.github.djclarke.persidom.audit.Fingerprint.of(dir);
+        assertEquals(0, edit("describe", "Customer", "Someone else"), err);
+        assertEquals(0, edit("undo"), err);
+        assertEquals(fingerprint, io.github.djclarke.persidom.audit.Fingerprint.of(dir));
+        assertTrue(Files.readString(dir.resolve(".persidom/.gitignore")).lines().anyMatch("*"::equals));
+    }
 }
