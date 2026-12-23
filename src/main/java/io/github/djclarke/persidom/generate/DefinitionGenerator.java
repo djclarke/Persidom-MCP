@@ -534,16 +534,15 @@ public final class DefinitionGenerator {
             return new KeyPlan("", note);
         }
         String sequence = KeyGeneration.sequenceInDefault(c.defaultValue());
-        if (sequence != null && !qualify(t) && sequence.lastIndexOf('.') > 0) {
-            // Like the tables, the sequence is found in the connection's schema unless schemas were selected.
-            sequence = sequence.substring(sequence.lastIndexOf('.') + 1);
-        }
         if (c.autoIncrement()) {
             return new KeyPlan("<generated-value strategy=\"IDENTITY\"/>", "identity: the driver reports " + column
                     + " as auto-increment" + (c.defaultValue() != null ? " (default " + c.defaultValue() + ")" : ""));
         }
         if (sequence != null) {
             SchemaModel.Sequence found = schema.sequence(sequence);
+            if (found != null) {
+                sequence = sequenceName(t, found);
+            }
             long increment = found == null ? 1 : found.increment();
             if (found == null) {
                 warnings.add(column + " draws from sequence " + sequence + ", whose increment could not be read; "
@@ -560,15 +559,22 @@ public final class DefinitionGenerator {
         String note = "caller: " + column + " is neither auto-increment nor filled by a sequence default, so the "
                 + "caller supplies it on create";
         List<String> candidates = schema.sequences().stream()
+                .filter(q -> q.schema() == null || t.schema() == null || q.schema().equals(t.schema()))
                 .filter(q -> q.name().toLowerCase(Locale.ROOT).contains(t.name().toLowerCase(Locale.ROOT)))
-                .map(q -> (q.schema() == null || !qualify(t) ? "" : names.sql(q.schema()) + ".")
-                        + names.sql(q.name()))
+                .map(q -> sequenceName(t, q))
                 .toList();
         if (!candidates.isEmpty()) {
             note += ". Sequence " + String.join(", ", candidates) + " may be meant for it: edit key " + entity
                     + " sequence " + candidates.get(0);
         }
         return new KeyPlan("", note);
+    }
+
+    /** A sequence as the mapping of {@code t} names it: with its schema when the table has one, or it is in another. */
+    private String sequenceName(SchemaModel.Table t, SchemaModel.Sequence q) {
+        boolean elsewhere = q.schema() != null && !q.schema().equals(schema.currentSchema() == null ? t.schema()
+                : schema.currentSchema());
+        return (q.schema() != null && (qualify(t) || elsewhere) ? names.sql(q.schema()) + "." : "") + names.sql(q.name());
     }
 
     /** Names the schema when the selection does, or when the table is outside the connection's own. */

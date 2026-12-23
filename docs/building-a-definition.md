@@ -185,6 +185,11 @@ Type names as you know them: case matters only when two names differ in nothing 
 PostgreSQL's `"BlogPost"`. If there is a `"BLOGPOST"` too, `init` asks for the exact name in double quotes:
 `--table '"BlogPost"'`. The same goes for `--schema`, `SCHEMA.TABLE`, and the tables and columns under `keys:`.
 
+The mapping uses the plain name wherever that is enough: a table in the connection's own schema is written without the
+schema, and a name without quotes. A table elsewhere (`--table orders,archive.orders`) is written with its schema, and
+foreign keys between the two are mapped to the right one, even when both have a table of the same name. With
+`--schema`, every table is written with its schema, so the definition doesn't depend on the connection's.
+
 `--max-tables` (default 200) fails rather than generating a huge model.
 
 For more than a couple of flags, put the selection in a `selection.yaml` and pass `--selection`. The format is in

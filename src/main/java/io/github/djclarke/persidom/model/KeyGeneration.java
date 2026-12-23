@@ -283,15 +283,45 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
     public record Column(String typeName, int size, boolean autoIncrement, String defaultValue, boolean nullable) {
     }
 
+    /**
+     * Where JDBC metadata looks for a table: a catalog and a schema pattern, each null for any.
+     */
+    public record Place(String catalog, String schema) {
+    }
+
+    /**
+     * Where the database finds a table written with this schema, or without one (empty or null). A name without a
+     * schema is the connection's own, though other schemas may have a table of that name. MySQL and MariaDB have
+     * databases, which JDBC calls catalogs, in place of schemas.
+     */
+    public static List<Place> places(Connection c, String schema) throws SQLException {
+        String current = c.getSchema();
+        boolean none = schema == null || schema.isEmpty();
+        if ((current == null || current.isBlank()) && c.getCatalog() != null
+                && !c.getMetaData().supportsSchemasInTableDefinitions()) {
+            return List.of(new Place(none ? c.getCatalog() : schema.replace("\"", ""), null));
+        }
+        if (none) {
+            return List.of(new Place(null, current == null || current.isBlank() ? null : current));
+        }
+        return variants(schema).stream().map(s -> new Place(null, s)).toList();
+    }
+
     /** The column's metadata, trying the name as mapped, then in upper and lower case; null when not found. */
     public static Column column(Connection c, DatabaseTable table, String column) throws SQLException {
         DatabaseMetaData md = c.getMetaData();
-        String schema = table.getTableQualifier().isEmpty() ? null : table.getTableQualifier();
-        for (String t : variants(table.getName())) {
-            for (String s : schema == null ? java.util.Collections.<String>singletonList(null) : variants(schema)) {
+        List<Place> places = new ArrayList<>(places(c, table.getTableQualifier()));
+        if (table.getTableQualifier().isEmpty() && places.get(0).schema() != null) {
+            places.add(new Place(null, null)); // found through PostgreSQL's search_path, after the connection's own
+        }
+        for (Place place : places) {
+            for (String t : variants(table.getName())) {
                 for (String col : variants(column)) {
-                    try (ResultSet rs = md.getColumns(null, s, t, col)) {
-                        if (rs.next()) {
+                    try (ResultSet rs = md.getColumns(place.catalog(), place.schema(), t, col)) {
+                        while (rs.next()) {
+                            if (!t.equals(rs.getString("TABLE_NAME")) || !col.equals(rs.getString("COLUMN_NAME"))) {
+                                continue; // the metadata reads _ in a name as any character
+                            }
                             String def = rs.getString("COLUMN_DEF");
                             String auto;
                             try {
@@ -333,17 +363,28 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
             schema = name.substring(0, dot);
             name = name.substring(dot + 1);
         }
-        String sql = "SELECT increment FROM information_schema.sequences WHERE LOWER(sequence_name) = ?"
-                + (schema == null ? "" : " AND LOWER(sequence_schema) = ?");
+        // Without a schema, the connection's own comes first; the exact case comes before another one.
+        String sql = "SELECT increment, sequence_schema, sequence_name FROM information_schema.sequences "
+                + "WHERE LOWER(sequence_name) = ?" + (schema == null ? "" : " AND LOWER(sequence_schema) = ?");
+        String own = schema == null ? c.getSchema() : schema;
+        Long increment = null;
+        int best = -1;
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, name.toLowerCase(Locale.ROOT));
             if (schema != null) {
                 ps.setString(2, schema.toLowerCase(Locale.ROOT));
             }
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Long.parseLong(rs.getString(1).strip()) : null;
+                while (rs.next()) {
+                    int match = (rs.getString(2).equals(own) ? 2 : 0) + (rs.getString(3).equals(name) ? 1 : 0);
+                    if (match > best) {
+                        best = match;
+                        increment = Long.parseLong(rs.getString(1).strip());
+                    }
+                }
             }
         }
+        return increment;
     }
 
     private static final Pattern NEXTVAL = Pattern.compile(

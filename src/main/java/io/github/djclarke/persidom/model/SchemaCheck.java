@@ -425,7 +425,7 @@ public final class SchemaCheck {
                         DatabaseField f = c.entity().getPrimaryKeyFields().get(0);
                         DatabaseTable t = c.entity().getTables().get(0);
                         KeyGeneration.Column column = readable.getOrDefault(sql(t), Map.of()).isEmpty() ? null
-                                : KeyGeneration.column(connection, here(t), f.getName());
+                                : KeyGeneration.column(connection, t, f.getName());
                         String drawn = column == null ? null : KeyGeneration.sequenceInDefault(column.defaultValue());
                         yield drawn != null ? drawn : column == null ? null : ownedSequence(sql(t), f.getName());
                     }
@@ -470,37 +470,14 @@ public final class SchemaCheck {
         }
     }
 
-    /** The table with the connection's schema when the model gives none, so metadata finds the right one. */
-    private DatabaseTable here(DatabaseTable t) throws SQLException {
-        String schema = t.getTableQualifier().isEmpty() ? connection.getSchema() : null;
-        if (schema == null || schema.isBlank()) {
-            return t;
-        }
-        DatabaseTable qualified = new DatabaseTable(t.getName(), schema);
-        try (ResultSet rs = connection.getMetaData().getTables(null, schema, t.getName(), null)) {
-            if (rs.next()) {
-                return qualified;
-            }
-        }
-        for (String name : List.of(t.getName().toLowerCase(Locale.ROOT), t.getName().toUpperCase(Locale.ROOT))) {
-            try (ResultSet rs = connection.getMetaData().getTables(null, schema, name, null)) {
-                if (rs.next()) {
-                    return qualified;
-                }
-            }
-        }
-        return t;
-    }
-
     /** Rights JDBC reports for the account itself and PUBLIC. None when it reports nothing, as for an owner. */
     private Set<String> held(String table, Mapped mapped) throws SQLException {
         DatabaseTable t = mapped != null ? mapped.table() : new DatabaseTable(table);
         DatabaseMetaData md = connection.getMetaData();
         Set<String> held = new TreeSet<>();
-        String schema = t.getTableQualifier().isEmpty() ? connection.getSchema() : t.getTableQualifier();
-        for (String s : schema == null ? java.util.Collections.<String>singletonList(null) : cases(schema)) {
+        for (KeyGeneration.Place place : KeyGeneration.places(connection, t.getTableQualifier())) {
             for (String n : cases(t.getName())) {
-                try (ResultSet rs = md.getTablePrivileges(null, s, n)) {
+                try (ResultSet rs = md.getTablePrivileges(place.catalog(), place.schema(), n)) {
                     while (rs.next()) {
                         add(held, rs);
                     }
@@ -510,7 +487,7 @@ public final class SchemaCheck {
                     }
                     return Set.of(); // the driver cannot say
                 }
-                try (ResultSet rs = md.getColumnPrivileges(null, s, n, "%")) {
+                try (ResultSet rs = md.getColumnPrivileges(place.catalog(), place.schema(), n, "%")) {
                     while (rs.next()) {
                         add(held, rs);
                     }
@@ -689,7 +666,6 @@ public final class SchemaCheck {
             if (readable.get(sql(t)).isEmpty()) {
                 continue;
             }
-            DatabaseTable at = here(t);
             Set<String> known = new java.util.HashSet<>();
             mapped.columns().keySet().forEach(k -> known.add(k.replace("\"", "").replace("`", "")
                     .toLowerCase(Locale.ROOT)));
@@ -697,7 +673,7 @@ public final class SchemaCheck {
                 if (known.contains(name.toLowerCase(Locale.ROOT))) {
                     continue;
                 }
-                KeyGeneration.Column column = KeyGeneration.column(connection, at, name);
+                KeyGeneration.Column column = KeyGeneration.column(connection, t, name);
                 if (column != null && !column.nullable() && !column.autoIncrement() && column.defaultValue() == null) {
                     out.add(d.getAlias() + ": column " + name + " of " + sql(t) + " is NOT NULL, has no default and "
                             + "is not in the model, so " + w.definition().name() + " would fail");

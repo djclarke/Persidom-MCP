@@ -341,7 +341,7 @@ public final class SchemaReader {
     }
 
     /**
-     * The sequences of the selected schemas, from the SQL standard's {@code information_schema.sequences}
+     * The sequences of every schema, since a column can draw from one outside its own, from the SQL standard's {@code information_schema.sequences}
      * (H2 and PostgreSQL have it), so key generation can name them with their increment. A database without
      * that view gives none, and keys are then mapped from the column metadata alone.
      */
@@ -352,9 +352,6 @@ public final class SchemaReader {
                      + "FROM information_schema.sequences")) {
             while (rs.next()) {
                 String schema = rs.getString(1);
-                if (!schemas.contains(null) && schemas.stream().noneMatch(x -> x.equalsIgnoreCase(schema))) {
-                    continue;
-                }
                 try {
                     out.add(new SchemaModel.Sequence(schema, rs.getString(2), Long.parseLong(rs.getString(3).strip())));
                 } catch (NumberFormatException | NullPointerException e) {
