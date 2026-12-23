@@ -21,6 +21,7 @@ to know what an agent can and cannot do with it. The precise rules for implement
 | Page | What it covers |
 |---|---|
 | [Getting started](getting-started.md) | Clone and build, then run a sample or generate your own server; connect an MCP client, and check a definition with `--validate` |
+| [What the skill does on your computer](what-the-skill-does.md) | Read before you start: when Persidom MCP is the wrong tool, and what the skill downloads, runs, writes and sends |
 | [Choosing a database to design against](design-database.md) | A test copy rather than production, a structure-only copy in a local PostgreSQL, databases in the cloud, what your coding agent sees, and moving the finished definition to production |
 | [Building a server definition](building-a-definition.md) | Generate a definition from a database with `init`, refine it with `edit`, choose how creates get keys, preview tools with `call`, and the design-time skill that drives the loop |
 | [Testing a definition](testing-a-definition.md) | Tests in `tests/*.yaml` that call tools and check the JSON agents get, run with `--test` (each rolled back), with JUnit XML for CI |

@@ -115,6 +115,11 @@ back without a prompt, so a server your MCP client starts in the background neve
 stops the server with the command that stores it, unless the reference has a default
 (`${keychain:sales-db:-...}`).
 
+The default can be a reference too, and is read only when the first one gives nothing. `init` uses this for a
+[password in your keychain](building-a-definition.md#where-the-password-comes-from), so that a server elsewhere needs
+only the variable: `${env:SALES_DB_PASSWORD:-${keychain:sales-db}}`. A [package](packaging.md) asks for the variable, and
+never for the keychain entry.
+
 A server or container with no desktop session usually has no unlocked keyring. Use `${file:...}` or
 `${env:...}` there.
 

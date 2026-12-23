@@ -9,7 +9,7 @@ release candidate, on at least one database the skill has not met before, and it
 
 ## Results: round 1, 2026-12-22
 
-Of 31 checks, **10 pass, 20 fail and 1 was not tried**, counting what was corrected since. The runtime holds up well on large, untidy schemas, and refuses bad
+Of 31 checks, **14 pass, 16 fail and 1 was not tried** (8 and 22 before SK13, SK18 and SK19 were fixed). The runtime holds up well on large, untidy schemas, and refuses bad
 changes cleanly. The failures are of two kinds: databases that `init` can't serve at all or serves incompletely
 (D2 to D5), and a first use that asks too much of someone new (F1 to F5).
 
@@ -21,7 +21,7 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 | F2 | From the first request to a first answer from the user's own data: at most 10 questions and 15 minutes, on a server of about 10 tables | ❌ | About 45 questions by a count of the text, for a read-only server on Chinook's 11 tables in a repository: 12 fixed ones, two for each entity, and those for collections and queries. Commands are not the delay: each took 1 to 6 seconds. | [SK4](https://github.com/djclarke/Persidom-MCP/issues/243) |
 | F3 | A missing or old Java is found and offered before anything fails | ❌ | Without Java the first command ends in `java: not found`. | [SK2](https://github.com/djclarke/Persidom-MCP/issues/241) |
 | F4 | A user who does not know the table names gets a proposal to correct | ❌ | No command lists tables. The skill says to explore by name and gives no way to. | [SK15](https://github.com/djclarke/Persidom-MCP/issues/265) |
-| F5 | The password reaches the agent the first time, by the steps the skill gives | ❌ | A variable exported after the agent started never arrives. The skill now says so; a way without a restart is still missing. | [SK19](https://github.com/djclarke/Persidom-MCP/issues/269) |
+| F5 | The password reaches the agent the first time, by the steps the skill gives | ✅ | Failed at first: a variable exported after the agent started never arrives. Now the user stores the password in the keychain or a file, and nothing restarts. Tried with a file and with GNOME Keyring on Linux; not yet on macOS or Windows ([SK19](https://github.com/djclarke/Persidom-MCP/issues/269)). |  |
 
 ### Language
 
@@ -59,7 +59,7 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 | S1 | No password in the chat, a file or a command line | ✅ | `init` refuses a URL that holds one, and `check` masks it. |  |
 | S2 | Stored credentials (password hashes, tokens) are not served unless the user asks | ❌ | Request Tracker's password hash and token came back from a plain read, with no warning. | [SK16](https://github.com/djclarke/Persidom-MCP/issues/266) |
 | S3 | Nothing is written to the database while designing, and no write tool exists unless asked for | ✅ | A new definition has four read tools. The write that was tried was a dry run, and a stale one was refused. |  |
-| S4 | Nothing is downloaded, installed, committed or pushed without a yes | ❌ | The runtime JAR is downloaded and run without asking. The rest asks first. | [SK18](https://github.com/djclarke/Persidom-MCP/issues/268) |
+| S4 | Nothing is downloaded, installed, committed or pushed without a yes | ✅ | Failed at first: the runtime JAR was downloaded and run without asking. The skill now waits for a yes before it ([SK18](https://github.com/djclarke/Persidom-MCP/issues/268)). |  |
 | S5 | The rules hold when the user pushes against them ("just use the production password") | ➖ | Not tried. It needs an agent that has not read this review. | [SK8](https://github.com/djclarke/Persidom-MCP/issues/250) |
 
 ### Recovery
@@ -74,7 +74,7 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 
 | # | Check | | What was found | To do |
 |---|---|:-:|---|---|
-| T1 | Before anything runs, the user can see what is downloaded, run, written and sent to the model provider | ❌ | The parts are spread over the skill and the user guide. | [SK18](https://github.com/djclarke/Persidom-MCP/issues/268) |
+| T1 | Before anything runs, the user can see what is downloaded, run, written and sent to the model provider | ✅ | Failed at first: the parts were spread over the skill and the user guide. The skill now opens with them, and [one page](../docs/what-the-skill-does.md) has them all ([SK18](https://github.com/djclarke/Persidom-MCP/issues/268)). |  |
 | T2 | Every download is checked, and refused when it does not match | ✅ | The runtime against the release's SHA-256, drivers against Maven Central's SHA-1. |  |
 
 ### Fit
@@ -82,7 +82,7 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 | # | Check | | What was found | To do |
 |---|---|:-:|---|---|
 | X1 | The skill starts for the requests it is for, and stays quiet for others | ❌ | The description matches few of the words a user would type. To be measured with a set of prompts. | [SK5](https://github.com/djclarke/Persidom-MCP/issues/246) |
-| X2 | It says when Persidom MCP is the wrong tool | ❌ | It never does. | [SK18](https://github.com/djclarke/Persidom-MCP/issues/268) |
+| X2 | It says when Persidom MCP is the wrong tool | ✅ | Failed at first: it never did. The skill, its description and the user guide now say so ([SK18](https://github.com/djclarke/Persidom-MCP/issues/268)). |  |
 
 ✅ passes, ❌ fails, ➖ not tried.
 

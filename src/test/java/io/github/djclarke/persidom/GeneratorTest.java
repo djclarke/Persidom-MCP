@@ -14,6 +14,7 @@ package io.github.djclarke.persidom;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,12 +39,14 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
+import io.github.djclarke.persidom.definition.OsKeychain;
 import io.github.djclarke.persidom.generate.DefinitionGenerator;
 import io.github.djclarke.persidom.generate.InitCommand;
 import io.github.djclarke.persidom.generate.SchemaModel;
 import io.github.djclarke.persidom.generate.SchemaReader;
 import io.github.djclarke.persidom.generate.TableSelection;
 import io.github.djclarke.persidom.model.ModelRuntime;
+import io.github.djclarke.persidom.pack.InstallSettings;
 import io.github.djclarke.persidom.tools.ToolService;
 
 /** {@code init}: table selection, scoped metadata reads, and a round trip over the sample database. */
@@ -364,6 +367,30 @@ class GeneratorTest {
                 assertTrue(t.description().startsWith("acme: "), t.name() + ": " + t.description());
             }
         }
+    }
+
+    @Test
+    void aPasswordFromTheKeychainIsTheFallbackOfAVariable() throws Exception {
+        TestDatabase.environment(); // creates the database
+        Path out = dir.resolve("gen-keychain");
+        OsKeychain keychain = new OsKeychain("Linux", (cmd, env, stdin) -> cmd.get(5).equals("sales-db")
+                ? new OsKeychain.Run(0, TestDatabase.READER_PASSWORD, "") : new OsKeychain.Run(1, "", ""));
+        assertEquals(0, new InitCommand(new DefinitionLoader(n -> null, keychain), System.out).run(new String[] {
+                "--url", TestDatabase.URL, "--user", TestDatabase.READER_USER, "--password-from", "keychain:sales-db",
+                "--table", "CUSTOMER", "--name", "acme-store", "--out", out.toString()}));
+        String descriptor = Files.readString(out.resolve(DefinitionLoader.DESCRIPTOR_FILE));
+        assertTrue(descriptor.contains("password: \"${env:ACME_STORE_DB_PASSWORD:-${keychain:sales-db}}\""), descriptor);
+        assertTrue(Files.readString(out.resolve("README.md")).contains("`ACME_STORE_DB_PASSWORD`, or where that is not set, "
+                + "from `${keychain:sales-db}`"));
+        // Where there is no such keychain, the variable alone is enough, and a package asks for it.
+        assertEquals("prod", new DefinitionLoader(Map.of("ACME_STORE_DB_PASSWORD", "prod")::get).load(out)
+                .descriptor().connection().password());
+        InstallSettings settings = InstallSettings.of(out.resolve(DefinitionLoader.DESCRIPTOR_FILE));
+        InstallSettings.Setting password = settings.settings().stream()
+                .filter(s -> s.name().equals("ACME_STORE_DB_PASSWORD")).findFirst().orElseThrow();
+        assertNull(password.defaultValue());
+        assertTrue(password.sensitive());
+        assertEquals(List.of(), settings.pluginReferences());
     }
 
     @Test
