@@ -156,6 +156,23 @@ they reach.
 - **Narrowing only.** The token can only narrow access. The definition's `tools.writes`, `--writes none`, and the
   database account's grants still apply.
 
+### Everyone reads the same rows
+
+The server connects with one database account, through one connection pool, whoever is calling. OAuth decides who may
+connect, who may write, and which tools and entities each caller gets. It doesn't choose rows: **everyone who may read an
+entity sees the same rows of it**, with the same attributes hidden or masked.
+
+- **So give the account only what every reader of that data may see.** Its grants, and any view or row policy your DBA puts on
+  it, limit all callers alike.
+- **If groups of people must see different rows,** one server can't do that. What works today is a server for each group,
+  with its own database account and its own sign-in rules.
+- **Tenants** are the exception, only in an [embedded server](embedding.md#tenants) or a [Spring Boot](spring-boot.md)
+  application, which names each caller's tenant.
+
+This is the design for 1.0. Rows by caller, enforced by the database, are planned for
+[after 1.0](../design/roadmap.md#rows-by-caller-after-10). If you need it, please
+[say so](https://github.com/djclarke/Persidom-MCP/issues), and which database you use.
+
 Every [audit line](audit.md) carries the token's subject and client id, never the token. Every refused request
 (`401` or `403`) is a [security event](audit.md#security-events) on the same stream, with the reason and the source
 address, for your SIEM.
@@ -303,5 +320,4 @@ the other ways to connect, such as signing in from Claude Code.
 - Dynamic client registration in the sample realm, so clients register themselves.
 - Opaque tokens (introspection). Only JWT access tokens are supported.
 - Notifications from server to client over HTTP.
-- Row filters and field visibility per caller. Callers who may read an entity see all its rows and the same attributes.
-  On PostgreSQL, [row security](audit.md#following-a-call-into-the-database) can choose the rows.
+- Row filters and field visibility per caller, which come after 1.0. [Everyone reads the same rows](#everyone-reads-the-same-rows).

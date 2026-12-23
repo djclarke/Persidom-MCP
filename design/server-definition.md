@@ -1589,7 +1589,7 @@ The server is an OAuth **resource server** as the MCP authorization spec defines
   - `writeClaim` may be a dotted path to a nested claim, such as `realm_access.roles` for Keycloak realm roles. A string claim is read as a space-separated list (as `scope` is), an array claim as a list of values. Keycloak grants per-user permissions as roles rather than scopes, so the Keycloak sample uses this.
   - It narrows further, never widens: the definition's `tools.writes` ceiling and the `--writes` switch (3.5.5) still apply, and the database account still enforces its grants.
 - **Audit.** Every audit line (5.5) carries the token's subject (`sub`) and client id (`azp` or `client_id`), never the token.
-- The tenant of a multitenant definition comes from a token claim (`tenancy.claim`, 2.9). Per-caller row filters and field visibility (requirements 5.1 to 5.6) are the later security model; they will read the same validated claims.
+- The tenant of a multitenant definition comes from a token claim (`tenancy.claim`, 2.9). Every caller reads the same rows and attributes in 1.0 ([S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10)); per-caller row filters and field visibility (requirements 5.1 to 5.6) come after it, and will read the same validated claims.
 
 #### 5.4.4 Configuration
 
@@ -1684,7 +1684,7 @@ access:
 - **Scopes.** With `claim: scope`, the grants are listed in the metadata's `scopes_supported`.
 - **Plugin.** `AccessPolicy` (`name`, `start(settings, surface)`, `allowed(caller, surface)`) is loaded with `ServiceLoader`, like `SecretResolver`, and asked on every request. It can only choose among what the definition has. If it throws or answers `null` the request is refused with `503` (`access_undecided`). `package` does not load it.
 - **Local callers** (stdio, `--no-auth`, an embedded `localOnly()` server) have no token and see everything, with a warning at startup.
-- *Not part of this:* row filters (SR-5) and field visibility per caller (SR-8), roadmap H6. The author's descriptions and instructions are not filtered.
+- *Not part of this:* row filters (SR-5) and field visibility per caller (SR-8), which come after 1.0 ([S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10)). The author's descriptions and instructions are not filtered.
 
 ### 5.5 Health, logging and monitoring
 
@@ -1765,7 +1765,7 @@ PostgreSQL only, by JDBC URL; on another database `audit.session` other than `of
 
 - **Always:** the server's name is the connection's `ApplicationName` (part of connecting, unless the URL sets it), and the driver's process id for the session goes into the audit record as `dbSession` (a list, in the order first used) and into the server's database error line, with the SQLState. Neither sends anything to the database.
 - **`audit.session: request`:** `application_name` becomes `<name> <request id>`, the name shortened so that PostgreSQL's 63 bytes never cut the id. The name is the one the connection opened with.
-- **`audit.session: caller`:** also `persidom.request`, `persidom.caller`, `persidom.client` and `persidom.tenant`, in the same statement.
+- **`audit.session: caller`:** also `persidom.request`, `persidom.caller`, `persidom.client` and `persidom.tenant`, in the same statement. For tracing; choosing rows by them is not supported in 1.0 ([S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10)).
 - **When:** EclipseLink's `postAcquireConnection` event, and `postConnect` for a connection replaced under a call (5.6). One `SELECT set_config(...)` with bound parameters, for the session, not the transaction: reads run without a transaction, and one would add a round trip. It is skipped when the connection already holds this request's values, so a call pays once per connection. A definition test's calls share one connection (3.7), so each writes its own values there.
 - **Not cleared in the server's own pool.** The next use writes its own values before its first statement, and work outside a call (a health check through EclipseLink, startup) writes empty ones. On a host's `DataSource` (5.8) they are cleared at `preReleaseConnection`, and the host's own name put back.
 - **Fails closed:** if the statement fails, the connection is closed, so the call's query fails as on a lost connection and never runs under another caller's values. The listener never throws: EclipseLink raises the event before its own `try`, so an exception there would leak the pooled connection.
