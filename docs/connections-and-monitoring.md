@@ -50,7 +50,7 @@ If you use one of the others, please [open an issue](https://github.com/djclarke
   `model/<Entity>.xml`, for a key also in any entity that repeats the column as a plain attribute.
 - **`TINYINT(1)`** is read as true or false, as is usual on these databases. If a column holds other numbers, add
   `tinyInt1isBit=false` to the JDBC URL before running `init`.
-- **`YEAR`** is a number. **`BIT(n)`** with more than one bit is skipped with a warning.
+- **`YEAR`** is a number. **`BIT(n)`** with more than one bit is not mapped, with a warning.
 - **Databases on one server** take the place of schemas. `init` reads the database in the JDBC URL. For a table in
   another one, name both (`--table orders,archive.orders`) or use `--schema archive`. The mapping then names that database,
   and foreign keys into it are followed to the right table.

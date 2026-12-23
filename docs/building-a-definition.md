@@ -241,7 +241,7 @@ A table whose name, or whose schema's name, contains a dot or a double quote is 
 
 For more than a couple of flags, put the selection in a `selection.yaml` and pass `--selection`. The format is in
 [spec 7.2](../design/server-definition.md#72-choosing-tables). It can also name a key for a view or keyless table (`keys:`),
-which `init` otherwise skips with a warning, a version column with a nonstandard name (`versions:`), and columns to
+which `init` otherwise does not map, a version column with a nonstandard name (`versions:`), and columns to
 keep although they look like [stored credentials](#passwords-tokens-and-personal-data) (`keepColumns:`). The
 generated definition keeps a copy, so you can regenerate it later.
 
@@ -252,7 +252,7 @@ defs/sales/
 ├── persidom.yaml     # connection as ${env:...} references, default tools and limits
 ├── model/            # one EclipseLink ORM XML file per entity: Customer.xml, Orders.xml, ...
 ├── selection.yaml           # the selection used
-└── README.md                # tables, relationships, columns left out, environment variables and warnings
+└── README.md                # tables, relationships, columns not mapped, environment variables and warnings
 ```
 
 - One entity per table, each in its own mapping file, `model/<Entity>.xml`. `ORDER_LINE` becomes `OrderLine` in
@@ -270,9 +270,13 @@ defs/sales/
 - Each key gets the best default for how a create gets it, shown in the `init` output and the README with what it
   was based on. See [Keys on create](#keys-on-create).
 - Table and column comments become descriptions that agents see.
-- Columns that look like stored credentials are left out, and personal or payment data is listed. See
+- Columns of the database's UUID type are [strings](reading-data.md#numbers-dates-times-and-uuids), as columns, keys
+  and foreign keys.
+- A column of a type the server can't represent is not mapped, and the `init` output and the README say so. A table
+  whose key has such a type is not mapped either, and the other tables are. See
+  [Types that are not mapped](#types-that-are-not-mapped).
+- Columns that look like stored credentials are not mapped, and personal or payment data is listed. See
   [Passwords, tokens and personal data](#passwords-tokens-and-personal-data).
-- Columns of types the server can't represent (`uuid`, `xml` and similar) are skipped with a warning in the README.
 - On MariaDB and MySQL, unsigned integers get a type that holds every value. See
   [MariaDB and MySQL](connections-and-monitoring.md#mariadb-and-mysql).
 
@@ -292,31 +296,59 @@ The columns must identify exactly one row: with a key that repeats, agents get o
 named here also replaces a declared one. Agents find a row by the entity's key (`find_entity`), so settle this before you
 edit the definition: `init` writes the model anew.
 
+### Types that are not mapped
+
+`jsonb` and `json`, arrays, `xml`, `inet`, `interval`, `tsvector` and other types special to one database are not
+mapped, and neither is a PostgreSQL domain based on `uuid`. A JSON or array column has no fixed shape in the database, so the server could
+not tell an agent what it holds, filter on it or check what a write puts in it. Serving JSON columns as embedded JSON is
+planned for later. The design skill names each such column and asks whether agents need it.
+
+If agents need part of such a column, give them that part under a name of its own, in a view:
+
+```sql
+CREATE VIEW customer_view AS
+SELECT id, name, prefs->>'language' AS language, array_to_string(tags, ', ') AS tags
+FROM customer;
+```
+
+Select the view with `--type VIEW`, and name its key under `keys:` in the [selection](#choosing-tables).
+
+### Columns that are not mapped and creates
+
+Agents never see a column that is not mapped, and a write can't set it. If such a column does not allow `NULL` and the
+database does not fill it in (a default, an identity or a computed value), **agents can't create that entity**, because
+the database refuses every new row. Updates and deletes don't touch the column, so they can still be enabled.
+
+You are told before you rely on it: `init` and the generated `README.md` list each such entity with its columns, and
+`edit set-kind <Entity> writable` and `edit remove-attribute` repeat it as a warning. `--validate` names each create that
+would fail. To allow creates, give the column a default in the database. If a trigger fills it in, creates work and you can
+ignore the warning, because the server can't see what a trigger does.
+
 ### Passwords, tokens and personal data
 
 Many databases store credentials beside ordinary data: a user's password hash, an API token, a device's SNMP password.
-Agents don't need them, so `init` leaves out every column whose name and type say it holds one, and names each in its
+Agents don't need them, so `init` does not map a column whose name and type say it holds one, and names each in its
 output and in the generated `README.md`:
 
 - **What it recognizes:** passwords, passphrases, PSKs and one-time codes, their hashes and salts, tokens, secrets, API,
   access, private and other credential keys, connection strings and SNMP communities, in names such as `PASSWORD_HASH`,
   `authToken`, `userpwd` or `api_key`. A column that only says something about one stays: a date
   (`password_changed_at`), a flag (`must_change_password`), a count (`max_tokens`) or an identifier (`api_key_id`).
-- **A table with such a column in its key,** such as sessions keyed by their token, is left out whole, because every
+- **A table with such a column in its key,** such as sessions keyed by their token, is not mapped at all, because every
   result shows an entity's key.
-- **To keep a column** that was left out by mistake, run `init` again with `--keep-column USERS.TOKEN`, once for each
+- **To keep a column** that was not mapped by mistake, run `init` again with `--keep-column USERS.TOKEN`, once for each
   (patterns work as in `--include`, so `--keep-column '*.TOKEN'` keeps it in every table). It is recorded in
   `selection.yaml` as `keepColumns: [USERS.TOKEN]`. Decide this before you refine the model: generating again
   starts the model over.
 
 Columns whose names say they hold personal or payment data (birth date, social insurance or tax number, passport,
-card or bank account number, PIN) are kept and listed. Decide which ones agents need, and remove the others:
+card or bank account number, PIN) are mapped and listed. Decide which ones agents need, and remove the others:
 `edit remove-attribute Employee birthDate`.
 
 **This is a check of names, so it can't find everything.** A password in a column called `VALUE` or `DATA`, as in a table
 of settings, is served like any other value. So is one inside a JSON document or a comment. Look through the model yourself, and
-give the database account the server uses no access to the columns agents must never see. A left-out column still exists in
-the database: a create on that table needs a default for it when it is `NOT NULL`.
+give the database account the server uses no access to the columns agents must never see. A column that is not mapped
+can also [rule out creates](#columns-that-are-not-mapped-and-creates).
 
 ### The model folder
 
@@ -583,7 +615,8 @@ README lists each entity's choice with its basis:
 | One numeric key the driver reports as auto-increment (an identity column, a PostgreSQL `serial`) | `identity` | leaves the key out |
 | One numeric key whose default draws from a sequence the driver doesn't flag (`NEXT VALUE FOR ORDER_SEQ`) | `sequence ORDER_SEQ`, with the sequence's increment as the allocation size | leaves the key out |
 | Any other single numeric key | `caller` (the README names a sequence that may be meant for it) | supplies the key |
-| A key that is not a number, such as a country code, a name or a date | `caller` | supplies the key |
+| One `uuid` key with a default, such as `gen_random_uuid()` | `uuid` | leaves the key out |
+| Any other key that is not a number, such as a country code, a name, a date or a `uuid` with no default | `caller` | supplies the key |
 | A composite key, such as product and date | `caller` | supplies every part |
 
 Keys that are not numbers, and composite keys, need no sequencing: the caller supplies them, and a create with a key
@@ -603,12 +636,16 @@ java -jar persidom-mcp-server.jar edit --definition defs/sales key Price caller
 | `identity` | `<generated-value strategy="IDENTITY"/>` | the column is auto-increment or has a default |
 | `sequence <name> [allocation <n>]` | `SEQUENCE` with a `<sequence-generator>` | the sequence exists, and its `INCREMENT BY` equals the allocation size. Leave `allocation` out to use the increment |
 | `table <TABLE> [allocation <n>]` | `TABLE` with a `<table-generator>`: columns `SEQ_NAME` and `SEQ_COUNT`, one row named after the entity's table | the row exists and is at or above the highest key. If not, the error gives the DBA the `CREATE TABLE` or `INSERT` |
-| `uuid` | `<generated-value strategy="UUID"/>` | the key is a character column of at least 36 characters |
+| `uuid` | `<generated-value strategy="UUID"/>` | the key is a `uuid` column, or a character column of at least 36 characters |
 | `caller` | no generated value | nothing |
+
+A `uuid` key is made before the insert, by the database's own function on PostgreSQL (`gen_random_uuid()`, version 13
+or later), MySQL and MariaDB (`UUID()`), and by the server elsewhere. The column's default is not used, so if yours makes
+another kind, such as time-ordered UUIDs, new rows made by agents don't follow it.
 
 The allocation size is how many keys EclipseLink takes per database round trip. For a sequence it must equal the
 sequence's `INCREMENT BY`: if it is larger, two servers hand out the same keys; if smaller, keys are skipped. A
-composite key, or one that is not a number, accepts only `caller` (and `uuid` for a character key).
+composite key, or one that is not a number, accepts only `caller` (and `uuid` for a `uuid` or character key).
 
 `describe_entity` shows agents the result as `keyGeneration`, for example
 `{"strategy": "sequence", "sequence": "BATCH_SEQ", "allocationSize": 50, "onCreate": "leave the key out: ..."}`.

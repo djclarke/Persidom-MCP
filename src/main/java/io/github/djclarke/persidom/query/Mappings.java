@@ -22,6 +22,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Pattern;
 
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.descriptors.VersionLockingPolicy;
@@ -266,6 +268,9 @@ public final class Mappings {
         } else if (type == java.time.OffsetTime.class) {
             s.put("type", "string");
             s.put("format", "time");
+        } else if (type == UUID.class) {
+            s.put("type", "string");
+            s.put("format", "uuid");
         } else if (type == byte[].class) {
             s.put("type", "string");
             s.put("contentEncoding", "base64");
@@ -297,6 +302,7 @@ public final class Mappings {
             case "date-time" -> "\"2026-11-23T08:44:00-05:00\"";
             case "local-time" -> "\"08:44:00\"";
             case "time" -> "\"08:44:00-05:00\"";
+            case "uuid" -> "\"0b8f2c1e-5d3a-4f6b-9c7e-2a1d8e4f6b90\"";
             default -> null;
         };
     }
@@ -306,6 +312,10 @@ public final class Mappings {
         Object t = jsonSchema(type).get("format");
         return t != null ? t.toString() : jsonSchema(type).get("type").toString();
     }
+
+    /** A UUID's 36-character form. Letters in either case are accepted; results are always lower case. */
+    private static final Pattern UUID_TEXT =
+            Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 
     /** Converts a JSON value from a tool call to the attribute's Java type. */
     public static Object convert(Object value, Class<?> type, String path) {
@@ -336,6 +346,13 @@ public final class Mappings {
             }
             if (type == java.time.OffsetTime.class) {
                 return java.time.OffsetTime.parse(value.toString());
+            }
+            if (type == UUID.class) {
+                String text = value.toString();
+                if (!UUID_TEXT.matcher(text).matches()) {
+                    throw new IllegalArgumentException(text); // UUID.fromString pads short groups: "1-1-1-1-1"
+                }
+                return UUID.fromString(text);
             }
             return ConversionManager.getDefaultManager().convertObject(value, type);
         } catch (RuntimeException e) {

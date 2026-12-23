@@ -179,7 +179,7 @@ For anything beyond a couple of flags, write a `selection.yaml` (format in spec 
 java -jar $JAR init --url ... --user ... --password-from keychain:sales-db --name sales --title "Acme online store" --out defs/sales --selection selection.yaml
 ```
 
-`init` starts the generated server before it reports success, and pins the definition to this runtime release (`runtime:` in `persidom.yaml`; a development build in a clone writes none). Read the generated `README.md`, which lists entities, tables, relationships, each key's generation and warnings, and summarize it for the user. Name the columns it left out as stored credentials, and say that `--keep-column TABLE.COLUMN` keeps one that is not (`init` again, before any `edit`). Never suggest keeping a real one. If it lists personal or payment data, ask once, for all of them together: "Do agents need any of these?" Remove the others in step 4, before a sample call shows them. Tell them how foreign keys were mapped: each one from the table that holds it (`OrderLine.order`), as one-to-one when its columns are unique, and a collection on the other side (`Order.orderLines`) only where the rows belong to their parent. The README names the relationships it mapped one way only; step 4 settles them. Mention key generation only briefly here; it matters when a create is enabled (step 8c). Also run one sample call so they see the shape:
+`init` starts the generated server before it reports success, and pins the definition to this runtime release (`runtime:` in `persidom.yaml`; a development build in a clone writes none). Read the generated `README.md`, which lists entities, tables, relationships, each key's generation and warnings, and summarize it for the user. Name the columns it did not map because they look like stored credentials, and say that `--keep-column TABLE.COLUMN` keeps one that is not (`init` again, before any `edit`). Never suggest keeping a real one. If it lists personal or payment data, ask once, for all of them together: "Do agents need any of these?" Remove the others in step 4, before a sample call shows them. Tell them how foreign keys were mapped: each one from the table that holds it (`OrderLine.order`), as one-to-one when its columns are unique, and a collection on the other side (`Order.orderLines`) only where the rows belong to their parent. The README names the relationships it mapped one way only; step 4 settles them. **Name every column and table that is not mapped**, from the README's warnings, with its type and what agents won't see: "Customer's `prefs` is a JSON column, which can't be served yet, so agents won't see customers' preferences." Ask whether agents need any of it. If they do, propose a view that gives the needed parts plain columns (`prefs->>'language' AS language`), for the user or their DBA to create, then select it with a key under `keys:`. **If `init` says agents can't create an entity**, because a column that is not mapped does not allow NULL and has no default, tell the user now, before they accept the model: "Customer's `prefs` is not mapped, and every new customer needs a value for it. If we go on, agents can read customers, and can change or delete them if you allow it later, but never add one, unless your DBA gives the column a default. Is that all right?" Say "mapped" and "not mapped", not "skipped" or "left out". Mention key generation only briefly here; it matters when a create is enabled (step 8c). Also run one sample call so they see the shape:
 
 ```sh
 java -jar $JAR call --definition defs/sales query_entities '{"entity":"Orders","pageSize":2}'
@@ -187,7 +187,7 @@ java -jar $JAR call --definition defs/sales query_entities '{"entity":"Orders","
 
 ## 4. Simplify the model
 
-Walk the user through the model one entity at a time, and propose simplifications. Typical ones:
+Walk the user through the model one entity at a time, and propose simplifications. Start each entity with its columns that are not mapped, if any, and whether they rule out creates (step 3). Typical ones:
 
 | Situation | Operation |
 |---|---|
@@ -197,7 +197,7 @@ Walk the user through the model one entity at a time, and propose simplification
 | A collection that turns out not to be needed | `remove-attribute Order orderLines` |
 | A to-one relationship agents never follow | `remove-attribute OrderLine product --with-inverse` |
 | A relationship whose key value is enough | `unlink OrderLine product` (keeps `productId`) |
-| Credentials `init` could not recognize by name: it leaves out `password`, `auth_token`, `api_key` and similar columns, but not a `value` or `data` column of a settings table that holds one. Look in every entity before the first sample call on it | `remove-attribute Settings value` |
+| Credentials `init` could not recognize by name: it does not map `password`, `auth_token`, `api_key` and similar columns, but does map a `value` or `data` column of a settings table that holds one. Look in every entity before the first sample call on it | `remove-attribute Settings value` |
 | Columns agents should not see or do not need | `remove-attribute Customer email phone` (keys cannot be removed) |
 | A table that turned out to be irrelevant | `remove-entity AuditLog` (references to it become key attributes) |
 | A nullable column that every row should have (the database allows NULL, the business does not) | `required Customer.email` (refused while any row is empty; then suggest `required: true` in the write tools instead). If it warns that nothing was checked, the table has no rows: see "When the tables are empty" below |
@@ -371,6 +371,8 @@ A server stays read-only unless its descriptor's `tools.writes` names an entity 
 | `update` | "Should agents change existing rows? Which attributes?" | off |
 | `delete` | "Should agents remove rows?" Point out that it cannot be undone, and that a status change (`status: CANCELLED`) is often what the user means | off, and recommend leaving it off |
 
+If the README says agents can't create the entity, or `edit set-kind` or `edit remove-attribute` warns so, do not offer `create`: say which column is not mapped and that the database would refuse every new row. Offer it once the DBA has given the column a default, or if the user says a trigger fills it in. The other actions are not affected.
+
 Then decide the operations, one YAML file each in `model/`, named `<Entity>.<label>_write.yaml`. The file name sets the entity the write starts from (its root), so there is no `root:` key; the label is short and only for people, and `name:` inside is the tool name:
 
 - **create** is usually one `create_<entity>` operation over the attributes a new row needs.
@@ -409,7 +411,7 @@ Most entities need no question. Ask only for a single numeric `caller` key, or w
 
 - A database sequence: `edit key Customer sequence CUSTOMER_SEQ`. Leave out `allocation`: it is set to the sequence's increment, the only safe value. If the user wants fewer round trips, the DBA raises the sequence's `INCREMENT BY` first.
 - A counter table (`SEQ_NAME`, `SEQ_COUNT` columns): `edit key Customer table ID_GEN`. If the row is missing or below the highest key, give the user the SQL from the error for their DBA.
-- New UUIDs in a character key: `edit key Token uuid`.
+- New UUIDs in a `uuid` or character key: `edit key Token uuid`.
 - The caller really does choose it: `edit key Customer caller`, and add a `description` to the key attribute that tells agents where the number comes from.
 
 Never pick a sequence, table or allocation size on the user's behalf without saying so. A wrong one is caught by the check, but the user should know which one agents' new rows draw from. `describe_entity`'s `keyGeneration` then tells agents whether to leave the key out.

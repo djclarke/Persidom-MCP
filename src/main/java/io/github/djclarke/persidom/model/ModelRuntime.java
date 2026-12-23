@@ -43,6 +43,8 @@ import org.eclipse.persistence.dynamic.DynamicClassWriter;
 import org.eclipse.persistence.internal.jpa.metadata.MetadataDynamicClassWriter;
 import org.eclipse.persistence.jpa.JpaHelper;
 import org.eclipse.persistence.jpa.PersistenceProvider;
+import org.eclipse.persistence.mappings.DatabaseMapping;
+import org.eclipse.persistence.mappings.OneToOneMapping;
 import org.eclipse.persistence.sessions.SessionCustomizer;
 import org.eclipse.persistence.sessions.server.ConnectionPool;
 import org.eclipse.persistence.sessions.server.Server;
@@ -53,6 +55,7 @@ import io.github.djclarke.persidom.definition.Descriptor;
 import io.github.djclarke.persidom.definition.ServerDefinition;
 import io.github.djclarke.persidom.monitoring.Telemetry;
 import io.github.djclarke.persidom.query.LoadGraph;
+import io.github.djclarke.persidom.query.Mappings;
 
 /**
  * Builds and owns the EclipseLink persistence unit for one server definition: dynamic (VIRTUAL) entities from
@@ -254,6 +257,7 @@ public final class ModelRuntime implements AutoCloseable {
 
         Server session = JpaHelper.getServerSession(emf);
         LoadGraph.joinInBatches(session);
+        sendNullUuidsUntyped(session);
         session.getSessionLog().setLevel(org.eclipse.persistence.logging.SessionLog.WARNING);
         Map<String, ClassDescriptor> entities = new TreeMap<>();
         for (ClassDescriptor descriptor : session.getDescriptors().values()) {
@@ -554,6 +558,27 @@ public final class ModelRuntime implements AutoCloseable {
         info.setClassLoader(loader);
         info.setNewTempClassLoader(loader);
         return info;
+    }
+
+    /**
+     * EclipseLink 5.0 sends the null of a UUID attribute, or of a foreign key to a UUID, as a VARCHAR, which
+     * PostgreSQL refuses for a uuid column. A null without a type fits every column.
+     */
+    private static void sendNullUuidsUntyped(Server session) {
+        for (ClassDescriptor d : session.getDescriptors().values()) {
+            for (DatabaseMapping m : d.getMappings()) {
+                if (m.isDirectToFieldMapping() && Mappings.attributeType(m) == java.util.UUID.class) {
+                    m.getField().setSqlType(java.sql.Types.NULL);
+                } else if (m instanceof OneToOneMapping o && o.isForeignKeyRelationship()) {
+                    o.getSourceToTargetKeyFields().forEach((source, target) -> {
+                        DatabaseMapping key = m.getReferenceDescriptor().getObjectBuilder().getMappingForField(target);
+                        if (key != null && Mappings.attributeType(key) == java.util.UUID.class) {
+                            source.setSqlType(java.sql.Types.NULL);
+                        }
+                    });
+                }
+            }
+        }
     }
 
     /**

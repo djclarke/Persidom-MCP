@@ -99,7 +99,7 @@ Every tool that returns a list takes `pageSize` (default `limits.defaultPageSize
 `cursor`. A result has `nextCursor` only when more rows exist. To get the next page, pass it back as `cursor` with
 the same other arguments.
 
-## Numbers, dates and times
+## Numbers, dates, times and UUIDs
 
 Every server uses one fixed format for values. There are no options to change it.
 
@@ -111,15 +111,17 @@ Every server uses one fixed format for values. There are no options to change it
 | `DATE` | ISO-8601 date | `"2026-11-23"` |
 | `TIMESTAMP` | ISO-8601, **no zone** | `"2026-11-23T08:44:00"` |
 | `TIMESTAMP WITH TIME ZONE` | ISO-8601 with the **stored offset** | `"2026-11-23T08:44:00-05:00"` |
+| `UUID` | string, 36 characters, lower case | `"0b8f2c1e-5d3a-4f6b-9c7e-2a1d8e4f6b90"` |
 | binary | base64 string | |
 
 - Decimals are strings so no client turns them into a binary double and loses digits. Inputs accept a string or
   a number.
 - Times always show seconds. Zones are never invented or converted: a `TIMESTAMP` without a zone means whatever
   the database means by it, and `describe_entity` says so.
+- A UUID in a filter or a key may use either case. It must be the whole value: `like` does not apply to it.
 - An input in another format, such as `"23/11/2026"`, is refused with an example of the right one.
 
-The full table is in [spec 4.2.1](../design/server-definition.md#421-numbers-dates-and-times).
+The full table is in [spec 4.2.1](../design/server-definition.md#421-numbers-dates-times-and-uuids).
 
 ## Output schemas
 

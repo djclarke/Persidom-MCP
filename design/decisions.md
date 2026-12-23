@@ -230,16 +230,16 @@ for a private key. An opt-out was considered and rejected: the stock container d
 fixed by setting the mode or, for a non-root pod on Kubernetes (where `fsGroup` adds group read), by passing the
 secret as an environment variable or copying it in an init container.
 
-### S50. Stored credentials are left out of a generated definition
+### S50. Stored credentials are not mapped in a generated definition
 
 *Decided 2026-12-22 (Doug), [#266](https://github.com/djclarke/Persidom-MCP/issues/266).* `init` does not map a column whose name and type say it holds a
-password, a hash, a token or a key, and names each one it left out. `--keep-column` (`keepColumns`) keeps one. Columns
+password, a hash, a token or a key, and names each such column. `--keep-column` (`keepColumns`) keeps one. Columns
 with personal or payment data are mapped, and listed for the user to decide on. The rules are in
 [7.4](server-definition.md#74-what-is-generated).
 
 Why: agents almost never need a stored credential, and one that is served reaches the agent, its model provider and its
-logs. A column left out by mistake is named and easily kept, but a credential served by mistake is noticed too late. Personal
-data is often what the server is for, so leaving it out would be a guess. The check runs only in `init`: an existing
+logs. A column not mapped by mistake is named and easily kept, but a credential served by mistake is noticed too late. Personal
+data is often what the server is for, so not mapping it would be a guess. The check runs only in `init`: an existing
 definition is not changed or refused, because its owner has reviewed it.
 
 ### Q11. Caching
@@ -881,6 +881,29 @@ as relationships, among them an invoice's customer account. A user who wants the
 
 The cost is that following one such reference always queries the database, since EclipseLink's cache finds an entity by
 its key.
+
+### S53. UUIDs are lower-case strings; JSON and arrays stay out
+
+*Decided 2026-12-22 for 0.2.0 (roadmap SK12, [#262](https://github.com/djclarke/Persidom-MCP/issues/262)), on the
+recommendation of the AI agent that built it. Doug confirmed the same day that `jsonb` is unsupported for now, that the
+skill must tell the user about it, and that mapping it as embedded JSON goes on the roadmap (G6).*
+
+- A column of the database's own UUID type is the standard 36-character string, lower case, with the JSON Schema
+  format `uuid` ([spec 4.2.1](server-definition.md#421-numbers-dates-times-and-uuids)). It works as a column, a key, part of a composite key
+  and a foreign key. Inputs accept either case.
+- `json`, `jsonb` and array columns stay out of the type contract. `init` does not map them, and warns, and the user
+  guide shows a view that gives agents the parts they need. The skill names each such column to the user, entity
+  by entity, and asks whether agents need it.
+- A table whose key has a type the server can't map is not mapped, with a warning, as a table without a key is.
+- Doug (2026-12-23): the user is warned about every column that is not mapped, and told when one that does not allow
+  `NULL` limits writes. The limit is on creates only: updates and deletes don't touch the column.
+- Doug (2026-12-23): a column is *mapped* or *not mapped* in all text for users, not "skipped" or "left out".
+
+Why: every database, log and client writes a UUID this way, so an agent can compare and pass on the value as it is. A
+JSON or array column has no declared shape: the server could not describe it, filter on it or check a write to it, a
+single value can fill a response, and sensitive fields inside it could not be kept from agents one by one. Columns of a view
+have names and types, so all of that works. Mapping a JSON column through as
+embedded JSON is the goal later (roadmap G6).
 
 ## Releases
 

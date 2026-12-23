@@ -127,7 +127,7 @@ class MySqlMariaDbTest {
         assertType(site, "java.math.BigInteger", "id");
         assertType(site, "Long", "version");
         assertTrue(site.contains("<generated-value strategy=\"IDENTITY\"/>"), site);
-        assertTrue(Files.readString(definition.resolve("README.md")).contains("reading.bits has unsupported type BIT"));
+        assertTrue(Files.readString(definition.resolve("README.md")).contains("reading.bits is not mapped: unsupported type BIT"));
 
         assertType(Files.readString(definition.resolve("model/Device.xml")), "Integer", "otherSite");
 

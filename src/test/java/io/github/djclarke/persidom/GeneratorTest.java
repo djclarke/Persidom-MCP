@@ -228,8 +228,7 @@ class GeneratorTest {
     }
 
     private static String javaType(int jdbcType, String typeName, int size) {
-        return DefinitionGenerator.javaType(new SchemaModel.Column("C", jdbcType, typeName, size, 0, true, null, false,
-                null));
+        return DefinitionGenerator.javaType(new SchemaModel.Column("C", jdbcType, typeName, size, 0, true, null, false));
     }
 
     @Test
