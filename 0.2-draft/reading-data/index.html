@@ -1754,7 +1754,7 @@ the same other arguments.</p>
 </table>
 <ul>
 <li>Decimals are strings so no client turns them into a binary double and loses digits. Inputs accept a string or
-  a number.</li>
+  a number. A report's <code>columns</code> mark them <code>"type": "string", "format": "decimal"</code>, and charts use them as numbers.</li>
 <li>Times always show seconds. Zones are never invented or converted: a <code>TIMESTAMP</code> without a zone means whatever
   the database means by it, and <code>describe_entity</code> says so.</li>
 <li>A UUID in a filter or a key may use either case. It must be the whole value: <code>like</code> does not apply to it.</li>

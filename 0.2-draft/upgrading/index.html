@@ -1589,6 +1589,8 @@ no title, so add one that says what the data is (<a href="../building-a-definiti
   database in read-only mode (<a href="../connections-and-monitoring/#database-outages">Database outages</a>).</li>
 <li>A create tool requires a value for each column the definition marks <code>NOT NULL</code>, unless the definition fills it or says
   <code>required: false</code> (<a href="../writes-and-locking/#writing-an-operation">Writing an operation</a>).</li>
+<li>A report column calculated with <code>COALESCE</code>, <code>NULLIF</code> or <code>CASE</code>, such as <code>COALESCE(SUM(o.total), 0)</code>, now has the type of
+  its parts, so it can be charted. An average in one is a JSON number, and in 0.1.0 it could be text.</li>
 <li>An unknown key in <code>orderBy</code>, such as <code>direction</code> for <code>dir</code>, is refused. In 0.1.0 it was ignored, so rows came back in the
   wrong order. <code>call</code> and definition tests also refuse unknown arguments on the built-in read tools, so a test that has one
   fails until you correct it.</li>
