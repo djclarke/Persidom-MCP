@@ -586,6 +586,11 @@ persidom-mcp-server.jar package
   --author <name>                author a desktop client shows (default: the current user)
   --no-build                     image: write the build context only, without docker build
   --jvm-options "<options>"      mcpb and image: JVM options in place of the form's defaults (3.5.7)
+  --registry-name <name>         also write the MCP Registry's server.json (3.5.8), listing one or more of
+  --remote-url <url>               the hosted server
+  --image-ref <ref>                the image (with --as image)
+  --bundle-url <url>               the desktop bundles (with --as mcpb)
+  --registry-description <text>    at most 100 characters (default: from the definition)
 ```
 
 Example: a data owner packages `order-desk` for colleagues on Apple silicon Macs and Windows.
@@ -677,6 +682,25 @@ order-desk-0.1.0-macos-aarch64.mcpb     # a zip
 - No form turns on heap dumps (`-XX:+HeapDumpOnOutOfMemoryError`): a dump holds row data and the resolved database password.
 - The garbage collector is named only for the bundle. In an image the JVM picks G1 or Serial from the container's limits (G1 with 2 or more CPUs and 1,792 MB or more), which suits both a large and a small container.
 - User guide: [Running the JVM](../docs/running-the-jvm.md) (roadmap P11).
+
+#### 3.5.8 The MCP Registry's `server.json`
+
+*Built (2026-12-23), roadmap P13; the choices behind it are proposed in [S22](open-questions.md#s22-listing-generated-servers-in-the-mcp-registry).* Given `--registry-name`, `package` writes `<out>/<name>-<version>-server.json` after every form is built, in the registry's schema `2025-12-11`. Without it there is no file and no image label. Nothing is ever published.
+
+| Field | From |
+|---|---|
+| `name` | `--registry-name`, a reverse-DNS namespace and a server name |
+| `title`, `version` | `server.title` (left out over 100 characters), `server.version` |
+| `description` | `--registry-description`; else the first sentence of `server.instructions`, the title, or a general sentence, whichever first fits in 100 characters |
+| `remotes` | `--remote-url`: one `streamable-http` entry, written ahead of `packages` |
+| `packages`, `oci` | `--image-ref`: transport `http://localhost:<port><path>`, `docker` with `-p 127.0.0.1:<port>:<port>`, and the descriptor's `${env:...}` variables as `environmentVariables` |
+| `packages`, `mcpb` | `--bundle-url` plus the file name, one entry per target, with the SHA-256 of the file built in this run. No variables: the bundle's manifest asks |
+
+- At least one address is required, and an address for a form that is not built is refused. A form built without its address is left out, with a note.
+- The addresses are checked against the registry's own rules at once: a public HTTPS host, an image registry it accepts and a tag other than `latest`, a GitHub or GitLab release folder, and a version it does not read as a range (one with an `x`).
+- A variable's default is never copied, since it often names the designer's own database and the file is public. `connection.url`, and an issuer whose default is blank, are marked required although they have a default. The listening host, port and path are left out, because the entry's port mapping settles them.
+- `package` warns when `--remote-url` differs from a literal `transport.http.publicUrl` (the token audience), when a listed image needs a mounted `${file:...}` secret, which an entry cannot ask for, and that a listed package makes its definition public.
+- The image gets the label `io.modelcontextprotocol.server.name`, which the registry compares with the name.
 
 ### 3.6 Generating into a git repository
 

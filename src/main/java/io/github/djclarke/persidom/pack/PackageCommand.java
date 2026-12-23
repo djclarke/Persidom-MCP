@@ -71,6 +71,9 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>The forms that launch the server set JVM options (docs 3.5.7): a desktop bundle caps the heap and uses the Serial
  * collector, and an image sizes the heap from the container's memory and exits on running out of it. Both come from
  * the first load test's measurements; {@code --jvm-options} replaces them.
+ *
+ * <p>Given {@code --registry-name}, it also writes the MCP Registry's {@code server.json} for the server (docs 3.5.8,
+ * {@link RegistryEntry}). Nothing is published.
  */
 public final class PackageCommand {
 
@@ -109,6 +112,8 @@ public final class PackageCommand {
         out.println("           [--target <os>-<arch>[,...]] [--runtime <target>=<dir>] [--drivers <dir|jar>]");
         out.println("           [--out <dir>] [--author <name>] [--validate-against <jdbc-url>] [--no-build]");
         out.println("           [--jvm-options \"<options>\"]");
+        out.println("           [--registry-name <namespace>/<server> [--remote-url <url>] [--image-ref <ref>]");
+        out.println("           [--bundle-url <url>] [--registry-description <text>]]");
         out.println("  --definition <dir>        definition to package, checked without its database first");
         out.println("  --as <form>               jar: one JAR, needs Java " + JavaRuntimes.FEATURE_VERSION
                 + "+ on the machine; mcpb: desktop bundle with a Java runtime;");
@@ -127,6 +132,14 @@ public final class PackageCommand {
                 + String.join(" ", MCPB_JVM_OPTIONS) + ";");
         out.println("                            image: " + String.join(" ", IMAGE_JVM_OPTIONS)
                 + "). \"\" runs on the JVM's own defaults");
+        out.println("  --registry-name <name>    also write the MCP Registry's server.json, for you to publish, under this");
+        out.println("                            name: io.github.<account>/<server>, or <your domain reversed>/<server>");
+        out.println("  --remote-url <url>        server.json: public HTTPS address of the hosted server (recommended)");
+        out.println("  --image-ref <ref>         server.json: where you push the image, such as ghcr.io/acme/sales:1.0.0");
+        out.println("  --bundle-url <url>        server.json: download folder of the GitHub or GitLab release that holds");
+        out.println("                            the desktop bundles");
+        out.println("  --registry-description <text>  server.json: up to " + RegistryEntry.MAX_TEXT
+                + " characters (default: from the definition)");
     }
 
     /** Splits and checks {@code --jvm-options}: JVM options only, nothing that changes what runs. */
@@ -164,6 +177,12 @@ public final class PackageCommand {
         Path serverJar = null;
         boolean build = true;
         List<String> jvmOptions = null;
+        String registryName = null;
+        String registryDescription = null;
+        String remoteUrl = null;
+        String imageRef = null;
+        String bundleUrl = null;
+        RegistryEntry registry = null;
         try {
             for (int i = 0; i < args.length; i++) {
                 String a = args[i];
@@ -209,6 +228,11 @@ public final class PackageCommand {
                     case "--author" -> author = v;
                     case "--validate-against" -> validateAgainst = v;
                     case "--jvm-options" -> jvmOptions = jvmOptions(v);
+                    case "--registry-name" -> registryName = v;
+                    case "--registry-description" -> registryDescription = v;
+                    case "--remote-url" -> remoteUrl = v;
+                    case "--image-ref" -> imageRef = v;
+                    case "--bundle-url" -> bundleUrl = v;
                     case "--server-jar" -> serverJar = Path.of(v); // the server to package; default: this JAR
                     default -> throw new IllegalArgumentException("Unknown option " + a);
                 }
@@ -224,6 +248,18 @@ public final class PackageCommand {
             if (jvmOptions != null && !forms.contains("mcpb") && !forms.contains("image")) {
                 throw new IllegalArgumentException("--jvm-options sets the options of a bundle or an image; the jar "
                         + "form runs on the machine's java, so put them on its command line or in JDK_JAVA_OPTIONS");
+            }
+            if (registryName != null) {
+                registry = new RegistryEntry(registryName, registryDescription, remoteUrl, imageRef, bundleUrl);
+                if (imageRef != null && !forms.contains("image")) {
+                    throw new IllegalArgumentException("--image-ref lists the image, so it needs --as image");
+                }
+                if (bundleUrl != null && !forms.contains("mcpb")) {
+                    throw new IllegalArgumentException("--bundle-url lists the desktop bundles, so it needs --as mcpb");
+                }
+            } else if (registryDescription != null || remoteUrl != null || imageRef != null || bundleUrl != null) {
+                throw new IllegalArgumentException("--remote-url, --image-ref, --bundle-url and --registry-description "
+                        + "describe the server in the MCP Registry's server.json, which needs --registry-name");
             }
             for (Target t : runtimes.keySet()) {
                 if (!targets.contains(t)) {
@@ -251,7 +287,7 @@ public final class PackageCommand {
 
         try {
             Packager p = new Packager(definitionDir, drivers, outDir, author,
-                    serverJar != null ? serverJar : runningJar(), jvmOptions);
+                    serverJar != null ? serverJar : runningJar(), jvmOptions, registry);
             try {
                 p.check(validateAgainst);
                 for (String form : forms) {
@@ -265,6 +301,9 @@ public final class PackageCommand {
                         }
                         default -> p.image(targets.stream().filter(t -> t.dockerPlatform() != null).toList(), build);
                     }
+                }
+                if (registry != null) {
+                    p.registryFile(forms);
                 }
             } finally {
                 p.cleanUp();
@@ -375,9 +414,12 @@ public final class PackageCommand {
         private final List<String> writeTools = new ArrayList<>();
         private final List<String> driverJars = new ArrayList<>();
         private final List<String> jvmOptions;
+        private final RegistryEntry registry;
+        private final List<RegistryEntry.Bundle> bundles = new ArrayList<>();
 
-        Packager(Path dir, Path driversOverride, Path outDir, String author, Path serverJar, List<String> jvmOptions)
-                throws IOException {
+        Packager(Path dir, Path driversOverride, Path outDir, String author, Path serverJar, List<String> jvmOptions,
+                 RegistryEntry registry) throws IOException {
+            this.registry = registry;
             this.jvmOptions = jvmOptions;
             this.definition = DefinitionLoader.offline().load(dir);
             this.definitionDir = definition.directory();
@@ -392,6 +434,9 @@ public final class PackageCommand {
             if (!name.matches("[A-Za-z0-9][A-Za-z0-9._-]*")) {
                 throw new DefinitionException("server.name '" + name + "' cannot name a package file: use letters, "
                         + "digits, dots, hyphens and underscores");
+            }
+            if (registry != null) {
+                RegistryEntry.checkVersion(version);
             }
             this.driversDir = JdbcDrivers.directoryFor(definition, driversOverride);
             this.driversInside = driversDir != null && driversDir.startsWith(definitionDir)
@@ -618,6 +663,49 @@ public final class PackageCommand {
             out.println("Wrote " + target0 + " (" + size(target0) + ", Java " + runtime.version() + " from "
                     + runtime.vendor() + ")");
             out.println("  jvm:      " + jvmDescription("mcpb"));
+            if (registry != null) {
+                bundles.add(new RegistryEntry.Bundle(target0.getFileName().toString(), JavaRuntimes.sha256(target0)));
+            }
+        }
+
+        /** P13: the MCP Registry's server.json, for the user to publish. */
+        void registryFile(List<String> forms) throws IOException {
+            Descriptor d = definition.descriptor();
+            String instructions = d.server().instructions();
+            List<String> about = new ArrayList<>();
+            about.add(instructions == null ? null : firstSentence(instructions));
+            about.add(description(d.server()));
+            Map<String, Object> entry = registry.toJson(d.server(), about, d.transport().http(), settings, bundles);
+            Path file = outDir.resolve(name + "-" + version + "-server.json");
+            Files.createDirectories(outDir);
+            Files.write(file, JSON.writeValueAsBytes(entry));
+            out.println("Wrote " + file + " (MCP Registry entry " + registry.name() + ")");
+            out.println("  describe: " + entry.get("description"));
+            if (registry.remoteUrl() != null) {
+                String publicUrl = settings.raw("transport.http.publicUrl");
+                if (publicUrl != null && !publicUrl.contains("${") && !publicUrl.equals(registry.remoteUrl())) {
+                    out.println("  warning:  --remote-url differs from transport.http.publicUrl (" + publicUrl
+                            + "), which clients' tokens are checked against, so signing in would fail");
+                }
+            }
+            if (registry.imageRef() == null && forms.contains("image")) {
+                out.println("  note:     the image is not listed; --image-ref names where you push it");
+            }
+            if (registry.bundleUrl() == null && forms.contains("mcpb")) {
+                out.println("  note:     the desktop bundles are not listed; --bundle-url names the release that holds them");
+            }
+            if (registry.imageRef() != null) {
+                for (String ref : settings.fileReferences()) {
+                    out.println("  warning:  the entry cannot ask for " + ref + ", a file mounted into the container; "
+                            + "an image that others start needs ${env:NAME} instead");
+                }
+            }
+            if (registry.imageRef() != null || registry.bundleUrl() != null) {
+                out.println("  warning:  a listed package is public, and so is the definition in it: its table and "
+                        + "column names, instructions and defaults");
+            }
+            out.println("  publish:  nothing is published yet. Put what the entry names at its address, then run "
+                    + "mcp-publisher publish " + file);
         }
 
         private Map<String, Object> manifest(Target target) {
@@ -781,7 +869,11 @@ public final class PackageCommand {
             s.append("FROM ").append(IMAGE_BASE).append('\n');
             s.append("LABEL org.opencontainers.image.title=\"").append(name).append("\" \\\n")
                     .append("      org.opencontainers.image.version=\"").append(version).append("\" \\\n")
-                    .append("      io.github.djclarke.persidom.definition=\"").append(fingerprint).append("\"\n");
+                    .append("      io.github.djclarke.persidom.definition=\"").append(fingerprint).append('"');
+            if (registry != null) {
+                s.append(" \\\n      ").append(RegistryEntry.NAME_LABEL).append("=\"").append(registry.name()).append('"');
+            }
+            s.append('\n');
             s.append("RUN useradd --system --no-create-home mcp\n");
             s.append("COPY server/ ").append(HOME).append("/server/\n");
             s.append("COPY definition/ ").append(HOME).append("/definition/\n");

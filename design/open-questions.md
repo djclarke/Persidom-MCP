@@ -184,12 +184,15 @@ settle, or to add golden files on request.* Open points:
 
 ### S22. Listing generated servers in the MCP Registry
 
-*Proposed (2026-12-17):* `package` writes the registry's `server.json` for a generated server (roadmap P13); the user
-publishes it. Open points: the namespace a generated server uses by default (proposed: `io.github.<owner>/<name>` from
-the definition repository's GitHub owner, with a domain namespace as an option); whether `package` should also
-publish (proposed: no, it only writes the file and the CI template (D4) may run `mcp-publisher`, so nothing is listed
-without the user's step); and whether the Chinook sample should be listed as a demo entry (proposed: no until a real
-user asks, since the public registry is for servers people install).
+*Proposed (2026-12-17); built 2026-12-23 with the proposals below (roadmap P13,
+[spec 3.5.8](server-definition.md#358-the-mcp-registrys-serverjson)). To settle.*
+
+- **The name has no default.** The user gives it with `--registry-name`, which is also how they ask for the file. The
+  skill proposes `io.github.<owner>/<server.name>`. Deriving it from the definition repository's GitHub owner, as first
+  proposed, would guess at a public name that can't be changed once published.
+- **`package` does not publish.** It only writes the file. The CI template (D4) may run `mcp-publisher` later, so
+  nothing is listed without the user's step.
+- **The Chinook sample is not listed** until a real user asks, since the public registry is for servers people install.
 
 ### S27. Security events for a SIEM
 
