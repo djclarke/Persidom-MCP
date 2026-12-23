@@ -13,13 +13,22 @@
 package io.github.djclarke.persidom.load;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+
+import com.sun.net.httpserver.HttpServer;
 
 import org.junit.jupiter.api.Test;
 
@@ -85,5 +94,65 @@ class HarnessTest {
         assertEquals(Map.of("BUSY", 10, "CONFLICT", 1, "ok", 90), sorted.outcomes());
         assertTrue(Double.isNaN(Report.slope(List.of(new double[] {1, 1}))));
         assertEquals(2, Report.slope(List.of(new double[] {1, 3}, new double[] {2, 5}, new double[] {4, 9})), 1e-9);
+    }
+
+    @Test
+    void noticesALostWrite() {
+        assertTrue(new LoadTest.Writes(10, 0, 10).allThere());
+        assertFalse(new LoadTest.Writes(10, 0, 9).allThere());
+        assertTrue(new LoadTest.Writes(10, 2, 11).allThere());
+        assertFalse(new LoadTest.Writes(10, 2, 13).allThere());
+    }
+
+    @Test
+    void balancesOverTheReadyInstances() throws Exception {
+        HttpServer one = instance("one", 200);
+        HttpServer two = instance("two", 200);
+        HttpServer notReady = instance("three", 503);
+        java.net.http.HttpClient http = java.net.http.HttpClient.newHttpClient();
+        try (Balancer balancer = new Balancer(new InetSocketAddress("127.0.0.1", 0),
+                List.of(uri(one), uri(two), uri(notReady)))) {
+            HttpRequest post = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + balancer.port() + "/mcp"))
+                    .header("X-Forwarded-For", "192.0.2.1").POST(HttpRequest.BodyPublishers.ofString("hello")).build();
+            List<String> answers = new ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                answers.add(http.send(post, HttpResponse.BodyHandlers.ofString()).body());
+            }
+            Collections.sort(answers);
+            assertEquals(List.of("one hello 192.0.2.1,127.0.0.1", "one hello 192.0.2.1,127.0.0.1",
+                    "two hello 192.0.2.1,127.0.0.1", "two hello 192.0.2.1,127.0.0.1"), answers);
+
+            one.stop(0);   // refused connections go to the other instance, before the next health check
+            for (int i = 0; i < 4; i++) {
+                assertTrue(http.send(post, HttpResponse.BodyHandlers.ofString()).body().startsWith("two"));
+            }
+        } finally {
+            one.stop(0);
+            two.stop(0);
+            notReady.stop(0);
+        }
+    }
+
+    private static URI uri(HttpServer server) {
+        return URI.create("http://127.0.0.1:" + server.getAddress().getPort());
+    }
+
+    /** Answers with its name, the body and the X-Forwarded-For it got. */
+    private static HttpServer instance(String name, int health) throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/health/ready", e -> {
+            e.sendResponseHeaders(health, -1);
+            e.close();
+        });
+        server.createContext("/mcp", e -> {
+            byte[] answer = (name + " " + new String(e.getRequestBody().readAllBytes()) + " "
+                    + String.join(",", e.getRequestHeaders().get("X-Forwarded-For"))).getBytes();
+            e.getResponseHeaders().set("Connection", "close");
+            e.sendResponseHeaders(200, answer.length);
+            e.getResponseBody().write(answer);
+            e.close();
+        });
+        server.start();
+        return server;
     }
 }

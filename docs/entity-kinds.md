@@ -146,7 +146,7 @@ Any kind may refer to a `reference` entity, and `external` and `writable` entiti
 - **`external` and `writable` data is always current.** Each tool call reads the database, so an agent never sees a row older than its call.
 - **Write tools copy current values.** When `create_order` copies a product's price onto a line, it reads the database, even if the product is cached `reference` data.
 - **Named reports always read the database**, whatever the kinds of the entities they use.
-- With several server instances, each has its own cache of `reference` data. Since that data is read-only, instances can differ only for as long as the time to live.
+- With several server instances, each has its own cache of `reference` data. After a change in the database they can differ until the time to live passes, or until they restart when there is none, and `refresh: true` updates only the instance that takes the call. So give `reference` entities a time to live ([Running several instances](clustered-deployment.md#what-each-instance-keeps-to-itself)).
 
 ## Worked example: AdventureWorks
 

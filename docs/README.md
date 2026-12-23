@@ -58,6 +58,7 @@ At run time a server sits between any MCP client and your database, and reports 
 | [Packaging a server for others](packaging.md) | `package`: a container image for a hosted server (recommended for others), a bundled JAR, or a desktop bundle (`.mcpb`) with its own Java runtime; install-time settings and what a package holds |
 | [Connecting agents and clients](connecting-clients.md) | A hosted server over HTTP (recommended) or one the client starts; which package fits Claude Desktop, Claude Code, a Claude custom connector, VS Code, Eclipse Theia or your own agent; and what works today |
 | [Remote HTTP with OAuth](remote-http-oauth.md) | Streamable HTTP on Jetty, JWT access tokens, read and write access by token, and the Keycloak sample |
+| [Running several instances](clustered-deployment.md) | Several servers behind a load balancer: when it helps, database connections, what each instance keeps to itself, and restarts without lost calls |
 | [Embedding a server](embedding.md) | A definition served from inside your own Java application, on its `DataSource` and for its signed-in users |
 | [Spring Boot](spring-boot.md) | The starter: a definition served from inside a Spring Boot application, with Spring Security deciding who writes, and the `spring-boot` command that adds it |
 | [Connections, pool and monitoring](connections-and-monitoring.md) | JDBC drivers, credentials, the connection pool and `BUSY`, health checks, and OpenTelemetry metrics |

@@ -244,7 +244,7 @@ connection:
 - The query timeout (`limits.queryTimeoutSeconds`) starts once the call has its connection.
 - **Size the pool to the database, not to the number of users.** Total connections are instances × `max`. For
   example, PostgreSQL's default of 100 connections serves about nine HTTP instances at `max: 10`. The startup line
-  and `--validate` print the pool settings as a reminder.
+  and `--validate` print the pool settings as a reminder. See [Running several instances](clustered-deployment.md).
 - If the database restarts, fails over or a firewall drops idle connections, the pool is left with dead connections.
   The server replaces them, and a read that found one runs again on a new connection, so the agent sees a normal
   answer once the database is back. A write isn't run again: the first one after a restart can fail with

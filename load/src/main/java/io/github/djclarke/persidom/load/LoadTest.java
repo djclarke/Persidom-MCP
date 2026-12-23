@@ -64,6 +64,10 @@ public final class LoadTest implements AgentLoadGenerator.Requests {
     private final Resource session;
     private final Recorder recorder = new Recorder();
     private final AtomicInteger harnessErrors = new AtomicInteger();
+    /** Order lines written in the whole run, the warm-up included, to check against the orders afterwards. */
+    private final AtomicInteger linesAdded = new AtomicInteger();
+    /** Order line writes that got no clear answer, so they may or may not have been made. */
+    private final AtomicInteger linesUnknown = new AtomicInteger();
 
     private LoadTest(Options options) {
         this.options = options;
@@ -93,7 +97,7 @@ public final class LoadTest implements AgentLoadGenerator.Requests {
             Tokens.Source reader = tokens.forUser(options.readUser);
             String server = serverInfo(setup, reader.get());
             Agent.Catalog catalog = catalog(setup, reader.get());
-            setup.stop();
+            long revisionsBefore = revisions(setup, reader.get(), catalog);
             createAgents(tokens, catalog);
             System.out.printf("Server %s at %s; %d agents (%s); %d products, %d customers, %d open orders%n",
                     server, url, agents.size(), options.mix, catalog.products().size(),
@@ -116,8 +120,11 @@ public final class LoadTest implements AgentLoadGenerator.Requests {
                         s.all().errors(), s.all().outcome("BUSY"));
             }
             Thread.sleep(2000);   // let the server's log catch up with the last step
+            Writes writes = new Writes(linesAdded.get(), linesUnknown.get(),
+                    revisions(setup, reader.get(), catalog) - revisionsBefore);
+            setup.stop();
             GcLog gc = options.gcLog == null ? null : GcLog.read(Path.of(options.gcLog));
-            String report = Report.markdown(options, server, catalog, steps, gc, harnessErrors.get());
+            String report = Report.markdown(options, server, catalog, steps, gc, harnessErrors.get(), writes);
             Path out = Path.of(options.out != null ? options.out : "target/load-results/run-"
                     + Instant.now().truncatedTo(ChronoUnit.SECONDS).toString().replace(":", "") + ".md");
             Files.createDirectories(out.toAbsolutePath().getParent());
@@ -220,11 +227,47 @@ public final class LoadTest implements AgentLoadGenerator.Requests {
                 result = message == null ? null : Json.answer(message);
             }
             agent.answered(sent, outcome, result);
+            countWrite(sent, outcome);
             recorder.end(sent.tool(), outcome, System.nanoTime() - begin[0]);
         });
-        request.onResponseFailure((response, failure) -> recorder.end(sent.tool(),
-                "FAILED", System.nanoTime() - begin[0]));
+        request.onResponseFailure((response, failure) -> {
+            countWrite(sent, "FAILED");
+            recorder.end(sent.tool(), "FAILED", System.nanoTime() - begin[0]);
+        });
         return request;
+    }
+
+    private void countWrite(Agent.Call call, String outcome) {
+        if (!"add_order_line".equals(call.tool())) {
+            return;
+        }
+        if ("ok".equals(outcome)) {
+            linesAdded.incrementAndGet();
+        } else if (outcome.startsWith("HTTP_5") || List.of("FAILED", "NO_ANSWER", "UNAVAILABLE").contains(outcome)) {
+            linesUnknown.incrementAndGet();
+        }
+    }
+
+    /**
+     * The order lines that agents were told they added, against what the orders say: each line raises its order's
+     * revision by one, so a smaller rise means that one write replaced another.
+     */
+    record Writes(int added, int unknown, long revisions) {
+
+        boolean allThere() {
+            return revisions >= added && revisions <= (long) added + unknown;
+        }
+    }
+
+    /** The sum of the shared open orders' revisions. */
+    private long revisions(HttpClient http, String token, Agent.Catalog catalog) throws Exception {
+        long sum = 0;
+        for (long order : catalog.openOrders()) {
+            sum += ids(http, token, new Agent.Call("query_entities", Map.of("entity", "SalesOrderHeader",
+                    "filter", Map.of("path", "salesOrderId", "op", "eq", "value", order),
+                    "select", List.of("revisionNumber"))), "revisionNumber").get(0);
+        }
+        return sum;
     }
 
     /** The server's name and version, from {@code initialize}. */

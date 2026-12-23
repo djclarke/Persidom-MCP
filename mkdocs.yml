@@ -98,6 +98,7 @@ nav:
       - packaging.md
       - connecting-clients.md
       - remote-http-oauth.md
+      - clustered-deployment.md
       - embedding.md
       - spring-boot.md
       - connections-and-monitoring.md

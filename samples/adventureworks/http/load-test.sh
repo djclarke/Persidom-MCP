@@ -22,10 +22,17 @@
 #   ./load-test.sh                                   # the default steps: about six minutes
 #   ./load-test.sh --rates 2,4 --step-seconds 30     # any option of the harness (see docs/load-testing.md)
 #   ./load-test.sh --in-network --rates 512,640      # the harness in a container on the Compose network
+#   ./load-test.sh --instances 3 --in-network        # three servers behind a test balancer (docs/clustered-deployment.md)
 #
 # --in-network runs the harness as the Compose service `load`, which reaches the server and Keycloak by service name.
 # Use it for high rates: on a Mac, Docker Desktop and Colima forward host ports through a proxy that can run out
-# before the server does. Otherwise it needs docker, curl, Java 21 and Maven; with --in-network, docker and curl. It changes data: order entry agents add lines to the seeded open orders.
+# before the server does.
+#
+# --instances N adds compose.cluster.yaml: N servers, and the load harness's own balancer on port 8080.
+# The summary then has no heap or GC columns, since each server has a GC log of its own.
+#
+# It needs docker, curl, Java 21 and Maven; with --in-network, docker and curl. It changes data: order entry agents add
+# lines to the seeded open orders.
 # Reset afterwards with: docker compose up -d --force-recreate db mcp
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -33,10 +40,18 @@ ROOT=../../..
 MCP_URL=${MCP_URL:-http://localhost:8080/mcp}
 
 IN_NETWORK=false
-if [[ "${1:-}" == "--in-network" ]]; then
-  IN_NETWORK=true
-  shift
-fi
+INSTANCES=1
+while true; do
+  case "${1:-}" in
+    --in-network) IN_NETWORK=true; shift ;;
+    --instances) INSTANCES=${2:?--instances needs a number}; shift 2 ;;
+    *) break ;;
+  esac
+done
+CLUSTER=false
+[[ "$INSTANCES" == 1 ]] || CLUSTER=true
+compose=(docker compose)
+$CLUSTER && compose+=(-f compose.yaml -f compose.cluster.yaml)
 tools="docker curl"
 $IN_NETWORK || tools="$tools java mvn"
 for tool in $tools; do
@@ -54,37 +69,61 @@ ready() {
 
 echo "Building the load harness"
 if $IN_NETWORK; then
-  docker compose --profile load build load > /dev/null
+  "${compose[@]}" --profile load build load > /dev/null
 else
   mvn -q -B -f "$ROOT/load/pom.xml" package -DskipTests
 fi
 
-echo "Restarting the server with its GC log"
-AW_JAVA_OPTIONS="-Xlog:gc,gc+init:stdout:utctime" docker compose up -d mcp > /dev/null 2>&1
-ready
+if $CLUSTER; then
+  echo "Starting $INSTANCES servers behind the balancer"
+  "${compose[@]}" up -d --build --scale "mcp=$INSTANCES" mcp balancer > /dev/null
+  for _ in $(seq 1 60); do     # the balancer logs the servers that are ready
+    up=$("${compose[@]}" logs --no-log-prefix balancer | awk '/ ready: / { n = gsub("http://", "") } END { print n + 0 }')
+    [[ "$up" -eq "$INSTANCES" ]] && break
+    sleep 2
+  done
+  [[ "$up" -eq "$INSTANCES" ]] || { echo "Only $up of $INSTANCES servers are ready: see docker compose logs mcp"; exit 1; }
+else
+  echo "Restarting the server with its GC log"
+  AW_JAVA_OPTIONS="-Xlog:gc,gc+init:stdout:utctime" docker compose up -d mcp > /dev/null 2>&1
+  ready
+fi
 
 mkdir -p load-results
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 gc_log=load-results/gc-$stamp.log
-docker compose logs -f --no-log-prefix mcp > "$gc_log" 2>&1 &
-follower=$!
-trap 'kill "$follower" 2> /dev/null || true' EXIT
+gc_option=()
+if ! $CLUSTER; then
+  docker compose logs -f --no-log-prefix mcp > "$gc_log" 2>&1 &
+  follower=$!
+  trap 'kill "$follower" 2> /dev/null || true' EXIT
+fi
+servers="the server"
+$CLUSTER && servers="$INSTANCES servers, their balancer"
 
 cpus=$(docker info --format '{{.NCPU}}')
 memory=$(( $(docker info --format '{{.MemTotal}}') / 1073741824 ))
 if $IN_NETWORK; then
-  label="Docker Compose on $(uname -s) $(uname -m), $cpus CPUs and $memory GB for containers, shared by the server, \
+  label="Docker Compose on $(uname -s) $(uname -m), $cpus CPUs and $memory GB for containers, shared by $servers, \
 PostgreSQL, Keycloak and the harness, which ran on the Compose network"
   # Inside the network the token endpoint is keycloak:8080; the tokens still name the issuer localhost:8180.
   # --no-deps: the running server keeps its GC log settings
-  docker compose --profile load run --rm --no-deps load --url http://mcp:8080/mcp \
+  $CLUSTER || gc_option=(--gc-log "/results/gc-$stamp.log")
+  target=mcp
+  $CLUSTER && target=balancer
+  "${compose[@]}" --profile load run --rm --no-deps load --url "http://$target:8080/mcp" \
     --token-url http://keycloak:8080/realms/adventureworks/protocol/openid-connect/token \
-    --gc-log "/results/gc-$stamp.log" --out "/results/run-$stamp.md" --label "$label" "$@"
+    ${gc_option[@]+"${gc_option[@]}"} --out "/results/run-$stamp.md" --label "$label" "$@"
 else
-  label="Docker Compose on $(uname -s) $(uname -m), $cpus CPUs and $memory GB for containers, shared by the server, \
+  label="Docker Compose on $(uname -s) $(uname -m), $cpus CPUs and $memory GB for containers, shared by $servers, \
 PostgreSQL and Keycloak; the harness on the host"
-  java -jar "$ROOT/load/target/persidom-mcp-load.jar" --url "$MCP_URL" --gc-log "$gc_log" \
+  $CLUSTER || gc_option=(--gc-log "$gc_log")
+  java -jar "$ROOT/load/target/persidom-mcp-load.jar" --url "$MCP_URL" ${gc_option[@]+"${gc_option[@]}"} \
     --out "load-results/run-$stamp.md" --label "$label" "$@"
 fi
 
-echo "The server still writes its GC log. Restore the usual server with: docker compose up -d mcp"
+if $CLUSTER; then
+  echo "The $INSTANCES servers still run. Go back to one with: docker compose up -d --remove-orphans mcp"
+else
+  echo "The server still writes its GC log. Restore the usual server with: docker compose up -d mcp"
+fi
