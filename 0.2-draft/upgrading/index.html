@@ -1468,6 +1468,10 @@ no title, so add one that says what the data is (<a href="../building-a-definiti
 <td>It is refused. Move it to <code>connection.password</code> as a <a href="../connections-and-monitoring/">reference</a></td>
 </tr>
 <tr>
+<td>A password encrypted with EclipseLink's own tool was decrypted</td>
+<td>It is not. Give the password itself, through a <a href="../connections-and-monitoring/#credentials">reference</a></td>
+</tr>
+<tr>
 <td>A <code>${file:...}</code> secret that its group or other users could read was accepted</td>
 <td>It is refused, on Linux and macOS. Run <code>chmod 600</code> on the file (<a href="../connections-and-monitoring/#secret-file-permissions">Secret file permissions</a>)</td>
 </tr>
