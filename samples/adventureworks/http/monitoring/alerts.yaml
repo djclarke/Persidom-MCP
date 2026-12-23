@@ -47,14 +47,15 @@ groups:
           summary: "An address is held back for too many failed sign-ins"
           description: "The rate_limited lines and refusal_summary lines with reason sign_in_limit name the source."
 
-      - alert: PersidomWriteProbing
-        # A signed-in caller who keeps calling write tools without the write role.
-        expr: sum(increase(persidom_auth_refusals_total{reason="write_not_allowed"}[10m])) > 5
+      - alert: PersidomAccessProbing
+        # A signed-in caller who keeps asking for tools or entities that their roles don't include: write tools without
+        # the write role, or what the definition's access grants leave out.
+        expr: sum(increase(persidom_auth_refusals_total{reason=~"write_not_allowed|tool_not_allowed|entity_not_allowed"}[10m])) > 5
         labels:
           severity: info
         annotations:
-          summary: "Write tools called repeatedly without the write role"
-          description: "The access_denied lines name the caller, the client and the tool."
+          summary: "Tools or entities asked for repeatedly without the role for them"
+          description: "The access_denied lines name the caller, the client, the tool and the entity."
 
       - alert: PersidomIdentityProviderUnreachable
         # The server cannot fetch the identity provider's keys, so every caller is refused.

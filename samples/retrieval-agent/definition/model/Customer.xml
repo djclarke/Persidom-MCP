@@ -47,9 +47,9 @@
         </named-entity-graph>
         <attributes>
             <id name="id" attribute-type="Long"><column name="ID"/><generated-value strategy="IDENTITY"/></id>
-            <basic name="name" attribute-type="String"><column name="NAME"/></basic>
+            <basic name="name" attribute-type="String"><column name="NAME" nullable="false"/></basic>
             <basic name="region" attribute-type="String">
-                <column name="REGION"/>
+                <column name="REGION" nullable="false"/>
                 <property name="mcp.description"
                           value="Canadian province the customer is in: Ontario, Quebec, British Columbia or Alberta"/>
             </basic>

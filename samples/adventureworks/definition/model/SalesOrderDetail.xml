@@ -33,9 +33,9 @@
             <hint name="mcp.param.fromDate" value="Start of the range, inclusive (YYYY-MM-DDTHH:MM:SS)"/>
             <hint name="mcp.param.toDate" value="End of the range, exclusive (YYYY-MM-DDTHH:MM:SS)"/>
         </named-query>
+        <property name="mcp.kind" value="writable"/>
         <property name="mcp.description" value="Individual products associated with a specific sales order. See SalesOrderHeader."/>
         <property name="mcp.lock-through" value="salesOrder"/>
-        <property name="mcp.kind" value="writable"/>
         <attributes>
             <id attribute-type="Integer" name="salesOrderDetailId"><column name="salesorderdetailid"/><generated-value strategy="IDENTITY"/>
                 <property name="mcp.description" value="Primary key. One incremental unique number per product sold."/>
@@ -43,17 +43,17 @@
             <basic attribute-type="String" name="carrierTrackingNumber"><column name="carriertrackingnumber"/>
                 <property name="mcp.description" value="Shipment tracking number supplied by the shipper."/>
             </basic>
-            <basic attribute-type="Integer" name="orderQty"><column name="orderqty"/>
+            <basic attribute-type="Integer" name="orderQty"><column name="orderqty" nullable="false"/>
                 <property name="mcp.description" value="Quantity ordered per product."/>
                 <property name="mcp.audit" value="values"/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="unitPrice"><column name="unitprice"/>
+            <basic attribute-type="java.math.BigDecimal" name="unitPrice"><column name="unitprice" nullable="false"/>
                 <property name="mcp.description" value="Selling price of a single product."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="unitPriceDiscount"><column name="unitpricediscount"/>
+            <basic attribute-type="java.math.BigDecimal" name="unitPriceDiscount"><column name="unitpricediscount" nullable="false"/>
                 <property name="mcp.description" value="Discount amount."/>
             </basic>
-            <basic attribute-type="java.time.LocalDateTime" name="modifiedDate"><column name="modifieddate"/></basic>
+            <basic attribute-type="java.time.LocalDateTime" name="modifiedDate"><column name="modifieddate" nullable="false"/></basic>
             <many-to-one fetch="LAZY" name="product" target-entity="adventureworks.Product">
                 <join-column name="productid" nullable="false" referenced-column-name="productid"/>
                 <property name="mcp.description" value="The product sold"/>

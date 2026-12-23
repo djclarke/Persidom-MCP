@@ -7,7 +7,7 @@ Nothing is installed on their machines. The precise rules are in
 [server definition 5.4](../design/server-definition.md#54-http-endpoint-and-oauth).
 
 The quickest way to see it working is the [AdventureWorks HTTP sample](../samples/adventureworks/http/README.md):
-one `docker compose up` starts the server, PostgreSQL and Keycloak with a ready-made realm and two test users.
+one `docker compose up` starts the server, PostgreSQL and Keycloak with a ready-made realm and three test users.
 
 ## How it works
 
@@ -210,6 +210,9 @@ access:
 
 - **The grants add up.** A caller with two roles gets what both give. A caller with none, where there is no `"*"` grant,
   sees no tools at all, and the server tells their agent why.
+- **A grant without `tools` counts for the caller's other grants too.** It gives every read tool whose entities the
+  caller may read, whichever grant opened them. To keep a role's `tools` list short, give the `"*"` grant a `tools`
+  list as well.
 - **What a caller may not use isn't there.** Its tools are missing from the tool list, and its entities from
   `list_entities`, `describe_entity` and the resources. Relationships into such an entity are missing too: for a
   caller who may read `Order` but not `Customer`, an order comes without its customer, and filtering on `customer.name`
@@ -302,8 +305,10 @@ copy the client, the scopes and the audience mapper to the realm you run in prod
 The AdventureWorks sample's realm, in `samples/adventureworks/http/keycloak`, is a working template:
 
 - a public client, `mcp-demo`, with an audience mapper that puts the server's `publicUrl` in `aud`;
-- a realm role, `adventureworks:write`, matched by `writeClaim: realm_access.roles`;
-- two users, `analyst` (reads only) and `orderdesk` (reads and writes).
+- a realm role, `adventureworks:write`, matched by `writeClaim: realm_access.roles`, and a role for each of the
+  definition's [`access` grants](#tools-and-entities-per-caller), `sales-analyst` and `order-desk`;
+- three users: `analyst` (sales and reports), `orderdesk` (orders, people and the write tools) and `colleague` (no role,
+  so only the product catalogue).
 
 For another identity provider, create an API or resource whose identifier is the server's `publicUrl`, a write
 scope or role, and a client for each MCP client, then copy the issuer URL into the descriptor.

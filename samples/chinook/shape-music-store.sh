@@ -85,6 +85,12 @@ edit describe PlaylistTrack "A track on a playlist"
 edit describe PlaylistTrack.addedAt "When the track was added (empty for the original playlists)"
 edit describe PlaylistTrack.position "Where the track plays in the playlist, 0 for the first"
 
+# Who changes each entity's rows (docs/entity-kinds.md). Genres and media types change only with a release of the
+# catalog, so they are cached; agents change the rest through this server, and the HR system changes employees.
+edit set-kind Genre,MediaType reference
+edit set-kind Employee external
+edit set-kind Artist,Album,Track,Customer,Invoice,InvoiceLine,Playlist,PlaylistTrack writable
+
 # What audit lines and change records may show: track prices may be logged, customers' phone and email never.
 # Row history is not part of the base sample: enable-history.sh turns it on (README, "Turn on history").
 edit audit Customer.phone confidential

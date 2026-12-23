@@ -54,8 +54,8 @@
         </named-entity-graph>
         <attributes>
             <id attribute-type="Integer" name="id"><column name="album_id"/><generated-value strategy="IDENTITY"/></id>
-            <basic attribute-type="String" name="title"><column name="title"/></basic>
-            <version attribute-type="Integer" name="version"><column name="version"/></version>
+            <basic attribute-type="String" name="title"><column name="title" nullable="false"/></basic>
+            <version attribute-type="Integer" name="version"><column name="version" nullable="false"/></version>
             <many-to-one fetch="LAZY" name="artist" target-entity="chinook.Artist">
                 <join-column name="artist_id" nullable="false" referenced-column-name="artist_id"/>
             </many-to-one>

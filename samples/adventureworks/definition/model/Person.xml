@@ -20,22 +20,22 @@
     <entity access="VIRTUAL" class="Person" read-only="true">
         <table name="person" schema="person"/>
         <cache isolation="ISOLATED"/>
-        <property name="mcp.description" value="Human beings involved with AdventureWorks: employees, customer contacts, and vendor contacts."/>
         <property name="mcp.kind" value="external"/>
+        <property name="mcp.description" value="Human beings involved with AdventureWorks: employees, customer contacts, and vendor contacts."/>
         <attributes>
             <id attribute-type="Integer" name="businessEntityId"><column name="businessentityid"/>
                 <property name="mcp.description" value="Primary key for Person records."/>
             </id>
-            <basic attribute-type="String" name="personType"><column name="persontype"/>
+            <basic attribute-type="String" name="personType"><column name="persontype" nullable="false"/>
                 <property name="mcp.description" value="Primary type of person: SC = Store Contact, IN = Individual (retail) customer, SP = Sales person, EM = Employee (non-sales), VC = Vendor contact, GC = General contact"/>
             </basic>
-            <basic attribute-type="Boolean" name="nameStyle"><column name="namestyle"/>
+            <basic attribute-type="Boolean" name="nameStyle"><column name="namestyle" nullable="false"/>
                 <property name="mcp.description" value="0 = The data in FirstName and LastName are stored in western style (first name, last name) order.  1 = Eastern style (last name, first name) order."/>
             </basic>
             <basic attribute-type="String" name="title"><column name="title"/>
                 <property name="mcp.description" value="A courtesy title. For example, Mr. or Ms."/>
             </basic>
-            <basic attribute-type="String" name="firstName"><column name="firstname"/>
+            <basic attribute-type="String" name="firstName"><column name="firstname" nullable="false"/>
                 <property name="mcp.description" value="First name of the person."/>
                 <property name="mcp.audit" value="confidential"/>
             </basic>
@@ -43,14 +43,14 @@
                 <property name="mcp.description" value="Middle name or middle initial of the person."/>
                 <property name="mcp.audit" value="confidential"/>
             </basic>
-            <basic attribute-type="String" name="lastName"><column name="lastname"/>
+            <basic attribute-type="String" name="lastName"><column name="lastname" nullable="false"/>
                 <property name="mcp.description" value="Last name of the person."/>
                 <property name="mcp.audit" value="confidential"/>
             </basic>
             <basic attribute-type="String" name="suffix"><column name="suffix"/>
                 <property name="mcp.description" value="Surname suffix. For example, Sr. or Jr."/>
             </basic>
-            <basic attribute-type="Integer" name="emailPromotion"><column name="emailpromotion"/>
+            <basic attribute-type="Integer" name="emailPromotion"><column name="emailpromotion" nullable="false"/>
                 <property name="mcp.description" value="0 = Contact does not wish to receive e-mail promotions, 1 = Contact does wish to receive e-mail promotions from AdventureWorks, 2 = Contact does wish to receive e-mail promotions from AdventureWorks and selected partners."/>
             </basic>
             <one-to-many attribute-type="java.util.List" mapped-by="person" name="emailAddresses" target-entity="adventureworks.EmailAddress"><private-owned/></one-to-many>

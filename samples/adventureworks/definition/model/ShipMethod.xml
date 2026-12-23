@@ -20,19 +20,19 @@
     <entity access="VIRTUAL" class="ShipMethod" read-only="true">
         <table name="shipmethod" schema="purchasing"/>
         <cache isolation="SHARED" type="FULL"/>
-        <property name="mcp.description" value="Shipping company lookup table."/>
         <property name="mcp.kind" value="reference"/>
+        <property name="mcp.description" value="Shipping company lookup table."/>
         <attributes>
             <id attribute-type="Integer" name="shipMethodId"><column name="shipmethodid"/><generated-value strategy="IDENTITY"/>
                 <property name="mcp.description" value="Primary key for ShipMethod records."/>
             </id>
-            <basic attribute-type="String" name="name"><column name="name"/>
+            <basic attribute-type="String" name="name"><column name="name" nullable="false"/>
                 <property name="mcp.description" value="Shipping company name."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="shipBase"><column name="shipbase"/>
+            <basic attribute-type="java.math.BigDecimal" name="shipBase"><column name="shipbase" nullable="false"/>
                 <property name="mcp.description" value="Minimum shipping charge."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="shipRate"><column name="shiprate"/>
+            <basic attribute-type="java.math.BigDecimal" name="shipRate"><column name="shiprate" nullable="false"/>
                 <property name="mcp.description" value="Shipping charge per pound."/>
             </basic>
         </attributes>

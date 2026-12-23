@@ -20,22 +20,22 @@
     <entity access="VIRTUAL" class="StateProvince" read-only="true">
         <table name="stateprovince" schema="person"/>
         <cache isolation="ISOLATED"/>
-        <property name="mcp.description" value="State and province lookup table."/>
         <property name="mcp.kind" value="external"/>
+        <property name="mcp.description" value="State and province lookup table."/>
         <attributes>
             <id attribute-type="Integer" name="stateProvinceId"><column name="stateprovinceid"/><generated-value strategy="IDENTITY"/>
                 <property name="mcp.description" value="Primary key for StateProvince records."/>
             </id>
-            <basic attribute-type="String" name="stateProvinceCode"><column name="stateprovincecode"/>
+            <basic attribute-type="String" name="stateProvinceCode"><column name="stateprovincecode" nullable="false"/>
                 <property name="mcp.description" value="ISO standard state or province code."/>
             </basic>
-            <basic attribute-type="String" name="countryRegionCode"><column name="countryregioncode"/>
+            <basic attribute-type="String" name="countryRegionCode"><column name="countryregioncode" nullable="false"/>
                 <property name="mcp.description" value="ISO standard country or region code. Foreign key to CountryRegion.CountryRegionCode."/>
             </basic>
-            <basic attribute-type="Boolean" name="isOnlyStateProvinceFlag"><column name="isonlystateprovinceflag"/>
+            <basic attribute-type="Boolean" name="isOnlyStateProvinceFlag"><column name="isonlystateprovinceflag" nullable="false"/>
                 <property name="mcp.description" value="0 = StateProvinceCode exists. 1 = StateProvinceCode unavailable, using CountryRegionCode."/>
             </basic>
-            <basic attribute-type="String" name="name"><column name="name"/>
+            <basic attribute-type="String" name="name"><column name="name" nullable="false"/>
                 <property name="mcp.description" value="State or province description."/>
             </basic>
             <many-to-one fetch="LAZY" name="territory" target-entity="adventureworks.SalesTerritory">

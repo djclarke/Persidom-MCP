@@ -32,13 +32,13 @@
         <property name="mcp.kind" value="external"/>
         <attributes>
             <id name="id" attribute-type="Long"><column name="id"/></id>
-            <basic name="name" attribute-type="String"><column name="name"/></basic>
+            <basic name="name" attribute-type="String"><column name="name" nullable="false"/></basic>
             <basic name="category" attribute-type="String">
-                <column name="category"/>
+                <column name="category" nullable="false"/>
                 <property name="mcp.description" value="Hardware, Software, Services or Accessories"/>
             </basic>
             <basic name="price" attribute-type="java.math.BigDecimal">
-                <column name="price" precision="10" scale="2"/>
+                <column name="price" nullable="false" precision="10" scale="2"/>
                 <property name="mcp.description"
                           value="Current list price in CAD. Not used for revenue: order lines carry the price agreed"/>
             </basic>

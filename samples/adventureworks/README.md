@@ -13,21 +13,25 @@ that shapes the model, and the [definition](definition).
 The definition is deployed once. What a caller can do depends on who they are, not on which server they
 reach:
 
-| Caller | Tools |
-|---|---|
-| Anyone allowed to connect | Browse 20 entities; reports `sales_by_territory`, `sales_by_channel`, `store_sales` and `top_products`; queries `open_orders`, `list_price_history` and `customer_addresses` |
-| A caller allowed to write | The same, plus `create_sales_order` (with its lines), `add_order_line`, `update_sales_order` (approve, ship or cancel), `update_email_address` and `update_address` (correct a street address) |
+| Caller | Entities | Tools |
+|---|---|---|
+| Whoever starts it on their own machine | All 20 | Reports `sales_by_territory`, `sales_by_channel`, `store_sales` and `top_products`; queries `open_orders`, `list_price_history` and `customer_addresses`; writes `create_sales_order` (with its lines), `add_order_line`, `update_sales_order` (approve, ship or cancel), `update_email_address` and `update_address` (correct a street address), unless started with `--writes none` |
+| Signed in as a sales analyst | Orders, customers, stores, sales people and products; no personal data | The reports, `open_orders` and `list_price_history` |
+| Signed in as the order desk | Orders, customers, people, addresses and products; not the sales people's pay | The queries and the writes; no reports |
+| Signed in as anyone else | The product catalogue | `list_price_history` |
 
-The definition's `tools.writes` is the most any caller can do. Who gets the write tools is decided per caller:
+The definition's `tools.writes` is the most any caller can do. What each one gets is decided per caller:
 
-- **Over HTTP with OAuth** (spec 5.4): every authenticated caller reads, and only a token with
-  `adventureworks:write` (an OAuth scope, or in the Keycloak demo a realm role) sees the write tools. A caller
-  without it does not get them in `tools/list`, and a direct call is refused with `403` before the database is
+- **Over HTTP with OAuth**: the definition's `access` block grants entities and tools to the scopes or roles in the
+  caller's token ([Tools and entities per caller](../../docs/remote-http-oauth.md#tools-and-entities-per-caller)), and a
+  write also needs `adventureworks:write` (an OAuth scope, or in the Keycloak demo a realm role). What a caller wasn't
+  granted is not in their `tools/list` or `list_entities`, and a direct call is refused with `403` before the database is
   touched. [http/](http/README.md) runs it with Keycloak and one user of each kind: `docker compose up`, then
   `./demo.sh`.
 - **On stdio**, where there is no token, the person who starts the server decides: `--writes definition`
   (the default when run directly) exposes the write tools, `--writes none` runs the same definition
-  read-only. A desktop bundle starts with writes off until its *Allow changes* setting is turned on (3.5.5).
+  read-only. The `access` grants need a signed-in caller, so here everything can be read, and the server prints a
+  warning that says so. A desktop bundle starts with writes off until its *Allow changes* setting is turned on (3.5.5).
 
 Either way the server connects as one database account, `mcp_adventureworks`, shared by every caller. It
 can read every table and change only what the write operations change, so the database enforces the
@@ -38,8 +42,8 @@ ceiling too.
 ```mermaid
 flowchart LR
     subgraph agents["Agents"]
-        analyst["Sales analyst's agent<br/>token without write scope"]
-        desk["Order desk agent<br/>token with adventureworks:write"]
+        analyst["Sales analyst's agent<br/>token with sales-analyst"]
+        desk["Order desk agent<br/>token with order-desk<br/>and adventureworks:write"]
         local["Desktop or IDE client, e.g. Claude Desktop<br/>stdio, no token"]
     end
 
@@ -47,8 +51,8 @@ flowchart LR
 
     subgraph server["Persidom MCP server, one deployment"]
         http["Streamable HTTP on Jetty<br/>stateless"]
-        jwt["JWT validation, Nimbus:<br/>issuer, audience, scope"]
-        tools["Tools for this caller<br/>reads for everyone,<br/>writes only with the scope<br/>(stdio: --writes)"]
+        jwt["JWT validation, Nimbus:<br/>issuer, audience, roles"]
+        tools["Entities and tools for this caller<br/>from the access grants,<br/>writes also need the write scope<br/>(stdio: --writes)"]
         jpa["EclipseLink JPA<br/>mapped model, optimistic locks,<br/>refresh past the cache"]
         http --> jwt --> tools --> jpa
     end
@@ -67,11 +71,11 @@ flowchart LR
 ```
 
 1. A person signs in to Keycloak through their agent's client. Keycloak issues an access token, a signed JWT,
-   whose scopes say what they may do: the analyst's has no write scope, the order desk's has
+   whose roles or scopes say what they may do: the analyst's has `sales-analyst`, the order desk's `order-desk` and
    `adventureworks:write`.
 2. The agent sends each MCP request over HTTPS with the token. The server checks the signature against
-   Keycloak's published keys, and the issuer, audience and expiry, then lists and allows only the tools that
-   caller's scopes permit. It keeps no session, so any number of instances can run behind a load balancer.
+   Keycloak's published keys, and the issuer, audience and expiry, then lists and allows only the entities and tools
+   that caller was granted. It keeps no session, so any number of instances can run behind a load balancer.
 3. Every caller's queries and writes go through one EclipseLink model and one connection pool, as the database
    account `mcp_adventureworks`. Writes carry the version they read and fail with `CONFLICT` if someone changed
    the row since.
@@ -103,7 +107,7 @@ Every command below runs from the repository root, in one terminal (bash or zsh)
 
 ```sh
 mvn -q package -DskipTests              # builds target/persidom-mcp-server-*.jar (a few minutes the first time)
-mvn -q dependency:copy -Dartifact=org.postgresql:postgresql:42.7.8 \
+mvn -q dependency:copy -Dartifact=org.postgresql:postgresql:42.7.15 \
     -DoutputDirectory=samples/adventureworks/drivers      # the runtime bundles only the H2 driver
 ```
 
@@ -290,7 +294,7 @@ To use your own PostgreSQL instead of Docker, see [step 3b](#3b-the-database-on-
 ## How the model was made
 
 `selection.yaml` picks 20 of the 68 tables. [`shape.sh`](shape.sh) runs `init` over it, then the `edit`
-commands that turn the generated model into the definition's: it removes row timestamps,
+commands that turn the generated model into the definition's: it removes row timestamps, row GUIDs,
 card details and reverse lists nobody navigates, renames entities and attributes back to AdventureWorks'
 own names (PostgreSQL folds unquoted names to lower case), locks order lines through their order and addresses by the columns a write changes (`lock-changed`: their table
 has no version column), adds
@@ -302,15 +306,16 @@ Entity kinds (spec 2.8) say who changes each table, and so what the server may c
 | Kind | Entities | Why |
 |---|---|---|
 | `reference`: read only, shared cache | ProductCategory, ProductSubcategory, ShipMethod, AddressType; SpecialOffer for an hour | The catalogue and lookup tables change only with a release. Marketing adds offers now and then |
-| `external`: read only, read every call | Product, ProductListPriceHistory, Customer, Store, SalesPerson, SalesPersonQuotaHistory, SalesTerritory, Person, BusinessEntity, BusinessEntityAddress, Address, StateProvince | Prices, people and stores change during the day, and a territory's sales totals change with every order (so its provinces cannot be cached either) |
-| `writable`: never cached | SalesOrderHeader, SalesOrderDetail, EmailAddress | What the write operations change |
+| `external`: read only, read every call | Product, ProductListPriceHistory, Customer, Store, SalesPerson, SalesPersonQuotaHistory, SalesTerritory, Person, BusinessEntity, BusinessEntityAddress, StateProvince | Prices, people and stores change during the day, and a territory's sales totals change with every order (so its provinces cannot be cached either) |
+| `writable`: never cached | SalesOrderHeader, SalesOrderDetail, EmailAddress, Address | What the write operations change |
 
 A cached entity may refer only to cached ones, so `shape.sh` drops a subcategory's list of products, and makes a
 category and its subcategories `reference` in one edit.
 
 To change the model, change `shape.sh` and run it with the database up:
-`samples/adventureworks/shape.sh samples/adventureworks/drivers`. It rewrites
-`definition/model/`, one ORM XML file per entity.
+`samples/adventureworks/shape.sh samples/adventureworks/drivers`. It takes about
+five minutes and rewrites the mapping files in `definition/model/`, one ORM XML file per entity. The named queries,
+their entity graphs and the write files are written by hand there, and it keeps them.
 
 ## Tests
 
@@ -324,11 +329,12 @@ afterwards.
 ## Not yet in this sample
 
 - **Multitenancy:** a `tenant_id` on customers, orders and lines, one tenant per territory group (North
-  America, Europe, Pacific), with the product catalogue shared. It comes with multitenancy in the runtime
-  (roadmap K3).
-- **Row history:** AdventureWorks' own effective-dated tables (list price, cost, pay and department history)
-  are queryable now; an EclipseLink-maintained history of sales orders comes with history support (roadmap
-  E1). Change records are already kept (above).
+  America, Europe, Pacific), with the product catalogue shared. The runtime supports
+  [tenants](../../docs/multitenancy.md); this sample waits until the tenant can come from the caller's token, which is
+  planned for after 1.0 (roadmap K4).
+- **Row history:** AdventureWorks' own list price history is queryable now, and change records are already kept
+  (above). The runtime can also keep [every version of a row](../../docs/history-and-as-of.md); sales orders don't use it
+  here yet (roadmap S3). The [Chinook sample](../chinook/README.md#turn-on-history) shows it.
 
 ## Sources and licences
 

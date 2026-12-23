@@ -20,8 +20,8 @@
     <entity access="VIRTUAL" class="EmailAddress">
         <table name="emailaddress" schema="person"/>
         <cache isolation="ISOLATED"/>
-        <property name="mcp.description" value="Where to send a person email."/>
         <property name="mcp.kind" value="writable"/>
+        <property name="mcp.description" value="Where to send a person email."/>
         <attributes>
             <id attribute-type="Integer" name="businessEntityId"><column name="businessentityid"/>
                 <property name="mcp.description" value="Primary key. Person associated with this email address.  Foreign key to Person.BusinessEntityID"/>
@@ -33,8 +33,8 @@
                 <property name="mcp.description" value="E-mail address for the person."/>
                 <property name="mcp.audit" value="confidential"/>
             </basic>
-            <basic attribute-type="java.time.LocalDateTime" name="modifiedDate"><column name="modifieddate"/></basic>
-            <version attribute-type="Integer" name="version"><column name="version"/>
+            <basic attribute-type="java.time.LocalDateTime" name="modifiedDate"><column name="modifieddate" nullable="false"/></basic>
+            <version attribute-type="Integer" name="version"><column name="version" nullable="false"/>
                 <property name="mcp.description" value="Optimistic lock version"/>
             </version>
             <many-to-one fetch="LAZY" name="person" target-entity="adventureworks.Person">

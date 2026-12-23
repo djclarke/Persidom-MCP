@@ -20,8 +20,8 @@
     <entity access="VIRTUAL" class="SalesPersonQuotaHistory" read-only="true">
         <table name="salespersonquotahistory" schema="sales"/>
         <cache isolation="ISOLATED"/>
-        <property name="mcp.description" value="Sales performance tracking."/>
         <property name="mcp.kind" value="external"/>
+        <property name="mcp.description" value="Sales performance tracking."/>
         <attributes>
             <id attribute-type="Integer" name="businessEntityId"><column name="businessentityid"/>
                 <property name="mcp.description" value="Sales person identification number. Foreign key to SalesPerson.BusinessEntityID."/>
@@ -29,7 +29,7 @@
             <id attribute-type="java.time.LocalDateTime" name="quotaDate"><column name="quotadate"/>
                 <property name="mcp.description" value="Sales quota date."/>
             </id>
-            <basic attribute-type="java.math.BigDecimal" name="salesQuota"><column name="salesquota"/>
+            <basic attribute-type="java.math.BigDecimal" name="salesQuota"><column name="salesquota" nullable="false"/>
                 <property name="mcp.description" value="Sales quota amount."/>
             </basic>
             <many-to-one fetch="LAZY" name="salesPerson" target-entity="adventureworks.SalesPerson">

@@ -32,9 +32,9 @@
         <property name="mcp.kind" value="external"/>
         <attributes>
             <id name="id" attribute-type="Long"><column name="id"/></id>
-            <basic name="quantity" attribute-type="Integer"><column name="quantity"/></basic>
+            <basic name="quantity" attribute-type="Integer"><column name="quantity" nullable="false"/></basic>
             <basic name="price" attribute-type="java.math.BigDecimal">
-                <column name="price" precision="10" scale="2"/>
+                <column name="price" nullable="false" precision="10" scale="2"/>
                 <property name="mcp.description" value="Unit price agreed on the order, in CAD"/>
             </basic>
             <basic name="lineTotal" attribute-type="java.math.BigDecimal">

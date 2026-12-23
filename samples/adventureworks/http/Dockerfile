@@ -23,7 +23,7 @@ COPY src src
 # The cache mount keeps Maven's downloads between builds.
 RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -q package -DskipTests \
- && mvn -B -q dependency:copy -Dartifact=org.postgresql:postgresql:42.7.8 -DoutputDirectory=/out/drivers \
+ && mvn -B -q dependency:copy -Dartifact=org.postgresql:postgresql:42.7.15 -DoutputDirectory=/out/drivers \
  && cp "$(ls target/persidom-mcp-server-*.jar | grep -v original)" /out/persidom-mcp-server.jar
 
 FROM eclipse-temurin:21-jre

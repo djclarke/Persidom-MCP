@@ -49,7 +49,7 @@
         <attributes>
             <id attribute-type="Integer" name="id"><column name="playlist_id"/><generated-value strategy="IDENTITY"/></id>
             <basic attribute-type="String" name="name"><column name="name"/></basic>
-            <version attribute-type="Integer" name="version"><column name="version"/></version>
+            <version attribute-type="Integer" name="version"><column name="version" nullable="false"/></version>
             <one-to-many attribute-type="java.util.List" mapped-by="playlist" name="tracks" target-entity="chinook.PlaylistTrack">
                 <property name="mcp.position" value="position"/>
                 <property name="mcp.description" value="The tracks on the playlist"/>

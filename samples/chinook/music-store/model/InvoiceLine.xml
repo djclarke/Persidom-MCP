@@ -50,10 +50,10 @@
         <property name="mcp.kind" value="writable"/>
         <attributes>
             <id attribute-type="Integer" name="id"><column name="invoice_line_id"/><generated-value strategy="IDENTITY"/></id>
-            <basic attribute-type="java.math.BigDecimal" name="unitPrice"><column name="unit_price" precision="10" scale="2"/>
+            <basic attribute-type="java.math.BigDecimal" name="unitPrice"><column name="unit_price" nullable="false" precision="10" scale="2"/>
                 <property name="mcp.description" value="Price of one copy when it was sold, in USD"/>
             </basic>
-            <basic attribute-type="Integer" name="quantity"><column name="quantity"/></basic>
+            <basic attribute-type="Integer" name="quantity"><column name="quantity" nullable="false"/></basic>
             <many-to-one fetch="LAZY" name="invoice" target-entity="chinook.Invoice">
                 <join-column name="invoice_id" nullable="false" referenced-column-name="invoice_id"/>
             </many-to-one>

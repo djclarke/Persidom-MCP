@@ -29,8 +29,8 @@
             <hint name="mcp.title" value="A store's addresses"/>
             <hint name="mcp.param.businessEntityId" value="The store's (or person's) businessEntityId"/>
         </named-query>
-        <property name="mcp.description" value="Cross-reference table mapping customers, vendors, and employees to their addresses."/>
         <property name="mcp.kind" value="external"/>
+        <property name="mcp.description" value="Cross-reference table mapping customers, vendors, and employees to their addresses."/>
         <named-entity-graph name="BusinessEntityAddress.customerAddresses">
             <named-attribute-node name="addressType" subgraph="addressType"/>
             <named-attribute-node name="address" subgraph="address"/>

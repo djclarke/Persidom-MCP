@@ -88,7 +88,10 @@ class SampleSqlTest {
         sql.assertRan("invoice", "invoice_line +track ?album");
 
         call("query_album_tracks", "artist", "Aerosmith");
-        sql.assertRan("album +artist", "track +media_type ?genre");
+        // Genres and media types are reference data: read once into the shared cache, then not at all.
+        sql.assertRan("album +artist", "track", "genre", "media_type");
+        call("query_album_tracks", "artist", "Aerosmith");
+        sql.assertRan("album +artist", "track");
 
         Object tracks = call("query_playlist_tracks", "name", "Grunge");
         assertEquals(15, ((List<?>) at(tracks, "0", "tracks")).size());
@@ -142,7 +145,8 @@ class SampleSqlTest {
                 .filter(t -> at(t, "id").equals(at(track, "id"))).findFirst().orElseThrow();
         assertNull(at(found, "genre"));
         assertEquals("MPEG audio file", at(found, "mediaType", "name"));
-        sql.assertRan("album", "track +media_type ?genre");
+        // The media type is in the shared cache since add_track read it.
+        sql.assertRan("album", "track", "genre");
     }
 
     @Test

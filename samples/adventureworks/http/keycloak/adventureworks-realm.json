@@ -10,6 +10,14 @@
       {
         "name": "adventureworks:write",
         "description": "May use the write tools of the AdventureWorks MCP server: place, change, ship and cancel orders"
+      },
+      {
+        "name": "sales-analyst",
+        "description": "Reads sales, stores and sales people in the AdventureWorks MCP server, with every report"
+      },
+      {
+        "name": "order-desk",
+        "description": "Reads what taking an order needs in the AdventureWorks MCP server, people and addresses included"
       }
     ]
   },
@@ -64,7 +72,8 @@
         }
       ],
       "realmRoles": [
-        "default-roles-adventureworks"
+        "default-roles-adventureworks",
+        "sales-analyst"
       ]
     },
     {
@@ -83,7 +92,26 @@
       ],
       "realmRoles": [
         "default-roles-adventureworks",
+        "order-desk",
         "adventureworks:write"
+      ]
+    },
+    {
+      "username": "colleague",
+      "enabled": true,
+      "email": "colleague@adventure-works.example",
+      "emailVerified": true,
+      "firstName": "Cole",
+      "lastName": "League",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "colleague",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-adventureworks"
       ]
     }
   ]

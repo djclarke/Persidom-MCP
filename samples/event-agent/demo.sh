@@ -39,7 +39,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 model="$(sed -n 's/^llm\.model=//p' "$here/agent.properties")"
 ollama_url="${OLLAMA_HOST:-http://localhost:11434}"
-pgjdbc=42.7.4
+pgjdbc=42.7.15
 for a in "$@"; do
   case "$a" in llm.model=*) model="${a#llm.model=}" ;; esac
 done

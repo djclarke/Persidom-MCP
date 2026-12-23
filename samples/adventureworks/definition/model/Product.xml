@@ -20,37 +20,37 @@
     <entity access="VIRTUAL" class="Product" read-only="true">
         <table name="product" schema="production"/>
         <cache isolation="ISOLATED"/>
-        <property name="mcp.description" value="Products sold or used in the manfacturing of sold products."/>
         <property name="mcp.kind" value="external"/>
+        <property name="mcp.description" value="Products sold or used in the manfacturing of sold products."/>
         <attributes>
             <id attribute-type="Integer" name="productId"><column name="productid"/><generated-value strategy="IDENTITY"/>
                 <property name="mcp.description" value="Primary key for Product records."/>
             </id>
-            <basic attribute-type="String" name="name"><column name="name"/>
+            <basic attribute-type="String" name="name"><column name="name" nullable="false"/>
                 <property name="mcp.description" value="Name of the product."/>
             </basic>
-            <basic attribute-type="String" name="productNumber"><column name="productnumber"/>
+            <basic attribute-type="String" name="productNumber"><column name="productnumber" nullable="false"/>
                 <property name="mcp.description" value="Unique product identification number."/>
             </basic>
-            <basic attribute-type="Boolean" name="makeFlag"><column name="makeflag"/>
+            <basic attribute-type="Boolean" name="makeFlag"><column name="makeflag" nullable="false"/>
                 <property name="mcp.description" value="0 = Product is purchased, 1 = Product is manufactured in-house."/>
             </basic>
-            <basic attribute-type="Boolean" name="finishedGoodsFlag"><column name="finishedgoodsflag"/>
+            <basic attribute-type="Boolean" name="finishedGoodsFlag"><column name="finishedgoodsflag" nullable="false"/>
                 <property name="mcp.description" value="0 = Product is not a salable item. 1 = Product is salable."/>
             </basic>
             <basic attribute-type="String" name="color"><column name="color"/>
                 <property name="mcp.description" value="Product color."/>
             </basic>
-            <basic attribute-type="Integer" name="safetyStockLevel"><column name="safetystocklevel"/>
+            <basic attribute-type="Integer" name="safetyStockLevel"><column name="safetystocklevel" nullable="false"/>
                 <property name="mcp.description" value="Minimum inventory quantity."/>
             </basic>
-            <basic attribute-type="Integer" name="reorderPoint"><column name="reorderpoint"/>
+            <basic attribute-type="Integer" name="reorderPoint"><column name="reorderpoint" nullable="false"/>
                 <property name="mcp.description" value="Inventory level that triggers a purchase order or work order."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="standardCost"><column name="standardcost"/>
+            <basic attribute-type="java.math.BigDecimal" name="standardCost"><column name="standardcost" nullable="false"/>
                 <property name="mcp.description" value="Standard cost of the product."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="listPrice"><column name="listprice"/>
+            <basic attribute-type="java.math.BigDecimal" name="listPrice"><column name="listprice" nullable="false"/>
                 <property name="mcp.description" value="Selling price."/>
             </basic>
             <basic attribute-type="String" name="size"><column name="size"/>
@@ -65,7 +65,7 @@
             <basic attribute-type="java.math.BigDecimal" name="weight"><column name="weight" precision="8" scale="2"/>
                 <property name="mcp.description" value="Product weight."/>
             </basic>
-            <basic attribute-type="Integer" name="daysToManufacture"><column name="daystomanufacture"/>
+            <basic attribute-type="Integer" name="daysToManufacture"><column name="daystomanufacture" nullable="false"/>
                 <property name="mcp.description" value="Number of days required to manufacture the product."/>
             </basic>
             <basic attribute-type="String" name="productLine"><column name="productline"/>
@@ -80,7 +80,7 @@
             <basic attribute-type="Integer" name="productModelId"><column name="productmodelid"/>
                 <property name="mcp.description" value="Product is a member of this product model. Foreign key to ProductModel.ProductModelID."/>
             </basic>
-            <basic attribute-type="java.time.LocalDateTime" name="sellStartDate"><column name="sellstartdate"/>
+            <basic attribute-type="java.time.LocalDateTime" name="sellStartDate"><column name="sellstartdate" nullable="false"/>
                 <property name="mcp.description" value="Date the product was available for sale."/>
             </basic>
             <basic attribute-type="java.time.LocalDateTime" name="sellEndDate"><column name="sellenddate"/>

@@ -20,8 +20,8 @@
     <entity access="VIRTUAL" class="Customer" read-only="true">
         <table name="customer" schema="sales"/>
         <cache isolation="ISOLATED"/>
-        <property name="mcp.description" value="Current customer information. Also see the Person and Store tables."/>
         <property name="mcp.kind" value="external"/>
+        <property name="mcp.description" value="Current customer information. Also see the Person and Store tables."/>
         <attributes>
             <id attribute-type="Integer" name="customerId"><column name="customerid"/><generated-value strategy="IDENTITY"/>
                 <property name="mcp.description" value="Primary key."/>

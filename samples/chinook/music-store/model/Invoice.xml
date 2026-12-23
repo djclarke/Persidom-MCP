@@ -90,7 +90,7 @@
         </named-entity-graph>
         <attributes>
             <id attribute-type="Integer" name="id"><column name="invoice_id"/><generated-value strategy="IDENTITY"/></id>
-            <basic attribute-type="java.time.LocalDateTime" name="invoiceDate"><column name="invoice_date"/>
+            <basic attribute-type="java.time.LocalDateTime" name="invoiceDate"><column name="invoice_date" nullable="false"/>
                 <property name="mcp.description" value="When the purchase was made (no time zone)"/>
             </basic>
             <basic attribute-type="String" name="billingAddress"><column name="billing_address"/></basic>
@@ -98,7 +98,7 @@
             <basic attribute-type="String" name="billingState"><column name="billing_state"/></basic>
             <basic attribute-type="String" name="billingCountry"><column name="billing_country"/></basic>
             <basic attribute-type="String" name="billingPostalCode"><column name="billing_postal_code"/></basic>
-            <basic attribute-type="java.math.BigDecimal" name="total"><column name="total" precision="10" scale="2"/>
+            <basic attribute-type="java.math.BigDecimal" name="total"><column name="total" nullable="false" precision="10" scale="2"/>
                 <property name="mcp.description" value="Sum of quantity x unit price over the lines, in USD"/>
             </basic>
             <many-to-one fetch="LAZY" name="customer" target-entity="chinook.Customer">

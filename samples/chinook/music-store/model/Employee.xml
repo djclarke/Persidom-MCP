@@ -53,8 +53,8 @@
         <property name="mcp.kind" value="external"/>
         <attributes>
             <id attribute-type="Integer" name="id"><column name="employee_id"/></id>
-            <basic attribute-type="String" name="lastName"><column name="last_name"/></basic>
-            <basic attribute-type="String" name="firstName"><column name="first_name"/></basic>
+            <basic attribute-type="String" name="lastName"><column name="last_name" nullable="false"/></basic>
+            <basic attribute-type="String" name="firstName"><column name="first_name" nullable="false"/></basic>
             <basic attribute-type="String" name="title"><column name="title"/></basic>
             <basic attribute-type="java.time.LocalDateTime" name="hireDate"><column name="hire_date"/></basic>
             <basic attribute-type="String" name="address"><column name="address"/></basic>

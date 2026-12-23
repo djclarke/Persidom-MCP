@@ -20,13 +20,13 @@
     <entity access="VIRTUAL" class="Store" read-only="true">
         <table name="store" schema="sales"/>
         <cache isolation="ISOLATED"/>
-        <property name="mcp.description" value="Customers (resellers) of Adventure Works products."/>
         <property name="mcp.kind" value="external"/>
+        <property name="mcp.description" value="Customers (resellers) of Adventure Works products."/>
         <attributes>
             <id attribute-type="Integer" name="businessEntityId"><column name="businessentityid"/>
                 <property name="mcp.description" value="Primary key. Foreign key to Customer.BusinessEntityID."/>
             </id>
-            <basic attribute-type="String" name="name"><column name="name"/>
+            <basic attribute-type="String" name="name"><column name="name" nullable="false"/>
                 <property name="mcp.description" value="Name of the store."/>
             </basic>
             <many-to-one fetch="LAZY" name="salesPerson" target-entity="adventureworks.SalesPerson">

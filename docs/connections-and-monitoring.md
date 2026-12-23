@@ -19,7 +19,7 @@ into the new definition's `drivers/` folder, so the commands after it, and the s
 To fetch a driver from Maven Central, for example PostgreSQL's:
 
 ```sh
-mvn dependency:copy -Dartifact=org.postgresql:postgresql:42.7.4 -DoutputDirectory=drivers
+mvn dependency:copy -Dartifact=org.postgresql:postgresql:42.7.15 -DoutputDirectory=drivers
 ```
 
 If a connection fails with `No suitable driver`, the runtime has no driver for that URL: the message says to pass

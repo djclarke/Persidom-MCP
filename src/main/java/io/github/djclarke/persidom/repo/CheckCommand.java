@@ -46,7 +46,7 @@ public final class CheckCommand {
 
     /** JDBC URL prefix, Maven coordinates of a driver for it. Only H2 is bundled with the runtime. */
     static final Map<String, String> DRIVERS = Map.of(
-            "jdbc:postgresql:", "org.postgresql:postgresql:42.7.4",
+            "jdbc:postgresql:", "org.postgresql:postgresql:42.7.15",
             "jdbc:mysql:", "com.mysql:mysql-connector-j:9.1.0",
             "jdbc:mariadb:", "org.mariadb.jdbc:mariadb-java-client:3.5.1",
             "jdbc:sqlserver:", "com.microsoft.sqlserver:mssql-jdbc:12.8.1.jre11",

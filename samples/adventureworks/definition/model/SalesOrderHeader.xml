@@ -73,8 +73,8 @@
             <hint name="mcp.param.toDate" value="End of the range, exclusive (YYYY-MM-DDTHH:MM:SS)"/>
             <hint name="mcp.param.territory" value="Territory name, such as France"/>
         </named-query>
-        <property name="mcp.description" value="General sales order information."/>
         <property name="mcp.kind" value="writable"/>
+        <property name="mcp.description" value="General sales order information."/>
         <named-entity-graph name="SalesOrderHeader.openOrders">
             <named-attribute-node name="orderDate"/>
             <named-attribute-node name="dueDate"/>
@@ -103,20 +103,20 @@
             <id attribute-type="Integer" name="salesOrderId"><column name="salesorderid"/><generated-value strategy="IDENTITY"/>
                 <property name="mcp.description" value="Primary key."/>
             </id>
-            <basic attribute-type="java.time.LocalDateTime" name="orderDate"><column name="orderdate"/>
+            <basic attribute-type="java.time.LocalDateTime" name="orderDate"><column name="orderdate" nullable="false"/>
                 <property name="mcp.description" value="Dates the sales order was created."/>
             </basic>
-            <basic attribute-type="java.time.LocalDateTime" name="dueDate"><column name="duedate"/>
+            <basic attribute-type="java.time.LocalDateTime" name="dueDate"><column name="duedate" nullable="false"/>
                 <property name="mcp.description" value="Date the order is due to the customer."/>
             </basic>
             <basic attribute-type="java.time.LocalDateTime" name="shipDate"><column name="shipdate"/>
                 <property name="mcp.description" value="Date the order was shipped to the customer."/>
             </basic>
-            <basic attribute-type="Integer" name="status"><column name="status"/>
+            <basic attribute-type="Integer" name="status"><column name="status" nullable="false"/>
                 <property name="mcp.description" value="1 in process, 2 approved, 3 backordered, 4 rejected, 5 shipped, 6 cancelled"/>
                 <property name="mcp.audit" value="values"/>
             </basic>
-            <basic attribute-type="Boolean" name="onlineOrderFlag"><column name="onlineorderflag"/>
+            <basic attribute-type="Boolean" name="onlineOrderFlag"><column name="onlineorderflag" nullable="false"/>
                 <property name="mcp.description" value="0 = Order placed by sales person. 1 = Order placed online by customer."/>
             </basic>
             <basic attribute-type="String" name="purchaseOrderNumber"><column name="purchaseordernumber"/>
@@ -125,13 +125,13 @@
             <basic attribute-type="String" name="accountNumber"><column name="accountnumber"/>
                 <property name="mcp.description" value="Financial accounting number reference."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="subTotal"><column name="subtotal"/>
+            <basic attribute-type="java.math.BigDecimal" name="subTotal"><column name="subtotal" nullable="false"/>
                 <property name="mcp.description" value="Sales subtotal. Computed as SUM(SalesOrderDetail.LineTotal)for the appropriate SalesOrderID."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="taxAmt"><column name="taxamt"/>
+            <basic attribute-type="java.math.BigDecimal" name="taxAmt"><column name="taxamt" nullable="false"/>
                 <property name="mcp.description" value="Tax amount."/>
             </basic>
-            <basic attribute-type="java.math.BigDecimal" name="freight"><column name="freight"/>
+            <basic attribute-type="java.math.BigDecimal" name="freight"><column name="freight" nullable="false"/>
                 <property name="mcp.description" value="Shipping cost."/>
             </basic>
             <basic attribute-type="java.math.BigDecimal" name="totalDue"><column name="totaldue"/>
@@ -140,8 +140,8 @@
             <basic attribute-type="String" name="comment"><column name="comment"/>
                 <property name="mcp.description" value="Sales representative comments."/>
             </basic>
-            <basic attribute-type="java.time.LocalDateTime" name="modifiedDate"><column name="modifieddate"/></basic>
-            <version attribute-type="Integer" name="revisionNumber"><column name="revisionnumber"/>
+            <basic attribute-type="java.time.LocalDateTime" name="modifiedDate"><column name="modifieddate" nullable="false"/></basic>
+            <version attribute-type="Integer" name="revisionNumber"><column name="revisionnumber" nullable="false"/>
                 <property name="mcp.description" value="Optimistic lock version: send it back unchanged with a change to the order or its lines"/>
             </version>
             <many-to-one fetch="LAZY" name="billToAddress" target-entity="adventureworks.Address">
