@@ -170,7 +170,7 @@ audit:
 |---|---|
 | `off` | The server's name only |
 | `request` | `application_name` is the server's name and the request id, such as `sales f0840abf-3040-...`. It shows in `pg_stat_activity`, and in the log if `log_line_prefix` has `%a` |
-| `caller` | The same, and the settings `persidom.request`, `persidom.caller`, `persidom.client` and `persidom.tenant`, for row security policies and triggers. Empty when a call has no such value |
+| `caller` | The same, and the settings `persidom.request`, `persidom.caller`, `persidom.client` and `persidom.tenant`, which triggers and your own monitoring can read. Empty when a call has no such value |
 
 **What it costs.** With `request` or `caller`, each call sends one more small statement before its first query, so it
 takes one more round trip to the database. A call that runs several queries still pays once, as long as they use the
@@ -189,22 +189,11 @@ These time the tool calls alone, without HTTP and sign-in, so the difference an 
 Inside an [application of your own](embedding.md), on its `DataSource`, the values are written each time the server
 takes a connection and cleared before it goes back, so a call pays two round trips for each connection it takes.
 
-**Rows by caller.** With `session: caller`, a DBA can let PostgreSQL's row security decide which rows each caller sees:
+**For tracing, not for access.** Don't use these values in row security policies to decide what each caller may read. Persidom
+MCP doesn't support that yet: [everyone who may read an entity sees the same rows](remote-http-oauth.md#everyone-reads-the-same-rows).
 
-```sql
-ALTER TABLE note ENABLE ROW LEVEL SECURITY;
-CREATE POLICY own_notes ON note
-  USING (owner = current_setting('persidom.caller', true));
-```
-
-- The server's account must not own the table, or be a superuser: PostgreSQL's policies don't apply to them.
-- The caller is the token's subject over HTTP, and `audit.caller` on stdio, which whoever starts the server chooses. Rely
-  on it only over HTTP with sign-in.
-- Keep such tables `external` or `writable`. A `reference` entity is answered from a cache that all callers share, so its
-  reads may never reach the database, and one caller could be given rows read for another.
-- If the values can't be written, the server closes that connection. A query never runs under another caller's values.
-- Don't use `caller` through a pooler in transaction mode, such as PgBouncer's `pool_mode = transaction`: the settings
-  can land in a different session from the query.
+**Behind a pooler.** Don't use `request` or `caller` through a pooler in transaction mode, such as PgBouncer's
+`pool_mode = transaction`: the values can land in a different session from the query.
 
 **Personal data.** `caller` can put user ids into the database's own logs, for example when PostgreSQL logs statements
 with their parameters. `request` puts only the random request id there, which the audit log resolves to a caller.

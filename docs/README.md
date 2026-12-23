@@ -71,7 +71,7 @@ At run time a server sits between any MCP client and your database, and reports 
 These are specified or proposed but not available. Don't rely on them yet:
 
 - **Prompts and completions:** `prompts/*.md` and the built-in `explore_data` prompt ([spec 4.5](../design/server-definition.md#45-prompts)).
-- **The tenant from each caller's token** (`tenancy.claim`, roadmap K4); [multitenancy](multitenancy.md) with one tenant per process is built, and so is a tenant per caller in an [embedded server](embedding.md#tenants).
+- **The tenant from each caller's token** (`tenancy.claim`, roadmap K4), after 1.0; [multitenancy](multitenancy.md) with one tenant per process is built, and so is a tenant per caller in an [embedded server](embedding.md#tenants).
 - **Packaging extras:** a runtime linked with a JDK's `jlink` (`--jdk`), a subset of writes (`--writes Order:update`)
   The `package` command itself is built ([packaging](packaging.md)), and the runtime JAR is released
   ([From a release](getting-started.md#from-a-release)).
@@ -79,7 +79,9 @@ These are specified or proposed but not available. Don't rely on them yet:
 - **Oracle-specific features** such as VPD multitenancy, Flashback as-of reads, change notification and RAC failover. EclipseLink
   supports them and Persidom MCP can, but they are not built yet. See the
   [roadmap](../design/roadmap.md#oracle-specific-features-spec-server-definition-29), and [open an issue](https://github.com/djclarke/Persidom-MCP/issues) to ask for one.
-- **Per-caller security** (row filters, field visibility): any caller can read what the server's database account can read.
+- **Different rows for different callers** (row filters, field visibility): planned for after 1.0. OAuth decides who
+  writes and which tools and entities each caller gets, but
+  [everyone who may read an entity sees the same rows](remote-http-oauth.md#everyone-reads-the-same-rows).
 
 What is still being decided is in [open-questions.md](../design/open-questions.md), and what has been decided, with dates and
 reasons, is in [decisions.md](../design/decisions.md). Planned work is in the [roadmap](../design/roadmap.md). These

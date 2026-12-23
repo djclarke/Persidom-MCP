@@ -13,11 +13,13 @@ No answer yet.
 
 ### Security model
 
-Tools and entities per caller are built ([S60](decisions.md#s60-access-per-tool-and-entity)). Row filters and field
-visibility per caller ([requirements 5.1 to 5.6](requirements.md)) come later. Until then one shared account applies ([Q13a](decisions.md#q13a-multi-caller-database-identity)).
+Tools and entities per caller are built ([S60](decisions.md#s60-access-per-tool-and-entity)). In 1.0 every caller reads the
+same rows and attributes through one shared account ([S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10)). Row
+filters and field visibility per caller come after 1.0 ([roadmap](roadmap.md#rows-by-caller-after-10)).
 
 #### Q10. Row filters
 
+*For after 1.0* ([S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10)).
 Use `@AdditionalCriteria` generated onto dynamic descriptors, or apply criteria in the query tool layer?
 Descriptor-level is stronger, since it covers relationship traversal ([requirements SR-5](requirements.md)).
 
@@ -130,7 +132,7 @@ entities and `lowerCamel` attributes, no singularization; the design-time skill 
 single table or table per tenant (no VPD); the tenant fixed per process for stdio or read from a token claim for HTTP;
 shared entities never refer to tenant entities ([server-definition 2.8, 2.9](server-definition.md)). That shared
 entities are read-only in a multitenant definition is decided ([S12](decisions.md#s12-part-shared-entities-in-a-multitenant-definition)). Kinds were built as proposed in K1 and K2, and
-multitenancy with one tenant per process in K3 (2026-12-12); the token claim waits for K4.
+multitenancy with one tenant per process in K3 (2026-12-12); the token claim (K4) comes after 1.0 ([S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10)).
 
 ### S19. Where the skill puts a definition
 

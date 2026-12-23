@@ -59,7 +59,8 @@ Cloudflare. We have run it in OpenCode, and checked the types that Cloudflare's 
   [embedding API](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/embedding.md).
 - **Different access for different callers.** An `access` block in `persidom.yaml` grants entities, read tools and write tools
   by a scope, group or role in the caller's token. Callers don't see what they weren't granted, and a call to it is refused
-  before it reaches the database. Without the block, everyone who signs in still reads everything
+  before it reaches the database. Without the block, everyone who signs in still reads everything.
+  Everyone who may read an entity sees the same rows of it; rows by caller are planned for after 1.0
   ([Tools and entities per caller](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/remote-http-oauth.md#tools-and-entities-per-caller)).
 - **Security events and request limits.** Every refused request is a [security event](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/audit.md#security-events) in
   the audit log and is counted in a metric. Repeated failed sign-ins get `429`, and you can limit requests per address
@@ -83,7 +84,7 @@ Cloudflare. We have run it in OpenCode, and checked the types that Cloudflare's 
   0.1.0 a write could be saved while its caller got a dropped connection. With Docker, allow 30 seconds to stop
   ([Stopping and restarting](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/remote-http-oauth.md#stopping-and-restarting)).
 - **Follow a call into PostgreSQL.** Audit lines name the database session each call used, which PostgreSQL's log prints
-  too. `audit.session` can also write the request id, or the caller for row security policies, into the session
+  too. `audit.session` can also write the request id, or the caller, into the session
   ([Following a call into the database](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/audit.md#following-a-call-into-the-database)).
 - **JVM settings.** Desktop bundles and container images come with memory settings, and
   [Running the JVM](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/running-the-jvm.md) helps you size your own.

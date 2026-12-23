@@ -187,7 +187,7 @@ Proposed (2026-11-25, from Doug's direction): the design-time skill classifies e
 - FR-58: Per-entity multitenancy. The skill asks once whether the database is multitenant; if it is not, it asks nothing more about tenancy. If it is, it asks once which mechanism the database uses, and for each entity whether its rows belong to a tenant. Mechanisms: a tenant column in a shared table (EclipseLink `SINGLE_TABLE`) or a table per tenant by schema, prefix or suffix (`TABLE_PER_TENANT`). Oracle VPD is not offered for now. Entities without multitenancy are shared across tenants.
 - FR-59: Shared reference data. Tenant entities may refer to shared entities (an order line to a product, a customer to a country). Shared entities may not refer to tenant entities. In a multitenant definition, shared entities are read-only to agents (*decided 2026-11-25*), since a change would reach every tenant.
 - FR-60: Invisible tenant. The tenant is never an attribute, JSON field or tool input. Every query (relationship loads and reports included) and every write is scoped to the call's tenant by EclipseLink.
-- FR-61: Tenant source. A stdio deployment serves one tenant, set in the descriptor (usually from the environment). An HTTP deployment reads the tenant from a claim in each caller's validated token (5.1, SR-2), and refuses tokens without it.
+- FR-61: Tenant source. A stdio deployment serves one tenant, set in the descriptor (usually from the environment). An HTTP deployment reads the tenant from a claim in each caller's validated token (5.1, SR-2), and refuses tokens without it. The standalone server gets this after 1.0 (K4, [S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10)); an embedded server has it.
 
 The formats and rules are in server-definition 2.8 and 2.9.
 
@@ -208,6 +208,8 @@ Access control must not depend on the model behaving. The agent should never rec
 
 **Phasing (decided 2026-11-23):** a security model is required, but it comes after the initial POC. The POC relies on the starting assumption in 5.0 (database permissions on one shared account). Sections 5.1 to 5.6 are the target for the milestone after the POC and will be revisited then.
 
+**Scope of 1.0 (decided 2026-12-23, [S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10)):** one database account and one connection pool per deployment, and every caller reads the same rows and attributes. OAuth configuration decides who connects, who writes, and which tools and entities each caller gets (SR-1, SR-3, SR-4). Row filters (SR-5), push-down to the database (SR-7), field visibility per role (SR-8) and the tenant from the token in the standalone server (FR-61) come after 1.0.
+
 ### 5.0 Starting assumption (milestone 1)
 
 The database account the server connects with has the same permissions as the MCP client it serves. Access is therefore enforced by the database's own grants (and views, row-level security or VPD where the DBA has set them up), and the server can only ever return what that account can read.
@@ -217,10 +219,10 @@ Consequences:
 - Milestone 1 does not need the role-to-policy layer (SR-4, SR-5, SR-8, SR-9, SR-11) to be secure. Those requirements stay in scope for later milestones, when one server serves callers with different permissions.
 - Model building should only see what the account can see: introspection runs as that account, so tables it cannot read do not become entities.
 - Tool exposure (SR-3) still applies, so a read-only deployment never offers write tools even if the account could write.
-- A deployment with write operations (4.10) connects with an account granted exactly the changes those operations make (for example `UPDATE` on ORDERS, `INSERT` and `DELETE` on ORDER_LINE). The database refuses anything else, and the server reports it as `PERMISSION_DENIED`. Read-only and writing deployments over the same database are separate servers with separate accounts.
+- A deployment with write operations (4.10) connects with an account granted exactly the changes those operations make (for example `UPDATE` on ORDERS, `INSERT` and `DELETE` on ORDER_LINE). The database refuses anything else, and the server reports it as `PERMISSION_DENIED`. Read-only and writing callers share one deployment and account; the token decides who may write (SR-3).
 - This holds with the internal connection pool (NFR-6) because every pooled connection uses the one account, which matches the single caller in milestone 1.
 - Decided (2026-11-23): this carries into the HTTP, multi-user milestone. The server uses **one shared database account**, and **any authenticated MCP user can read whatever that account can access**. Authentication (SR-1) decides who may connect at all; it does not narrow what they can read.
-- Deferred: per-caller access (separate database identity per caller via EclipseLink exclusive connections or Oracle proxy authentication, or the in-app policy layer in 5.2 to 5.4). Deployments that need different permission sets run separate server instances with separate accounts until then.
+- Deferred: per-caller access (separate database identity per caller via EclipseLink exclusive connections or Oracle proxy authentication, or the in-app policy layer in 5.2 to 5.4). This comes after 1.0 ([S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10)). Until then, groups that must see different rows need a server each, with its own account.
 
 ### 5.1 Identity
 
@@ -234,13 +236,13 @@ Consequences:
 ### 5.3 Which entities and rows
 
 - SR-4: Entities are visible per role (allow-list). *Built 2026-12-23* ([server-definition 5.4.8](server-definition.md)).
-- SR-5: Row filters per entity per role, applied to every query including relationship traversal, using `@AdditionalCriteria`-style expressions bound to per-request EntityManager properties (e.g. `this.region = :region`).
+- SR-5 (after 1.0): Row filters per entity per role, applied to every query including relationship traversal, using `@AdditionalCriteria`-style expressions bound to per-request EntityManager properties (e.g. `this.region = :region`).
 - SR-6: Support EclipseLink multitenancy (`@Multitenant` single-table / table-per-tenant) for tenant isolation, per entity, with shared reference entities alongside (4.11, server-definition 2.9).
-- SR-7: Optional push-down to the database (Oracle VPD or equivalent) where available.
+- SR-7 (after 1.0): Optional push-down to the database (Oracle VPD or equivalent) where available.
 
 ### 5.4 Which fields
 
-- SR-8: Field visibility per entity per role, enforced both in what is fetched (JPA fetch groups) and in what is serialized (MOXy object graphs). Hidden fields do not appear in `describe_entity` or JSON Schema either.
+- SR-8 (after 1.0): Field visibility per entity per role, enforced both in what is fetched (JPA fetch groups) and in what is serialized (MOXy object graphs). Hidden fields do not appear in `describe_entity` or JSON Schema either.
 - SR-9: Optional masking (e.g. last four digits) for sensitive fields. *Built (2026-12-23):* an attribute is shown, hidden or masked, the same for every caller ([server-definition 4.3.1](server-definition.md#431-hidden-and-masked-attributes)). Per role (SR-8) is still open.
 
 ### 5.5 Request handling

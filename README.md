@@ -22,7 +22,7 @@ Each deployment is a configuration: a database connection and account, a model (
 
 It is delivered as a **generated, codeless standalone server**: point the runtime at a database and a generated server definition, and you get an MCP server with no code to write. A Spring Boot application can also serve a definition from inside itself ([Spring Boot](docs/spring-boot.md)).
 
-A role-based security model (row filters, field visibility and tools per caller) is planned for after the POC.
+Each deployment uses one database account and connection pool. OAuth decides who may write and which tools and entities each caller gets; everyone who may read an entity [sees the same rows](docs/remote-http-oauth.md#everyone-reads-the-same-rows). Rows by caller are planned for after 1.0.
 
 ## How it runs
 
@@ -58,7 +58,7 @@ raw tables or free-form SQL. That mapping layer is what makes the server useful 
 - **Better grounding.** Relationships, keys and constraints give a model far more context than a list of tables.
 - **Business rules enforced by the persistence layer, not by prompts.** Agents get a constrained query surface over mapped entities, and EclipseLink enforces the model's rules:
   - **Caching** that follows each [entity kind](docs/entity-kinds.md): shared reference data is cached, while data that others change is always read fresh.
-  - **Multitenancy**, so each caller sees only its own tenant's rows ([multitenancy](docs/multitenancy.md)).
+  - **Multitenancy**, so each tenant's rows stay apart ([multitenancy](docs/multitenancy.md)).
   - **Optimistic locking** on every write, with conflicts handed back to the agent to resolve ([writes and locking](docs/writes-and-locking.md)).
   - **Ownership**, so a dependent child such as an order line is deleted with its parent ([relationships](docs/building-a-definition.md#ownership-what-a-delete-takes-with-it)).
   - **Change history** and as-of reads for audit evidence ([history](docs/history-and-as-of.md)).

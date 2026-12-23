@@ -134,7 +134,9 @@ tenant. Each user, or each tenant's configuration, sets `TENANT_ID` before the s
     never see another tenant's data needs a database account that cannot read it.
 
 Reading the tenant from each caller's OAuth token (`tenancy: { claim: tenant_id }`), so that one hosted server serves
-many tenants safely, is planned ([roadmap](../design/roadmap.md) K4) and not built yet. The server refuses `claim` until then.
+many tenants, is planned for after 1.0 ([roadmap](../design/roadmap.md) K4). The server refuses `claim` until then. In 1.0,
+run a server per tenant. If the server runs inside your own application, [embedded](embedding.md#tenants) or with
+[Spring Boot](spring-boot.md), the application can already name each caller's tenant.
 
 The server refuses to start if a model has tenant entities and no `tenancy`, or sets `tenancy` with no tenant
 entities. `edit` only warns, so you can make the entities multitenant first and add `tenancy` next, but it is easier
@@ -197,7 +199,7 @@ never sees, finds, reports on or writes another tenant's rows.
 
 ## Not supported yet
 
-- **The tenant from each caller's token** (`tenancy.claim`), for hosted HTTP servers ([roadmap](../design/roadmap.md) K4).
+- **The tenant from each caller's token** (`tenancy.claim`), for hosted HTTP servers: after 1.0 ([roadmap](../design/roadmap.md) K4).
 - **Row history on tenant entities** ([history](history-and-as-of.md)): `edit` and startup refuse the combination.
 - **A tenant column that is part of the primary key or of a relationship's join columns.**
 - **Integer tenant columns:** the tenant is passed as a string.

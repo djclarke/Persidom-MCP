@@ -65,7 +65,8 @@ stay the full reference. Settled design decisions and their reasons are in
 - Secure by default: HTTP requires OAuth and fails at startup without it. `--no-auth` is a command-line argument for
   one machine, never a definition setting. stdio needs no sign-in. See decision S45.
 - Read and write access is decided per caller by OAuth scope within one deployment, not by running separate
-  servers.
+  servers. OAuth decides who writes and which tools and entities a caller gets; until after 1.0, one database account and
+  pool serve everyone, and everyone who may read an entity sees the same rows. See decision S62.
 
 ## Mapping
 

@@ -294,8 +294,8 @@ entities are never shared-cached ([requirements 4.11](requirements.md), [server-
 
 Why: data changed outside the server must not be served stale, and several server instances can write concurrently.
 
-How caching works with per-caller row filters is part of the security model, which is still open
-([Q10](open-questions.md#q10-row-filters)).
+How caching works with rows that differ per caller waits until after 1.0, with those rows
+([S62](#s62-every-caller-reads-the-same-rows-in-10)).
 
 ### Q13. Connection pooling
 
@@ -527,6 +527,37 @@ message that names both causes.
 Why: the database reports both with the same SQLState, 25006. Telling them apart needs SQL of each vendor, such as
 PostgreSQL's `pg_is_in_recovery()`. A check per platform can be added on request.
 
+### S62. Every caller reads the same rows in 1.0
+
+*Decided 2026-12-23 (Doug).* In 1.0 a deployment has one database account and one connection pool, and every caller has the
+same read access to the data. OAuth configuration decides the rest:
+
+| What | Decided by |
+|---|---|
+| Who may connect | A valid token, and `readScope` if it is set |
+| Who may write | The write scope or `writeClaim` |
+| Which tools and entities a caller gets | The `access` block ([S60](#s60-access-per-tool-and-entity)) |
+| Which rows of an entity | The same for every caller |
+| Which attributes, and which are masked | The same for every caller |
+
+Everything that would give callers different rows waits until after 1.0: a database role or user per caller, Oracle proxy
+authentication and VPD, and additional criteria that Persidom applies (row filters in the definition). They are together on the roadmap, in
+[Rows by caller](roadmap.md#rows-by-caller-after-10), with what is known about each.
+
+Why: one rule is easy to state, to check and to audit. Filters added by Persidom would not satisfy people who expect the
+database to enforce access: the server's account could still read every row, and a DBA could neither see nor audit the rule.
+Doing it in the database differs on each one, and needs design and testing that 1.0 should not wait for.
+
+- **The account's own limits still hold,** for all callers alike: its grants, and any view or row policy the DBA applies to it.
+- **Groups that must see different rows** can have a server each, with its own account, as before. This is possible, not the
+  recommended design.
+- **Tenants** are the existing exception, only in an embedded server or the Spring Boot starter, where the host application
+  names each caller's tenant. That stays. The standalone server serves one tenant per process in 1.0, and reading the
+  tenant from the token (`tenancy.claim`, roadmap K4) comes after it. Why: the rule then has no exception in the standalone
+  server, and nothing that works is removed.
+- **`audit.session: caller` is for tracing** ([S39](#s39-caller-identity-in-the-database-session)). A row policy that reads
+  its values is not a supported way to choose rows in 1.0.
+
 ### S36. Starting without the database
 
 *Decided 2026-12-23 (Doug), for 0.2.0 (roadmap [M22](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56), [#287](https://github.com/djclarke/Persidom-MCP/issues/287)).*
@@ -544,6 +575,8 @@ embedded server doesn't use the setting: its host decides.
 
 *Decided for now, 2026-11-23.* One shared database account; any authenticated user can read whatever that account can
 access ([requirements 5.0](requirements.md)). Per-caller identity or policy is deferred to the security model.
+
+*Confirmed for 1.0, 2026-12-23:* [S62](#s62-every-caller-reads-the-same-rows-in-10).
 
 ### S39. Caller identity in the database session
 
