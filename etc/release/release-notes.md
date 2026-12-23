@@ -56,8 +56,8 @@ Persidom MCP @VERSION@, built from @COMMIT@.
   [choose a database to design against](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/design-database.md).
 - **Passwords from a keychain or OpenBao.** `${keychain:...}` reads your computer's keychain and `${openbao:...}` a
   secrets server. `secret check` lists what is missing ([Credentials](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connections-and-monitoring.md#credentials)).
-- **Stored credentials are left out.** `init` no longer maps columns whose names say they hold a password, token or key,
-  and lists the ones with personal or payment data. `--keep-column` keeps one. Definitions you already have don't change,
+- **Stored credentials are not mapped.** `init` no longer maps columns whose names say they hold a password, token or key,
+  and lists the ones with personal or payment data. `--keep-column` maps one. Definitions you already have don't change,
   so check them for such columns
   ([Passwords, tokens and personal data](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/building-a-definition.md#passwords-tokens-and-personal-data)).
 - **Carry on, and undo.** The skill picks up where a closed session stopped. `edit undo` takes back the last edit, and
