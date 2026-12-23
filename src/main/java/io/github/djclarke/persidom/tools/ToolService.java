@@ -282,7 +282,7 @@ public final class ToolService {
                             "orderBy", Map.of("type", "array", "items", Map.of("type", "object", "properties",
                                     ordered("by", Map.of("type", "string"),
                                             "dir", Map.of("type", "string", "enum", List.of("asc", "desc"))),
-                                    "required", List.of("by"))),
+                                    "required", List.of("by"), "additionalProperties", false)),
                             "pageSize", Map.of("type", "integer", "minimum", 1, "maximum", limits.maxPageSize()),
                             "cursor", Map.of("type", "string", "description", "nextCursor from a previous page"),
                             "count", Map.of("type", "boolean", "description", "Also return the total match count"),
@@ -717,6 +717,9 @@ public final class ToolService {
             if (tool == null) {
                 throw new ToolException(ToolException.Code.INVALID_PARAMETER, "Unknown tool '" + name + "'");
             }
+            if (BUILT_IN.contains(name)) {
+                checkArguments(tool, safeArgs);
+            }
             if (multitenant && usesDatabase(name)) {
                 tenantOf(c);
             }
@@ -857,6 +860,31 @@ public final class ToolService {
         } catch (DefinitionException e) {
             throw new ToolException(ToolException.Code.INVALID_PARAMETER, e.getMessage());
         }
+    }
+
+    /** The read tools every server has. Named queries, reports and writes check their own arguments. */
+    private static final Set<String> BUILT_IN =
+            Set.of("list_entities", "describe_entity", "find_entity", "query_entities", "entity_history");
+
+    /**
+     * Refuses an argument the tool does not have, and a flag that is not true or false. The MCP SDK checks a client's
+     * arguments against the input schema, but the {@code call} command and definition tests don't go through it, and
+     * an argument that is ignored gives a wrong answer that looks right.
+     */
+    private static void checkArguments(Tool tool, Map<String, Object> args) {
+        Map<?, ?> properties = (Map<?, ?>) tool.inputSchema().get("properties");
+        args.forEach((name, value) -> {
+            // Without row history the schema has no asOf; its own check says why it can't be used.
+            if (!properties.containsKey(name) && !name.equals("asOf")) {
+                throw new ToolException(ToolException.Code.INVALID_PARAMETER, "Unknown argument '" + name + "'; "
+                        + tool.name() + " takes " + (properties.isEmpty() ? "none"
+                        : String.join(", ", properties.keySet().stream().map(String::valueOf).sorted().toList())));
+            }
+            if (value != null && !(value instanceof Boolean) && properties.get(name) instanceof Map<?, ?> schema
+                    && "boolean".equals(schema.get("type"))) {
+                throw new ToolException(ToolException.Code.INVALID_PARAMETER, "'" + name + "' must be true or false");
+            }
+        });
     }
 
     /** Tools that only describe the model, from memory, need no database connection. */
@@ -1192,6 +1220,17 @@ public final class ToolService {
                     throw new ToolException(ToolException.Code.INVALID_PARAMETER,
                             "Each orderBy entry needs 'by' (an attribute path)");
                 }
+                for (Object key : m.keySet()) {
+                    if (!key.equals("by") && !key.equals("dir")) {
+                        throw new ToolException(ToolException.Code.INVALID_PARAMETER,
+                                "Unknown orderBy key '" + key + "'; use by and dir");
+                    }
+                }
+                Object dir = m.get("dir");
+                if (dir != null && !dir.equals("asc") && !dir.equals("desc")) {
+                    throw new ToolException(ToolException.Code.INVALID_PARAMETER,
+                            "orderBy 'dir' must be asc or desc, not '" + dir + "'");
+                }
                 AttributePath p = AttributePath.resolveVisible(d, by);
                 if (Visibility.of(p.last()).isMasked()) {
                     throw new ToolException(ToolException.Code.INVALID_PARAMETER,
@@ -1205,7 +1244,7 @@ public final class ToolService {
                     asOf.checkPath(d, p);
                 }
                 Expression e = p.toExpression(eb, Set.of());
-                q.addOrdering("desc".equalsIgnoreCase(String.valueOf(m.get("dir"))) ? e.descending() : e.ascending());
+                q.addOrdering("desc".equals(dir) ? e.descending() : e.ascending());
             }
         }
         for (String key : Mappings.keyAttributes(d)) {
