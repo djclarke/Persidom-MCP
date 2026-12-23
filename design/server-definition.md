@@ -1724,7 +1724,7 @@ A brute-force run would otherwise write one security event line per request ([S4
 
 ### 5.9 Operator control file (*proposed 2026-12-23*, roadmap M23 and M25)
 
-An administrator can stop or slow a running server's database traffic without a restart, by writing one small YAML file that the server reads every 5 seconds. Without a file, or with an empty one, service is normal. The file can only restrict: it cannot turn on writes, raise a limit, or change sign-in. Nothing here is built. The choices still open are in [S37](open-questions.md#s37-how-an-operator-declares-maintenance).
+An administrator can stop or slow a running server's database traffic without a restart, by writing one small YAML file that the server reads every 5 seconds. Without a file, or with an empty one, service is normal. The file can only restrict: it cannot turn on writes, raise a limit, or change sign-in. Nothing here is built. What is settled is in [decision S37](decisions.md#s37-the-operator-control-file), and what is still open in [S37](open-questions.md#s37-details-of-the-operator-control-file).
 
 #### 5.9.1 The file
 
@@ -1841,7 +1841,7 @@ A throttle limits how many calls run at once, not how many run in a minute, so m
 
 Replace the file in one step (write a new file beside it, then rename it), so that the server never reads half of it. If it does, the content is usually invalid and the next read corrects it.
 
-**Starting while the database is down.** Today a server connects at startup, so one that restarts during maintenance connects once, and fails if the database is down. [M22](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56) (start without the database) removes this gap.
+**Starting while the database is down.** Today a server connects at startup, so one that restarts during maintenance connects once, and fails if the database is down. [M22](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56) ([#287](https://github.com/djclarke/Persidom-MCP/issues/287), also 0.3.0) removes this gap: a server that starts during maintenance makes no connection until maintenance ends.
 
 #### 5.9.6 Who may write it, and what is logged
 
