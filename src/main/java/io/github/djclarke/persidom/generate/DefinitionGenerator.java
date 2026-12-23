@@ -28,6 +28,7 @@ import java.util.stream.Stream;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
 import io.github.djclarke.persidom.definition.MappingFiles;
+import io.github.djclarke.persidom.definition.PasswordSource;
 import io.github.djclarke.persidom.model.EntityKind;
 import io.github.djclarke.persidom.model.KeyGeneration;
 import io.github.djclarke.persidom.model.KindXml;
@@ -45,12 +46,12 @@ public final class DefinitionGenerator {
      * @param title what the data is, for agents ({@code server.title}), or null for none
      * @param url JDBC URL, written as the default of an environment reference
      * @param user database user, written as the default of an environment reference
-     * @param passwordEnv environment variable holding the password, or null for none
+     * @param password where the password is kept, or null for none
      */
-    public record Options(String name, String title, String url, String user, String passwordEnv) {
+    public record Options(String name, String title, String url, String user, PasswordSource password) {
 
         public Options(String name, String url, String user, String passwordEnv) {
-            this(name, null, url, user, passwordEnv);
+            this(name, null, url, user, passwordEnv == null ? null : PasswordSource.env(passwordEnv));
         }
     }
 
@@ -616,6 +617,12 @@ public final class DefinitionGenerator {
         return options.name().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", "_").replaceAll("^_+|_+$", "");
     }
 
+    /** The environment variable the definition reads the password from. */
+    private String passwordVariable() {
+        return options.password() == null || options.password().variable() == null ? envPrefix() + "_DB_PASSWORD"
+                : options.password().variable();
+    }
+
     private String descriptor() {
         String prefix = envPrefix();
         StringBuilder y = new StringBuilder("apiVersion: persidom/v1\n");
@@ -634,8 +641,10 @@ public final class DefinitionGenerator {
         y.append("connection:\n");
         y.append("  url: ").append(envWithDefault(prefix + "_DB_URL", options.url())).append('\n');
         y.append("  user: ").append(envWithDefault(prefix + "_DB_USER", options.user())).append('\n');
-        y.append("  password: \"").append(options.passwordEnv() == null ? "${env:" + prefix + "_DB_PASSWORD:-}"
-                : "${env:" + options.passwordEnv() + "}").append("\"\n");
+        // A password kept on this machine is the fallback of a variable, so the same definition runs where there is no
+        // such keychain or file: a container, a build or production sets the variable, as it does for the URL.
+        y.append("  password: \"${env:").append(passwordVariable()).append(options.password() == null ? ":-"
+                : options.password().variable() != null ? "" : ":-" + options.password().reference()).append("}\"\n");
         y.append("model:\n  mappings: ").append(MODEL).append("  # one ORM XML file per entity\n");
         // Every definition starts with no monitoring; configuration turns metrics on (docs 5.5.1).
         y.append("monitoring:\n");
@@ -702,8 +711,11 @@ public final class DefinitionGenerator {
                 + "version on the entity they change, or a lock through a relationship (spec 4.9).\n");
         r.append("\nEnvironment: `").append(prefix).append("_DB_URL` and `").append(prefix)
                 .append("_DB_USER` override the defaults in the descriptor. The password comes from `")
-                .append(options.passwordEnv() == null ? prefix + "_DB_PASSWORD" : options.passwordEnv())
-                .append("`.\n");
+                .append(passwordVariable()).append('`');
+        if (options.password() != null && options.password().variable() == null) {
+            r.append(", or where that is not set, from `").append(options.password().reference()).append('`');
+        }
+        r.append(".\n");
         if (!warnings.isEmpty()) {
             r.append("\nWarnings:\n\n");
             warnings.forEach(w -> r.append("- ").append(w).append('\n'));

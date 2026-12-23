@@ -371,6 +371,18 @@ in git can't carry it into a deployment. It is read-only by default because no c
 `--writes definition` turns writes on. Considered and not chosen: a random local token printed at startup (always
 authenticated, but every demo needs a paste), and OAuth with no way out (a quick test would need an identity provider).
 
+### SK19. The password of a design session
+
+*Chosen while building [#269](https://github.com/djclarke/Persidom-MCP/issues/269), 2026-12-22; Doug confirms it with the pull request. Spec 5.3 and 7.1.* `init` and `check` take `--password-from <ref>`, a
+reference such as `keychain:sales-db` or `file:/path`, beside `--password-env`. `init` then writes
+`${env:<NAME>_DB_PASSWORD:-${keychain:sales-db}}`: the variable first, and the place on the designer's machine as its
+default. For this, a default may now be a reference.
+
+Why: a variable exported after an agent started never reaches it, and the keychain does. A definition with the keychain
+alone would fail in the container, the CI build and production, so the hosted path would need an edit. With the variable
+first, nothing changes on the way, as for the URL and the user. Considered and not chosen: the keychain reference alone
+(breaks hosting), and a separate local settings file (one more file to explain, and to keep out of git).
+
 ### Q13a. Multi-caller database identity
 
 *Decided for now, 2026-11-23.* One shared database account; any authenticated user can read whatever that account can

@@ -18,10 +18,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
+import io.github.djclarke.persidom.definition.Reference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
@@ -72,9 +72,6 @@ public final class InstallSettings {
         }
     }
 
-    private static final Pattern ENV = Pattern.compile("\\$\\{env:([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?}");
-    private static final Pattern FILE = Pattern.compile("\\$\\{file:([^}]*)}");
-    private static final Pattern OTHER = Pattern.compile("\\$\\{(?!env:|file:|definition\\.dir)([a-z][a-z0-9-]*):[^}]*}");
     private static final Pattern SECRET_NAME = Pattern.compile("(?i).*(PASSWORD|PASSWD|SECRET|TOKEN|CREDENTIAL|API_?KEY).*");
 
     private final List<Setting> settings;
@@ -116,28 +113,34 @@ public final class InstallSettings {
             }
         } else if (node.isString()) {
             String value = node.asString();
-            Matcher m = ENV.matcher(value);
-            while (m.find()) {
-                String name = m.group(1);
-                boolean sensitive = path.endsWith("password") || SECRET_NAME.matcher(name).matches();
-                Setting previous = out.get(name);
-                if (previous == null) {
-                    out.put(name, new Setting(name, path, m.group(2), sensitive));
-                } else {
-                    // Named by its first use, except that a use outside the HTTP transport wins.
-                    boolean other = !previous.overStdio() && !path.startsWith("transport.");
-                    out.put(name, new Setting(name, other ? path : previous.where(),
-                            other ? m.group(2) : previous.defaultValue(), sensitive || previous.sensitive()));
+            for (Reference r : Reference.in(value)) {
+                String text = path + " (" + value.substring(r.start(), r.end()) + ")";
+                switch (r.scheme()) {
+                    case "env" -> env(r, path, out);
+                    case "file" -> files.add(text);
+                    default -> others.add(text);
                 }
             }
-            Matcher f = FILE.matcher(value);
-            while (f.find()) {
-                files.add(path + " (" + f.group() + ")");
-            }
-            Matcher o = OTHER.matcher(value);
-            while (o.find()) {
-                others.add(path + " (" + o.group() + ")");
-            }
+        }
+    }
+
+    /**
+     * A variable whose default is another reference has no default here. That fallback is where the designer's own
+     * machine keeps the value, such as {@code ${env:SALES_DB_PASSWORD:-${keychain:sales-db}}}, which an installed package
+     * doesn't have, so the package asks for the variable.
+     */
+    private static void env(Reference r, String path, Map<String, Setting> out) {
+        String name = r.name();
+        String defaultValue = r.defaultIsReference() ? null : r.defaultValue();
+        boolean sensitive = path.endsWith("password") || SECRET_NAME.matcher(name).matches();
+        Setting previous = out.get(name);
+        if (previous == null) {
+            out.put(name, new Setting(name, path, defaultValue, sensitive));
+        } else {
+            // Named by its first use, except that a use outside the HTTP transport wins.
+            boolean other = !previous.overStdio() && !path.startsWith("transport.");
+            out.put(name, new Setting(name, other ? path : previous.where(),
+                    other ? defaultValue : previous.defaultValue(), sensitive || previous.sensitive()));
         }
     }
 

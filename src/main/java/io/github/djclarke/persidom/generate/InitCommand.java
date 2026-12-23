@@ -28,6 +28,7 @@ import java.util.function.Function;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
+import io.github.djclarke.persidom.definition.PasswordSource;
 import io.github.djclarke.persidom.definition.ServerDefinition;
 import io.github.djclarke.persidom.model.H2Urls;
 import io.github.djclarke.persidom.model.JdbcDrivers;
@@ -36,23 +37,28 @@ import io.github.djclarke.persidom.tools.ToolService;
 
 /**
  * {@code persidom init}: generates a starter server definition from selected tables
- * (design/server-definition.md 7). The password is read from an environment variable, never from an argument,
- * so it does not show in process listings or shell history.
+ * (design/server-definition.md 7). The password is read from an environment variable, the OS keychain or a
+ * file ({@link PasswordSource}), never from an argument, so it does not show in process listings or shell history.
  */
 public final class InitCommand {
 
-    private final Function<String, String> environment;
+    private final DefinitionLoader loader;
     private final PrintStream out;
 
     public InitCommand(Function<String, String> environment, PrintStream out) {
-        this.environment = environment;
+        this(new DefinitionLoader(environment), out);
+    }
+
+    /** For tests: {@code loader} resolves the password and loads the generated definition. */
+    public InitCommand(DefinitionLoader loader, PrintStream out) {
+        this.loader = loader;
         this.out = out;
     }
 
     public static void usage(PrintStream out) {
         out.println("Usage: java -jar persidom-mcp-server.jar init --url <jdbc-url> --out <dir> [options]");
         out.println("  --user <name>           database user");
-        out.println("  --password-env <VAR>    environment variable holding the password");
+        PasswordSource.USAGE.forEach(out::println);
         out.println("  --name <name>           server name (default: the --out directory name)");
         out.println("  --title <text>          what the data is, in a few words, such as \"Acme online store\"; starts every");
         out.println("                          tool's description, so agents with several servers pick the right one");
@@ -76,7 +82,7 @@ public final class InitCommand {
     public int run(String[] args) {
         String url = null;
         String user = null;
-        String passwordEnv = null;
+        PasswordSource passwordSource = null;
         String name = null;
         String title = null;
         Path outDir = null;
@@ -111,7 +117,12 @@ public final class InitCommand {
                 switch (a) {
                     case "--url" -> url = v;
                     case "--user" -> user = v;
-                    case "--password-env" -> passwordEnv = v;
+                    case "--password-env", "--password-from" -> {
+                        if (passwordSource != null) {
+                            throw new IllegalArgumentException("Give --password-env or --password-from, once");
+                        }
+                        passwordSource = a.equals("--password-env") ? PasswordSource.env(v) : PasswordSource.from(v);
+                    }
                     case "--name" -> name = v;
                     case "--title" -> title = v;
                     case "--out" -> outDir = Path.of(v);
@@ -136,7 +147,7 @@ public final class InitCommand {
             }
             if (io.github.djclarke.persidom.definition.DefinitionLoader.hasLiteralPassword(url)) {
                 throw new IllegalArgumentException("--url holds a password, which init would write into the definition. "
-                        + "Take it out of the URL and name its environment variable with --password-env");
+                        + "Take it out of the URL and say where it is kept with --password-env or --password-from");
             }
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
@@ -150,13 +161,7 @@ public final class InitCommand {
                     : TableSelection.load(selectionFile);
             TableSelection selection = base.with(catalog, schemas, tables, include, exclude, types, depth, direction,
                     maxTables).withKeepColumns(keepColumns);
-            String password = "";
-            if (passwordEnv != null) {
-                password = environment.apply(passwordEnv);
-                if (password == null) {
-                    throw new DefinitionException("Environment variable " + passwordEnv + " is not set");
-                }
-            }
+            String password = passwordSource == null ? "" : passwordSource.resolve(loader);
             // An embedded H2 file is locked to one process; share it so init works beside a running server and
             // the generated server can run as several copies.
             String shared = H2Urls.shareable(url);
@@ -177,7 +182,7 @@ public final class InitCommand {
                 schema = reader.read();
             }
             DefinitionGenerator.Result result = new DefinitionGenerator(schema, selection,
-                    new DefinitionGenerator.Options(serverName, title, url, user, passwordEnv)).write(dir, force);
+                    new DefinitionGenerator.Options(serverName, title, url, user, passwordSource)).write(dir, force);
 
             // Keep a copy of the driver beside the definition (spec 3.3: drivers/ is the default folder), so edit,
             // call and the server find it without --drivers.
@@ -191,7 +196,7 @@ public final class InitCommand {
             }
 
             // Check the output loads and starts against the same database, with the copied drivers.
-            ServerDefinition def = new DefinitionLoader(environment).load(dir);
+            ServerDefinition def = loader.load(dir);
             try (ModelRuntime model = ModelRuntime.start(def, null)) {
                 // Designing needs only the structure: an account that may not read the rows is a warning.
                 ToolService tools = new ToolService(model, false, true, true);
