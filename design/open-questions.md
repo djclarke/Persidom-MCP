@@ -55,20 +55,6 @@ matters for the bundled JRE packages) and OpenFGA (relationship-based, a separat
 called over HTTP with the JDK's client, so the runtime gains no dependency; the policy format question
 ([Q9](#q9-policy-format-and-location)) is settled with F3.
 
-### S41. Supply-chain tools for releases
-
-*Proposed 2026-12-21 (roadmap [F5](roadmap.md#enterprise-integration), [#204](https://github.com/djclarke/Persidom-MCP/issues/204)).*
-Build tools only; nothing ships in the JAR. Proposed: the CycloneDX Maven plugin (Apache-2.0, OWASP) for the SBOM, and
-GitHub's artifact attestations (`actions/attest`, keyless Sigstore signing, free for public repositories, checked
-with `gh attestation verify`) for provenance. Eclipse options considered: Eclipse jbom (Apache-2.0, incubating) also
-writes CycloneDX SBOMs, including from a running JVM, but is not a Maven plugin; the Eclipse Apoapsis project's ORT
-(Apache-2.0) is a licence and vulnerability review toolkit, better suited to a later licence audit than to a release
-step. Alternatives to attestations: Sigstore `cosign` signatures (Apache-2.0) or the SLSA GitHub generator
-(Apache-2.0). Open: whether the SBOM is CycloneDX only or also SPDX (proposed: CycloneDX only).
-Built as proposed on 2026-12-23 with F5; it moves to the decisions with Doug's yes to the tools.
-Doug asked for OWASP Dependency-Check and Dependabot, and agreed to OSV-Scanner, on 2026-12-23
-([S55](decisions.md#s55-vulnerability-scanners)).
-
 ### S34. UNAVAILABLE as its own error code
 
 *Proposed (2026-12-21, roadmap [M18](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56)):*

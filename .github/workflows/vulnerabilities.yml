@@ -30,6 +30,7 @@ on:
     paths:
       - .github/workflows/vulnerabilities.yml
       - etc/security/**
+      - .vex/**
 
 permissions:
   contents: read
@@ -43,6 +44,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Users' scanners read this file from main, so a mistake in it must not get there.
+      - name: Check the VEX file
+        run: |
+          jq -e '."@context" == "https://openvex.dev/ns/v0.2.0" and (.version | type == "number")
+              and (.statements | length > 0) and all(.statements[];
+                  .vulnerability.name and .timestamp and .impact_statement
+                  and (.status | IN("not_affected", "affected", "fixed", "under_investigation"))
+                  and (.status != "not_affected" or .justification)
+                  and all(.products[]; ."@id" == "pkg:maven/io.github.djclarke/persidom-mcp-server"
+                      or (."@id" | startswith("pkg:maven/io.github.djclarke/persidom-mcp-server@"))))' \
+              .vex/persidom-mcp-server.openvex.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

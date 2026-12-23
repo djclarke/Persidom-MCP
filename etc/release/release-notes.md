@@ -51,7 +51,8 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 - **JVM settings.** Desktop bundles and container images come with memory settings, and
   [Running the JVM](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/running-the-jvm.md) helps you size your own.
 - **Proof of what you run.** Every release now has a list of the libraries in the runtime (SBOM) and signed build
-  provenance for each file
+  provenance for each file. The SBOM links to a VEX file, which says which reported vulnerabilities don't affect the
+  runtime, and why
   ([Check where a download was built](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/getting-started.md#check-where-a-download-was-built)).
 - **Fixed:** a container image packaged with `metrics: none` could not start.
 

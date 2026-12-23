@@ -1055,6 +1055,18 @@ the marketplace has room for more plugins later.
 Why: the logic stays in a script that works by hand and in any agent, the skill stays the single source, and a
 checksum guards every download. Pinning to release tags gives plugin users the same tested builds as the zip.
 
+### S41. Supply-chain tools for releases
+
+*Decided 2026-12-23 (Doug, by merging [#282](https://github.com/djclarke/Persidom-MCP/pull/282)), roadmap F5.* Releases
+have a CycloneDX SBOM, written by the CycloneDX Maven plugin (Apache-2.0), and build provenance from GitHub's artifact
+attestations (`actions/attest`, MIT, with keyless Sigstore signing). The SBOM is CycloneDX only, not also SPDX. These are
+build tools; nothing ships in the JAR.
+
+Why: both are free for a public repository, need no key to keep, and users check a file with one `gh` command. Eclipse
+options considered: Eclipse jbom (Apache-2.0, incubating) writes CycloneDX too, but is not a Maven plugin; Eclipse
+Apoapsis (ORT) is a review server, better suited to a later licence audit. Not chosen: signing with `cosign`, and the
+SLSA GitHub generator.
+
 ### S55. Vulnerability scanners
 
 *Decided 2026-12-23 (Doug).* Dependabot watches the repositories, and a weekly workflow checks the libraries that ship
@@ -1068,6 +1080,18 @@ with OWASP Dependency-Check and with OSV-Scanner. OSV-Scanner was agreed on two 
 Both tools only run in the workflow; nothing is added to the JAR. The checks are apart from the test workflow, so a
 vulnerability published overnight doesn't block an unrelated pull request. How to handle a finding is in
 [RELEASING.md](../RELEASING.md#known-vulnerabilities).
+
+### S56. VEX statements in OpenVEX, on main
+
+*Decided 2026-12-23 (Doug).* The project says which vulnerabilities reported for its libraries don't affect the runtime,
+in one [OpenVEX](https://openvex.dev) file on `main`, which every release's SBOM links to. A committer approves each
+statement ([RELEASING.md](../RELEASING.md#vex)).
+
+Why: an SBOM is fixed when a release is made, but vulnerabilities are found afterwards, so the statements have to live
+outside the release. Not chosen: CycloneDX VEX, which names one SBOM's serial number, so each release would need its own
+file. A statement of this form was tried with Trivy 0.77, from the file and through a link in the SBOM. Grype was not
+run: it reads OpenVEX, but by its code (0.124) it takes no product name from a CycloneDX SBOM of an application, so it
+probably won't apply these statements to ours.
 
 ### S22. Docs draft version name
 

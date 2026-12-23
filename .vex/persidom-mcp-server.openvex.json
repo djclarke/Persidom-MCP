@@ -1,0 +1,30 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/djclarke/Persidom-MCP/blob/main/.vex/persidom-mcp-server.openvex.json",
+  "author": "Persidom MCP (https://github.com/djclarke/Persidom-MCP)",
+  "role": "Project maintainers",
+  "timestamp": "2026-12-23T09:34:27Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "@id": "https://nvd.nist.gov/vuln/detail/CVE-2026-54285",
+        "name": "CVE-2026-54285",
+        "aliases": ["GHSA-8988-4f7v-96qf"]
+      },
+      "timestamp": "2026-12-23T09:34:27Z",
+      "products": [
+        {
+          "@id": "pkg:maven/io.github.djclarke/persidom-mcp-server",
+          "subcomponents": [
+            { "@id": "pkg:maven/io.opentelemetry/opentelemetry-api" },
+            { "@id": "pkg:maven/io.opentelemetry/opentelemetry-exporter-prometheus" }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerability is in OpenTelemetry's JavaScript library (npm @opentelemetry/core). The runtime has OpenTelemetry's Java libraries, which scanners that match by product name take for it."
+    }
+  ]
+}

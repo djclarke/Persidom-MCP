@@ -182,9 +182,25 @@ Run the workflow by hand before a release. When it fails, for each finding:
 2. If the finding is wrong (Dependency-Check sometimes takes one library for another), or the vulnerable code can't be
    reached in Persidom MCP, a committer decides so and writes the reason in
    [`etc/security/`](etc/security): `osv-scanner.toml` or `dependency-check-suppressions.xml`. Name the one CVE, and
-   never a whole library.
+   never a whole library. If users' scanners can report it too, also say so in the [VEX file](#vex).
 3. If it is real and has no fix yet, leave the workflow failing, and open a
    [security advisory](https://github.com/djclarke/Persidom-MCP/security/advisories) if users must act.
+
+### VEX
+
+[`.vex/persidom-mcp-server.openvex.json`](.vex/persidom-mcp-server.openvex.json) tells users' scanners which
+vulnerabilities reported for our libraries don't affect the runtime, and why, in [OpenVEX](https://openvex.dev) format.
+Each release's SBOM links to it on `main`, so a statement also reaches releases that are already out. For that reason:
+
+- **Never move or rename the file**, and merge only statements a committer has checked. Users rely on them to ignore a
+  finding.
+- To add a statement, copy one, set its `timestamp` and the file's to now, and add 1 to the file's `version`. The
+  product is `pkg:maven/io.github.djclarke/persidom-mcp-server`, with `@<version>` when it is true for that release
+  only. The libraries go in `subcomponents`, without a version only if it is true for every version.
+- `not_affected` needs a
+  [justification](https://github.com/openvex/spec/blob/main/OPENVEX-SPEC.md#status-justifications), and an
+  `impact_statement` that says why in plain words.
+- If a statement stops being true, add a newer one with the new `status`. Don't delete the old one.
 
 ## Maven Central
 

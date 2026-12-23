@@ -110,6 +110,14 @@ Vulnerability scanners and tools such as Dependency-Track read it. A library tha
 JAR is not listed separately: for example, Nimbus JOSE + JWT carries a copy of Gson. JDBC drivers you add yourself are
 not in it either.
 
+A scanner can report a vulnerability that doesn't affect the runtime, because it is in code the runtime doesn't have or
+use. The project lists those, with the reason, in a [VEX file](https://github.com/djclarke/Persidom-MCP/blob/main/.vex/persidom-mcp-server.openvex.json)
+in [OpenVEX](https://openvex.dev) format, and the SBOM links to it. For example, [Trivy](https://trivy.dev) reads both:
+
+```sh
+trivy sbom persidom-mcp-server-{{ release }}.cdx.json --vex sbom-ref --show-suppressed
+```
+
 ## A server is a definition plus the runtime
 
 The runtime is the same for every server. What makes a server is its **server definition**: a folder of files you
