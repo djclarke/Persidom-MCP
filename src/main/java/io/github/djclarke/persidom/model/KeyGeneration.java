@@ -304,7 +304,7 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
     public static List<Place> places(Connection c, String schema) throws SQLException {
         String current = c.getSchema();
         boolean none = schema == null || schema.isEmpty();
-        if ((current == null || current.isBlank()) && c.getCatalog() != null
+        if ((current == null || current.isBlank()) && c.getMetaData().supportsCatalogsInTableDefinitions()
                 && !c.getMetaData().supportsSchemasInTableDefinitions()) {
             return List.of(new Place(none ? c.getCatalog() : schema.replace("\"", ""), null));
         }

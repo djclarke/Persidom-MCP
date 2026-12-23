@@ -30,6 +30,7 @@ import io.github.djclarke.persidom.definition.ServerDefinition;
 import io.github.djclarke.persidom.edit.EditCommand;
 import io.github.djclarke.persidom.edit.RelationshipsCommand;
 import io.github.djclarke.persidom.generate.InitCommand;
+import io.github.djclarke.persidom.generate.TablesCommand;
 import io.github.djclarke.persidom.http.McpHttpServer;
 import io.github.djclarke.persidom.model.EntityKind;
 import io.github.djclarke.persidom.model.ModelRuntime;
@@ -47,6 +48,7 @@ import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
  * <pre>
  * java -jar persidom-mcp-server.jar --definition &lt;dir&gt; [--drivers &lt;dir&gt;] [--transport http [--no-auth]] [--validate]
  * java -jar persidom-mcp-server.jar --definition &lt;dir&gt; --test [&lt;test&gt;...] [--test-report &lt;dir&gt;]
+ * java -jar persidom-mcp-server.jar tables --url &lt;jdbc-url&gt; [&lt;word&gt;...]
  * java -jar persidom-mcp-server.jar init --url &lt;jdbc-url&gt; --out &lt;dir&gt; [selection options]
  * java -jar persidom-mcp-server.jar edit --definition &lt;dir&gt; &lt;operation&gt; ...
  * java -jar persidom-mcp-server.jar call --definition &lt;dir&gt; &lt;tool&gt; ['&lt;json&gt;']
@@ -70,14 +72,15 @@ public final class Main {
         // started without LANG) the JVM would print every non-ASCII character as '?'. The stdio transport
         // writes UTF-8 bytes itself, so only the command line output needs this.
         System.setErr(utf8(FileDescriptor.err));
-        if ((args.length > 0 && List.of("init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "spring-boot", "secret", "test").contains(args[0]))
+        if ((args.length > 0 && List.of("tables", "init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "spring-boot", "secret", "test").contains(args[0]))
                 || List.of(args).contains("--validate") || List.of(args).contains("--test")) {
             System.setOut(utf8(FileDescriptor.out));
         }
-        if (args.length > 0 && List.of("init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "spring-boot", "secret", "test").contains(args[0])) {
+        if (args.length > 0 && List.of("tables", "init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "spring-boot", "secret", "test").contains(args[0])) {
             String[] rest = java.util.Arrays.copyOfRange(args, 1, args.length);
             configureLogging("warn");
             int code = switch (args[0]) {
+                case "tables" -> new TablesCommand(System::getenv, System.out, System.err).run(rest);
                 case "init" -> new InitCommand(System::getenv, System.out).run(rest);
                 case "edit" -> new EditCommand(System::getenv, System.out, System.err).run(rest);
                 case "relationships" -> new RelationshipsCommand(System::getenv, System.out, System.err).run(rest);
@@ -389,9 +392,9 @@ public final class Main {
         out.println("  --test-report <dir> with --test: write JUnit XML there for CI");
         out.println("  --test --writes none  run only the tests that call no write operation");
         out.println("  A bundled JAR (package --as jar) carries its definition: run it without --definition.");
-        out.println("Design time: init (generate from tables), edit (change the model), call (run one tool),");
+        out.println("Design time: tables (list them), init (generate from tables), edit (change the model), call (run one tool),");
         out.println("package (JAR, desktop bundle or container image to hand to others):");
-        out.println("  ... init --help | edit --help | relationships --help | call --definition <dir> <tool> '<json>' | package --help");
+        out.println("  ... tables --help | init --help | edit --help | relationships --help | call --definition <dir> <tool> '<json>' | package --help");
         out.println("Tests: test add --definition <dir> <tool> '<json>' writes tests/<name>.yaml from an accepted call");
         out.println("Your repository: check (prerequisites), repo create|start|commit|build-file|hosted (repo --help)");
         out.println("Spring Boot: spring-boot --definition <dir> serves it from inside your application (spring-boot --help)");

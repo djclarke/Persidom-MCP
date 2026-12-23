@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Where a command that connects before there is a definition ({@code init}, {@code check}) gets the database
+ * Where a command that connects before there is a definition ({@code tables}, {@code init}, {@code check}) gets the database
  * password: {@code --password-env VAR}, or {@code --password-from} with a reference a definition also accepts, such as
  * {@code keychain:sales-db} or {@code file:/path} (spec 7.1). Never the password itself.
  */

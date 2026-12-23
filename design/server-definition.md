@@ -1750,7 +1750,7 @@ keepColumns: [USERS.API_TOKEN]         # TABLE.COLUMN, glob or regex: mapped alt
 
 | Flag | Selection key |
 |---|---|
-| `--schema` (repeatable), `--catalog` | `schemas`, `catalog` |
+| `--schema` (repeatable), `--catalog` (a database of a MySQL or MariaDB server; elsewhere another catalog than the connection's is refused, since the mapping names only a schema) | `schemas`, `catalog` |
 | `--table A,B` (repeatable) | `tables` |
 | `--include`, `--exclude` (repeatable) | `include`, `exclude` |
 | `--type` (repeatable) | `types` |
@@ -1768,6 +1768,10 @@ A table with no primary key (typically a view) is not mapped, unless `keys` give
 - tables named in an existing `persistence.xml` or ORM file;
 - table comments or tags.
 
+**Listing the tables.** *Built 2026-12-22 (roadmap SK15).* `tables --url <jdbc-url> [--user] [--password-env | --password-from] [--drivers] [--schema]... [--tablespace <pattern>]... [--catalog] [--exclude <pattern>]... [--limit <n>] [<word>...]` lists what there is to select, read-only. A plain word matches part of the name or the comment, in singular or plural (up to three letters: a whole word); a glob or `re:` regex matches the whole name, as `include` does. `--tablespace` (*2026-12-22, Doug*) reads PostgreSQL's catalog, and is refused elsewhere: JDBC metadata has no tablespaces, so each database needs a query of its own (SK20). All schemas are searched but the database's own, since a user who doesn't know the names doesn't know the schema either. Its reader is usually an agent, so the output is bounded: up to `--limit` (40) tables are described (type, estimated rows, key, foreign keys to and from, comment), up to 400 are only named, and more are counted by the start of their name.
+
+When `tables` in a selection names one that isn't found, `init` fails with every such name at once, each with the place the same name exists (another schema, another type, another case) or up to five near names: a typo, another plural or separator, a longer name that contains it, or a comment that mentions it.
+
 ### 7.3 Metadata reads stay scoped
 
 | Step | JDBC call | Scope |
@@ -1778,8 +1782,11 @@ A table with no primary key (typically a view) is not mapped, unless `keys` give
 | Regex | `getTables(..., "%", types)`, filtered in the generator | Names only, selected schemas only |
 | FK expansion | `getImportedKeys` (and `getExportedKeys` for `both`), then `getTables` per related table | Seeds and their neighbours, to `depth` |
 | Details | `getColumns`, `getPrimaryKeys`, `getImportedKeys` | Selected tables only |
+| `tables` command | `getTables(..., "%", types)`; then `getPrimaryKeys`, `getImportedKeys` and `getExportedKeys` per table described | Names, types and comments of every schema; the rest for at most `--limit` tables |
+| `tables`, row estimates | The database's own statistics: `pg_class` and `pg_stat_all_tables`, `information_schema.tables` (MySQL, MariaDB, H2), else `getIndexInfo` with `approximate` | No table is read or counted |
+| A named table that isn't found | `getTables(..., "%", types)` | Names, types and comments, only for the error |
 
-Column, key and foreign key metadata is never read for tables outside the selection. Names are matched exactly after each lookup, because `_` in a name is a LIKE wildcard.
+In `init`, column, key and foreign key metadata is never read for tables outside the selection. Names are matched exactly after each lookup, because `_` in a name is a LIKE wildcard.
 
 ### 7.4 What is generated
 
@@ -1791,9 +1798,9 @@ Column, key and foreign key metadata is never read for tables outside the select
 └── README.md                # tables, relationships, environment variables, warnings
 ```
 
-- **Entities:** one VIRTUAL entity per selected table with a key. Table names become `UpperCamel` (`ORDER_LINE` → `OrderLine`) and columns become `lowerCamel`. Names are not singularized: renaming `Orders` to `Order` is the skill's first suggestion. A schema is written on `<table>` only when the selection names schemas, or the table is outside the connection's own. Everywhere a table or sequence is looked up later (`edit key`, `--validate`, the checks of rights), a name without a schema means the connection's own first.
+- **Entities:** one VIRTUAL entity per selected table with a key. Table names become `UpperCamel` (`ORDER_LINE` → `OrderLine`) and columns become `lowerCamel`. Names are not singularized: renaming `Orders` to `Order` is the skill's first suggestion. A schema is written on `<table>` when the selection names schemas, or when the table is outside the connection's own schema. On a database with catalogs and no schemas (MySQL, MariaDB) the catalog takes the schema's place throughout, in the selection, in foreign key targets and in `<table schema>`, which EclipseLink writes in front of the name. Everywhere a table or sequence is looked up later (`edit key`, `--validate`, the checks of rights), a name without a schema means the connection's own first.
 - **Types** come from `java.sql.Types`: integers → `Integer`/`Long`, `DECIMAL` with scale → `BigDecimal`, `DATE`/`TIME`/`TIMESTAMP` → `java.time`, character → `String`, binary → `byte[]`. A distinct type (a PostgreSQL `DOMAIN`, such as AdventureWorks' `Phone`) maps as the type it is based on (`SOURCE_DATA_TYPE`). MySQL and MariaDB report an unsigned integer as the signed type with `UNSIGNED` in its name; it gets the next larger type (`INT UNSIGNED` → `Long`, `BIGINT UNSIGNED` → `BigInteger`, or `Long` for a version column), and `YEAR` maps to `Integer`. JDBC has no code for the database's UUID type, so it is recognized by its name, `uuid`, and maps to `java.util.UUID`. A column of another type (`jsonb`, `xml`, `BIT(n)` over one bit, ...) is not mapped, with a warning, and neither is a whole table when the column is in its key; the other tables still are. A domain based on `uuid` counts as another type, because the driver reports only the domain's name.
-- **Names the database finds only in quotes** are written quoted in the mapping, with the case the database reported: reserved words (`GROUP`, `ORDER`, `USER`, ...; on MySQL and MariaDB also those the driver lists), other characters than letters, digits, `_` and `$`, and a case other than the one the database folds unquoted names to (JDBC `storesUpperCaseIdentifiers`, `storesLowerCaseIdentifiers`), such as PostgreSQL's `"BlogPost"`. Other names stay unquoted, so a definition can move between databases that fold differently. History DDL and history reads quote the same columns; a history table's default name needs no quotes (`BlogPost_HIST`). A name with a dot or a quote in it is not mapped, with a warning, because EclipseLink splits names at a dot and doesn't escape quotes.
+- **Names the database finds only in quotes** are written quoted in the mapping, with the case the database reported: reserved words (`GROUP`, `ORDER`, `USER`, ...; on MySQL and MariaDB also those the driver lists), other characters than letters, digits, `_` and `$`, and a case other than the one the database folds unquoted names to (JDBC `storesUpperCaseIdentifiers`, `storesLowerCaseIdentifiers`), such as PostgreSQL's `"BlogPost"`. Other names stay unquoted, so a definition can move between databases that fold differently. History DDL and history reads quote the same columns; a history table's default name needs no quotes (`BlogPost_HIST`). A table or column with a dot or a quote in its name, or in its schema's, is not mapped, with a warning, because EclipseLink splits names at a dot and doesn't escape quotes.
 - **Stored credentials are not mapped** (*built 2026-12-22*, roadmap SK16): a column whose name says it holds a password, its hash or salt, a token, a secret or a credential key is not mapped, and is named in the `init` output and the README.
   - The type decides doubtful names: dates, flags, small numbers and texts of up to 3 characters never count, and a larger whole number counts only when the name ends in the credential word. A name ending in `id`, `type`, `count` and similar describes a credential and stays.
   - A foreign key to a column that is not a credential itself stays: `API_KEY` referencing `API_KEYS.ID`.

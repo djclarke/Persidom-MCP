@@ -51,7 +51,9 @@ If you use one of the others, please [open an issue](https://github.com/djclarke
 - **`TINYINT(1)`** is read as true or false, as is usual on these databases. If a column holds other numbers, add
   `tinyInt1isBit=false` to the JDBC URL before running `init`.
 - **`YEAR`** is a number. **`BIT(n)`** with more than one bit is not mapped, with a warning.
-- **Databases on one server.** `init` reads the database in the JDBC URL. To read another one, put its name in the URL.
+- **Databases on one server** take the place of schemas. `init` reads the database in the JDBC URL. For a table in
+  another one, name both (`--table orders,archive.orders`) or use `--schema archive`. The mapping then names that database,
+  and foreign keys into it are followed to the right table.
 - **Generated keys above 9223372036854775807.** MariaDB reports such a key as a negative number to the create that made
   it. The row itself is stored and read correctly.
 

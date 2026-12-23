@@ -103,6 +103,12 @@ public record Identifiers(Folding folding, Set<String> keywords) {
         return names.stream().filter(given.strip()::equalsIgnoreCase).distinct().toList();
     }
 
+    /** Where the schema ends in {@code SCHEMA.TABLE}, either part of which may be in double quotes; -1 without one. */
+    static int schemaEnd(String table) {
+        int dot = table.indexOf('.', table.startsWith("\"") ? Math.max(0, table.indexOf('"', 1)) : 0);
+        return dot > 0 ? dot : -1;
+    }
+
     static boolean quoted(String name) {
         return name.length() > 1 && name.startsWith("\"") && name.endsWith("\"");
     }

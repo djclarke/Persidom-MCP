@@ -42,6 +42,9 @@ import io.github.djclarke.persidom.tools.ToolService;
  */
 public final class InitCommand {
 
+    /** A comma between names, not one inside a name in double quotes. */
+    private static final String NAMES = ",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)";
+
     private final DefinitionLoader loader;
     private final PrintStream out;
 
@@ -130,7 +133,7 @@ public final class InitCommand {
                     case "--drivers" -> drivers = Path.of(v);
                     case "--catalog" -> catalog = v;
                     case "--schema" -> schemas.add(v);
-                    case "--table" -> tables.addAll(Arrays.stream(v.split(",")).map(String::strip)
+                    case "--table" -> tables.addAll(Arrays.stream(v.split(NAMES)).map(String::strip)
                             .filter(t -> !t.isEmpty()).toList());
                     case "--include" -> include.add(v);
                     case "--exclude" -> exclude.add(v);

@@ -60,6 +60,7 @@ The script prints one path, and explains on standard error what it did. It uses,
 Commands:
 
 ```sh
+java -jar $JAR tables --url <jdbc-url> --user <user> --password-from keychain:<name> [<word>...]   # tables to choose from (step 2)
 java -jar $JAR init --url <jdbc-url> --user <user> --password-from keychain:<name> --out <dir> [selection flags]
 java -jar $JAR edit --definition <dir> <operation> ...      # validated model change
 java -jar $JAR edit --definition <dir> undo                 # take back the last edit
@@ -157,9 +158,15 @@ Then confirm the driver and the database answer: `java -jar $JAR check --url <jd
 
 Ask what the data is, in a few words, and whose: "Acme online store", "Payroll for the Ottawa office". That is the server's title, passed to `init` with `--title` (step 3). Every tool's description starts with it, and it is how an agent with several servers connected picks the right one, so it should name the business and the data, not the database. If the user gives a database name (`sales_db`), suggest a better title and let them choose.
 
-Ask what the server is for: the questions agents will answer. Then pick the smallest set of tables that answers them. For a large database, explore by name before generating anything:
+Ask what the server is for: the questions agents will answer. Then pick the smallest set of tables that answers them. Don't ask the user for table names they may not know. List the tables, propose a set with a reason for each, and let the user correct it:
 
-- Start from a few **seed tables** the user names (`--table ORDERS,CUSTOMER`), and pull in related ones with `--follow-fks 1` (outgoing) or `--fk-direction both`. Raise the depth one step at a time.
+```sh
+java -jar $JAR tables --url <jdbc-url> --user <user> --password-from keychain:sales-db --drivers <jar> [<word>...]
+```
+
+It shows comments, estimated rows, keys and foreign keys, and never reads or counts rows. Words come from the user's questions (`tables invoice customer`) and match names and comments; `'SALES_*'` matches whole names. When too many tables match, it only names them: narrow with a word, a pattern, `--schema` or `--tablespace` (PostgreSQL) rather than raising `--limit`. Names can mislead (invoices may be in `ar`), so when a word finds nothing useful, run it without words. Then:
+
+- Start from a few **seed tables** the user agreed to (`--table ORDERS,CUSTOMER`), and pull in related ones with `--follow-fks 1` (outgoing) or `--fk-direction both`. Raise the depth one step at a time.
 - Use **patterns** for families of tables: `--include 'SALES_*'`, or a regex with `--include 're:^(ORD|CUST).*'`. Remove noise with `--exclude '*_AUDIT' --exclude 'TMP_*'`.
 - Scope with `--schema` (it defaults to the connection's schema) and `--type TABLE --type VIEW`.
 - A table or view without a primary key is not mapped until the user says what identifies a row. When `init` warns about one, ask: "PRICE_LIST has no primary key. Which column or columns identify one row?" Offer the unique columns the warning lists, but never choose for them. Put the answer under `keys:` in a selection file and run `init` again.
