@@ -51,13 +51,6 @@ library in the JAR), Cedar (in-process and fast, but its Java library ships a na
 matters for the bundled JRE packages) and OpenFGA (relationship-based, a separate service). Proposed: OPA first,
 called over HTTP with the JDK's client, so the runtime gains no dependency.
 
-### S36. Starting without the database
-
-*Proposed (2026-12-21, roadmap [M22](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56)):*
-`connection.startup: wait | fail`. Proposed default: `wait` over HTTP, where an orchestrator restarts a failed process
-in a loop and readiness already says when to send traffic; `fail` over stdio, so a desktop user sees the problem at
-once. Open: whether `--validate` and `--test` always fail (proposed: yes).
-
 ### S37. Details of the operator control file
 
 *Proposed 2026-12-23 (roadmap [M23 and M25](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56), [#283](https://github.com/djclarke/Persidom-MCP/issues/283)).* What maintenance

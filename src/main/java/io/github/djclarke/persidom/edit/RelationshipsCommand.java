@@ -143,7 +143,7 @@ public final class RelationshipsCommand {
             }
             return 0;
         } catch (DefinitionException e) {
-            err.println("Invalid server definition: " + e.getMessage());
+            err.println(e.report());
             return 1;
         }
     }

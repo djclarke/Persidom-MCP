@@ -95,10 +95,27 @@ public record Descriptor(
 
     /**
      * @param drivers directory of JDBC driver JARs, relative to the definition directory (docs 3.3)
+     * @param startup what a server does when the database is down as it starts, {@link #WAIT} or {@link #FAIL}; null
+     *                for the transport's default ({@link #waits})
      */
-    public record Connection(String url, String user, String password, String drivers, Pool pool) {
+    public record Connection(String url, String user, String password, String drivers, Pool pool, String startup) {
+
+        /** {@code startup}: serve without the database, and connect when it is back. The default over HTTP. */
+        public static final String WAIT = "wait";
+        /** {@code startup}: stop at once. The default over stdio. */
+        public static final String FAIL = "fail";
+
         public Connection {
             pool = pool == null ? new Pool(null, null) : pool;
+        }
+
+        public Connection(String url, String user, String password, String drivers, Pool pool) {
+            this(url, user, password, drivers, pool, null);
+        }
+
+        /** Whether a server on this transport ({@code stdio} or {@code http}) starts without its database. */
+        public boolean waits(String transport) {
+            return startup == null ? "http".equals(transport) : WAIT.equals(startup);
         }
 
         /** Never prints the password, so a logged or printed descriptor cannot leak it. */
@@ -106,7 +123,7 @@ public record Descriptor(
         public String toString() {
             return "Connection[url=" + url + ", user=" + user + ", password="
                     + (password == null || password.isEmpty() ? "<none>" : "****") + ", drivers=" + drivers
-                    + ", pool=" + pool + "]";
+                    + ", pool=" + pool + ", startup=" + startup + "]";
         }
     }
 

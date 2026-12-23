@@ -73,6 +73,7 @@ class ConnectionPoolTest {
         assertInvalid("min: -1", "min must not be negative");
         assertInvalid("waitSeconds: 301", "waitSeconds must be between 0 and 300");
         assertInvalid("queue: -1", "queue must not be negative");
+        assertInvalid("max: 2\n  startup: later", "connection.startup must be wait or fail, found later");
     }
 
     private void assertInvalid(String pool, String message) throws IOException {

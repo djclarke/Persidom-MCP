@@ -40,6 +40,8 @@ final class TcpProxy implements AutoCloseable {
     private volatile String cutText;
     private volatile boolean cutAfterwards;
     private volatile String freezeText;
+    /** Whether what the database sends is thrown away, while the client still waits for it. */
+    private volatile boolean muted;
 
     TcpProxy(String host, int port) throws IOException {
         this.host = host;
@@ -79,6 +81,7 @@ final class TcpProxy implements AutoCloseable {
     }
 
     void allow() {
+        muted = false;
         refusing = false;
     }
 
@@ -157,7 +160,10 @@ final class TcpProxy implements AutoCloseable {
                         refuse();
                         return;
                     }
-                    close(from); // its answer has nowhere to go
+                    muted = true; // the client must not see the cut before the database has acted
+                }
+                if (!fromClient && muted) {
+                    continue;
                 }
                 out.write(buffer, 0, n);
                 out.flush();

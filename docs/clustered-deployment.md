@@ -52,8 +52,9 @@ Each instance opens its own pool, and over HTTP it keeps all `max` connections o
 With `pool.max: 10`, three instances and one extra during an update need 40. PostgreSQL allows 100 in total by default,
 shared with everything else that uses the server.
 
-An instance that can't open its connections doesn't start: it exits with the database's message, such as
-`too many connections`. The instances that already run aren't affected. So check the total before you raise the number of
+An instance that finds no connection to spare when it starts isn't ready: its log has the database's message, such as
+`too many connections`, and it [keeps trying](connections-and-monitoring.md#starting-while-the-database-is-down). With
+`connection.startup: fail` it exits instead. The instances that already run aren't affected. So check the total before you raise the number of
 instances, and lower `pool.max` if there isn't room for it.
 
 ## What each instance keeps to itself

@@ -313,11 +313,38 @@ UNAVAILABLE: The database can't be reached. Nothing was read or changed, and not
   5 seconds, 35 by default. The database's driver can add to that while it closes the connection: expect up to about 45
   seconds, or about 75 over TLS, which MySQL's driver uses by default. Until the first call gives up, hung calls hold their connections, and others can get `BUSY`.
   Setting `queryTimeoutSeconds: 0` turns this limit off too. Opening a connection may take 10 seconds, or 60 while the
-  server starts.
+  server starts, unless it [starts without the database](#starting-while-the-database-is-down).
 - **A slow query isn't an outage.** When the database answers but a statement takes longer than
   `limits.queryTimeoutSeconds`, the call gets `TIMEOUT`. So does a change that waits for a lock for longer than the
   database itself allows (`innodb_lock_wait_timeout` on MySQL and MariaDB, `lock_timeout` on PostgreSQL).
 - **A write cut off as it commits** has an unknown outcome, and [its own answer](writes-and-locking.md#when-a-writes-outcome-is-unknown).
+
+#### Starting while the database is down
+
+A server that starts, or restarts, while its database is down does one of two things:
+
+```yaml
+connection:
+  startup: wait   # or fail. Default wait (http), fail (stdio)
+```
+
+- **`wait`** starts the server without the database. `/health/live` answers `200` and `/health/ready` answers `503`.
+  Agents can connect and see the tools, `list_entities` and `describe_entity` work, and every other call gets
+  `UNAVAILABLE`. The server keeps trying to connect, every 5 seconds at most, or every minute while the database hangs.
+  Once it connects, it makes the usual startup checks and serves every call, with no restart. A warning at startup, and
+  a line when it has connected, say so in the log.
+- **`fail`** stops the server at once, with exit code 1 and `Cannot reach the database: ...`. It suits a desktop client,
+  whose user then sees the problem right away.
+
+Waiting is only for a database that can't be reached or has no connection to spare. These stop the server in both modes,
+also when it finds them only after a wait: a mistake in the definition, missing OAuth settings, a wrong user or password,
+a database name that doesn't exist, or tables that don't fit the model.
+
+If the definition's files change while the server waits, it stops too, so that it never serves a mix of the old and the
+new. `--validate` and `--test` always need the database, and fail without it. In a
+[host application](embedding.md) the setting isn't used: `start()` fails when your `DataSource` gives no connection.
+
+#### How the limits work
 
 The network limit uses JDBC's `setNetworkTimeout`, which the PostgreSQL, MySQL and MariaDB drivers support; H2 ignores it.
 Restarts, outages, hangs and read-only mode are tested on PostgreSQL, MySQL and MariaDB on every change.

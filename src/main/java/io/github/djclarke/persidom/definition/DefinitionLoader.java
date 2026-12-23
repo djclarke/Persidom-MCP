@@ -314,6 +314,9 @@ public final class DefinitionLoader {
             require(http.publicUrl() != null, "transport.http.publicUrl is required with transport.http.auth: it "
                     + "is the OAuth resource and the token audience");
         }
+        String startup = d.connection().startup();
+        require(startup == null || List.of(Descriptor.Connection.WAIT, Descriptor.Connection.FAIL).contains(startup),
+                "connection.startup must be wait or fail, found " + startup);
         Descriptor.Pool pool = d.connection().pool();
         require(pool.max() == null || pool.max() >= 1, "connection.pool.max must be at least 1");
         require(pool.min() == null || pool.min() >= 0, "connection.pool.min must not be negative");

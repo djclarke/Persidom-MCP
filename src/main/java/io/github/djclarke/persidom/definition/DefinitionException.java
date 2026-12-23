@@ -22,4 +22,9 @@ public class DefinitionException extends RuntimeException {
     public DefinitionException(String message, Throwable cause) {
         super(message, cause);
     }
+
+    /** The message with what kind of problem it is, for the command line. */
+    public String report() {
+        return "Invalid server definition: " + getMessage();
+    }
 }
