@@ -114,9 +114,10 @@ condition: { path: order.status, op: eq, value: OPEN }
 
 Versions and to-many relationships cannot be set, and keys cannot change. A created entity's key is a required input when its key generation is `caller` (step c), and is left out otherwise. A new row starts at version 1. Values use the same fixed type contract as reads.
 
-**e. Preview as a dry run.** Validate, then show the user what an agent sends and gets back. Read the row first, so they see the version travel:
+**e. Preview as a dry run.** Mark the entity writable first (`edit set-kind Order writable`; an entity locked through another, such as `OrderLine`, follows its lock holder), because the runtime refuses to try a write on any other kind. Agents still get no write tool: that takes the `tools.writes` entry of step f. If the user decides against the write, set the kind back and delete the write's file. Validate, then show the user what an agent sends and gets back. Read the row first, so they see the version travel:
 
 ```sh
+java -jar $JAR edit --definition defs/sales set-kind Order writable
 java -jar $JAR --definition defs/sales --validate
 java -jar $JAR call --definition defs/sales find_entity '{"entity":"Order","id":1002}'
 java -jar $JAR call --definition defs/sales ship_order '{"id":1002,"version":1,"shippedAt":"2026-11-23T10:30:00-05:00"}'
@@ -124,7 +125,7 @@ java -jar $JAR call --definition defs/sales ship_order '{"id":1002,"version":1,"
 
 The result has `"dryRun": true` and nothing is written. For an entity with changed-attributes locking, send `expected` values instead of a version, and show a wrong expected value to produce the `CONFLICT`. Also show a stale version (`"version": 0`) so the user sees the `CONFLICT` an agent gets (its `details.refresh` is the read to make before deciding whether the change is a duplicate, a conflict, or still applies), and a row that fails the condition (`PRECONDITION_FAILED`). A `PERMISSION_DENIED` means the account lacks a grant.
 
-**f. Enable the entity's actions.** Only when the user confirms, mark the entity writable (`edit set-kind Customer writable`; an entity locked through another, such as `OrderLine`, follows its lock holder), then add it with exactly the actions agreed in step a:
+**f. Enable the entity's actions.** Only when the user confirms, add the entity to the descriptor with exactly the actions agreed in step a:
 
 ```yaml
 tools:
