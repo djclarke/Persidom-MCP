@@ -1100,6 +1100,10 @@ the marketplace has room for more plugins later.
 - The runtime JAR is found by a script in the skill (`scripts/persidom-runtime.sh`), not by the agent: a JAR the user
   names, then a clone's build, then a release, downloaded once into `~/.persidom-mcp/` and checked against the
   release's `SHA256SUMS`. JDBC drivers come from Maven Central the same way, checked against Central's SHA-1.
+- *Added 2026-12-23 ([#241](https://github.com/djclarke/Persidom-MCP/issues/241)):* the same script finds Java 21 or later before it downloads
+  anything, and when there is none can download the Eclipse Temurin JRE 21, the runtime that packages bundle, into the
+  same folder. It never installs one or changes the `PATH`; the commands name that Java by its path. The download is a
+  command of its own (`java download`), so that finding the JAR can't start it: the skill asks first.
 - The release is named in the skill's `runtime-version` file. The release build writes its own version there in the
   skills zip, so a skill from a release always uses that release's runtime. On `main` the file names the last
   published release. *Changed 2026-12-22 ([#240](https://github.com/djclarke/Persidom-MCP/issues/240)):* the release tag carries its own version there

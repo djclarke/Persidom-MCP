@@ -4,7 +4,7 @@ There are two ways to start:
 
 | You want to | Do this |
 |---|---|
-| Create an MCP server for your own database | [Install the skill](building-a-definition.md#install-the-skill), open your coding agent in your own folder, and ask it to "create an MCP server for my database". You need Java 21 or later, but no clone and no Maven build: the skill downloads the released runtime for you. [Building a server definition](building-a-definition.md) explains the steps, and the [Chinook walkthrough](../samples/chinook/from-scratch/README.md) runs them on stock Chinook in PostgreSQL. |
+| Create an MCP server for your own database | [Install the skill](building-a-definition.md#install-the-skill), open your coding agent in your own folder, and ask it to "create an MCP server for my database". You need no clone, no Maven build and no Java to begin with: the skill downloads the released runtime for you, and offers to download Java if you have none. [Building a server definition](building-a-definition.md) explains the steps, and the [Chinook walkthrough](../samples/chinook/from-scratch/README.md) runs them on stock Chinook in PostgreSQL. |
 | See a server working first | Clone this repository and carry on with this page, which builds the runtime and runs the small H2 sample. The [Chinook](../samples/chinook/README.md) and [AdventureWorks](../samples/adventureworks/README.md) samples are larger, on PostgreSQL. |
 
 The skill, [create-mcp-for-database](../skills/create-mcp-for-database/SKILL.md), works in any agent that supports
