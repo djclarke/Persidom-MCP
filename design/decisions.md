@@ -230,6 +230,18 @@ for a private key. An opt-out was considered and rejected: the stock container d
 fixed by setting the mode or, for a non-root pod on Kubernetes (where `fsGroup` adds group read), by passing the
 secret as an environment variable or copying it in an init container.
 
+### C16. The database password is plain text to EclipseLink
+
+*Decided 2026-12-23 (Doug), roadmap C16 ([#298](https://github.com/djclarke/Persidom-MCP/issues/298)).* Persidom does
+not use EclipseLink-encrypted passwords. It gives EclipseLink the password as the reference resolved to, and turns off
+EclipseLink's decryption (`PlainPassword`).
+
+Why: the key of EclipseLink's encryption (`JCEEncryptor`) is a constant in its public source, so an encrypted password
+in a package can be read by anyone who has the package. The decryption also broke good passwords: EclipseLink takes one
+of 32 or more hexadecimal characters for an encrypted value, and the server didn't start. An encryptor of our own would
+need a key, which has to be stored somewhere too. A password outside a vault belongs in a `${file:...}` secret that only
+the server's account can read ([C10](#c10-a-secret-file-others-can-read-stops-the-server)), or in the OS keychain.
+
 ### S50. Stored credentials are not served by a generated definition
 
 *Decided 2026-12-22 (Doug), [#266](https://github.com/djclarke/Persidom-MCP/issues/266); how they are kept out changed the next day, in [S54](#s54-sensitive-columns-are-mapped-and-hidden-by-default).*

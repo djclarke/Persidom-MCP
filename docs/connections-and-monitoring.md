@@ -80,6 +80,9 @@ A literal password fails validation, and so does one inside `connection.url` (`?
 References are substituted into parsed values, so an environment value can't
 change the YAML's structure.
 
+The password reaches the database exactly as the reference gives it, so any characters work. Give the password itself:
+one encrypted with EclipseLink's own tool isn't decrypted, because the key of that encryption is public.
+
 Give the server an account with only the rights the definition needs: `SELECT`, plus the grants its writes use. The server
 logs a warning at startup when the account is a PostgreSQL superuser, or when it can change a mapped table and the
 definition has no writes. It can't see rights the account holds through a role, so check those yourself.

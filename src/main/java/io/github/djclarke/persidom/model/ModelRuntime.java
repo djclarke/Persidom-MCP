@@ -200,6 +200,7 @@ public final class ModelRuntime implements AutoCloseable {
             props.put(PersistenceUnitProperties.JDBC_USER, offline ? "sa" : nullToEmpty(d.connection().user()));
             props.put(PersistenceUnitProperties.JDBC_PASSWORD,
                     offline ? "" : nullToEmpty(d.connection().password()));
+            props.put(PersistenceUnitProperties.LOGIN_ENCRYPTOR, PlainPassword.class.getName());
         }
         // One shared read/write pool. ConnectionGate admits at most max calls, so none waits inside it.
         // CONNECTION_POOL_MIN and friends are only suffixes: the property is eclipselink.connection-pool.min.
