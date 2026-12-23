@@ -1104,6 +1104,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#list-it-in-the-mcp-registry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        List it in the MCP Registry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-is-in-a-package" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1475,6 +1486,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#list-it-in-the-mcp-registry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        List it in the MCP Registry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-is-in-a-package" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1611,6 +1633,11 @@ columns and rights, reads no rows, and is safe to run against production. No pac
   --validate-against &lt;url&gt;     also run the full startup check against this database
   --no-build                   image: write the build context only
   --jvm-options "&lt;options&gt;"    mcpb and image: JVM options in place of the defaults ("" for the JVM's own)
+  --registry-name &lt;name&gt;       also write the MCP Registry's server.json (see below), with:
+    --remote-url &lt;url&gt;           the hosted server's public address
+    --image-ref &lt;ref&gt;            where you push the image
+    --bundle-url &lt;url&gt;           the release download folder that holds the desktop bundles
+    --registry-description &lt;text&gt;  up to 100 characters (default: from the definition)
 </code></pre></div>
 <p><code>--as</code> can be repeated or given a list (<code>--as jar,mcpb</code>). Packages are named <code>&lt;name&gt;-&lt;version&gt;[-&lt;target&gt;]</code>.</p>
 <p><strong>You name the targets.</strong> <code>package</code> never guesses them from your machine, because the people installing a bundle
@@ -1703,6 +1730,79 @@ and <code>docker run -e JDK_JAVA_OPTIONS=...</code> replaces them at run time. S
 or without Docker, it prints the <code>docker build</code> commands instead. The <code>Dockerfile</code> lists the environment variables
 the server reads, and settings stay <code>${env:...}</code> and <code>${file:...}</code> references that the orchestrator supplies as
 environment variables and mounted secrets.</p>
+<h2 id="list-it-in-the-mcp-registry">List it in the MCP Registry<a class="headerlink" href="#list-it-in-the-mcp-registry" title="Permanent link">&para;</a></h2>
+<p>The <a href="https://registry.modelcontextprotocol.io">MCP Registry</a> is a public list of MCP servers that clients and other
+catalogs read. <strong>Most servers for a company's own database don't belong there.</strong> For a server that is meant for the
+public, <code>package</code> can write the <code>server.json</code> file that the registry takes. It writes the file only when you give
+<code>--registry-name</code>, and it never publishes anything: you do that with the registry's own tool.</p>
+<div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>package<span class="w"> </span>--definition<span class="w"> </span>my-server<span class="w"> </span>--as<span class="w"> </span>image<span class="w"> </span>--target<span class="w"> </span>linux-x64<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--registry-name<span class="w"> </span>io.github.acme/my-server<span class="w"> </span>--remote-url<span class="w"> </span>https://mcp.example.com/mcp
+</code></pre></div>
+<p>This writes <code>target/packages/my-server-1.0.0-server.json</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"$schema"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"io.github.acme/my-server"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Acme product catalog"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Products, prices and availability from the Acme catalog."</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1.0.0"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"remotes"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"streamable-http"</span><span class="p">,</span><span class="w"> </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://mcp.example.com/mcp"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><strong>The name</strong> is <code>&lt;namespace&gt;/&lt;server&gt;</code>, and the registry checks that the namespace is yours when you publish. Use
+<code>io.github.&lt;account&gt;/&lt;server&gt;</code> to prove it with a GitHub sign-in, or your domain reversed (<code>com.example/&lt;server&gt;</code>) to
+prove it with a DNS record or a file on your site.</p>
+<p><strong>Say where the server is found</strong>, with at least one of these. Give every form in one <code>package</code> command, since each run
+writes the file afresh.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it lists</th>
+<th>What must be there before you publish</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--remote-url</code> (recommended)</td>
+<td>The hosted server. Users only sign in</td>
+<td>The server, running at that public HTTPS address. It must be the same address as <code>transport.http.publicUrl</code>, or signing in fails</td>
+</tr>
+<tr>
+<td><code>--image-ref</code>, with <code>--as image</code></td>
+<td>The container image, for people who run it against their own database</td>
+<td>The image, public, on Docker Hub, GitHub Container Registry, Quay, or a Google, Azure or Microsoft registry, under the version's own tag</td>
+</tr>
+<tr>
+<td><code>--bundle-url</code>, with <code>--as mcpb</code></td>
+<td>Every desktop bundle built in this run, each with its SHA-256</td>
+<td>Those same files, attached to a GitHub or GitLab release. The URL is the release's download folder, such as <code>https://github.com/acme/my-server/releases/download/v1.0.0</code>. A rebuilt bundle has another SHA-256, so upload the ones from this run</td>
+</tr>
+</tbody>
+</table>
+<p>The bundled JAR can't be listed: the registry has no type for it.</p>
+<p><strong>Check the file, then publish it</strong> with
+<a href="https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/quickstart.mdx"><code>mcp-publisher</code></a>:</p>
+<div class="highlight"><pre><span></span><code>mcp-publisher<span class="w"> </span>login<span class="w"> </span>github
+mcp-publisher<span class="w"> </span>publish<span class="w"> </span>target/packages/my-server-1.0.0-server.json
+</code></pre></div>
+<p>Before you do, know that:</p>
+<ul>
+<li><strong>A listed image or bundle is public, and so is the definition inside it:</strong> table and column names, instructions, and
+  the defaults of <code>${env:NAME:-default}</code> settings, such as a database host. A hosted server's entry shows only its
+  address. The file itself never holds those defaults. It names the image's settings and marks which are required and
+  which are secret.</li>
+<li><strong>A published version can't be changed.</strong> Raise <code>server.version</code> and package again. The registry reads an <code>x</code> in a
+  pre-release name, such as <code>1.0.0-next.1</code>, as a version range, so <code>package</code> refuses it.</li>
+<li><strong>The description</strong> is the first sentence of <code>server.instructions</code> when it fits in 100 characters, else the title.
+  <code>package</code> prints it. Set your own with <code>--registry-description</code>.</li>
+<li><strong>An image for two targets</strong> needs one tag that covers both. After pushing <code>my-server:1.0.0-linux-x64</code> and
+  <code>my-server:1.0.0-linux-aarch64</code> to your registry, join them with
+  <code>docker buildx imagetools create -t &lt;image-ref&gt; &lt;first&gt; &lt;second&gt;</code>.</li>
+<li><strong>An image proves who owns it</strong> with the label <code>io.modelcontextprotocol.server.name</code>, which <code>package</code> sets when you
+  give <code>--registry-name</code>. An image built without it can't be listed.</li>
+</ul>
+<p>The registry is in preview, so its rules can change. These were checked on 2026-12-23. Another catalog, such as the
+Eclipse AI Registry, has its own approval: an entry here doesn't put a server there.</p>
 <h2 id="what-is-in-a-package">What is in a package<a class="headerlink" href="#what-is-in-a-package" title="Permanent link">&para;</a></h2>
 <p>Every form holds the same pieces:</p>
 <table>
