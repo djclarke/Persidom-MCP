@@ -20,6 +20,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -30,6 +33,7 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.generate.SchemaReader;
@@ -147,6 +151,21 @@ class TablesCommandTest {
         Run unset = run(MAX, "--url", URL, "--user", "sa", "--password-env", "OTHER");
         assertEquals(1, unset.code());
         assertTrue(unset.err().contains("OTHER is not set"), unset.err());
+    }
+
+    @Test
+    void takesThePasswordFromAFile(@TempDir Path dir) throws Exception {
+        Path file = Files.writeString(dir.resolve("pw"), "secret\n");
+        if (Files.getFileStore(file).supportsFileAttributeView("posix")) {
+            Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
+        }
+        Run r = run(MAX, "--url", URL, "--user", "sa", "--password-from", "file:" + file, "customer");
+        assertEquals(0, r.code(), r.err());
+        assertTrue(r.out().contains("  CUSTOMER: "), r.out());
+        assertEquals(2, tables("--password-from", "file:" + file).code(), "only one of the two");
+        Run literal = run(MAX, "--url", URL, "--user", "sa", "--password-from", "hunter2");
+        assertEquals(2, literal.code());
+        assertFalse(literal.err().contains("hunter2"), literal.err());
     }
 
     private static String notFound(String... tables) {

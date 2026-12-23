@@ -28,6 +28,7 @@ import java.util.function.Predicate;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
+import io.github.djclarke.persidom.definition.PasswordSource;
 import io.github.djclarke.persidom.model.H2Urls;
 import io.github.djclarke.persidom.model.JdbcDrivers;
 
@@ -72,7 +73,7 @@ public final class TablesCommand {
         out.println("  <word>                  only tables with the word in their name or comment; ORDER* or re:^ORD.*$");
         out.println("                          matches the whole name, as init --include does. Several words: any of them");
         out.println("  --user <name>           database user");
-        out.println("  --password-env <VAR>    environment variable holding the password");
+        PasswordSource.USAGE.forEach(out::println);
         out.println("  --drivers <dir|jar>     JDBC driver JAR, or a folder of them");
         out.println("  --schema <s>            only this schema (repeatable; default: all but the database's own)");
         out.println("  --catalog <c>           catalog to search (default: the connection's)");
@@ -85,7 +86,7 @@ public final class TablesCommand {
     public int run(String[] args) {
         String url = null;
         String user = null;
-        String passwordEnv = null;
+        PasswordSource passwordSource = null;
         String catalog = null;
         Path drivers = null;
         int limit = DEFAULT_LIMIT;
@@ -112,7 +113,12 @@ public final class TablesCommand {
                 switch (a) {
                     case "--url" -> url = v;
                     case "--user" -> user = v;
-                    case "--password-env" -> passwordEnv = v;
+                    case "--password-env", "--password-from" -> {
+                        if (passwordSource != null) {
+                            throw new IllegalArgumentException("Give --password-env or --password-from, once");
+                        }
+                        passwordSource = a.equals("--password-env") ? PasswordSource.env(v) : PasswordSource.from(v);
+                    }
                     case "--drivers" -> drivers = Path.of(v);
                     case "--schema" -> schemas.add(v);
                     case "--catalog" -> catalog = v;
@@ -133,8 +139,8 @@ public final class TablesCommand {
                 throw new IllegalArgumentException("--url is required");
             }
             if (DefinitionLoader.hasLiteralPassword(url)) {
-                throw new IllegalArgumentException("--url holds a password. Take it out of the URL and name its "
-                        + "environment variable with --password-env");
+                throw new IllegalArgumentException("--url holds a password. Take it out of the URL and say where "
+                        + "it is kept with --password-env or --password-from");
             }
         } catch (NumberFormatException e) {
             err.println("--limit takes a number");
@@ -146,13 +152,7 @@ public final class TablesCommand {
         }
 
         try {
-            String password = "";
-            if (passwordEnv != null) {
-                password = environment.apply(passwordEnv);
-                if (password == null) {
-                    throw new DefinitionException("Environment variable " + passwordEnv + " is not set");
-                }
-            }
+            String password = passwordSource == null ? "" : passwordSource.resolve(new DefinitionLoader(environment));
             try (JdbcDrivers loaded = JdbcDrivers.load(drivers == null ? null : drivers.toAbsolutePath());
                  Connection c = DriverManager.getConnection(H2Urls.shareable(url), user == null ? "" : user, password)) {
                 c.setReadOnly(true);

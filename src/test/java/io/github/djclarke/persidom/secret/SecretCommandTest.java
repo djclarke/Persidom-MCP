@@ -94,4 +94,19 @@ class SecretCommandTest {
         assertTrue(text.contains("missing: No keychain entry 'sales-db'"), text);
         assertTrue(text.contains("2 references do not resolve."), text);
     }
+
+    @Test
+    void checkSaysWhichOfAVariableAndItsFallbackIsUsed(@TempDir Path dir) throws Exception {
+        entries.put("sales-db", "s3cret");
+        Files.writeString(dir.resolve("persidom.yaml"), """
+                connection:
+                  password: ${env:SALES_DB_PASSWORD:-${keychain:sales-db}}
+                """);
+        assertEquals(0, run(Map.of(), "", "check", dir.toString()));
+        assertTrue(out.toString().contains("not set, found in ${keychain:sales-db}"), out.toString());
+        out.reset();
+        entries.clear();
+        assertEquals(1, run(Map.of(), "", "check", dir.toString()));
+        assertTrue(out.toString().contains("missing: Environment variable SALES_DB_PASSWORD is not set"), out.toString());
+    }
 }
