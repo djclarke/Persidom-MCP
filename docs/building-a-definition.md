@@ -228,11 +228,12 @@ Type names as you know them: case matters only when two names differ in nothing 
 PostgreSQL's `"BlogPost"`. If there is a `"BLOGPOST"` too, `init` asks for the exact name in double quotes:
 `--table '"BlogPost"'`. The same goes for `--schema`, `SCHEMA.TABLE`, and the tables and columns under `keys:`.
 
-Most definitions need only plain table names: a name without a schema is looked for in the connection's own schema, and
-the mapping then names no schema either. For a table elsewhere, name its schema: `--table orders,hr.orders` makes the
-entities `Orders` and `OrdersHr`, and the mapping of the second one says `schema="hr"`, so each reads its own table.
-Foreign keys between the two schemas are mapped to the right one as well. On MariaDB and MySQL, name another database
-of the server the same way. A tablespace never has to be named, because the database finds a table without it.
+The mapping uses the plain name wherever that is enough: a table in the connection's own schema is written without the
+schema, and a name without quotes. For a table elsewhere, name its schema: `--table orders,archive.orders` makes the
+entities `Orders` and `OrdersArchive`, and the second is written with its schema. Foreign keys between the two are
+mapped to the right one, even when both have a table of the same name. With `--schema`, every table is written with its
+schema, so the definition doesn't depend on the connection's. On MariaDB and MySQL, name another database of the server
+the same way. A tablespace never has to be named, because the database finds a table without it.
 
 A table can't be mapped when its name, or its schema's, contains a dot or a double quote. `init` skips it with a
 warning.

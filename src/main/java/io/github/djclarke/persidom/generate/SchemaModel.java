@@ -35,20 +35,29 @@ public record SchemaModel(List<Table> tables, List<Sequence> sequences, List<Str
         this(tables, List.of(), warnings);
     }
 
-    /** The sequence named {@code name} (optionally {@code schema.name}), compared case-insensitively, or null. */
+    /**
+     * The sequence named {@code name} (optionally {@code schema.name}), compared case-insensitively, or null. Without a
+     * schema, one in the connection's own comes first, as other schemas may have a sequence of that name.
+     */
     public Sequence sequence(String name) {
         String n = name.replace("\"", "");
+        Sequence elsewhere = null;
         for (Sequence s : sequences) {
-            String qualified = s.schema() == null ? s.name() : s.schema() + "." + s.name();
-            if (s.name().equalsIgnoreCase(n) || qualified.equalsIgnoreCase(n)) {
+            if (s.schema() != null && (s.schema() + "." + s.name()).equalsIgnoreCase(n)) {
                 return s;
             }
+            if (s.name().equalsIgnoreCase(n)) {
+                if (s.schema() == null || currentSchema == null || currentSchema.equals(s.schema())) {
+                    return s;
+                }
+                elsewhere = elsewhere == null ? s : elsewhere;
+            }
         }
-        return null;
+        return elsewhere;
     }
 
     /**
-     * A database sequence in the selected schemas, from {@code information_schema.sequences}.
+     * A database sequence, from {@code information_schema.sequences}.
      *
      * @param increment its {@code INCREMENT BY}, which must equal the mapping's allocation size
      */

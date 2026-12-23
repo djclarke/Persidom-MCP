@@ -82,6 +82,13 @@ public final class SchemaReader {
                     + "for every table in the selected schemas); the generator never scans a whole database "
                     + "by default");
         }
+        if (!databases && selection.catalog() != null && connection.getCatalog() != null
+                && !selection.catalog().equalsIgnoreCase(connection.getCatalog())) {
+            // The mapping names a schema only, so the server would read the connection's table of the same name.
+            throw new DefinitionException("The connection is to " + connection.getCatalog() + ", and tables of "
+                    + selection.catalog() + " can't be mapped from there. Name " + selection.catalog()
+                    + " in the JDBC URL instead of --catalog");
+        }
         // No schemas given: the connection's current schema (or any schema, for drivers without one).
         List<String> given = databases && selection.catalog() != null ? List.of(selection.catalog())
                 : selection.schemas();
@@ -365,7 +372,7 @@ public final class SchemaReader {
     }
 
     /**
-     * The sequences of the selected schemas, from the SQL standard's {@code information_schema.sequences}
+     * The sequences of every schema, since a column can draw from one outside its own, from the SQL standard's {@code information_schema.sequences}
      * (H2 and PostgreSQL have it), so key generation can name them with their increment. A database without
      * that view gives none, and keys are then mapped from the column metadata alone.
      */
@@ -376,9 +383,6 @@ public final class SchemaReader {
                      + "FROM information_schema.sequences")) {
             while (rs.next()) {
                 String schema = rs.getString(1);
-                if (!schemas.contains(null) && schemas.stream().noneMatch(x -> x.equalsIgnoreCase(schema))) {
-                    continue;
-                }
                 try {
                     out.add(new SchemaModel.Sequence(schema, rs.getString(2), Long.parseLong(rs.getString(3).strip())));
                 } catch (NumberFormatException | NullPointerException e) {
@@ -525,15 +529,6 @@ public final class SchemaReader {
             return s;
         }
         return s.replace(escape, escape + escape).replace("%", escape + "%").replace("_", escape + "_");
-    }
-
-    /**
-     * The catalog that metadata lookups must name: the connection's, on a database that has catalogs and no schemas
-     * (MySQL and MariaDB, where they are the databases of a server). Without it their drivers search every database
-     * the account can see, and a table of the same name in another one may be read instead. Null elsewhere.
-     */
-    public static String catalogOf(Connection c) throws SQLException {
-        return c.getSchema() == null ? c.getCatalog() : null;
     }
 
     private String schemaText() {

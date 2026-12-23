@@ -215,6 +215,13 @@ class TablesCommandTest {
         assertTrue(message.contains("CUSTOMER"), message);
     }
 
+    @Test
+    void anotherCatalogIsRefusedWhereTheMappingCannotNameIt() {
+        TableSelection s = new TableSelection("OTHER", null, List.of("CUSTOMER"), null, null, null, null, null, null);
+        String message = assertThrows(DefinitionException.class, () -> new SchemaReader(db, s).read()).getMessage();
+        assertTrue(message.contains("Name OTHER in the JDBC URL"), message);
+    }
+
     /** One name in several schemas, and names that need quotes: each entity reads the table that was named. */
     @Test
     void eachTableOfAMixOfSchemasIsMappedAsItself(@TempDir Path dir) throws Exception {
