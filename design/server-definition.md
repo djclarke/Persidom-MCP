@@ -1734,6 +1734,153 @@ PostgreSQL only, by JDBC URL; on another database `audit.session` other than `of
 - **Isolation.** The server has its own EclipseLink session of dynamic entities and registers no `META-INF/persistence.xml`, so it never touches the host's persistence units, whichever provider they use.
 - **Artifact.** `persidom-mcp-server` with the classifier `embedded` holds only the runtime's classes; its libraries come as ordinary Maven dependencies. No Spring code is in this repository.
 
+### 5.9 Operator control file (*proposed 2026-12-23*, roadmap M23 and M25)
+
+An administrator can stop or slow a running server's database traffic without a restart, by writing one small YAML file that the server reads every 5 seconds. Without a file, or with an empty one, service is normal. The file can only restrict: it cannot turn on writes, raise a limit, or change sign-in. Nothing here is built. What is settled is in [decision S37](decisions.md#s37-the-operator-control-file), and what is still open in [S37](open-questions.md#s37-details-of-the-operator-control-file).
+
+#### 5.9.1 The file
+
+Maintenance, with everything set:
+
+```yaml
+maintenance:
+  from: 2026-12-24T02:00:00-05:00     # optional; default: now
+  until: 2026-12-24T06:00:00-05:00    # optional; default: until the file changes
+  block: all                          # all (default) or writes
+  message: The sales database is being upgraded.   # optional; agents pass it on to their users
+```
+
+A throttle:
+
+```yaml
+throttle:
+  maxCalls: 2                         # calls using the database at once, in each instance
+  until: 2026-12-23T18:00:00-05:00    # optional; from works here too
+```
+
+In a hurry, `maintenance: true` is enough.
+
+| Key | Rules |
+|---|---|
+| `maintenance` | `true`, `false` or the keys below. Wins when both sections are in force |
+| `throttle` | `maxCalls` is required |
+| `from`, `until` | ISO-8601 with an offset or `Z`. A time without an offset is refused, because containers usually run in UTC. `until` must be after `from`. Compared with the server's own clock |
+| `block` | `all` refuses every call that uses the database. `writes` refuses only the write tools |
+| `message` | One line of plain text, at most 300 characters |
+| `maxCalls` | 1 or more. It only lowers `connection.pool.max`: a higher number has no effect, with a warning. To stop all calls, use `maintenance` |
+
+Unknown keys are errors, as in the descriptor. A section with nothing under it (`maintenance:` alone) is an error too, since it could mean either on or off. The file is at most 64 KB and takes no `${...}` references.
+
+`from` makes a scheduled window the same mechanism: the administrator writes the file days ahead. For a repeating window, a scheduled job writes the file. So the descriptor needs no window of its own.
+
+When `until` passes, the section ends by itself. For work that may overrun, leave `until` out, put the estimate in `message`, and empty the file when the work is done.
+
+#### 5.9.2 Where the server looks
+
+The first of these that is set:
+
+1. `--control-file <path>` on the command line;
+2. `control.file` in `persidom.yaml`, which takes `${env:...}` like any setting;
+3. the default for how the server runs:
+
+| How it runs | Default path | How the administrator writes it |
+|---|---|---|
+| Container image | `/etc/persidom/control.yaml`. `package` creates the empty folder, owned by root, and the server's `mcp` user can only read it | `docker cp control.yaml <container>:/etc/persidom/`, or a mounted folder |
+| Kubernetes, from that image | The same | A ConfigMap mounted as the folder `/etc/persidom` (below) |
+| Server JAR or bundled JAR, stdio or HTTP | `~/.persidom/control/<server.name>.yaml`, in the home folder of the account that runs the server | Any editor, or a script |
+| Desktop bundle (`.mcpb`) | The same, on each user's computer | Each user, or the company's device management. No one file reaches every desktop: use the database account's connection limit for that |
+| Embedded, Spring Boot included | None | The host sets a path: `PersidomServer`'s `controlFile(Path)`, and `persidom.control-file` in the starter |
+
+So a server nobody prepared can still be throttled, except an embedded one. The startup line names the path, and says whether a file is there. The path must be outside the definition folder, because a file inside it would change the definition's fingerprint in the audit log (5.5).
+
+On Kubernetes, deploy the ConfigMap from the start with an empty file, and edit it when needed:
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sales-mcp-control
+data:
+  control.yaml: ""            # normal service
+---
+# in the Deployment's pod template
+volumes:
+  - name: control
+    configMap: { name: sales-mcp-control }
+containers:
+  - name: mcp
+    volumeMounts:
+      - { name: control, mountPath: /etc/persidom, readOnly: true }
+```
+
+Mount the folder, never the single file. Kubernetes does not update a `subPath` mount, and a Docker bind mount of one file keeps showing the old file after an editor replaces it.
+
+#### 5.9.3 How a running server notices a change
+
+- **It reads the file again every 5 seconds** and compares the content. It does not use file events (`WatchService`): Java does not require them to report [changes made on a remote system](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/WatchService.html), as on a network volume, and Kubernetes changes a mounted file by switching a symbolic link. The interval is fixed.
+- **`from` and `until` are checked on every call,** so they take effect on time, not at the next read.
+- **On its own thread.** A network volume that hangs delays the next change, never a call.
+- **How long it takes.** About 5 seconds for a local file, plus the volume's own caching on a network volume. A ConfigMap is slower, often a minute or more: Kubernetes copies it to each pod [on the kubelet's periodic sync](https://kubernetes.io/docs/concepts/configuration/configmap/#mounted-configmaps-are-updated-automatically).
+- **Several instances.** Each reads its own path, so all must see the same file: one ConfigMap, or one shared folder. They don't change at the same moment: seconds apart with a shared folder, up to a minute or so with a ConfigMap. `maxCalls` is per instance, like `pool.max`: 4 instances at 2 allow 8 calls.
+
+#### 5.9.4 What changes
+
+**Maintenance**, with `block: all`:
+
+- A call that uses the database gets `UNAVAILABLE` (M18) at once, with `reason: maintenance`, `until` when set, and the administrator's `message`. The text says that nothing was read or changed, and to tell the user rather than retry before `until`. Calls waiting for a connection get the same answer.
+- `list_entities` and `describe_entity` keep working. They read the model from memory.
+- Calls already running finish. The server then closes its pooled connections and opens none until maintenance ends. A host's own `DataSource` (5.8) keeps its connections.
+- `/health/ready` answers `200` without touching the database, with `"mode": "maintenance"` and `until`. A `503` would make the load balancer drop the instance, and agents would see a connection error instead of the message.
+- **When it is safe to start the work:** `/health/ready` on each instance shows `mode: maintenance` and `inUse: 0`. The log says the same (5.9.6).
+
+With `block: writes`, only write tools are refused. Reads, connections and the health check stay as they are.
+
+**Throttle:** at most `maxCalls` calls use the database at once. The others wait as they do for a full pool (5.6), then get `BUSY` with `reason: throttled`. The waiting line shrinks to 4 for each allowed call, if `pool.queue` is higher. When the limit drops, running calls finish and no new one starts until the count is under it. `/health/ready` shows `maxCalls`.
+
+A throttle limits how many calls run at once, not how many run in a minute, so many fast calls can still add up. Slow queries are the usual cause of load, and this limits those.
+
+#### 5.9.5 When something is wrong
+
+| Case | What the server does |
+|---|---|
+| The file can't be parsed, or breaks a rule above | Keeps the last valid state, and logs an error with the line. A typo never ends maintenance or starts it |
+| The file can't be read (permissions, a failing volume), or its folder is gone | The same |
+| The file is deleted, and its folder is still there | Normal service |
+| `until` has passed, also when the file is read for the first time | The section has no effect. The log warns that the file is out of date |
+| A valid file is there at startup | It applies before the first call |
+| An invalid or unreadable file is there at startup | The server does not start: it has no last valid state, and guessing could send traffic to a database under maintenance |
+| The folder of a path set with 1 or 2 above is missing at startup | The server does not start, so a wrong path shows at once. A missing default folder is normal |
+
+Replace the file in one step (write a new file beside it, then rename it), so that the server never reads half of it. If it does, the content is usually invalid and the next read corrects it.
+
+**Starting while the database is down.** Today a server connects at startup, so one that restarts during maintenance connects once, and fails if the database is down. [M22](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56) ([#287](https://github.com/djclarke/Persidom-MCP/issues/287), also 0.3.0) removes this gap: a server that starts during maintenance makes no connection until maintenance ends.
+
+#### 5.9.6 Who may write it, and what is logged
+
+- **Permission to write the file is the permission to use it.** The server only reads it, and has no tool, endpoint or scope that changes it, so no agent or MCP caller can. On Kubernetes, that is whoever may edit the ConfigMap.
+- **The text reaches agents.** `message` goes to the model as the administrator's words, so write access to the file deserves the same care as write access to the definition. The server warns when any user on the machine can write to the file or its folder.
+- **Each change is one line on the audit stream** (the server log when `logging.audit` is `false`), from each instance: when a state starts, ends or changes, and when the last running call finishes in maintenance.
+- **It can't say who made the change,** because a file doesn't tell the server. The Kubernetes audit log, or the repository the file is deployed from, can.
+- Refused calls are `tool_call` lines as usual, with the outcome `UNAVAILABLE` or `BUSY`. With metrics on, gauges show maintenance (0 or 1) and the call limit in force.
+
+```json
+{"time":"2026-12-24T07:00:02.120Z","event":"control_change","mode":"maintenance","previous":"normal","block":"all",
+ "until":"2026-12-24T06:00:00-05:00","file":"/etc/persidom/control.yaml","inUse":3,"definition":"sha256:c8a1..."}
+{"time":"2026-12-24T07:00:09.870Z","event":"control_drained","mode":"maintenance","definition":"sha256:c8a1..."}
+```
+
+#### 5.9.7 Why a file
+
+| Option | For | Against |
+|---|---|---|
+| **A file the server reads (proposed)** | No restart. Works the same over stdio, HTTP and embedded. Survives a restart. Nothing new to secure. Scripts and deployment tools already write files | Every instance must see it. A ConfigMap takes about a minute. The server can't log who wrote it |
+| An admin endpoint with its own OAuth scope | Takes effect at once, and knows who called | Behind a load balancer a call reaches one instance, and the state is lost when that instance restarts, so it would need a shared store. One more endpoint to secure. Nothing for stdio |
+| A setting in `persidom.yaml` | Reviewed with the definition | Needs a restart of every instance, and changes the definition's fingerprint |
+| A row in the database | Every instance sees it | It needs the database that is about to stop |
+| A process signal | No file | Carries no end time or message, and Windows has none |
+
+An endpoint could be added later for callers who need the audit identity. It would set the same states.
+
 ## 6. Validation at startup
 
 The runtime refuses to start, with a clear message, if any of these fail:

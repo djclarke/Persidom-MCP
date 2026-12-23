@@ -89,13 +89,15 @@ on request.
 in a loop and readiness already says when to send traffic; `fail` over stdio, so a desktop user sees the problem at
 once. Open: whether `--validate` and `--test` always fail (proposed: yes).
 
-### S37. How an operator declares maintenance
+### S37. Details of the operator control file
 
-*Proposed (2026-12-21, roadmap [M23](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56)):*
-options are a window in the descriptor (start, end, message), a flag file the server watches, or an admin endpoint
-behind its own OAuth scope. Proposed: the flag file first (no new endpoint to secure, works the same for stdio and
-HTTP), the descriptor window second. Open: whether maintenance refuses only writes or reads too (proposed: a setting,
-writes only by default).
+*Proposed 2026-12-23 (roadmap [M23 and M25](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56), [#283](https://github.com/djclarke/Persidom-MCP/issues/283)).* What maintenance
+refuses and how it ends are settled ([decision S37](decisions.md#s37-the-operator-control-file)). Two details of
+[spec 5.9](server-definition.md#59-operator-control-file-proposed-2026-12-23-roadmap-m23-and-m25) are still to confirm:
+
+- **The scheduled window.** Proposed: `from` in the same file, instead of a window in the descriptor, which would need
+  a restart to announce.
+- **An invalid file at startup.** Proposed: the server does not start. The alternative is to start in maintenance.
 
 ### S32. Skills served by a generated server
 

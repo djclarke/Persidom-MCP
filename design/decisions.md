@@ -374,6 +374,18 @@ counters would need shared state. The summary line is named for every refusal, n
 counts every refusal. No new library: Jetty's `DoSHandler` for the per-source limit, and one small leaky bucket that
 also serves as its tracker, because failed sign-ins and callers are only known after the servlet has read the token.
 
+### S37. The operator control file
+
+*Decided 2026-12-23 (Doug), for 0.3.0, [#283](https://github.com/djclarke/Persidom-MCP/issues/283),
+[spec 5.9](server-definition.md#59-operator-control-file-proposed-2026-12-23-roadmap-m23-and-m25).* An administrator
+declares maintenance in a control file that the running server reads.
+
+- **Maintenance refuses reads and writes** unless the file says `block: writes`. Why: the aim is no database traffic.
+- **Maintenance ends by itself at `until`.** Without `until` it lasts until the file changes, which is the choice for
+  work that may overrun. Why: a forgotten file must not keep the server closed.
+- **A server can start while its database is down** (M22, [#287](https://github.com/djclarke/Persidom-MCP/issues/287)), in the same release. Why: servers are often
+  restarted during maintenance, and would otherwise fail to start.
+
 ### S45. Secure by default
 
 *Decided 2026-12-22 (Doug), [#229](https://github.com/djclarke/Persidom-MCP/issues/229) and [#230](https://github.com/djclarke/Persidom-MCP/issues/230), spec 5.4.4.* HTTP always assumes OAuth: the server
