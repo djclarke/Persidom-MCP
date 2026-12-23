@@ -1957,7 +1957,8 @@ that some of the skill's commands may be missing. <code>PERSIDOM_MCP_HOME</code>
 <a href="../getting-started/#check-where-a-download-was-built">where the release's JAR was built</a>, and refuses it otherwise. Run <code>sh scripts/persidom-runtime.sh --help</code> in the skill's folder for
 the details.</p>
 <p>The skill is a plain <code>SKILL.md</code> in the open <a href="https://agentskills.io">Agent Skills</a> format: a name, a description and
-instructions. It uses no features of one particular agent. Everything it does is a shell command (<code>init</code>, <code>edit</code>,
+instructions, with the details of each step in its <code>references/</code> folder. Your agent reads those files only when it reaches
+the step, so keep the whole folder together when you copy the skill. It uses no features of one particular agent. Everything it does is a shell command (<code>init</code>, <code>edit</code>,
 <code>relationships</code>, <code>call</code>, <code>--validate</code>) or a file it writes, so any coding agent that supports Agent Skills and can run
 commands can follow it. Where each agent looks for skills (the skills download goes in one of these folders):</p>
 <table>
