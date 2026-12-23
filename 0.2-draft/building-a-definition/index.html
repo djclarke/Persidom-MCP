@@ -584,6 +584,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#tables-without-a-primary-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tables without a primary key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#types-that-are-not-mapped" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -644,6 +655,17 @@
     <span class="md-ellipsis">
       
         Empty tables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#foreign-keys-to-a-unique-column" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Foreign keys to a unique column
       
     </span>
   </a>
@@ -1520,6 +1542,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#tables-without-a-primary-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tables without a primary key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#types-that-are-not-mapped" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1580,6 +1613,17 @@
     <span class="md-ellipsis">
       
         Empty tables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#foreign-keys-to-a-unique-column" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Foreign keys to a unique column
       
     </span>
   </a>
@@ -1848,7 +1892,9 @@ java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<
 </code></pre></div>
 <p><code>init</code> reads only the metadata of the tables you select, writes a definition, and then starts it against the same
 database. With <code>--drivers</code> (a driver JAR, or a folder of them), it copies the driver into the definition's
-<code>drivers/</code> folder, so <code>edit</code>, <code>call</code> and the server find it from then on. It reports success only for a definition that runs. The connection is opened read-only.</p>
+<code>drivers/</code> folder, so <code>edit</code>, <code>call</code> and the server find it from then on. It reports success only for a definition that runs:
+when the server would not start on this database, <code>init</code> fails and names the tables to leave out. (An account that may
+not read the rows is only a warning, so you can still design with it.) The connection is opened read-only.</p>
 <h3 id="where-the-password-comes-from">Where the password comes from<a class="headerlink" href="#where-the-password-comes-from" title="Permanent link">&para;</a></h3>
 <p>The password is never an argument, so it stays out of your shell's history and of process listings. Say where it is
 kept, with one of:</p>
@@ -1937,6 +1983,13 @@ it is <code>"${env:DB_PW}"</code> alone.</p>
 </tr>
 </tbody>
 </table>
+<p>Type names as you know them: case matters only when two names differ in nothing else. <code>--table blogpost</code> finds
+PostgreSQL's <code>"BlogPost"</code>. If there is a <code>"BLOGPOST"</code> too, <code>init</code> asks for the exact name in double quotes:
+<code>--table '"BlogPost"'</code>. The same goes for <code>--schema</code>, <code>SCHEMA.TABLE</code>, and the tables and columns under <code>keys:</code>.</p>
+<p>The mapping uses the plain name wherever that is enough: a table in the connection's own schema is written without the
+schema, and a name without quotes. A table elsewhere (<code>--table orders,archive.orders</code>) is written with its schema, and
+foreign keys between the two are mapped to the right one, even when both have a table of the same name. With
+<code>--schema</code>, every table is written with its schema, so the definition doesn't depend on the connection's.</p>
 <p><code>--max-tables</code> (default 200) fails rather than generating a huge model.</p>
 <p>For more than a couple of flags, put the selection in a <code>selection.yaml</code> and pass <code>--selection</code>. The format is in
 <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#72-choosing-tables">spec 7.2</a>. It can also name a key for a view or keyless table (<code>keys:</code>),
@@ -1954,6 +2007,11 @@ generated definition keeps a copy, so you can regenerate it later.</p>
 <li>One entity per table, each in its own mapping file, <code>model/&lt;Entity&gt;.xml</code>. <code>ORDER_LINE</code> becomes <code>OrderLine</code> in
   <code>model/OrderLine.xml</code>, and columns become <code>lowerCamel</code> attributes. Names are not singularized, so <code>ORDERS</code> becomes
   <code>Orders</code> until you rename it. See <a href="#the-model-folder">The model folder</a>.</li>
+<li>A name the database finds only in quotes (<code>"BlogPost"</code> on PostgreSQL, <code>max-access</code>, a reserved word such as <code>order</code>)
+  is quoted in the mapping, and works like any other. A name with a dot or a quote inside it can't be mapped: that
+  column or table is not mapped, with a warning.</li>
+<li>A table or view without a primary key is not mapped until you name its key. See
+  <a href="#tables-without-a-primary-key">Tables without a primary key</a>.</li>
 <li>Foreign keys between selected tables become relationships, as described in <a href="#relationships">Relationships</a> below.
   A foreign key to an unselected table stays a plain attribute (<code>productId</code>).</li>
 <li>Integer columns named <code>VERSION</code>, <code>ROW_VERSION</code>, <code>OPT_LOCK</code>, <code>OPTLOCK</code>, <code>LOCK_VERSION</code> or <code>OBJ_VERSION</code> become
@@ -1971,6 +2029,17 @@ generated definition keeps a copy, so you can regenerate it later.</p>
 <li>On MariaDB and MySQL, unsigned integers get a type that holds every value. See
   <a href="../connections-and-monitoring/#mariadb-and-mysql">MariaDB and MySQL</a>.</li>
 </ul>
+<h3 id="tables-without-a-primary-key">Tables without a primary key<a class="headerlink" href="#tables-without-a-primary-key" title="Permanent link">&para;</a></h3>
+<p>Every entity needs a unique identifier, and only you can say what identifies a row when the database doesn't. So <code>init</code>
+doesn't map a table or view that declares no primary key. It warns, and lists the columns that are unique and never
+null, if there are any, as candidates. Name the column or columns in the selection file and run <code>init</code> again:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">include</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"*"</span><span class="p p-Indicator">]</span>
+<span class="nt">keys</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">PRICE_LIST</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">PRODUCT_ID</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">VALID_FROM</span><span class="p p-Indicator">]</span>
+</code></pre></div>
+<p>The columns must identify exactly one row: with a key that repeats, agents get one of the rows for all of them. A key
+named here also replaces a declared one. Agents find a row by the entity's key (<code>find_entity</code>), so settle this before you
+edit the definition: <code>init</code> writes the model anew.</p>
 <h3 id="types-that-are-not-mapped">Types that are not mapped<a class="headerlink" href="#types-that-are-not-mapped" title="Permanent link">&para;</a></h3>
 <p><code>jsonb</code> and <code>json</code>, arrays, <code>xml</code>, <code>inet</code>, <code>interval</code>, <code>tsvector</code> and other types special to one database are not
 mapped, and neither is a PostgreSQL domain based on <code>uuid</code>. A JSON or array column has no fixed shape in the database, so the server could
@@ -2119,9 +2188,14 @@ rows is counted as usual, so treat its numbers with the same care.</p>
 <td>As for any other</td>
 </tr>
 <tr>
-<td>A foreign key to a unique key other than the primary key</td>
-<td>A plain attribute holding the value, with a warning</td>
-<td>Name the unique column as that table's key in the selection, <code>keys: { entity: [id] }</code>, and generate again; or filter on the value</td>
+<td>Foreign keys to a unique column that isn't the primary key</td>
+<td>A relationship, like any other. If the declared key has several columns, it is not mapped as a relationship but as a plain attribute, with a warning. See <a href="#foreign-keys-to-a-unique-column">below</a></td>
+<td><code>keys:</code> in the selection</td>
+</tr>
+<tr>
+<td>Two foreign keys that share a column</td>
+<td>Both relationships; the first one writes the shared column</td>
+<td>As for any other</td>
 </tr>
 <tr>
 <td>A unique foreign key</td>
@@ -2130,6 +2204,18 @@ rows is counted as usual, so treat its numbers with the same care.</p>
 </tr>
 </tbody>
 </table>
+<h4 id="foreign-keys-to-a-unique-column">Foreign keys to a unique column<a class="headerlink" href="#foreign-keys-to-a-unique-column" title="Permanent link">&para;</a></h4>
+<p>Some databases give a table a natural primary key, such as a code, and refer to it everywhere by a unique <code>id</code>. <code>init</code>
+maps these foreign keys as relationships too, and the table keeps its declared key: an invoice that holds the party's
+<code>id</code> shows its <code>party</code> as <code>{"code": "ACME"}</code>, and a write names the party by that code. The unique column stays an
+attribute of the target, and <code>edit</code> refuses to remove it while a relationship refers to it.</p>
+<p>There is one exception. When the declared key has several columns, EclipseLink can't map a foreign key of one column to
+it, so Persidom MCP doesn't either. The table keeps its declared key, and the foreign key is not mapped as a
+relationship: its column is mapped as a plain attribute, with a warning in the <code>init</code> output and the README. If you
+want the relationship, you can name the unique column as the entity's key in the
+<a href="#tables-without-a-primary-key">selection</a>.</p>
+<p>In <a href="../history-and-as-of/">row history</a>, a version shows such a reference as the value the foreign key held
+(<code>{"id": 7}</code>), not the target's key.</p>
 <h4 id="ownership-what-a-delete-takes-with-it">Ownership: what a delete takes with it<a class="headerlink" href="#ownership-what-a-delete-takes-with-it" title="Permanent link">&para;</a></h4>
 <p>A collection <code>init</code> maps is <strong>owned</strong>: its rows belong to the parent, so deleting an order deletes its lines in the
 same transaction (EclipseLink's <code>private-owned</code>). A delete never follows a to-one relationship, so deleting an order

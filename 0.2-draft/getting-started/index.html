@@ -1654,8 +1654,8 @@ definition that has writes with a read-only account.</p>
 <p><strong>It is safe to run against production.</strong> It changes nothing and reads no rows of your tables: it asks for each
 table's columns with a condition that is never true, and looks rights up in the database's catalog. The one
 exception is an entity whose keys come from a counter table, where it reads the counter and the highest key.</p>
-<p><code>edit</code> and <code>init</code> report the same mismatches as warnings, so you can design with an account that may not read the
-rows, and repair a model one edit at a time after the database changed.</p>
+<p><code>edit</code> reports the same mismatches as warnings, and so does <code>init</code> for rights that are missing, so you can design with
+an account that may not read the rows, and repair a model one edit at a time after the database changed.</p>
 <h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>target/persidom-mcp-server-0.2.0-SNAPSHOT.jar<span class="w"> </span>--definition<span class="w"> </span>samples/sales-db
 </code></pre></div>
