@@ -276,7 +276,7 @@ class GeneratorTest {
             assertTrue(text.contains("CRED.USERS.SESSION_TOKEN\n"), text);
             assertTrue(text.contains("CRED.SESSIONS (the whole table: TOKEN is in its key)"), text);
             assertTrue(text.contains("Users.birthDate (CRED.USERS.BIRTH_DATE)"), text);
-            assertFalse(text.contains("stay basic attributes"), text);
+            assertFalse(text.contains("not mapped as a relationship"), text);
         }
         try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(n -> null).load(out))) {
             assertEquals(Set.of("ApiKeys", "Users"), model.entities().keySet());
@@ -594,17 +594,25 @@ class GeneratorTest {
     }
 
     @Test
-    void aTableWithoutAPrimaryKeyIsKeyedByWhatItsForeignKeysUse() throws Exception {
-        String url = unique("uniquenokey", "CREATE TABLE UQ_NOKEY (ID INT NOT NULL UNIQUE);"
+    void aTableWithoutAPrimaryKeyIsMappedOnlyWithTheKeyTheUserNames() throws Exception {
+        String url = unique("uniquenokey", "CREATE TABLE UQ_NOKEY (ID INT NOT NULL UNIQUE, OLD INT UNIQUE, "
+                + "TOKEN VARCHAR(9) NOT NULL UNIQUE);"
                 + "CREATE TABLE UQ_CHILD (ID INT PRIMARY KEY, NOKEY_ID INT, "
                 + "CONSTRAINT ONE FOREIGN KEY (NOKEY_ID) REFERENCES UQ_NOKEY(ID), "
                 + "CONSTRAINT TWICE FOREIGN KEY (NOKEY_ID) REFERENCES UQ_NOKEY(ID));");
         Path out = dir.resolve("nokey");
         assertEquals(0, init("--url", url, "--user", "sa", "--out", out.toString(), "--include", "*"));
         String readme = Files.readString(out.resolve("README.md"));
-        assertTrue(readme.contains("The key here is ID, which foreign keys refer to, as the table declares none"), readme);
-        assertEquals(Map.of("UQ_NOKEY", List.of("ID")),
-                TableSelection.load(out.resolve(TableSelection.FILE)).keys(), "generating again keeps the key");
+        assertTrue(readme.contains("PUBLIC.UQ_NOKEY (BASE TABLE) has no primary key; not mapped. To map it, name the column or "
+                + "columns that identify a row under 'keys' in the selection (unique and never null: ID)"), readme);
+        assertTrue(readme.contains("-> UQ_NOKEY is to a table that is not mapped"), readme);
+        assertFalse(Files.exists(out.resolve("model/UqNokey.xml")));
+
+        Path sel = dir.resolve("named.yaml");
+        Files.writeString(sel, "include: ['*']\nkeys: { uq_nokey: [id] }\n");
+        assertEquals(0, init("--url", url, "--user", "sa", "--out", out.toString(), "--force", "--selection",
+                sel.toString()));
+        assertTrue(Files.readString(out.resolve("model/UqChild.xml")).contains("referenced-column-name=\"ID\""));
     }
 
     @Test
@@ -620,7 +628,7 @@ class GeneratorTest {
 
     /** EclipseLink refuses a one-column foreign key to an entity with a key of several columns. */
     @Test
-    void aUniqueColumnReplacesAKeyOfSeveralColumns() throws Exception {
+    void aForeignKeyToAUniqueColumnBesideAKeyOfSeveralColumnsStaysAPlainColumn() throws Exception {
         String url = unique("uniquecomposite", "CREATE TABLE UQ_ENTITY (NAME VARCHAR(9), KIND INT, ID INT NOT NULL UNIQUE, "
                 + "PRIMARY KEY (NAME, KIND));"
                 + "CREATE TABLE UQ_BILL (ID INT PRIMARY KEY, ENTITY_ID INT REFERENCES UQ_ENTITY(ID), NAME VARCHAR(9), "
@@ -630,24 +638,23 @@ class GeneratorTest {
         Path out = dir.resolve("composite");
         assertEquals(0, init("--url", url, "--user", "sa", "--out", out.toString(), "--include", "*"));
         String readme = Files.readString(out.resolve("README.md"));
-        assertTrue(readme.contains("The key here is ID, which foreign keys refer to, not the declared NAME, KIND"), readme);
-        assertFalse(readme.contains("Warnings:"), readme);
-        assertEquals(Map.of("UQ_ENTITY", List.of("ID")), TableSelection.load(out.resolve(TableSelection.FILE)).keys());
+        assertTrue(readme.contains("PUBLIC.UQ_BILL foreign key [ENTITY_ID] -> UQ_ENTITY is to unique columns [ID], which "
+                + "EclipseLink can't map while the key has 2 columns (NAME, KIND), so it is not mapped as a relationship"), readme);
+        assertEquals(Map.of(), TableSelection.load(out.resolve(TableSelection.FILE)).keys());
         try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(n -> null).load(out))) {
             Map<?, ?> bill = (Map<?, ?>) new ToolService(model).call("find_entity",
                     Map.of("entity", "UqBill", "id", 1, "depth", 1)).get("item");
-            assertEquals(List.of("A", "B"), bill.values().stream().filter(Map.class::isInstance)
+            assertEquals(10, ((Number) bill.get("entityId")).intValue(), bill.toString());
+            assertEquals(List.of("B"), bill.values().stream().filter(Map.class::isInstance)
                     .map(e -> ((Map<?, ?>) e).get("name")).map(String::valueOf).sorted().toList(), bill.toString());
         }
 
-        // Naming the declared key keeps it, and says what that costs.
-        Path sel = dir.resolve("declared.yaml");
-        Files.writeString(sel, "include: ['*']\nkeys: { UQ_ENTITY: [NAME, KIND] }\n");
+        // Someone who wants that relationship can name the unique column as the key.
+        Path sel = dir.resolve("chosen.yaml");
+        Files.writeString(sel, "include: ['*']\nkeys: { UQ_ENTITY: [ID] }\n");
         assertEquals(0, init("--url", url, "--user", "sa", "--out", out.toString(), "--force", "--selection",
                 sel.toString()));
-        readme = Files.readString(out.resolve("README.md"));
-        assertTrue(readme.contains("PUBLIC.UQ_BILL foreign key [ENTITY_ID] -> UQ_ENTITY is to unique columns [ID], which "
-                + "can't be mapped while the key has 2 columns (NAME, KIND)"), readme);
+        assertTrue(Files.readString(out.resolve("model/UqBill.xml")).contains("referenced-column-name=\"ID\""));
     }
 
     @Test

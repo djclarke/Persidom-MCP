@@ -86,11 +86,7 @@ public final class DefinitionGenerator {
     public DefinitionGenerator(SchemaModel schema, TableSelection selection, Options options) {
         this.schema = schema;
         this.names = schema.identifiers();
-        // A key chosen from the foreign keys is written down, so generating again with more tables keeps it.
-        Map<String, List<String>> chosen = new LinkedHashMap<>();
-        schema.tables().stream().filter(t -> schema.replacedKeys().containsKey(t.qualifiedName()))
-                .forEach(t -> chosen.put(selectionName(selection, t), t.primaryKey().stream().map(names::sql).toList()));
-        this.selection = selection.withKeys(chosen);
+        this.selection = selection;
         this.options = options;
         warnings.addAll(schema.warnings());
     }
@@ -128,11 +124,6 @@ public final class DefinitionGenerator {
         } catch (IOException e) {
             throw new DefinitionException("Cannot write " + dir + ": " + e.getMessage(), e);
         }
-    }
-
-    /** How a selection's {@code keys} names a table. */
-    private static String selectionName(TableSelection selection, SchemaModel.Table t) {
-        return selection.schemas().isEmpty() ? t.name() : t.qualifiedName();
     }
 
     // ---- mapping ---------------------------------------------------------------------------------------------
@@ -233,7 +224,7 @@ public final class DefinitionGenerator {
                         continue; // the column is left out, and listed with the others
                     }
                     warnings.add(p.table().qualifiedName() + " foreign key " + fk.columns() + " -> " + fk.targetTable()
-                            + unmapped + "; its columns stay basic attributes");
+                            + unmapped + ", so it is not mapped as a relationship; its columns are mapped as plain attributes");
                     continue;
                 }
                 boolean overlapsKey = fk.columns().stream().anyMatch(p.table().primaryKey()::contains);
@@ -353,11 +344,7 @@ public final class DefinitionGenerator {
                 if (key) {
                     KeyPlan plan = keyPlan(t, c, type, p.entity());
                     xml.append(plan.xml());
-                    List<String> declared = schema.replacedKeys().get(t.qualifiedName());
-                    keyNotes.put(p.entity(), plan.note() + (declared == null ? "" : ". The key here is "
-                            + String.join(", ", t.primaryKey()) + ", which foreign keys refer to"
-                            + (declared.isEmpty() ? ", as the table declares none"
-                                    : ", not the declared " + String.join(", ", declared))));
+                    keyNotes.put(p.entity(), plan.note());
                 }
                 if (c.remarks() != null) {
                     xml.append("\n                <property name=\"mcp.description\" value=\"").append(esc(c.remarks()))
@@ -411,12 +398,12 @@ public final class DefinitionGenerator {
                 return " is to columns that are neither its key nor unique";
             }
             if (key > 1 && key != fk.targetColumns().size()) {
-                return " is to unique columns " + fk.targetColumns() + ", which can't be mapped while the key has "
+                return " is to unique columns " + fk.targetColumns() + ", which EclipseLink can't map while the key has "
                         + key + " columns (" + String.join(", ", target.primaryKey()) + ")";
             }
         }
         if (fk.targetColumns().stream().map(target::column).anyMatch(c -> c != null && isLeftOut(target, c))) {
-            return " is to a column that is left out as a stored credential";
+            return " is to a column that is not mapped, as a stored credential";
         }
         return fk.targetColumns().stream().map(target::column).allMatch(c -> c != null && javaType(c) != null) ? null
                 : " is to a column of an unsupported type";
