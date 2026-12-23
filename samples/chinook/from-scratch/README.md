@@ -2,7 +2,7 @@
 
 This walkthrough generates an [Persidom MCP](../../../README.md) server for a database it has never seen: stock
 [Chinook](https://github.com/lerocha/chinook-database), exactly as upstream ships it, in PostgreSQL. Claude Code
-and the [configure-server-from-schema](../../../skills/configure-server-from-schema/SKILL.md) skill do the work
+and the [create-mcp-for-database](../../../skills/create-mcp-for-database/SKILL.md) skill do the work
 with you, from an empty folder to Claude answering questions about the store. It is written as a demo script: what
 to say, what Claude runs, and what to point out. Allow about 20 minutes, or 30 with the optional write step.
 
@@ -84,7 +84,7 @@ skill asks of it anyway.
 
 ### Act 1. Connect
 
-**Say:** "Use the configure-server-from-schema skill to build a Persidom MCP server for the Chinook music store
+**Say:** "Use the create-mcp-for-database skill to build a Persidom MCP server for the Chinook music store
 in PostgreSQL. It's at `jdbc:postgresql://localhost:5432/chinook`, the account is `mcp_reader`, the password is in
 `CHINOOK_DB_PASSWORD`, and the driver is in `target/chinook/drivers`. Put the definition in
 `target/chinook/from-scratch/support-desk`."

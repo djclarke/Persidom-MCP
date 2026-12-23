@@ -31,7 +31,7 @@ A real judgment call is a product catalogue. If prices change only when a new ca
 
 ## Setting a kind
 
-The [design-time skill](../skills/configure-server-from-schema/SKILL.md) asks the question above for each entity and runs the command for you. By hand, use `edit set-kind`:
+The [design-time skill](../skills/create-mcp-for-database/SKILL.md) asks the question above for each entity and runs the command for you. By hand, use `edit set-kind`:
 
 ```sh
 java -jar persidom-mcp-server.jar edit --definition <dir> set-kind Country reference

@@ -145,7 +145,7 @@ Claude Code does not install `.mcpb` bundles, so use the bundled JAR or the runt
 shared data. See [On your own machine, without sign-in](remote-http-oauth.md#on-your-own-machine-without-sign-in).
 
 **The design-time skill.** Claude Code is also where we build definitions: the
-[configure-server-from-schema](../skills/configure-server-from-schema/SKILL.md) skill runs in a clone of this
+[create-mcp-for-database](../skills/create-mcp-for-database/SKILL.md) skill runs in a clone of this
 repository. It is in the open Agent Skills format, so other coding agents can run it too
 ([Building a server definition](building-a-definition.md#use-the-skill)). That is design time, not a connection to a
 finished server.

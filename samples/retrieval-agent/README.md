@@ -112,7 +112,7 @@ both more accurate and safer than text-to-SQL:
 - **Writes only where you choose.** This sample is about retrieval, so the scripted demo starts the server with
   its write tools off (`--writes none`). The definition does allow one thing more: agents may add a customer and
   rename one, and nothing else ([Adding and renaming customers](#adding-and-renaming-customers)). That is a choice
-  made with the [configure-server-from-schema](../../skills/configure-server-from-schema/SKILL.md) skill: you pick
+  made with the [create-mcp-for-database](../../skills/create-mcp-for-database/SKILL.md) skill: you pick
   the entities and actions, every write is a named operation with optimistic locking, and access is given per
   caller (`--writes` here, an OAuth scope over HTTP).
 - **The model knows what is not there.** Only the listed entities exist, and the instructions say so. Asked about
