@@ -134,4 +134,10 @@ application writes:
 ```
 
 Use the classifier: the JAR without it is the runnable server, with every library inside. Release candidates and final
-releases, from 0.2.0 on, come from Maven Central. For any other version, run `mvn install` in a clone.
+releases, from 0.2.0 on, come from Maven Central. Alphas and betas are only on GitHub Releases. Releases after
+`0.2.0-alpha.2` have this JAR and its POM among their files. Download both, and put them in your local Maven repository:
+
+```sh
+mvn install:install-file -Dfile=persidom-mcp-server-<version>-embedded.jar \
+    -DpomFile=persidom-mcp-server-<version>.pom -Dclassifier=embedded
+```

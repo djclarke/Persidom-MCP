@@ -216,7 +216,8 @@ persidom repo commit --definition mcp/sales --step build --include pom.xml --inc
   build file it did not write. Give `--out mcp/pom.xml` to write it beside the definition instead. If that application is
   on Spring Boot, it can also [serve the definition itself](spring-boot.md).
 - **Behind a proxy,** give Maven `-Dhttps.proxyHost=... -Dhttps.proxyPort=...` (for example in `MAVEN_OPTS`).
-- The driver comes from the JAR in the definition's `drivers/` folder, or the usual driver for the URL; give
+- The driver is the version of the JAR in the definition's `drivers/` folder, if the build file can tell it from the JAR or
+  its file name (`postgresql-42.7.8.jar`), or else the usual driver for the URL; give
   `--driver groupId:artifactId:version` for another. H2 needs none, since the runtime bundles it.
 
 The runtime must be a release: in a development build of the runtime, give `--runtime <release>`.
@@ -247,6 +248,11 @@ docker compose -f hosted/sales/compose.yaml up -d --build
 
 The realm has a user `reader` (password `reader`), and `writer` (password `writer`) when the definition has writes. They,
 and Keycloak's development mode, are for this test only. Run the command again after you add writes.
+
+With an [`access`](remote-http-oauth.md#tools-and-entities-per-caller) block, both users get the realm role of **every**
+grant, so `reader` can read all that the grants give. To see what one grant gives, take roles away: open
+`http://localhost:8180/admin` (`admin` / `admin`), choose the definition's realm, then **Users**, `reader` and **Role mapping**. Sign in
+again afterwards, because a token keeps the roles it was issued with.
 
 **The database.** The Compose file passes on the variables your descriptor reads, so set them as for `mvn package`, or
 keep them in `hosted/<name>/.env`, which git ignores. Inside a container `localhost` is the container, so a database on

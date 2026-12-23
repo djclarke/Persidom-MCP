@@ -417,4 +417,19 @@ class ServerStartupTest {
                 new SQLNonTransientConnectionException("Database \"x\" not found", "90146", 90146)));
         assertNull(DatabaseFailure.whileStarting(new IllegalStateException()));
     }
+
+    @Test
+    void aMissingHostNameIsLookedUpAgainSoonUnlessTheOperatorChoseATime() {
+        String before = java.security.Security.getProperty(Main.MISSING_HOST_SECONDS);
+        try {
+            java.security.Security.setProperty(Main.MISSING_HOST_SECONDS, "10"); // Java's default
+            Main.lookUpMissingHostsAgainSoon();
+            assertEquals("1", java.security.Security.getProperty(Main.MISSING_HOST_SECONDS));
+            java.security.Security.setProperty(Main.MISSING_HOST_SECONDS, "30");
+            Main.lookUpMissingHostsAgainSoon();
+            assertEquals("30", java.security.Security.getProperty(Main.MISSING_HOST_SECONDS));
+        } finally {
+            java.security.Security.setProperty(Main.MISSING_HOST_SECONDS, before);
+        }
+    }
 }
