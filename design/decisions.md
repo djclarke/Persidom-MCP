@@ -535,7 +535,7 @@ same read access to the data. OAuth configuration decides the rest:
 | Which attributes, and which are masked | The same for every caller |
 
 Everything that would give callers different rows waits until after 1.0: a database role or user per caller, Oracle proxy
-authentication and VPD, and row filters in the definition. They are together on the roadmap, in
+authentication and VPD, and additional criteria that Persidom applies (row filters in the definition). They are together on the roadmap, in
 [Rows by caller](roadmap.md#rows-by-caller-after-10), with what is known about each.
 
 Why: one rule is easy to state, to check and to audit. Filters added by Persidom would not satisfy people who expect the
