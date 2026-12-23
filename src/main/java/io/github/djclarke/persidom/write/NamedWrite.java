@@ -1540,6 +1540,29 @@ public final class NamedWrite {
     private DynamicEntity targetFromKey(EntityManager em, OneToOneMapping o, DynamicEntity entity) {
         ClassDescriptor target = o.getReferenceDescriptor();
         Map<String, Object> id = new LinkedHashMap<>();
+        if (!Mappings.keyInForeignKey(o)) {
+            // The foreign key refers to other unique columns: find the row by them, then read it by its key.
+            ExpressionBuilder eb = new ExpressionBuilder();
+            Expression where = null;
+            for (var e : o.getSourceToTargetKeyFields().entrySet()) {
+                DatabaseMapping source = root.getObjectBuilder().getMappingForField(e.getKey());
+                if (source == null || !source.isDirectToFieldMapping()) {
+                    throw new IllegalStateException(root.getAlias() + ": cannot map " + e.getKey() + " to "
+                            + target.getAlias());
+                }
+                Object value = entity.get(source.getAttributeName());
+                id.put(source.getAttributeName(), value);
+                Expression same = eb.getField(e.getValue()).equal(value);
+                where = where == null ? same : where.and(same);
+            }
+            ReadAllQuery q = new ReadAllQuery(target.getJavaClass(), eb);
+            q.setSelectionCriteria(where);
+            DynamicEntity row = only(JpaHelper.createQuery(q, em).setMaxResults(1).getResultList(), target,
+                    id.size() == 1 ? id.values().iterator().next() : id, o.getAttributeName());
+            Map<String, Object> key = new LinkedHashMap<>();
+            Mappings.keyAttributes(target).forEach(k -> key.put(k, row.get(k)));
+            return find(em, target, key.size() == 1 ? key.values().iterator().next() : key, o.getAttributeName());
+        }
         for (var e : o.getSourceToTargetKeyFields().entrySet()) {
             DatabaseMapping source = root.getObjectBuilder().getMappingForField(e.getKey());
             DatabaseMapping key = target.getObjectBuilder().getMappingForField(e.getValue());

@@ -28,6 +28,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.eclipse.persistence.descriptors.ClassDescriptor;
+import org.eclipse.persistence.internal.databaseaccess.DatasourcePlatform;
 import org.eclipse.persistence.internal.helper.DatabaseField;
 import org.eclipse.persistence.internal.helper.DatabaseTable;
 import org.eclipse.persistence.mappings.DatabaseMapping;
@@ -217,12 +218,14 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
         Sequence s = d.getSequence() instanceof DefaultSequence ds ? ds.getDefaultSequence() : d.getSequence();
         TableSequence t = (TableSequence) s;
         String table = t.getQualifiedTableName();
+        DatasourcePlatform platform = (DatasourcePlatform) s.getDatasourcePlatform();
+        String keyColumn = keyField.getNameDelimited(platform);
+        String keyTable = entityTable.getQualifiedNameDelimited(platform);
         String row = d.getSequenceNumberName();
         String ddl = "CREATE TABLE " + table + " (" + t.getNameFieldName() + " VARCHAR(255) PRIMARY KEY, "
                 + t.getCounterFieldName() + " BIGINT NOT NULL);\nINSERT INTO " + table + " ("
                 + t.getNameFieldName() + ", " + t.getCounterFieldName() + ") VALUES ('" + row
-                + "', (SELECT COALESCE(MAX(" + keyField.getName() + "), 0) FROM " + entityTable.getQualifiedName()
-                + "));";
+                + "', (SELECT COALESCE(MAX(" + keyColumn + "), 0) FROM " + keyTable + "));";
         Long counter;
         try (PreparedStatement ps = c.prepareStatement("SELECT " + t.getCounterFieldName() + " FROM " + table
                 + " WHERE " + t.getNameFieldName() + " = ?")) {
@@ -239,10 +242,10 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
             return List.of("Sequence table " + table + " has no row " + t.getNameFieldName() + " = '" + row
                     + "'. Ask the DBA to run:\nINSERT INTO " + table + " (" + t.getNameFieldName() + ", "
                     + t.getCounterFieldName() + ") VALUES ('" + row + "', (SELECT COALESCE(MAX("
-                    + keyField.getName() + "), 0) FROM " + entityTable.getQualifiedName() + "));");
+                    + keyColumn + "), 0) FROM " + keyTable + "));");
         }
-        try (PreparedStatement ps = c.prepareStatement("SELECT MAX(" + keyField.getName() + ") FROM "
-                + entityTable.getQualifiedName()); ResultSet rs = ps.executeQuery()) {
+        try (PreparedStatement ps = c.prepareStatement("SELECT MAX(" + keyColumn + ") FROM "
+                + keyTable); ResultSet rs = ps.executeQuery()) {
             if (rs.next() && rs.getObject(1) != null && rs.getLong(1) > counter) {
                 return List.of(table + " row '" + row + "' is at " + counter + ", below the highest key "
                         + rs.getLong(1) + " in " + entityTable.getQualifiedName() + ", so new keys would collide. "
@@ -287,20 +290,45 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
         }
     }
 
+    /**
+     * Where JDBC metadata looks for a table: a catalog and a schema pattern, each null for any.
+     */
+    public record Place(String catalog, String schema) {
+    }
+
+    /**
+     * Where the database finds a table written with this schema, or without one (empty or null). A name without a
+     * schema is the connection's own, though other schemas may have a table of that name. MySQL and MariaDB have
+     * databases, which JDBC calls catalogs, in place of schemas.
+     */
+    public static List<Place> places(Connection c, String schema) throws SQLException {
+        String current = c.getSchema();
+        boolean none = schema == null || schema.isEmpty();
+        if ((current == null || current.isBlank()) && c.getCatalog() != null
+                && !c.getMetaData().supportsSchemasInTableDefinitions()) {
+            return List.of(new Place(none ? c.getCatalog() : schema.replace("\"", ""), null));
+        }
+        if (none) {
+            return List.of(new Place(null, current == null || current.isBlank() ? null : current));
+        }
+        return variants(schema).stream().map(s -> new Place(null, s)).toList();
+    }
+
     /** The column's metadata, trying the name as mapped, then in upper and lower case; null when not found. */
     public static Column column(Connection c, DatabaseTable table, String column) throws SQLException {
         DatabaseMetaData md = c.getMetaData();
-        String schema = table.getTableQualifier().isEmpty() ? null : table.getTableQualifier();
-        String catalog = SchemaReader.catalogOf(c);
-        if (catalog != null && schema != null) { // the qualifier names another database of the server
-            catalog = schema;
-            schema = null;
+        List<Place> places = new ArrayList<>(places(c, table.getTableQualifier()));
+        if (table.getTableQualifier().isEmpty() && places.get(0).schema() != null) {
+            places.add(new Place(null, null)); // found through PostgreSQL's search_path, after the connection's own
         }
-        for (String t : variants(table.getName())) {
-            for (String s : schema == null ? java.util.Collections.<String>singletonList(null) : variants(schema)) {
+        for (Place place : places) {
+            for (String t : variants(table.getName())) {
                 for (String col : variants(column)) {
-                    try (ResultSet rs = md.getColumns(catalog, s, t, col)) {
-                        if (rs.next()) {
+                    try (ResultSet rs = md.getColumns(place.catalog(), place.schema(), t, col)) {
+                        while (rs.next()) {
+                            if (!t.equals(rs.getString("TABLE_NAME")) || !col.equals(rs.getString("COLUMN_NAME"))) {
+                                continue; // the metadata reads _ in a name as any character
+                            }
                             String def = rs.getString("COLUMN_DEF");
                             String auto;
                             try {
@@ -343,25 +371,38 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
             schema = name.substring(0, dot);
             name = name.substring(dot + 1);
         }
-        String sql = "SELECT increment FROM information_schema.sequences WHERE LOWER(sequence_name) = ?"
-                + (schema == null ? "" : " AND LOWER(sequence_schema) = ?");
+        // Without a schema, the connection's own comes first; the exact case comes before another one.
+        String sql = "SELECT increment, sequence_schema, sequence_name FROM information_schema.sequences "
+                + "WHERE LOWER(sequence_name) = ?" + (schema == null ? "" : " AND LOWER(sequence_schema) = ?");
+        String own = schema == null ? c.getSchema() : schema;
+        Long increment = null;
+        int best = -1;
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, name.toLowerCase(Locale.ROOT));
             if (schema != null) {
                 ps.setString(2, schema.toLowerCase(Locale.ROOT));
             }
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Long.parseLong(rs.getString(1).strip()) : null;
+                while (rs.next()) {
+                    int match = (rs.getString(2).equals(own) ? 2 : 0) + (rs.getString(3).equals(name) ? 1 : 0);
+                    if (match > best) {
+                        best = match;
+                        increment = Long.parseLong(rs.getString(1).strip());
+                    }
+                }
             }
         }
+        return increment;
     }
 
     private static final Pattern NEXTVAL = Pattern.compile(
-            "(?i)(?:nextval\\s*\\(\\s*'([^']+)'|NEXT\\s+VALUE\\s+FOR\\s+([\\w.\"$]+))");
+            "(?i)(?:nextval\\s*\\(\\s*'([^']+)'|NEXT\\s+VALUE\\s+FOR\\s+"
+            + "((?:\"[^\"]+\"|[\\w$]+)(?:\\.(?:\"[^\"]+\"|[\\w$]+))*))");
 
     /**
      * The sequence a column default draws from: PostgreSQL's {@code nextval('orders_id_seq'::regclass)} or the
-     * standard {@code NEXT VALUE FOR "PUBLIC"."ORDER_SEQ"}; null for any other default.
+     * standard {@code NEXT VALUE FOR "PUBLIC"."ORDER_SEQ"}; null for any other default. A name that needs its quotes,
+     * such as {@code "BlogPost_Id_seq"}, keeps them.
      */
     public static String sequenceInDefault(String columnDefault) {
         if (columnDefault == null) {
@@ -371,8 +412,12 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
         if (!m.find()) {
             return null;
         }
-        String name = (m.group(1) != null ? m.group(1) : m.group(2)).replace("\"", "");
-        return name;
+        if (m.group(1) != null) {
+            return m.group(1); // PostgreSQL quotes a name only when it must
+        }
+        // H2 quotes every name. One in a single case is the name the database uses without quotes.
+        return Pattern.compile("\"([A-Z_][A-Z0-9_$]*|[a-z_][a-z0-9_$]*)\"").matcher(m.group(2)).replaceAll(r ->
+                Matcher.quoteReplacement(r.group(1)));
     }
 
     public static boolean isNumber(Class<?> type) {

@@ -135,7 +135,9 @@ java -jar persidom-mcp-server.jar init \
 
 `init` reads only the metadata of the tables you select, writes a definition, and then starts it against the same
 database. With `--drivers` (a driver JAR, or a folder of them), it copies the driver into the definition's
-`drivers/` folder, so `edit`, `call` and the server find it from then on. It reports success only for a definition that runs. The connection is opened read-only.
+`drivers/` folder, so `edit`, `call` and the server find it from then on. It reports success only for a definition that runs:
+when the server would not start on this database, `init` fails and names the tables to leave out. (An account that may
+not read the rows is only a warning, so you can still design with it.) The connection is opened read-only.
 
 ### Where the password comes from
 
@@ -179,6 +181,15 @@ Nothing is scanned unless you select it. You can select tables in these ways:
 | Views as well | `--type` | `--type TABLE --type VIEW` |
 | Every table | `--include '*'` | Only for small databases |
 
+Type names as you know them: case matters only when two names differ in nothing else. `--table blogpost` finds
+PostgreSQL's `"BlogPost"`. If there is a `"BLOGPOST"` too, `init` asks for the exact name in double quotes:
+`--table '"BlogPost"'`. The same goes for `--schema`, `SCHEMA.TABLE`, and the tables and columns under `keys:`.
+
+The mapping uses the plain name wherever that is enough: a table in the connection's own schema is written without the
+schema, and a name without quotes. A table elsewhere (`--table orders,archive.orders`) is written with its schema, and
+foreign keys between the two are mapped to the right one, even when both have a table of the same name. With
+`--schema`, every table is written with its schema, so the definition doesn't depend on the connection's.
+
 `--max-tables` (default 200) fails rather than generating a huge model.
 
 For more than a couple of flags, put the selection in a `selection.yaml` and pass `--selection`. The format is in
@@ -200,6 +211,11 @@ defs/sales/
 - One entity per table, each in its own mapping file, `model/<Entity>.xml`. `ORDER_LINE` becomes `OrderLine` in
   `model/OrderLine.xml`, and columns become `lowerCamel` attributes. Names are not singularized, so `ORDERS` becomes
   `Orders` until you rename it. See [The model folder](#the-model-folder).
+- A name the database finds only in quotes (`"BlogPost"` on PostgreSQL, `max-access`, a reserved word such as `order`)
+  is quoted in the mapping, and works like any other. A name with a dot or a quote inside it can't be mapped: that
+  column or table is not mapped, with a warning.
+- A table or view without a primary key is not mapped until you name its key. See
+  [Tables without a primary key](#tables-without-a-primary-key).
 - Foreign keys between selected tables become relationships, as described in [Relationships](#relationships) below.
   A foreign key to an unselected table stays a plain attribute (`productId`).
 - Integer columns named `VERSION`, `ROW_VERSION`, `OPT_LOCK`, `OPTLOCK`, `LOCK_VERSION` or `OBJ_VERSION` become
@@ -216,6 +232,22 @@ defs/sales/
   [Passwords, tokens and personal data](#passwords-tokens-and-personal-data).
 - On MariaDB and MySQL, unsigned integers get a type that holds every value. See
   [MariaDB and MySQL](connections-and-monitoring.md#mariadb-and-mysql).
+
+### Tables without a primary key
+
+Every entity needs a unique identifier, and only you can say what identifies a row when the database doesn't. So `init`
+doesn't map a table or view that declares no primary key. It warns, and lists the columns that are unique and never
+null, if there are any, as candidates. Name the column or columns in the selection file and run `init` again:
+
+```yaml
+include: ["*"]
+keys:
+  PRICE_LIST: [PRODUCT_ID, VALID_FROM]
+```
+
+The columns must identify exactly one row: with a key that repeats, agents get one of the rows for all of them. A key
+named here also replaces a declared one. Agents find a row by the entity's key (`find_entity`), so settle this before you
+edit the definition: `init` writes the model anew.
 
 ### Types that are not mapped
 
@@ -378,8 +410,25 @@ Cases `init` handles with a default, and what you can change:
 | A reference to the same table (`REPORTS_TO`) | `reportsTo`, one way | `add-inverse Employee reportsTo directReports` |
 | A join table: its key includes two or more foreign keys (`PLAYLIST_TRACK`), perhaps with a qualifier (`ASSIGNMENT(EMPLOYEE_ID, PROJECT_ID, ROLE)`) | An entity with a relationship to each side, and no collections. The README calls it a many-to-many link when it holds only foreign keys, and otherwise names its qualifier or other values | A link of foreign keys only (`PRODUCT_TAG`) can become a one-way many-to-many: `many-to-many ProductTag product` gives `Product.tags` and hides the table (see below). Otherwise `add-inverse PlaylistTrack playlist tracks` for the side agents start from. A qualified one stays an entity, since agents need the qualifier |
 | A foreign key of several columns | One relationship with a join column per column, named after the target | As for any other |
-| A foreign key to a unique key other than the primary key | A plain attribute holding the value, with a warning | Name the unique column as that table's key in the selection, `keys: { entity: [id] }`, and generate again; or filter on the value |
+| Foreign keys to a unique column that isn't the primary key | A relationship, like any other. If the declared key has several columns, it is not mapped as a relationship but as a plain attribute, with a warning. See [below](#foreign-keys-to-a-unique-column) | `keys:` in the selection |
+| Two foreign keys that share a column | Both relationships; the first one writes the shared column | As for any other |
 | A unique foreign key | One-to-one, never a collection | `unlink` if the key is enough |
+
+#### Foreign keys to a unique column
+
+Some databases give a table a natural primary key, such as a code, and refer to it everywhere by a unique `id`. `init`
+maps these foreign keys as relationships too, and the table keeps its declared key: an invoice that holds the party's
+`id` shows its `party` as `{"code": "ACME"}`, and a write names the party by that code. The unique column stays an
+attribute of the target, and `edit` refuses to remove it while a relationship refers to it.
+
+There is one exception. When the declared key has several columns, EclipseLink can't map a foreign key of one column to
+it, so Persidom MCP doesn't either. The table keeps its declared key, and the foreign key is not mapped as a
+relationship: its column is mapped as a plain attribute, with a warning in the `init` output and the README. If you
+want the relationship, you can name the unique column as the entity's key in the
+[selection](#tables-without-a-primary-key).
+
+In [row history](history-and-as-of.md), a version shows such a reference as the value the foreign key held
+(`{"id": 7}`), not the target's key.
 
 #### Ownership: what a delete takes with it
 

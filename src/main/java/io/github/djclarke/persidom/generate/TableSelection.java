@@ -160,10 +160,10 @@ public record TableSelection(
                     "direction", followForeignKeys.direction()));
         }
         if (!keys.isEmpty()) {
-            m.put("keys", keys);
+            m.put("keys", new java.util.TreeMap<>(keys)); // in a fixed order, so generating again changes nothing
         }
         if (!versions.isEmpty()) {
-            m.put("versions", versions);
+            m.put("versions", new java.util.TreeMap<>(versions));
         }
         putIfNotEmpty(m, "keepColumns", keepColumns);
         m.put("maxTables", maxTables);
@@ -218,7 +218,10 @@ public record TableSelection(
         return Pattern.compile(re.toString(), Pattern.CASE_INSENSITIVE);
     }
 
-    /** SQL LIKE pattern for a glob, so the database filters names; null for a regex (names are listed). */
+    /**
+     * SQL LIKE pattern for a glob, so the database filters names; null for a regex (names are listed). LIKE may tell
+     * case apart, so a letter becomes "any one character" and the caller checks the names it gets.
+     */
     static String likePattern(String p, String escape) {
         if (p.startsWith("re:")) {
             return null;
@@ -229,7 +232,7 @@ public record TableSelection(
                 case '*' -> like.append('%');
                 case '?' -> like.append('_');
                 case '%', '_' -> like.append(escape == null ? "_" : escape + c);
-                default -> like.append(c);
+                default -> like.append(Character.isLetter(c) ? '_' : c);
             }
         }
         return like.toString();

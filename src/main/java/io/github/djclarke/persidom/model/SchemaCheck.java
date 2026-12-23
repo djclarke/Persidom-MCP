@@ -81,6 +81,8 @@ public final class SchemaCheck {
     /** Columns of each table that can be read, by their names in SQL. */
     private final Map<String, Map<String, Reported>> readable = new LinkedHashMap<>();
     private final List<String> mismatches = new ArrayList<>();
+    /** The mismatches of each entity that are not only a missing right to read. */
+    private final Map<String, List<String>> misfits = new LinkedHashMap<>();
     private final List<String> missingGrants = new ArrayList<>();
     private final List<String> unprovenGrants = new ArrayList<>();
     private final List<String> differences = new ArrayList<>();
@@ -116,6 +118,14 @@ public final class SchemaCheck {
     /** Mapped tables and columns that are missing or that the account may not read: reads fail. */
     public List<String> mismatches() {
         return List.copyOf(mismatches);
+    }
+
+    /**
+     * By entity, the mismatches that granting a right does not cure: a table or column the database does not find by
+     * the name in the mapping, or can't read.
+     */
+    public Map<String, List<String>> misfits() {
+        return java.util.Collections.unmodifiableMap(misfits);
     }
 
     /** Rights the enabled writes need and the account does not have: those writes fail. */
@@ -220,18 +230,25 @@ public final class SchemaCheck {
             readable.put(table, found);
             String entity = e.getValue().entity();
             if (bad.isEmpty() || bad.size() == columns.size() && failure(failed) != Failure.NO_COLUMN) {
-                mismatches.add(entity + ": " + switch (failure(failed)) {
+                mismatch(entity, failed, entity + ": " + switch (failure(failed)) {
                     case NO_TABLE -> "table " + table + " does not exist, or " + account + " cannot see it";
                     case DENIED -> account + " may not read table " + table + " (grant SELECT)";
                     default -> "table " + table + " cannot be read: " + firstLine(failed);
                 });
                 continue;
             }
-            bad.forEach((column, problem) -> mismatches.add(columns.get(column) + ": " + switch (failure(problem)) {
+            bad.forEach((column, problem) -> mismatch(entity, problem, columns.get(column) + ": " + switch (failure(problem)) {
                 case NO_COLUMN -> "column " + column + " does not exist in " + table;
                 case DENIED -> account + " may not read column " + column + " of " + table + " (grant SELECT)";
                 default -> "column " + column + " of " + table + " cannot be read: " + firstLine(problem);
             }));
+        }
+    }
+
+    private void mismatch(String entity, SQLException problem, String text) {
+        mismatches.add(text);
+        if (failure(problem) != Failure.DENIED) {
+            misfits.computeIfAbsent(entity, k -> new ArrayList<>()).add(text);
         }
     }
 
@@ -408,7 +425,7 @@ public final class SchemaCheck {
                         DatabaseField f = c.entity().getPrimaryKeyFields().get(0);
                         DatabaseTable t = c.entity().getTables().get(0);
                         KeyGeneration.Column column = readable.getOrDefault(sql(t), Map.of()).isEmpty() ? null
-                                : KeyGeneration.column(connection, here(t), f.getName());
+                                : KeyGeneration.column(connection, t, f.getName());
                         String drawn = column == null ? null : KeyGeneration.sequenceInDefault(column.defaultValue());
                         yield drawn != null ? drawn : column == null ? null : ownedSequence(sql(t), f.getName());
                     }
@@ -453,37 +470,14 @@ public final class SchemaCheck {
         }
     }
 
-    /** The table with the connection's schema when the model gives none, so metadata finds the right one. */
-    private DatabaseTable here(DatabaseTable t) throws SQLException {
-        String schema = t.getTableQualifier().isEmpty() ? connection.getSchema() : null;
-        if (schema == null || schema.isBlank()) {
-            return t;
-        }
-        DatabaseTable qualified = new DatabaseTable(t.getName(), schema);
-        try (ResultSet rs = connection.getMetaData().getTables(null, schema, t.getName(), null)) {
-            if (rs.next()) {
-                return qualified;
-            }
-        }
-        for (String name : List.of(t.getName().toLowerCase(Locale.ROOT), t.getName().toUpperCase(Locale.ROOT))) {
-            try (ResultSet rs = connection.getMetaData().getTables(null, schema, name, null)) {
-                if (rs.next()) {
-                    return qualified;
-                }
-            }
-        }
-        return t;
-    }
-
     /** Rights JDBC reports for the account itself and PUBLIC. None when it reports nothing, as for an owner. */
     private Set<String> held(String table, Mapped mapped) throws SQLException {
         DatabaseTable t = mapped != null ? mapped.table() : new DatabaseTable(table);
         DatabaseMetaData md = connection.getMetaData();
         Set<String> held = new TreeSet<>();
-        String schema = t.getTableQualifier().isEmpty() ? connection.getSchema() : t.getTableQualifier();
-        for (String s : schema == null ? java.util.Collections.<String>singletonList(null) : cases(schema)) {
+        for (KeyGeneration.Place place : KeyGeneration.places(connection, t.getTableQualifier())) {
             for (String n : cases(t.getName())) {
-                try (ResultSet rs = md.getTablePrivileges(null, s, n)) {
+                try (ResultSet rs = md.getTablePrivileges(place.catalog(), place.schema(), n)) {
                     while (rs.next()) {
                         add(held, rs);
                     }
@@ -493,7 +487,7 @@ public final class SchemaCheck {
                     }
                     return Set.of(); // the driver cannot say
                 }
-                try (ResultSet rs = md.getColumnPrivileges(null, s, n, "%")) {
+                try (ResultSet rs = md.getColumnPrivileges(place.catalog(), place.schema(), n, "%")) {
                     while (rs.next()) {
                         add(held, rs);
                     }
@@ -722,7 +716,6 @@ public final class SchemaCheck {
             if (readable.get(sql(t)).isEmpty()) {
                 continue;
             }
-            DatabaseTable at = here(t);
             Set<String> known = new java.util.HashSet<>();
             mapped.columns().keySet().forEach(k -> known.add(k.replace("\"", "").replace("`", "")
                     .toLowerCase(Locale.ROOT)));
@@ -730,7 +723,7 @@ public final class SchemaCheck {
                 if (known.contains(name.toLowerCase(Locale.ROOT))) {
                     continue;
                 }
-                KeyGeneration.Column column = KeyGeneration.column(connection, at, name);
+                KeyGeneration.Column column = KeyGeneration.column(connection, t, name);
                 if (column != null && column.needsValue()) {
                     out.add(name + " of " + sql(t));
                 }

@@ -283,6 +283,11 @@ public final class ModelEditor {
                 remove(inv);
             }
         }
+        String used = referringTo(entity, a);
+        if (used != null) {
+            throw new DefinitionException(used + " refers to " + entity + "." + name + " (its foreign key holds that "
+                    + "value, not the key), so it cannot be removed; unlink " + used + " first");
+        }
         remove(a);
         changes.add("Removed " + entity + "." + name);
     }
@@ -856,13 +861,14 @@ public final class ModelEditor {
                     throw new DefinitionException("multitenant " + entity + " single-table needs the tenant column "
                             + "name, such as TENANT_ID");
                 }
-                String removed = hideColumn(e, entity, argument);
+                String quoted = asMapped(e, argument);
+                String removed = hideColumn(e, entity, quoted);
                 m.setAttribute("type", "SINGLE_TABLE");
                 Element column = e.getOwnerDocument().createElementNS(e.getNamespaceURI(), "tenant-discriminator-column");
                 if (e.getPrefix() != null) {
                     column.setPrefix(e.getPrefix());
                 }
-                column.setAttribute("name", argument);
+                column.setAttribute("name", quoted);
                 column.setAttribute("context-property", Multitenancy.TENANT_PROPERTY);
                 m.appendChild(column);
                 change = entity + " is multitenant: one table for every tenant, rows told apart by " + argument
@@ -900,6 +906,23 @@ public final class ModelEditor {
             insertInOrder(e, m, List.of("description", "access-methods"));
         }
         changes.add(change);
+    }
+
+    /**
+     * The column as the mapping writes it: in quotes, with its exact case, when it has an attribute that quotes it;
+     * otherwise as given.
+     */
+    private String asMapped(Element e, String column) {
+        for (Element a : attributesOf(e)) {
+            for (String child : List.of("column", "join-column")) {
+                for (Element c : children(a, child)) {
+                    if (c.getAttribute("name").equalsIgnoreCase("\"" + column + "\"")) {
+                        return c.getAttribute("name");
+                    }
+                }
+            }
+        }
+        return column;
     }
 
     /** Removes the basic attribute that maps {@code column}, if any; refuses a key, version or join column. */
@@ -1046,7 +1069,8 @@ public final class ModelEditor {
         if (allocation != null && (name == null || allocation < 1)) {
             throw new DefinitionException("allocation applies to sequence and table, and must be at least 1");
         }
-        if (name != null && !Pattern.matches("[A-Za-z_\"][A-Za-z0-9_$#\".]*", name)) {
+        if (name != null && !Pattern.matches("(\"[^\"]+\"|[A-Za-z_][A-Za-z0-9_$#]*)"
+                + "(\\.(\"[^\"]+\"|[A-Za-z_][A-Za-z0-9_$#]*))*", name)) {
             throw new DefinitionException("'" + name + "' is not a valid " + strategy + " name");
         }
         if (composite && !strategy.equals("caller")) {
@@ -1230,6 +1254,9 @@ public final class ModelEditor {
             String source = t == null || t.getAttribute("name").isEmpty() ? simple(e.getAttribute("class"))
                     : t.getAttribute("name");
             String schema = t == null ? "" : t.getAttribute("schema");
+            // The history table is new, so it gets a name that needs no quotes: "Blog-Post" gives Blog_Post_HIST.
+            source = source.replaceAll("[^A-Za-z0-9_$]+", "_").replaceAll("^_(?=.)|(?<=.)_$", "");
+            source = Character.isDigit(source.charAt(0)) ? "_" + source : source;
             table = (schema.isEmpty() ? "" : schema + ".") + source
                     + (source.equals(source.toLowerCase(java.util.Locale.ROOT)) ? "_hist" : "_HIST");
         }
@@ -1738,13 +1765,31 @@ public final class ModelEditor {
         return out;
     }
 
+    /** The first other to-one relationship whose foreign key refers to this attribute's column, or null. */
+    private String referringTo(String entity, Element attribute) {
+        List<Element> own = new ArrayList<>(children(attribute, "column"));
+        own.addAll(children(attribute, "join-column"));
+        Set<String> columns = new java.util.HashSet<>();
+        own.forEach(c -> columns.add(c.getAttribute("name")));
+        for (Element a : allAttributes()) {
+            if (a != attribute && a.hasAttribute("target-entity")
+                    && simple(a.getAttribute("target-entity")).equals(entity)
+                    && children(a, "join-column").stream()
+                            .anyMatch(j -> columns.contains(j.getAttribute("referenced-column-name")))) {
+                return owner(a) + "." + a.getAttribute("name");
+            }
+        }
+        return null;
+    }
+
+    /** The target's attribute a join column refers to: its key, or a unique column. Null when it is not a value. */
     private Element targetKey(Element target, Element joinColumn) {
         List<Element> ids = attributesOf(target).stream().filter(a -> a.getLocalName().equals("id")).toList();
         String ref = joinColumn.getAttribute("referenced-column-name");
-        for (Element id : ids) {
-            Element col = first(id, "column");
+        for (Element a : attributesOf(target)) {
+            Element col = isRelationship(a) ? null : first(a, "column");
             if (col != null && col.getAttribute("name").equalsIgnoreCase(ref)) {
-                return id;
+                return a;
             }
         }
         return ids.size() == 1 ? ids.get(0) : null;

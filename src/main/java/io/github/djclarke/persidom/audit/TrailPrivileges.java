@@ -21,6 +21,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
 
+import io.github.djclarke.persidom.model.KeyGeneration;
+
 /**
  * Warns when the server's account could alter the audit trail (requirements FR-67): {@code DELETE} or
  * {@code TRUNCATE} on a history or change table, or {@code UPDATE} of the whole table. A history table needs
@@ -57,13 +59,14 @@ public final class TrailPrivileges {
         DatabaseMetaData md = c.getMetaData();
         String user = md.getUserName();
         int dot = table.indexOf('.');
-        String schema = dot < 0 ? null : table.substring(0, dot);
+        String schema = dot < 0 ? null : table.substring(0, dot).replace("\"", "");
         String name = dot < 0 ? table : table.substring(dot + 1);
-        String schemaPattern = schema == null ? null
+        String schemaPattern = schema == null || table.startsWith("\"") ? schema
                 : md.storesUpperCaseIdentifiers() ? schema.toUpperCase(Locale.ROOT)
                 : md.storesLowerCaseIdentifiers() ? schema.toLowerCase(Locale.ROOT) : schema;
+        KeyGeneration.Place place = KeyGeneration.places(c, schemaPattern).get(0);
         for (String n : new TreeSet<>(List.of(name, name.toUpperCase(Locale.ROOT), name.toLowerCase(Locale.ROOT)))) {
-            try (ResultSet rs = md.getTablePrivileges(null, schemaPattern, n)) {
+            try (ResultSet rs = md.getTablePrivileges(place.catalog(), place.schema(), n)) {
                 while (rs.next()) {
                     String grantee = rs.getString("GRANTEE");
                     String privilege = rs.getString("PRIVILEGE");

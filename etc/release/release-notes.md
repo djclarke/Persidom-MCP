@@ -58,6 +58,14 @@ Persidom MCP @VERSION@, built from @COMMIT@.
   secrets server. `secret check` lists what is missing ([Credentials](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connections-and-monitoring.md#credentials)).
 - **Desktop bundle on every build.** `mvn package` also writes the `.mcpb`. Run `repo build-file` again to get this in
   an existing repository.
+- **Names and foreign keys as the database has them.** `init` quotes mixed-case and special names, such as PostgreSQL's
+  `"BlogPost"`, and keeps tables of the same name in two schemas apart. A foreign key to a unique column that isn't the
+  primary key is now a relationship too, unless the primary key has several columns
+  ([Foreign keys to a unique column](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/building-a-definition.md#foreign-keys-to-a-unique-column)).
+- **UUIDs, MariaDB and MySQL.** Columns and keys of a database's `uuid` type are mapped. `jsonb` and array columns are not,
+  and `init` warns about each ([Types that are not mapped](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/building-a-definition.md#types-that-are-not-mapped)).
+  Unsigned integers on [MariaDB and MySQL](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connections-and-monitoring.md#mariadb-and-mysql) keep their full range,
+  and both databases are now tested on every change.
 - **Fixed:** a named query that selects by primary key stopped the server from starting.
 
 ### What agents and people see
