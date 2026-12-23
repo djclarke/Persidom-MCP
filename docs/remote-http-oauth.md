@@ -169,7 +169,12 @@ address, for your SIEM.
 When every connection is busy with tool calls, readiness still answers `200`, with `"busy": true`, so a load
 balancer doesn't drop a busy instance and push its load onto the others. It answers at once: it never waits for a
 connection or queues behind tool calls, so a probe with a one-second timeout works even when the server is
-overloaded and refusing calls with `BUSY`. See
+overloaded and refusing calls with `BUSY`.
+
+When the database is down, readiness answers `503` with `"status": "DOWN"`, always in JSON and without the database's
+error text. A database that accepts connections but never answers counts as down after 3 seconds, so give the probe a
+timeout of 4 seconds or more if you want the JSON answer; a shorter timeout fails the probe just the same. After a
+database restart, readiness replaces the dead connections it finds and answers `200`. See
 [Connections, pool and monitoring](connections-and-monitoring.md).
 
 ## Setting up Keycloak
