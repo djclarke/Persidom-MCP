@@ -395,6 +395,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../what-the-skill-does/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What the skill does on your computer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../design-database/" class="md-nav__link">
         
   
@@ -1347,8 +1375,8 @@ test and package the server from your own code base. You need no clone of Persid
 <p>Below, <code>persidom</code> stands for <code>java -jar persidom-mcp-server.jar</code>; the skill finds the JAR with its
 <code>scripts/persidom-runtime.sh</code>.</p>
 <h2 id="1-check-what-runs-locally">1. Check what runs locally<a class="headerlink" href="#1-check-what-runs-locally" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">SALES_PW</span><span class="o">=</span>...<span class="w">        </span><span class="c1"># in your own shell, never in a file</span>
-persidom<span class="w"> </span>check<span class="w"> </span>--url<span class="w"> </span>jdbc:postgresql://localhost/sales<span class="w"> </span>--user<span class="w"> </span>mcp_reader<span class="w"> </span>--password-env<span class="w"> </span>SALES_PW<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code>persidom<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>keychain:sales-db<span class="w">        </span><span class="c1"># once: asks for the password, without showing it</span>
+persidom<span class="w"> </span>check<span class="w"> </span>--url<span class="w"> </span>jdbc:postgresql://localhost/sales<span class="w"> </span>--user<span class="w"> </span>mcp_reader<span class="w"> </span>--password-from<span class="w"> </span>keychain:sales-db<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--drivers<span class="w"> </span>postgresql-42.7.4.jar
 </code></pre></div>
 <div class="highlight"><pre><span></span><code>Persidom MCP 0.1.0 prerequisites on mac:
@@ -1359,12 +1387,14 @@ persidom<span class="w"> </span>check<span class="w"> </span>--url<span class="w
   optional  glab      glab not installed (only needed to create the repository or open a pull request; plain git works without it)
             -&gt; brew install glab, then glab auth login (optional)
   ok        driver    org.postgresql.Driver 42.7 (from postgresql-42.7.4.jar)
+  ok        password  found in ${keychain:sales-db}
   ok        database  PostgreSQL 16.4 at jdbc:postgresql://localhost/sales as mcp_reader
 Everything the skill needs is here.
 </code></pre></div>
 <p><code>check</code> looks for Java 21 or later, git, Maven, the database's JDBC driver and the database itself, and for <code>gh</code> and
 <code>glab</code>, which are optional. For each missing piece it says how to get it on your platform (Eclipse Temurin for Java),
-and it exits with code 1 while anything required is missing. It installs nothing. With an existing definition, give
+and it exits with code 1 while anything required is missing. It installs nothing. The password can also be in a file or a
+variable (<a href="../building-a-definition/#where-the-password-comes-from">Where the password comes from</a>). With an existing definition, give
 <code>--definition &lt;dir&gt;</code> instead of the connection options, and it reads them from the descriptor.</p>
 <p>Java older than 21 cannot start the runtime at all: <code>java -jar</code> fails with <code>UnsupportedClassVersionError</code>. Install
 Java 21 or later (<a href="https://adoptium.net">Eclipse Temurin</a>) first.</p>

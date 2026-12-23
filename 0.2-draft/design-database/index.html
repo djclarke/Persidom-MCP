@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://djclarke.github.io/Persidom-MCP/0.2-draft/design-database/">
       
       
-        <link rel="prev" href="../getting-started/">
+        <link rel="prev" href="../what-the-skill-does/">
       
       
         <link rel="next" href="../building-a-definition/">
@@ -375,6 +375,34 @@
     
   
     Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../what-the-skill-does/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What the skill does on your computer
   
 
     
@@ -1768,11 +1796,11 @@ the URL. <code>connectTimeout</code> is in seconds and <code>sslResponseTimeout<
 <a href="#what-your-coding-agent-sees">production's data</a>.</p>
 <h2 id="moving-to-production">Moving to production<a class="headerlink" href="#moving-to-production" title="Permanent link">&para;</a></h2>
 <p>The definition doesn't change. <code>init</code> wrote its connection as environment variables, with the design database as the
-default:</p>
+default, and where you keep its password as the password's:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">connection</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="s">"${env:SALES_DB_URL:-jdbc:postgresql://localhost:5432/sales_design}"</span>
 <span class="w">  </span><span class="nt">user</span><span class="p">:</span><span class="w"> </span><span class="s">"${env:SALES_DB_USER:-mcp_reader}"</span>
-<span class="w">  </span><span class="nt">password</span><span class="p">:</span><span class="w"> </span><span class="s">"${env:DB_PW}"</span>
+<span class="w">  </span><span class="nt">password</span><span class="p">:</span><span class="w"> </span><span class="s">"${env:SALES_DB_PASSWORD:-${keychain:sales-db}}"</span>
 </code></pre></div>
 <ol>
 <li>Set all of these variables where the server runs. If the URL is missing, the server uses the design database's
@@ -1829,7 +1857,7 @@ leave <code>--schema</code> out from the start, and put the design database's sc
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../getting-started/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Getting started">
+          <a href="../what-the-skill-does/" class="md-footer__link md-footer__link--prev" aria-label="Previous: What the skill does on your computer">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1839,7 +1867,7 @@ leave <code>--schema</code> out from the start, and put the design database's sc
                 Previous
               </span>
               <div class="md-ellipsis">
-                Getting started
+                What the skill does on your computer
               </div>
             </div>
           </a>

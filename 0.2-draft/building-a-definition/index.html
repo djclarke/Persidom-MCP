@@ -395,6 +395,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../what-the-skill-does/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What the skill does on your computer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../design-database/" class="md-nav__link">
         
   
@@ -521,6 +549,17 @@
   
     <nav class="md-nav" aria-label="Generate a starter definition: init">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#where-the-password-comes-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the password comes from
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#choosing-tables" class="md-nav__link">
@@ -1398,6 +1437,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#where-the-password-comes-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the password comes from
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#choosing-tables" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1677,7 +1727,9 @@ yourself, starting with <a href="#generate-a-starter-definition-init"><code>init
 Chinook in PostgreSQL, from an empty folder to an agent answering questions, as a script you can rehearse and demo.</p>
 <p>The skill follows a few rules you can rely on:</p>
 <ul>
-<li>It never asks for your password. You export it in your own shell, and the skill passes only the variable's name.</li>
+<li>It says first <a href="../what-the-skill-does/">what it downloads, runs, writes and sends</a>, and waits for your yes.</li>
+<li>It never asks for your password. You store it once, in your computer's keychain or a file, and the skill passes only
+  <a href="#where-the-password-comes-from">the place</a>. Your coding agent needs no restart.</li>
 <li>It never edits the model XML as text. Every model change goes through <code>edit</code>, which is validated.</li>
 <li>It never selects a whole database unless you ask for every table.</li>
 <li>It is read-only by default, and it only previews write tools (a dry run). It never commits a change while designing.</li>
@@ -1686,17 +1738,57 @@ Chinook in PostgreSQL, from an empty folder to an agent answering questions, as 
 </ul>
 <p>The commands below are what the skill runs, so you can also use them by hand.</p>
 <h2 id="generate-a-starter-definition-init">Generate a starter definition: <code>init</code><a class="headerlink" href="#generate-a-starter-definition-init" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">DB_PW</span><span class="o">=</span>...<span class="w">        </span><span class="c1"># the password, in your own shell</span>
+<div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>keychain:sales-db<span class="w">     </span><span class="c1"># once: asks for the password</span>
+
 java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>init<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--url<span class="w"> </span><span class="s2">"jdbc:postgresql://localhost:5432/sales"</span><span class="w"> </span>--user<span class="w"> </span>mcp_reader<span class="w"> </span>--password-env<span class="w"> </span>DB_PW<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--url<span class="w"> </span><span class="s2">"jdbc:postgresql://localhost:5432/sales"</span><span class="w"> </span>--user<span class="w"> </span>mcp_reader<span class="w"> </span>--password-from<span class="w"> </span>keychain:sales-db<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--drivers<span class="w"> </span>~/jdbc/postgresql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--table<span class="w"> </span>orders<span class="w"> </span>--follow-fks<span class="w"> </span><span class="m">1</span><span class="w"> </span>--fk-direction<span class="w"> </span>both<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--name<span class="w"> </span>sales<span class="w"> </span>--title<span class="w"> </span><span class="s2">"Acme online store"</span><span class="w"> </span>--out<span class="w"> </span>defs/sales
 </code></pre></div>
 <p><code>init</code> reads only the metadata of the tables you select, writes a definition, and then starts it against the same
 database. With <code>--drivers</code> (a driver JAR, or a folder of them), it copies the driver into the definition's
-<code>drivers/</code> folder, so <code>edit</code>, <code>call</code> and the server find it from then on. It reports success only for a definition that runs. The connection is opened read-only, and the password
-comes from the variable <code>--password-env</code> names, never from an argument.</p>
+<code>drivers/</code> folder, so <code>edit</code>, <code>call</code> and the server find it from then on. It reports success only for a definition that runs. The connection is opened read-only.</p>
+<h3 id="where-the-password-comes-from">Where the password comes from<a class="headerlink" href="#where-the-password-comes-from" title="Permanent link">&para;</a></h3>
+<p>The password is never an argument, so it stays out of your shell's history and of process listings. Say where it is
+kept, with one of:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>The password is in</th>
+<th>Good for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--password-from keychain:&lt;name&gt;</code></td>
+<td>Your computer's <a href="../connections-and-monitoring/#your-computers-keychain">keychain</a>, stored once with <code>secret set keychain:&lt;name&gt;</code></td>
+<td>Your own computer</td>
+</tr>
+<tr>
+<td><code>--password-from file:&lt;path&gt;</code></td>
+<td>A file only you can read (<code>chmod 600</code>), outside the definition</td>
+<td>A container, a remote machine, or Linux without a desktop</td>
+</tr>
+<tr>
+<td><code>--password-env &lt;VAR&gt;</code></td>
+<td>An environment variable</td>
+<td>A script, or a session that is started with its secrets</td>
+</tr>
+</tbody>
+</table>
+<p><code>--password-from</code> takes any <a href="../connections-and-monitoring/#credentials">reference a definition can hold</a>, such as
+<code>openbao:...</code>, with or without the <code>${...}</code> around it.</p>
+<p>A coding agent usually keeps the environment it was started with, so a variable you export while it is running doesn't
+reach it. The keychain and a file have no such problem.</p>
+<p><code>init</code> and <code>check</code> take these options. The other commands read the definition, where <code>init</code> writes the place, never the
+password:</p>
+<div class="highlight"><pre><span></span><code><span class="w">  </span><span class="nt">password</span><span class="p">:</span><span class="w"> </span><span class="s">"${env:SALES_DB_PASSWORD:-${keychain:sales-db}}"</span>
+</code></pre></div>
+<p>That is the variable <code>SALES_DB_PASSWORD</code> where it is set, and your keychain where it isn't. So the same definition works
+on your computer and, unchanged, in a build, a container or production, which set the variable. With <code>--password-env DB_PW</code>
+it is <code>"${env:DB_PW}"</code> alone.</p>
 <h3 id="choosing-tables">Choosing tables<a class="headerlink" href="#choosing-tables" title="Permanent link">&para;</a></h3>
 <p>Nothing is scanned unless you select it. You can select tables in these ways:</p>
 <table>
@@ -1878,7 +1970,7 @@ rows is counted as usual, so treat its numbers with the same care.</p>
 <tr>
 <td>A foreign key to a unique key other than the primary key</td>
 <td>A plain attribute holding the value, with a warning</td>
-<td>Filter on the value</td>
+<td>Name the unique column as that table's key in the selection, <code>keys: { entity: [id] }</code>, and generate again; or filter on the value</td>
 </tr>
 <tr>
 <td>A unique foreign key</td>

@@ -393,6 +393,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../what-the-skill-does/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What the skill does on your computer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../design-database/" class="md-nav__link">
         
   
@@ -1624,6 +1652,10 @@ standard input and output, never on a command line. On macOS the entry is writte
 back without a prompt, so a server your MCP client starts in the background never waits on a dialog. A missing entry
 stops the server with the command that stores it, unless the reference has a default
 (<code>${keychain:sales-db:-...}</code>).</p>
+<p>The default can be a reference too, and is read only when the first one gives nothing. <code>init</code> uses this for a
+<a href="../building-a-definition/#where-the-password-comes-from">password in your keychain</a>, so that a server elsewhere needs
+only the variable: <code>${env:SALES_DB_PASSWORD:-${keychain:sales-db}}</code>. A <a href="../packaging/">package</a> asks for the variable, and
+never for the keychain entry.</p>
 <p>A server or container with no desktop session usually has no unlocked keyring. Use <code>${file:...}</code> or
 <code>${env:...}</code> there.</p>
 <h3 id="a-secrets-server-openbao">A secrets server: OpenBao<a class="headerlink" href="#a-secrets-server-openbao" title="Permanent link">&para;</a></h3>
