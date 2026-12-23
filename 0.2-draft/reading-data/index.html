@@ -908,6 +908,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../code-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code Mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../entity-kinds/" class="md-nav__link">
         
   
@@ -1734,7 +1762,8 @@ the same other arguments.</p>
 </ul>
 <p>The full table is in <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#421-numbers-dates-times-and-uuids">spec 4.2.1</a>.</p>
 <h2 id="output-schemas">Output schemas<a class="headerlink" href="#output-schemas" title="Permanent link">&para;</a></h2>
-<p>Every tool declares an <code>outputSchema</code>, so a client knows what a call returns before making it. Reports list their
+<p>Every tool declares an <code>outputSchema</code>, so a client knows what a call returns before making it.
+This is what lets a <a href="../code-mode/">Code Mode</a> client write a program that calls the tools. Reports list their
 columns, named queries the shape of their graph, and write tools the item they return. <code>find_entity</code> and
 <code>query_entities</code> return what you select, so their schema leaves the attributes open and <code>describe_entity</code> lists them.
 Any attribute but a key may be <code>null</code>. The rules are in
