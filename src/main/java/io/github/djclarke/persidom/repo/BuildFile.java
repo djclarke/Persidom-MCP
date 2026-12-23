@@ -230,23 +230,27 @@ final class BuildFile {
 
     /**
      * The driver's Maven coordinates: from the {@code pom.properties} inside a JAR in the definition's
-     * {@code drivers/}, else the usual driver for the URL; null for H2, which the runtime bundles.
+     * {@code drivers/}, or its file name when it is the usual driver for the URL (PostgreSQL's and Oracle's JARs have no
+     * {@code pom.properties}), else the usual driver for the URL; null for H2, which the runtime bundles.
      */
     private String driverOf(Path dir, ServerDefinition definition, String url) {
         if (url != null && url.startsWith("jdbc:h2:")) {
             return null;
         }
+        String known = url == null ? null : CheckCommand.driverCoordinates(url);
         Path drivers = JdbcDrivers.directoryFor(definition, null);
         List<String> found = new ArrayList<>();
         if (drivers != null) {
             for (Path jar : JdbcDrivers.jars(drivers)) {
                 String c = coordinates(jar);
+                if (c == null) {
+                    c = coordinates(jar.getFileName().toString(), known);
+                }
                 if (c != null) {
                     found.add(c);
                 }
             }
         }
-        String known = url == null ? null : CheckCommand.driverCoordinates(url);
         if (found.size() == 1) {
             return found.get(0);
         }
@@ -259,6 +263,20 @@ final class BuildFile {
         }
         throw new RepoException("Cannot tell which JDBC driver the build should fetch for " + url
                 + "; give --driver groupId:artifactId:version");
+    }
+
+    /** The coordinates {@code known} with the version in a file name such as postgresql-42.7.8.jar, or null. */
+    static String coordinates(String fileName, String known) {
+        if (known == null) {
+            return null;
+        }
+        String[] k = known.split(":");
+        String start = k[1] + "-";
+        if (!fileName.startsWith(start) || !fileName.endsWith(".jar")) {
+            return null;
+        }
+        String version = fileName.substring(start.length(), fileName.length() - ".jar".length());
+        return version.matches("[0-9][A-Za-z0-9_.-]*") ? k[0] + ":" + k[1] + ":" + version : null;
     }
 
     /** groupId:artifactId:version from a JAR's META-INF/maven/.../pom.properties, or null. */

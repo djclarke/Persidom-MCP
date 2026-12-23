@@ -370,6 +370,36 @@ class RepoCommandTest {
         assertTrue(Files.readString(app.resolve("mcp/pom.xml")).contains("${project.basedir}/sales<"));
     }
 
+    /** PostgreSQL's driver JAR has no pom.properties, so its version comes from its file name. */
+    @Test
+    void buildFileFetchesTheDriverVersionThatDriversHolds() throws Exception {
+        assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"));
+        Path dir = definition();
+        Path yaml = dir.resolve("persidom.yaml");
+        String text = Files.readString(yaml);
+        String postgres = text.replaceFirst("(?m)^  url:.*$", "  url: jdbc:postgresql://localhost/sales");
+        assertFalse(postgres.equals(text), text);
+        Files.writeString(yaml, postgres);
+        Path jar = Files.createDirectories(dir.resolve("drivers")).resolve("postgresql-42.7.8.jar");
+        try (var out = new java.util.jar.JarOutputStream(Files.newOutputStream(jar), new java.util.jar.Manifest())) {
+            out.putNextEntry(new java.util.zip.ZipEntry("org/postgresql/"));
+        }
+        assertEquals(0, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0"), output());
+        assertTrue(Files.readString(app.resolve("pom.xml")).contains("<jdbc-driver.version>42.7.8<"), output());
+    }
+
+    @Test
+    void driverCoordinatesFromAFileName() {
+        String known = "org.postgresql:postgresql:42.7.4";
+        assertEquals("org.postgresql:postgresql:42.7.15", BuildFile.coordinates("postgresql-42.7.15.jar", known));
+        assertEquals("com.oracle.database.jdbc:ojdbc11:23.7.0.25.01", BuildFile.coordinates(
+                "ojdbc11-23.7.0.25.01.jar", "com.oracle.database.jdbc:ojdbc11:23.6.0.24.10"));
+        for (String other : List.of("postgresql.jar", "postgresql-latest.jar", "postgresql-42.7.15.zip", "pg-42.7.jar")) {
+            assertEquals(null, BuildFile.coordinates(other, known), other);
+        }
+        assertEquals(null, BuildFile.coordinates("postgresql-42.7.15.jar", null));
+    }
+
     @Test
     void buildFileAlsoBuildsTheDesktopBundle() throws Exception {
         assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"));
