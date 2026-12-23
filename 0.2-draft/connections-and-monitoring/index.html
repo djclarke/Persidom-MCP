@@ -1017,6 +1017,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../clustered-deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several instances
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../embedding/" class="md-nav__link">
         
   
@@ -1932,7 +1960,7 @@ actions its write operations change otherwise. Any caller can read whatever this
 <li>The query timeout (<code>limits.queryTimeoutSeconds</code>) starts once the call has its connection.</li>
 <li><strong>Size the pool to the database, not to the number of users.</strong> Total connections are instances × <code>max</code>. For
   example, PostgreSQL's default of 100 connections serves about nine HTTP instances at <code>max: 10</code>. The startup line
-  and <code>--validate</code> print the pool settings as a reminder.</li>
+  and <code>--validate</code> print the pool settings as a reminder. See <a href="../clustered-deployment/">Running several instances</a>.</li>
 <li>If the database restarts, fails over or a firewall drops idle connections, the pool is left with dead connections.
   The server replaces them, and a read that found one runs again on a new connection, so the agent sees a normal
   answer once the database is back. A write isn't run again: the first one after a restart can fail with

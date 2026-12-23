@@ -16,7 +16,7 @@
         <link rel="prev" href="../connecting-clients/">
       
       
-        <link rel="next" href="../embedding/">
+        <link rel="next" href="../clustered-deployment/">
       
       
         
@@ -1191,6 +1191,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../clustered-deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several instances
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../embedding/" class="md-nav__link">
         
   
@@ -1617,7 +1645,8 @@ allowed; after that the requests flow at the steady rate. Set <code>perSource</c
 does: an MCP client sees a <code>429</code> as a transport error, not as advice it can act on. When the server itself is
 overloaded it answers with the <a href="../connections-and-monitoring/#busy"><code>BUSY</code></a> tool error instead, which an agent can wait
 on and retry. A load test from one machine needs <code>perSource</code> off or high.</p>
-<p>Limits are counted per server instance. Behind a balancer with several instances, each instance counts on its own.</p>
+<p>Limits are counted per server instance. Behind a balancer with several instances, each instance counts on its own
+(<a href="../clustered-deployment/">Running several instances</a>).</p>
 <p>Run it with the usual command. <code>--validate</code> shows the URL, the bind address and the OAuth settings:</p>
 <div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>--definition<span class="w"> </span>defs/sales<span class="w"> </span>--transport<span class="w"> </span>http
 </code></pre></div>
@@ -1694,6 +1723,8 @@ they need, and at most 25 seconds.</p>
 </tbody>
 </table>
 <p>A server inside your own application stops with it, so set the wait there.</p>
+<p>With several instances behind a load balancer, calls can go on during a restart:
+<a href="../clustered-deployment/#restart-without-losing-calls">Restart without losing calls</a>.</p>
 <h2 id="setting-up-keycloak">Setting up Keycloak<a class="headerlink" href="#setting-up-keycloak" title="Permanent link">&para;</a></h2>
 <p>For your own definition, <code>repo hosted</code> writes a realm and a Compose file that runs it beside your server
 (<a href="../your-repository/#5-host-it-and-try-it-in-docker">Host it, and try it in Docker</a>). Its public client signs people in
@@ -1774,13 +1805,13 @@ the other ways to connect, such as signing in from Claude Code.</p>
         
         
           
-          <a href="../embedding/" class="md-footer__link md-footer__link--next" aria-label="Next: Embedding a server">
+          <a href="../clustered-deployment/" class="md-footer__link md-footer__link--next" aria-label="Next: Running several instances">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Embedding a server
+                Running several instances
               </div>
             </div>
             <div class="md-footer__button md-icon">

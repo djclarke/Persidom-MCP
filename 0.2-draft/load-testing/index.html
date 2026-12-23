@@ -1015,6 +1015,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../clustered-deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several instances
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../embedding/" class="md-nav__link">
         
   
@@ -1195,6 +1223,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Run it against the sample">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#several-instances" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several instances
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1292,6 +1337,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Run it against the sample">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#several-instances" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several instances
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1383,6 +1445,14 @@ runs the harness instead as the sample's <code>load</code> Compose service, on t
 <p>The order entry agents add lines to the seeded open orders, so the run changes data. Reset the sample afterwards with
 <code>docker compose up -d --force-recreate db mcp</code>, which also restores the server without its GC log. With the
 <code>monitoring</code> profile up, Grafana shows the run as it happens.</p>
+<h3 id="several-instances">Several instances<a class="headerlink" href="#several-instances" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>./load-test.sh<span class="w"> </span>--instances<span class="w"> </span><span class="m">3</span><span class="w"> </span>--in-network<span class="w">       </span><span class="c1"># three servers behind a balancer</span>
+</code></pre></div>
+<p>This adds <code>compose.cluster.yaml</code>, which starts the given number of servers behind a small round robin balancer on port
+8080. The balancer is part of the harness, for tests only: it sends each call to the next server that answers
+<code>/health/ready</code>. The summary has no heap or GC columns, since each server has a log of its own. Go back to one server
+with <code>docker compose up -d --remove-orphans mcp</code>. What to expect is in
+<a href="../clustered-deployment/#what-we-tested">Running several instances</a>.</p>
 <h2 id="run-the-harness-by-hand">Run the harness by hand<a class="headerlink" href="#run-the-harness-by-hand" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>mvn<span class="w"> </span>-q<span class="w"> </span>-f<span class="w"> </span>load/pom.xml<span class="w"> </span>package
 java<span class="w"> </span>-jar<span class="w"> </span>load/target/persidom-mcp-load.jar<span class="w"> </span>--url<span class="w"> </span>http://localhost:8080/mcp<span class="w"> </span>--gc-log<span class="w"> </span>server-gc.log
@@ -1537,6 +1607,10 @@ order. A <code>CONFLICT</code> is part of that normal work: the agents share a f
 and two that read the same revision cannot both add a line. It is counted on its own, never as an error, and it rises
 with the rate, because more writes land on each order during an agent's think time.</p>
 <h2 id="reading-the-summary">Reading the summary<a class="headerlink" href="#reading-the-summary" title="Permanent link">&para;</a></h2>
+<p><strong>Writes</strong> checks that no write was lost. Each order line raises its order's revision by one, so the revisions must have
+risen by as many as the lines that agents were told they added. The line starts with <code>none lost</code>, or with
+<code>DO NOT ADD UP</code>. Writes without a clear answer, such as a dropped connection, are counted apart, because they may have
+been made.</p>
 <p>The summary has one row per step, then one row per tool for the whole run.</p>
 <table>
 <thead>
@@ -1594,9 +1668,9 @@ server should carry at once (<a href="../running-the-jvm/#how-much-heap">Running
 It is an estimate: G1 leaves old garbage in the heap until a mixed collection, so a run with few calls in flight
 gives a noisy slope.</p>
 <h2 id="not-built-yet">Not built yet<a class="headerlink" href="#not-built-yet" title="Permanent link">&para;</a></h2>
-<p>Results kept per release with a compare step that flags a slowdown, a short smoke run in CI, soak tests, hostile
-traffic and several instances behind a load balancer are on the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#load-testing">roadmap</a>
-(W3 to W7).</p>
+<p>Results kept per release with a compare step that flags a slowdown, a short smoke run in CI, soak tests and hostile
+traffic are on the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#load-testing">roadmap</a>
+(W3 to W6).</p>
 
 
 

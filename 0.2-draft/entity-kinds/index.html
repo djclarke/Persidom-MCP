@@ -1191,6 +1191,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../clustered-deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running several instances
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../embedding/" class="md-nav__link">
         
   
@@ -1700,7 +1728,7 @@ applied the settings itself. Those definitions still run: an entity whose mappin
 <li><strong><code>external</code> and <code>writable</code> data is always current.</strong> Each tool call reads the database, so an agent never sees a row older than its call.</li>
 <li><strong>Write tools copy current values.</strong> When <code>create_order</code> copies a product's price onto a line, it reads the database, even if the product is cached <code>reference</code> data.</li>
 <li><strong>Named reports always read the database</strong>, whatever the kinds of the entities they use.</li>
-<li>With several server instances, each has its own cache of <code>reference</code> data. Since that data is read-only, instances can differ only for as long as the time to live.</li>
+<li>With several server instances, each has its own cache of <code>reference</code> data. After a change in the database they can differ until the time to live passes, or until they restart when there is none, and <code>refresh: true</code> updates only the instance that takes the call. So give <code>reference</code> entities a time to live (<a href="../clustered-deployment/#what-each-instance-keeps-to-itself">Running several instances</a>).</li>
 </ul>
 <h2 id="worked-example-adventureworks">Worked example: AdventureWorks<a class="headerlink" href="#worked-example-adventureworks" title="Permanent link">&para;</a></h2>
 <p>The <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/adventureworks/README.md">AdventureWorks sample</a> classifies its 20 entities like this:</p>
