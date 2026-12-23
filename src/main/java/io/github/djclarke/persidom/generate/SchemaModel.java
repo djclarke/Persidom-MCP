@@ -75,13 +75,19 @@ public record SchemaModel(List<Table> tables, List<Sequence> sequences, List<Str
      * @param autoIncrement the database fills the value in (JDBC {@code IS_AUTOINCREMENT}), e.g. an identity
      * @param defaultValue the column default as the driver reports it ({@code COLUMN_DEF}), such as
      *                     {@code nextval('orders_id_seq'::regclass)}, or null
+     * @param generated the database computes the value from other columns (JDBC {@code IS_GENERATEDCOLUMN})
      */
     public record Column(String name, int jdbcType, String typeName, int size, int scale, boolean nullable,
-                         String remarks, boolean autoIncrement, String defaultValue) {
+                         String remarks, boolean autoIncrement, String defaultValue, boolean generated) {
 
         public Column(String name, int jdbcType, String typeName, int size, int scale, boolean nullable,
                       String remarks, boolean autoIncrement) {
-            this(name, jdbcType, typeName, size, scale, nullable, remarks, autoIncrement, null);
+            this(name, jdbcType, typeName, size, scale, nullable, remarks, autoIncrement, null, false);
+        }
+
+        /** Whether a row can't be inserted without a value: NOT NULL, and the database does not fill it in. */
+        public boolean needsValue() {
+            return !nullable && !autoIncrement && defaultValue == null && !generated;
         }
     }
 

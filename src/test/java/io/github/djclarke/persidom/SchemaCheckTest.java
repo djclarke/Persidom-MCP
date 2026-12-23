@@ -125,8 +125,8 @@ class SchemaCheckTest {
                 found);
         assertTrue(found.contains("OrderLine.quantity: column QUANTITY is now BIGINT, which holds larger numbers than "
                 + "Integer"), found);
-        assertTrue(found.contains("Customer: column SOURCE of CUSTOMER is NOT NULL, has no default and is not in the "
-                + "model, so create_customer would fail"), found);
+        assertTrue(found.contains("Customer: column SOURCE of CUSTOMER is not mapped, does not allow NULL and "
+                + "has no default, so create_customer would fail"), found);
         assertFalse(found.contains("SEGMENT"), found);
         assertEquals(4, found.lines().count(), found);
         try (ModelRuntime model = start(TestDatabase.ORDER_DESK_DEFINITION)) {

@@ -50,7 +50,7 @@ If you use one of the others, please [open an issue](https://github.com/djclarke
   `model/<Entity>.xml`, for a key also in any entity that repeats the column as a plain attribute.
 - **`TINYINT(1)`** is read as true or false, as is usual on these databases. If a column holds other numbers, add
   `tinyInt1isBit=false` to the JDBC URL before running `init`.
-- **`YEAR`** is a number. **`BIT(n)`** with more than one bit is skipped with a warning.
+- **`YEAR`** is a number. **`BIT(n)`** with more than one bit is not mapped, with a warning.
 - **Databases on one server.** `init` reads the database in the JDBC URL. To read another one, put its name in the URL.
 - **Generated keys above 9223372036854775807.** MariaDB reports such a key as a negative number to the create that made
   it. The row itself is stored and read correctly.

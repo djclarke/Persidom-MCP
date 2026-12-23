@@ -183,7 +183,7 @@ Nothing is scanned unless you select it. You can select tables in these ways:
 
 For more than a couple of flags, put the selection in a `selection.yaml` and pass `--selection`. The format is in
 [spec 7.2](../design/server-definition.md#72-choosing-tables). It can also name a key for a view or keyless table (`keys:`),
-which `init` otherwise skips with a warning, a version column with a nonstandard name (`versions:`), and columns to
+which `init` otherwise does not map, a version column with a nonstandard name (`versions:`), and columns to
 keep although they look like [stored credentials](#passwords-tokens-and-personal-data) (`keepColumns:`). The
 generated definition keeps a copy, so you can regenerate it later.
 
@@ -194,7 +194,7 @@ defs/sales/
 ├── persidom.yaml     # connection as ${env:...} references, default tools and limits
 ├── model/            # one EclipseLink ORM XML file per entity: Customer.xml, Orders.xml, ...
 ├── selection.yaml           # the selection used
-└── README.md                # tables, relationships, columns left out, environment variables and warnings
+└── README.md                # tables, relationships, columns not mapped, environment variables and warnings
 ```
 
 - One entity per table, each in its own mapping file, `model/<Entity>.xml`. `ORDER_LINE` becomes `OrderLine` in
@@ -209,19 +209,20 @@ defs/sales/
 - Table and column comments become descriptions that agents see.
 - Columns of the database's UUID type are [strings](reading-data.md#numbers-dates-times-and-uuids), as columns, keys
   and foreign keys.
-- A column of a type the server can't represent is skipped with a warning in the README. A table whose key has such a
-  type is skipped too, and the other tables are generated. See [Types that are skipped](#types-that-are-skipped).
-- Columns that look like stored credentials are left out, and personal or payment data is listed. See
+- A column of a type the server can't represent is not mapped, and the `init` output and the README say so. A table
+  whose key has such a type is not mapped either, and the other tables are. See
+  [Types that are not mapped](#types-that-are-not-mapped).
+- Columns that look like stored credentials are not mapped, and personal or payment data is listed. See
   [Passwords, tokens and personal data](#passwords-tokens-and-personal-data).
 - On MariaDB and MySQL, unsigned integers get a type that holds every value. See
   [MariaDB and MySQL](connections-and-monitoring.md#mariadb-and-mysql).
 
-### Types that are skipped
+### Types that are not mapped
 
-`jsonb` and `json`, arrays, `xml`, `inet`, `interval`, `tsvector` and other types special to one database are skipped, and
-so is a PostgreSQL domain based on `uuid`. A JSON or array column has no fixed shape in the database, so the server could
+`jsonb` and `json`, arrays, `xml`, `inet`, `interval`, `tsvector` and other types special to one database are not
+mapped, and neither is a PostgreSQL domain based on `uuid`. A JSON or array column has no fixed shape in the database, so the server could
 not tell an agent what it holds, filter on it or check what a write puts in it. Serving JSON columns as embedded JSON is
-planned for later. The design skill names each skipped column and asks whether agents need it.
+planned for later. The design skill names each such column and asks whether agents need it.
 
 If agents need part of such a column, give them that part under a name of its own, in a view:
 
@@ -233,31 +234,42 @@ FROM customer;
 
 Select the view with `--type VIEW`, and name its key under `keys:` in the [selection](#choosing-tables).
 
+### Columns that are not mapped and creates
+
+Agents never see a column that is not mapped, and a write can't set it. If such a column does not allow `NULL` and the
+database does not fill it in (a default, an identity or a computed value), **agents can't create that entity**, because
+the database refuses every new row. Updates and deletes don't touch the column, so they can still be enabled.
+
+You are told before you rely on it: `init` and the generated `README.md` list each such entity with its columns, and
+`edit set-kind <Entity> writable` and `edit remove-attribute` repeat it as a warning. `--validate` names each create that
+would fail. To allow creates, give the column a default in the database. If a trigger fills it in, creates work and you can
+ignore the warning, because the server can't see what a trigger does.
+
 ### Passwords, tokens and personal data
 
 Many databases store credentials beside ordinary data: a user's password hash, an API token, a device's SNMP password.
-Agents don't need them, so `init` leaves out every column whose name and type say it holds one, and names each in its
+Agents don't need them, so `init` does not map a column whose name and type say it holds one, and names each in its
 output and in the generated `README.md`:
 
 - **What it recognizes:** passwords, passphrases, PSKs and one-time codes, their hashes and salts, tokens, secrets, API,
   access, private and other credential keys, connection strings and SNMP communities, in names such as `PASSWORD_HASH`,
   `authToken`, `userpwd` or `api_key`. A column that only says something about one stays: a date
   (`password_changed_at`), a flag (`must_change_password`), a count (`max_tokens`) or an identifier (`api_key_id`).
-- **A table with such a column in its key,** such as sessions keyed by their token, is left out whole, because every
+- **A table with such a column in its key,** such as sessions keyed by their token, is not mapped at all, because every
   result shows an entity's key.
-- **To keep a column** that was left out by mistake, run `init` again with `--keep-column USERS.TOKEN`, once for each
+- **To keep a column** that was not mapped by mistake, run `init` again with `--keep-column USERS.TOKEN`, once for each
   (patterns work as in `--include`, so `--keep-column '*.TOKEN'` keeps it in every table). It is recorded in
   `selection.yaml` as `keepColumns: [USERS.TOKEN]`. Decide this before you refine the model: generating again
   starts the model over.
 
 Columns whose names say they hold personal or payment data (birth date, social insurance or tax number, passport,
-card or bank account number, PIN) are kept and listed. Decide which ones agents need, and remove the others:
+card or bank account number, PIN) are mapped and listed. Decide which ones agents need, and remove the others:
 `edit remove-attribute Employee birthDate`.
 
 **This is a check of names, so it can't find everything.** A password in a column called `VALUE` or `DATA`, as in a table
 of settings, is served like any other value. So is one inside a JSON document or a comment. Look through the model yourself, and
-give the database account the server uses no access to the columns agents must never see. A left-out column still exists in
-the database: a create on that table needs a default for it when it is `NOT NULL`.
+give the database account the server uses no access to the columns agents must never see. A column that is not mapped
+can also [rule out creates](#columns-that-are-not-mapped-and-creates).
 
 ### The model folder
 

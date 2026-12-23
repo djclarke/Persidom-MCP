@@ -73,6 +73,7 @@ class UuidTest {
             password = "";
             generated = "random_uuid()";
             unmappable = "INTERVAL DAY";
+            stored = "";
         }
     }
 
@@ -88,15 +89,16 @@ class UuidTest {
             drivers = Path.of(System.getenv("PERSIDOM_TEST_PG_DRIVERS"));
             generated = "gen_random_uuid()";
             unmappable = "inet";
+            stored = "STORED";
         }
 
-        /** The other types init leaves out: the table is served without them, and the README says so. */
+        /** The other types init does not map: the table is served without them, and the README says so. */
         @Test
-        void otherTypesAreSkippedWithAWarning() throws Exception {
+        void otherTypesAreNotMappedAndSaySo() throws Exception {
             sql("ALTER TABLE customer ADD prefs jsonb; ALTER TABLE customer ADD tags text[]");
             init();
-            assertTrue(out.contains("customer.prefs has unsupported type jsonb; skipped"), out);
-            assertTrue(out.contains("customer.tags has unsupported type _text; skipped"), out);
+            assertTrue(out.contains("customer.prefs is not mapped: unsupported type jsonb"), out);
+            assertTrue(out.contains("customer.tags is not mapped: unsupported type _text"), out);
             assertEquals("Ann", item("Customer", ANN).get("name"));
         }
     }
@@ -112,6 +114,7 @@ class UuidTest {
         Path drivers;
         String generated;
         String unmappable;
+        String stored;
         String out;
 
         abstract void connect();
@@ -224,6 +227,35 @@ class UuidTest {
             assertTrue(out.contains("Customer: uuid: the default of"), out);
             assertTrue(out.contains("run: edit key Orders uuid"), out);
             assertFalse(out.contains("edit key Profile uuid"), "a key that is its parent's: " + out);
+        }
+
+        /** A column that is not mapped and needs a value rules out creates: said by init, the README and edit. */
+        @Test
+        void saysWhenAColumnThatIsNotMappedRulesOutCreates() throws Exception {
+            sql("CREATE TABLE device (id INT PRIMARY KEY, label VARCHAR(20) NOT NULL, span " + unmappable + " NOT NULL, "
+                    + "api_token VARCHAR(40) NOT NULL, spare " + unmappable + ", version INT NOT NULL);"
+                    + "CREATE TABLE gadget (id INT PRIMARY KEY, label VARCHAR(20), doubled INT GENERATED ALWAYS AS (id * 2) "
+                    + stored + " NOT NULL, api_token VARCHAR(40) DEFAULT 'x' NOT NULL, version INT NOT NULL)");
+            init();
+            String readme = Files.readString(dir.resolve("README.md"));
+            for (String text : List.of(out, readme)) {
+                String block = text.substring(text.indexOf("gents can't create these"));
+                String line = block.lines().filter(l -> l.contains("Device: ")).findFirst().orElseThrow();
+                assertTrue(line.contains("device.span (") && line.contains("device.api_token ("), line);
+                assertFalse(line.contains("spare"), line);
+                assertFalse(block.contains("Gadget: gadget."), block);
+            }
+            edit("set-kind", "Device", "writable");
+            assertTrue(out.contains("Warning: agents can't create Device: ") && out.contains("span of ")
+                    && out.contains("api_token of ") && !out.contains("spare"), out);
+            edit("set-kind", "Gadget", "writable");
+            assertFalse(out.contains("can't create"), out);
+            edit("remove-attribute", "Gadget", "doubled"); // the database computes it
+            assertFalse(out.contains("can't create"), out);
+            edit("remove-attribute", "Customer", "name");
+            assertTrue(out.contains("agents can't create Customer: name of "), out);
+            edit("remove-attribute", "Customer", "externalRef"); // allows NULL, but name is still missing
+            assertTrue(out.contains("agents can't create Customer: name of ") && !out.contains("external_ref"), out);
         }
 
         @Test

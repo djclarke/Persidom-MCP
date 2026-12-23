@@ -60,10 +60,11 @@ public final class DefinitionGenerator {
      *
      * @param leftOut columns and tables not mapped because they look like stored credentials
      * @param personal mapped attributes that look like personal or payment data
+     * @param noCreates entities agents can't create, each with the unmapped columns that need a value
      */
     public record Result(Path directory, Map<String, String> entities, List<String> relationships,
                          Map<String, String> keys, List<String> warnings, List<String> leftOut,
-                         List<String> personal) {
+                         List<String> personal, Map<String, List<String>> noCreates) {
     }
 
     private final SchemaModel schema;
@@ -78,9 +79,11 @@ public final class DefinitionGenerator {
     /** Entity to how its key is generated and why, for the README and the command's summary (G1). */
     private final Map<String, String> keyNotes = new LinkedHashMap<>();
 
-    /** Columns and tables left out as stored credentials, and mapped attributes with personal data (SK16). */
+    /** Columns and tables not mapped because they hold stored credentials, and mapped attributes with personal data (SK16). */
     private final List<String> leftOut = new ArrayList<>();
     private final List<String> personal = new ArrayList<>();
+    /** Entity to its unmapped columns that are NOT NULL and not filled in by the database, so creates fail. */
+    private final Map<String, List<String>> noCreates = new LinkedHashMap<>();
 
     public DefinitionGenerator(SchemaModel schema, TableSelection selection, Options options) {
         this.schema = schema;
@@ -118,7 +121,7 @@ public final class DefinitionGenerator {
                     + "Re-run init with --selection " + TableSelection.FILE + " to regenerate.\n" + selection.toYaml());
             Files.writeString(dir.resolve("README.md"), readme(mapping));
             return new Result(dir, mapping.entityTables(), mapping.relationships(), keyNotes, List.copyOf(warnings),
-                    List.copyOf(leftOut), List.copyOf(personal));
+                    List.copyOf(leftOut), List.copyOf(personal), noCreates);
         } catch (IOException e) {
             throw new DefinitionException("Cannot write " + dir + ": " + e.getMessage(), e);
         }
@@ -137,15 +140,15 @@ public final class DefinitionGenerator {
     }
 
     /**
-     * Why the table is left out for its key, or null when every key column can be mapped. One such table does not
-     * stop the others: it is skipped with a warning, as a table without a key is.
+     * Why the table is not mapped because of its key, or null when every key column can be mapped. One such table does not
+     * stop the others: it is not mapped, with a warning, as a table without a key is.
      */
     private static String unmappableKey(SchemaModel.Table t) {
         for (String k : t.primaryKey()) {
             SchemaModel.Column c = t.column(k);
             if (c != null && javaType(c) == null) {
                 return t.qualifiedName() + " has key column " + c.name() + " of unsupported type " + c.typeName()
-                        + "; skipped. If other columns are unique together, give them under 'keys' in the selection "
+                        + ", so the table is not mapped. If other columns are unique together, give them under 'keys' in the selection "
                         + "to include it.";
             }
         }
@@ -157,7 +160,7 @@ public final class DefinitionGenerator {
     }
 
     /**
-     * Is the column left out as a stored credential (SK16)? Not when the selection keeps it, nor when it is a
+     * Is the column not mapped, as a stored credential (SK16)? Not when the selection keeps it, nor when it is a
      * foreign key to a column that is not one: {@code API_KEY} referencing {@code API_KEYS.ID} holds a row's key.
      */
     private boolean isLeftOut(SchemaModel.Table t, SchemaModel.Column c) {
@@ -239,7 +242,7 @@ public final class DefinitionGenerator {
                         : fk.targetSchema() + "." + fk.targetTable());
                 if (target == null || !new HashSet<>(fk.targetColumns()).equals(new HashSet<>(target.table().primaryKey()))) {
                     if (fk.columns().stream().map(p.table()::column).anyMatch(c -> c != null && isLeftOut(p.table(), c))) {
-                        continue; // the column is left out, and listed with the others
+                        continue; // the column is not mapped, and listed with the others
                     }
                     warnings.add(p.table().qualifiedName() + " foreign key " + fk.columns() + " -> " + fk.targetTable()
                             + " is not to a selected table's primary key; its columns stay basic attributes");
@@ -329,11 +332,13 @@ public final class DefinitionGenerator {
                 boolean version = c.name().equals(versionColumn);
                 if (!version && isLeftOut(t, c)) {
                     leftOut.add(t.qualifiedName() + "." + c.name());
+                    noteNoCreate(p, c);
                     continue;
                 }
                 String type = version ? versionType(c) : javaType(c);
                 if (type == null) {
-                    warnings.add(t.qualifiedName() + "." + c.name() + " has unsupported type " + c.typeName() + "; skipped");
+                    warnings.add(t.qualifiedName() + "." + c.name() + " is not mapped: unsupported type " + c.typeName());
+                    noteNoCreate(p, c);
                     continue;
                 }
                 boolean key = t.primaryKey().contains(c.name());
@@ -393,11 +398,19 @@ public final class DefinitionGenerator {
             throw new DefinitionException(leftOut.isEmpty()
                     ? "None of the selected tables has a primary key the server can map; give keys in the selection"
                             + (warnings.isEmpty() ? "" : ". " + String.join(" ", warnings))
-                    : "No table is left to serve. Left out as stored credentials: " + String.join(", ", leftOut)
+                    : "No table is left to serve. Not mapped, as stored credentials: " + String.join(", ", leftOut)
                             + ". To keep one, name its column with --keep-column TABLE.COLUMN"
                             + (warnings.isEmpty() ? "" : ". " + String.join(" ", warnings)));
         }
         return new Mapping(files, entityTables, relationships);
+    }
+
+    /** Notes a column that is not mapped when no row can be inserted without it. */
+    private void noteNoCreate(EntityPlan p, SchemaModel.Column c) {
+        if (c.needsValue()) {
+            noCreates.computeIfAbsent(p.entity(), k -> new ArrayList<>())
+                    .add(p.table().qualifiedName() + "." + c.name() + " (" + c.typeName() + ")");
+        }
     }
 
     /** Table name endings of rows that belong to a parent row, after the parent's name (ORDER_LINE, INVOICE_ITEM). */
@@ -767,9 +780,15 @@ public final class DefinitionGenerator {
                     .append(" |\n"));
         }
         if (!leftOut.isEmpty()) {
-            r.append("\nLeft out, because the name says it holds a password, token or key, so agents never see it. To keep "
+            r.append("\nNot mapped, because the name says it holds a password, token or key, so agents never see it. To keep "
                     + "one, generate again with `--keep-column TABLE.COLUMN` (`keepColumns` in `selection.yaml`):\n\n");
             leftOut.forEach(c -> r.append("- ").append(c).append('\n'));
+        }
+        if (!noCreates.isEmpty()) {
+            r.append("\nAgents can't create these, because a column that is not mapped does not allow NULL and has "
+                    + "no default. Updates and deletes don't touch the column and can still be enabled. To allow creates, "
+                    + "the database must fill the column in, with a default for example:\n\n");
+            noCreates.forEach((e, c) -> r.append("- ").append(e).append(": ").append(String.join(", ", c)).append('\n'));
         }
         if (!personal.isEmpty()) {
             r.append("\nPersonal or payment data, by name, which agents see. Remove what they don't need with `edit "
