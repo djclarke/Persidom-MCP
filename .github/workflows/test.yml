@@ -289,7 +289,9 @@ jobs:
       - name: The tests ran, and were not skipped
         run: |
           for t in MySqlMariaDbTest DatabaseOutageTest UnavailableTest; do
-            grep -q '<testsuite .*skipped="0"' "target/surefire-reports/TEST-io.github.djclarke.persidom.$t.xml"
+            report="target/surefire-reports/TEST-io.github.djclarke.persidom.$t.xml"
+            grep -q '<testcase ' "$report"
+            if grep '<skipped' "$report"; then exit 1; fi
           done
 
   mysql:
@@ -324,7 +326,9 @@ jobs:
       - name: The tests ran, and were not skipped
         run: |
           for t in MySqlMariaDbTest DatabaseOutageTest UnavailableTest; do
-            grep -q '<testsuite .*skipped="0"' "target/surefire-reports/TEST-io.github.djclarke.persidom.$t.xml"
+            report="target/surefire-reports/TEST-io.github.djclarke.persidom.$t.xml"
+            grep -q '<testcase ' "$report"
+            if grep '<skipped' "$report"; then exit 1; fi
           done
 
   # Advisory: the same suite on the newest EclipseLink 6.0 milestone (Jakarta Persistence 4.0), profile
