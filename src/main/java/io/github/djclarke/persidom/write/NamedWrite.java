@@ -185,17 +185,20 @@ public final class NamedWrite {
          */
         private static boolean isUnchanged(Field f, DynamicEntity entity, Object sent, String name, Action action) {
             Visibility v = Visibility.of(f.mapping());
-            if (!v.looksMasked(sent)) {
+            boolean incomplete = v.isIncomplete(sent, Mappings.attributeType(f.mapping()));
+            if (!v.looksMasked(sent) && !incomplete) {
                 return false;
             }
             if (action == Action.UPDATE && v.isMasked()
                     && sent.toString().strip().equals(v.json(entity.get(name)))) {
                 return true;
             }
-            throw new ToolException(Code.INVALID_PARAMETER, "'" + name + "' is a masked value"
-                    + (action == Action.CREATE ? ". A new row needs the full, unmasked value"
-                    : (v.isMasked() ? ", and not the one this row shows" : "") + ". Send the full, unmasked value to "
-                            + "change it, or leave '" + name + "' out to keep it as it is")
+            throw new ToolException(Code.INVALID_PARAMETER, "'" + name + "' is " + (incomplete
+                    ? "an incomplete date or time" : "a masked value")
+                    + (action == Action.CREATE ? ". A new row needs the full, unmasked value" + v.example(f.mapping())
+                    : (v.isMasked() ? ", and not the one this row shows" : "") + ". Send the full, unmasked value"
+                            + v.example(f.mapping()) + " to change it, or leave '" + name + "' out to keep it as it is")
+                    + (incomplete ? ". Don't fill in the missing part yourself: ask the user for it" : "")
                     + ". Nothing was changed.");
         }
 

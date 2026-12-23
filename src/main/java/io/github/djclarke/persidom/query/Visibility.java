@@ -27,6 +27,7 @@ import org.eclipse.persistence.mappings.DatabaseMapping;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.json.EntityJson;
 import io.github.djclarke.persidom.tools.OutputSchemas;
+import io.github.djclarke.persidom.tools.ToolException;
 
 /**
  * What agents see of a mapped attribute's value ({@code mcp.visibility}, design/server-definition.md 4.3.1):
@@ -255,6 +256,28 @@ public record Visibility(Level level, Mask mask, int keep) {
         };
     }
 
+    /**
+     * Whether a value sent for an attribute masked to its year is not a whole date or time of its type: a year, a year
+     * and month, a date without its time, or a time without its offset. The missing part is never assumed.
+     */
+    public boolean isIncomplete(Object sent, Class<?> type) {
+        if (sent == null || mask != Mask.YEAR) {
+            return false;
+        }
+        try {
+            Mappings.convert(sent, type, PROPERTY);
+            return false;
+        } catch (ToolException e) {
+            return true;
+        }
+    }
+
+    /** An example of a full value for a message, {@code " (such as ...)"}, where the mask leaves the form unclear. */
+    public String example(DatabaseMapping m) {
+        String e = mask == Mask.YEAR ? Mappings.example(Mappings.attributeType(m)) : null;
+        return e == null ? "" : " (such as " + e + ")";
+    }
+
     /** The output schema of a masked value: text, or null where there is no value. */
     public Map<String, Object> schema() {
         return OutputSchemas.nullable(OutputSchemas.described("string", "masked: " + example()));
@@ -276,6 +299,7 @@ public record Visibility(Level level, Mask mask, int keep) {
             case SHOWN -> null;
             case HIDDEN -> "Results never show it";
             case MASKED -> "Results show it masked (" + example() + "). Send a full, unmasked value"
+                    + (mask == Mask.YEAR ? ", with no part missing or guessed" : "")
                     + (update ? "; leaving it out, or sending back the masked value you read, keeps it as it is" : "");
         };
     }

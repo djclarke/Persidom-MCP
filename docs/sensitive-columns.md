@@ -232,6 +232,13 @@ results don't show the value, or show it masked.
 | `null` | Cleared, if the column allows it | Empty, if the column allows it |
 | Nothing | The stored value stays | Error if it is required |
 
+**A date or time masked to its year** must be whole to be saved. The year the agent read (`1990`) keeps the stored
+value. Anything else with a part missing is an error, and nothing is changed: another year (`1991`), a year and month, a
+date without its time for a timestamp, or a time without its offset where the column has one. The server never keeps the
+stored month and day under a new year, and never assumes January 1. It can't tell a guess from a real value, though: if
+an agent sends `1991-01-01`, that is saved. The tool tells agents not to fill in a missing part, and to ask the user.
+For a date where that risk matters, leave the attribute out of the update tool's `set`.
+
 So an agent can read an item, change one field and send everything back. The lock is checked first, so a row that someone
 else changed gives the usual [conflict](writes-and-locking.md#when-a-write-conflicts). Errors never show the stored value.
 

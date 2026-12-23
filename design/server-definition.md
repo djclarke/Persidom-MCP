@@ -1189,7 +1189,7 @@ Keys, versions and relationships cannot be hidden or masked. An unknown setting,
 | Named queries | May use either in conditions. An entity graph cannot name a hidden attribute |
 | Named reports | A masked attribute selected as it is comes back masked. Either may be inside `COUNT`, `SUM` or `AVG`. Any other select expression that reads one stops the server |
 | History, `asOf` | As the current value |
-| Update | The masked form of the stored value leaves it unchanged. Any other masked value is `INVALID_PARAMETER`, and nothing is written. The lock is checked first |
+| Update | The masked form of the stored value leaves it unchanged. Any other masked value is `INVALID_PARAMETER`, and nothing is written. The lock is checked first. For the `year` mask, any value that is not a whole date or time of the column's type counts as masked: a missing part is never assumed |
 | Create | A masked value is `INVALID_PARAMETER` |
 | `copy` | Not from a hidden or masked attribute to one that shows more |
 | Changed-attributes locking (4.9) | `expected` compares a masked attribute by its mask, and does not take a hidden one |

@@ -306,7 +306,7 @@ class VisibilityTest {
             Map<String, Object> call = args("id", 1, "version", 2, "name", "No");
             call.putAll(wrong);
             assertTrue(fails(ToolException.Code.INVALID_PARAMETER, "update_account", call).getMessage()
-                    .contains("is a masked value"), wrong.toString());
+                    .contains(wrong.containsKey("birthDate") ? "is an incomplete date" : "is a masked value"), wrong.toString());
         }
         fails(ToolException.Code.INVALID_PARAMETER, "update_account", args("id", 2, "version", 1, "cardNumber", "****1234"));
         assertEquals("Anna", value("SELECT NAME FROM ACCOUNT WHERE ID = 1"));
@@ -322,6 +322,41 @@ class VisibilityTest {
         assertEquals("new-hash", value("SELECT PASSWORD_HASH FROM ACCOUNT WHERE ID = 1"));
         // A stale version is reported before the masked value is looked at.
         fails(ToolException.Code.CONFLICT, "update_account", args("id", 1, "version", 1, "cardNumber", "****1234"));
+    }
+
+    /** A date or time with a part missing is never completed: it is stored whole or not at all. */
+    @Test
+    void anIncompleteDateOrTimeChangesNothing() throws Exception {
+        sql("ALTER TABLE ACCOUNT ADD COLUMN SEEN TIMESTAMP DEFAULT TIMESTAMP '1990-05-17 08:09:10'");
+        sql("ALTER TABLE ACCOUNT ADD COLUMN SIGNED TIMESTAMP WITH TIME ZONE DEFAULT TIMESTAMP WITH TIME ZONE "
+                + "'1990-05-17 08:09:10-05:00'");
+        masked();
+        assertEquals(0, edit("visibility", "Account.seen", "masked", "year"), err);
+        assertEquals(0, edit("visibility", "Account.signed", "masked", "year"), err);
+        writable();
+        Path write = dir.resolve("model/Account.update_write.yaml");
+        Files.writeString(write, Files.readString(write) + "  seen: {}\n  signed: {}\n");
+        serve();
+        Map<?, ?> read = account(1);
+        assertEquals(List.of("1990", "1990", "1990"), List.of(read.get("birthDate"), read.get("seen"), read.get("signed")));
+
+        for (Map.Entry<String, List<String>> e : Map.of(
+                "birthDate", List.of("1991", "1991-05", "05-17", "1990-05", "1991-**-**"),
+                "seen", List.of("1991", "1991-05", "1991-05-17", "1990-05-17", "08:09:10", "1991-05-17T08"),
+                "signed", List.of("1991", "1991-05-17", "1991-05-17T08:09:10", "08:09:10-05:00")).entrySet()) {
+            for (String partial : e.getValue()) {
+                ToolException x = assertThrows(ToolException.class, () -> tools.call("update_account", args("id", 1, "version", 1,
+                        "name", "No", e.getKey(), partial)), e.getKey() + " " + partial);
+                assertEquals(ToolException.Code.INVALID_PARAMETER, x.code());
+                assertTrue(x.getMessage().contains("is an incomplete date or time") && x.getMessage().contains("(such as ")
+                        && x.getMessage().contains("ask the user"), x.getMessage());
+            }
+        }
+        assertEquals("Ann", value("SELECT NAME FROM ACCOUNT WHERE ID = 1"));
+        tools.call("update_account", args("id", 1, "version", 1, "birthDate", "1990", "seen", "1990", "signed", "1990"));
+        assertEquals("1990-05-17 08:09:10", value("SELECT SEEN FROM ACCOUNT WHERE ID = 1"));
+        tools.call("update_account", args("id", 1, "version", 1, "seen", "1991-05-17T08:09:10"));
+        assertEquals("1991-05-17 08:09:10", value("SELECT SEEN FROM ACCOUNT WHERE ID = 1"));
     }
 
     @Test
