@@ -116,13 +116,13 @@ Decided (2026-11-23): report queries are **named reports only**. MCP callers can
 The repo ships its own skills for working with the factory, in the open [Agent Skills](https://agentskills.io) format (`SKILL.md`), so any coding agent that supports that format can run them; Claude Code is the one they are written and tested with. They double as living documentation for the config format.
 
 - FR-24: Skills for the factory's main tasks:
-  - **Configure a server from a schema:** inspect a database, generate the model config, and refine it (names, hidden tables and columns, relationships, descriptions).
+  - **Create a server for a database:** inspect a database, generate the model config, and refine it (names, hidden tables and columns, relationships, descriptions).
   - **Author named reports:** turn a request such as "sales by region" into a report definition that passes startup validation (FR-22).
   - **Validate and troubleshoot:** explain startup failures, mapping mismatches and invalid reports.
 - FR-25: Self-contained (decided 2026-11-23). The skills live in this repo and do not depend on the EclipseLink-JPA-skills repo. Shared material can be factored out later if that proves useful.
 - FR-25a: Agent-neutral (decided 2026-12-16, [decision N](decisions.md#n-agent-neutral-by-default)). A skill uses only the format's portable parts (name, description, instructions) and keeps its logic in the runtime's commands (`init`, `edit`, `relationships`, `call`, `--validate`), never in features of one agent.
 - FR-26: Timing. Skills are written once the POC config format settles, so they do not churn with it.
-- First skill (2026-11-23): `skills/configure-server-from-schema`. It chooses tables precisely, runs `init`, simplifies the model with `edit`, then helps write named queries and reports, checking each step with `call`. It covers the "author named reports" task too.
+- First skill (2026-11-23): `skills/create-mcp-for-database` (named `configure-server-from-schema` until 2026-12-23). It chooses tables precisely, runs `init`, simplifies the model with `edit`, then helps write named queries and reports, checking each step with `call`. It covers the "author named reports" task too.
 
 ### 4.8 Design-time workflow
 

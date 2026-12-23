@@ -85,7 +85,7 @@ jobs:
         run: |
           case "$VERSION" in *-*) echo "$VERSION is a pre-release: latest-release stays."; exit 0 ;; esac
           git fetch --depth 1 origin "refs/tags/v$VERSION:refs/tags/v$VERSION"
-          named=$(git show "v$VERSION:skills/configure-server-from-schema/runtime-version" | grep -v '^#' | tr -d '[:space:]')
+          named=$(git show "v$VERSION:skills/create-mcp-for-database/runtime-version" | grep -v '^#' | tr -d '[:space:]')
           if [ "$named" != "$VERSION" ]; then
             echo "::error::The skill at v$VERSION names runtime $named, so latest-release was not moved (#240)." >&2
             exit 1

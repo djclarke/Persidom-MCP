@@ -92,7 +92,8 @@ Calls run in their own transactions, never in your application's.
 
 ## Health and other settings
 
-`server.health()` checks the database and reports the pool's use, for your application's own health endpoint. The body
+`server.health()` checks the database and reports the pool's use, for your application's own health endpoint. It
+answers within about 3 seconds, also when the database hangs, and never throws. The body
 size limit, allowed origins, per-caller [request limit](remote-http-oauth.md#request-limits), paging limits, audit lines
 and metrics come from the definition. The address, TLS, and limits per source address or on failed sign-ins are your
 application's to set.

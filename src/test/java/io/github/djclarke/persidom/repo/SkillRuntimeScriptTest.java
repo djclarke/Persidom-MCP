@@ -36,7 +36,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class SkillRuntimeScriptTest {
 
-    private static final Path SKILL = Path.of("skills/configure-server-from-schema");
+    private static final Path SKILL = Path.of("skills/create-mcp-for-database");
 
     @TempDir
     Path temp;

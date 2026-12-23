@@ -1033,7 +1033,7 @@ Why: the draft's name labels the docs readers see between releases, so it should
 ### S23. No monitoring by default
 
 *Decided 2026-12-16 (Doug).* A definition starts with `monitoring.metrics: none`: `init` and the
-`configure-server-from-schema` skill write it, and the user turns metrics on through configuration (`prometheus`,
+`create-mcp-for-database` skill write it, and the user turns metrics on through configuration (`prometheus`,
 `otlp`, or an `${env:...}` reference). `none` is the no-monitoring mode: nothing is measured or sent, no OpenTelemetry
 class is loaded, and `package` leaves the OpenTelemetry and Prometheus libraries out of the packaged server JAR. There
 is no separate packaging flag; the definition decides. Audit lines, `/health` and pool admission stay, because they are
@@ -1072,3 +1072,15 @@ them.
 
 Why: Eclipse trademark policy (section 4.6) does not allow an Eclipse project name in a third-party product name, so
 "EclipseLink MCP" could not stay; "built on EclipseLink™" in a sub-header, with a trademark notice, is the allowed form.
+
+### C. The skill is named create-mcp-for-database
+
+*Decided 2026-12-23 (Doug), [#246](https://github.com/djclarke/Persidom-MCP/issues/246).* The design-time skill is
+`create-mcp-for-database`. Until then it was `configure-server-from-schema`, the name it still has in release 0.1.0. The
+plugin keeps its name, `persidom-mcp`. There is no alias.
+
+Why: a name has to say that the skill creates an MCP server, and must not read as if the skill were one, which ruled out
+`database-mcp-server`. The old name mentioned neither MCP nor a database. A rename changes the command users type and the
+folder they installed, so it is done in 0.2.0, before the skill is listed anywhere
+([decision W](#w-public-listings-wait-for-10)). The skill also changes and upgrades existing servers; its description
+says so, until those jobs get skills of their own (roadmap SK10).

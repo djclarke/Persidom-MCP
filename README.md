@@ -63,8 +63,8 @@ raw tables or free-form SQL. That mapping layer is what makes the server useful 
 
 ## Status
 
-**Incubator.** Expect breaking changes between commits until a first release; there are no releases, support or
-compatibility guarantees yet. Feedback and experiments are welcome.
+**Incubator.** There are early [releases](https://github.com/djclarke/Persidom-MCP/releases) to try, with no support or
+compatibility guarantees yet: expect breaking changes between them. Feedback and experiments are welcome.
 
 Current state, a POC: a working MCP server over streamable HTTP with OAuth or over stdio, read-only by default, with opt-in named write operations that use optimistic locking. See:
 
@@ -77,6 +77,34 @@ Current state, a POC: a working MCP server over streamable HTTP with OAuth or ov
   - [design/roadmap.md](design/roadmap.md) for planned work
 
 ## Quick start
+
+### Create an MCP server for your own database
+
+The skill [`create-mcp-for-database`](skills/create-mcp-for-database/SKILL.md) builds the server with you in
+conversation: it finds the tables, generates the server definition, simplifies it with you, and adds the queries,
+reports and writes you ask for. You need Java 21 or later and a coding agent that supports
+[Agent Skills](https://agentskills.io), but no clone and no build.
+
+1. **Install the skill.** Download `persidom-mcp-skills-<version>.zip` from the
+   [latest release](https://github.com/djclarke/Persidom-MCP/releases/latest) and unzip it into your agent's skills folder,
+   for example `.agents/skills/` or `.claude/skills/` ([Install the skill](docs/building-a-definition.md#install-the-skill)).
+   From release 0.2.0, Claude Code can install it as a plugin instead: `/plugin marketplace add djclarke/Persidom-MCP`, then
+   `/plugin install persidom-mcp@persidom`.
+2. **Ask for a server.** Open your agent in your own folder and say "create an MCP server for my database". The skill
+   first says [what it downloads, runs and sends](docs/what-the-skill-does.md), and waits for your yes. Use a test copy of
+   the database, [not production](docs/design-database.md).
+3. **Connect a client.** Any MCP client can use the result ([Connecting agents and clients](docs/connecting-clients.md)).
+
+In release 0.1.0 the skill is named `configure-server-from-schema`.
+
+This video (3:49) shows the conversation in Claude Code:
+
+https://github.com/user-attachments/assets/6c63fc26-521a-4503-87ec-b8636354c66b
+
+The [Chinook walkthrough](samples/chinook/from-scratch/README.md) runs the skill from stock Chinook in PostgreSQL to a
+working server.
+
+### Or run the sample server from a clone
 
 Requires Java 21 and Maven.
 
@@ -159,9 +187,9 @@ java -jar target/persidom-mcp-server-0.2.0-SNAPSHOT.jar edit --definition /tmp/s
 java -jar target/persidom-mcp-server-0.2.0-SNAPSHOT.jar call --definition /tmp/sales-gen find_entity '{"entity":"Order","id":1001}'
 ```
 
-The design-time skill [`skills/configure-server-from-schema`](skills/configure-server-from-schema/SKILL.md) drives the whole loop with you: table selection, `init`, simplification, then named queries and reports. It is a plain [Agent Skills](https://agentskills.io) `SKILL.md` that only runs the commands above, so any coding agent that supports Agent Skills and can run shell commands can use it. You need no clone: each [release](https://github.com/djclarke/Persidom-MCP/releases) carries the skills as a zip for any agent's skills folder, this repository is also a Claude Code plugin marketplace (`/plugin marketplace add djclarke/Persidom-MCP`, then `/plugin install persidom-mcp@persidom`), and the skill downloads the released runtime JAR and checks its checksum ([Install the skill](docs/building-a-definition.md#install-the-skill)). A clone links it from `.claude/skills/` (Claude Code) and `.agents/skills/` (OpenAI Codex, and VS Code's local agent). The [Chinook walkthrough](samples/chinook/from-scratch/README.md) runs it from stock Chinook in PostgreSQL to a working server. This video (3:49) shows the conversation in Claude Code:
-
-https://github.com/user-attachments/assets/6c63fc26-521a-4503-87ec-b8636354c66b
+The [skill](#create-an-mcp-server-for-your-own-database) only runs the commands above, so everything it does also works by
+hand. A clone links it from `.claude/skills/` (Claude Code) and `.agents/skills/` (OpenAI Codex, and VS Code's local
+agent), so those need no install.
 
 [samples/](samples/README.md) has both ends of that loop for the sample database: the raw `init` output in `sales-db-generated` (kept current by a golden test) and the shaped `sales-db`.
 
