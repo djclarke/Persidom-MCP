@@ -78,8 +78,6 @@ public final class SchemaReader {
     }
 
     private final List<String> schemas;
-    /** MySQL and MariaDB have catalogs in place of schemas: without one, tables of every database would match. */
-    private final String catalog;
 
     public int tableLookups() {
         return tableLookups;
