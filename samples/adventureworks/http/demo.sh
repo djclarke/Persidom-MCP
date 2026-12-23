@@ -114,7 +114,9 @@ echo "$order" | jq -c .
 id=$(jq .salesOrderId <<< "$order"); rev=$(jq .revisionNumber <<< "$order")
 for who in analyst orderdesk; do
   if [[ $who == analyst ]]; then t=$ANALYST; else t=$ORDERDESK; fi
-  echo "${bold}${who}${reset}: order $id with its $(call "$t" find_entity "{\"entity\":\"SalesOrderHeader\",\"id\":$id}" \
+  # Built first: bash 3.2 (macOS) splits JSON with a comma that is written inside a quoted $(...).
+  args=$(jq -cn --argjson id "$id" '{entity: "SalesOrderHeader", id: $id}')
+  echo "${bold}${who}${reset}: order $id with its $(call "$t" find_entity "$args" \
     | jq -r '[.item | to_entries[] | select(.value | type == "object" or type == "array") | .key] | join(", ")')"
 done
 r=$(mcp "$ORDERDESK" tools/call '{"name":"query_entities","arguments":{"entity":"SalesPerson"}}')
