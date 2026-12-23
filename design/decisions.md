@@ -404,7 +404,7 @@ declares maintenance in a control file that the running server reads.
 
 ### S57. Settings from a vault
 
-*Decided 2026-12-23 (Doug), [#297](https://github.com/djclarke/Persidom-MCP/issues/297), [spec 5.10](server-definition.md#510-settings-from-a-vault-proposed-2026-12-23-roadmap-m27).* A server
+*Decided 2026-12-23 (Doug), for 0.3.0, [#297](https://github.com/djclarke/Persidom-MCP/issues/297), [spec 5.10](server-definition.md#510-settings-from-a-vault-proposed-2026-12-23-roadmap-m27).* A server
 can read its database login, config and maintenance state from a vault while it runs. Nothing is built yet.
 
 - **The standard vault API that OpenBao implements,** so that the vault can be replaced. No vendor library.
