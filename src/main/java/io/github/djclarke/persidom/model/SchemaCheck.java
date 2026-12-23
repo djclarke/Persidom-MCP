@@ -576,14 +576,14 @@ public final class SchemaCheck {
         return readable.getOrDefault(sql(t), Map.of()).get(sql(f));
     }
 
-    private enum Family { NUMBER, TEXT, BOOLEAN, DATE, TIME, DATE_TIME, BINARY }
+    private enum Family { NUMBER, TEXT, BOOLEAN, DATE, TIME, DATE_TIME, BINARY, UUID }
 
     /** How the column no longer fits the attribute, or null. Compared the way {@code init} maps a column. */
     private String typeDifference(DirectToFieldMapping m, Reported r) {
         DatabaseField f = m.getField();
         String column = "column " + sql(f) + " is now " + r.typeName();
         String mappedType = DefinitionGenerator.javaType(new SchemaModel.Column(f.getName(), r.jdbcType(),
-                r.typeName(), r.precision(), r.scale(), true, null, false, null));
+                r.typeName(), r.precision(), r.scale(), true, null, false));
         Family is = family(mappedType);
         Class<?> attribute = Mappings.attributeType(m);
         Family was = family(attribute.getName());
@@ -592,7 +592,9 @@ public final class SchemaCheck {
         }
         if (is != was) {
             // A number as a flag is a common mapping by hand.
-            return was == Family.BOOLEAN && is == Family.NUMBER ? null
+            // So is a UUID column as text or binary: before 0.2.0 init had no type for it, or saw H2's as binary.
+            return was == Family.BOOLEAN && is == Family.NUMBER
+                    || is == Family.UUID && (was == Family.TEXT || was == Family.BINARY) ? null
                     : column + ", which does not fit " + attribute.getSimpleName();
         }
         if (is == Family.NUMBER) {
@@ -650,6 +652,7 @@ public final class SchemaCheck {
             case "LocalTime", "OffsetTime" -> Family.TIME;
             case "LocalDateTime", "OffsetDateTime", "ZonedDateTime", "Instant", "Timestamp" -> Family.DATE_TIME;
             case "byte[]", "[B" -> Family.BINARY;
+            case "UUID" -> Family.UUID;
             default -> null;
         };
     }
@@ -671,6 +674,49 @@ public final class SchemaCheck {
                     + w.definition().name() + (c.optional().contains(m.getField())
                     ? " lets the caller leave it out" : " never sets it") + ", so that create would fail");
         }
+        for (String column : unmappedNeedingValue(d)) {
+            out.add(d.getAlias() + ": column " + column + " is not mapped, does not allow NULL and has no default, so "
+                    + w.definition().name() + " would fail");
+        }
+        return out;
+    }
+
+    /**
+     * Why agents can't create an entity whatever a write sets, one text for each of {@code names} it is true of: a
+     * column that is not mapped does not allow NULL and the database does not fill it in. Updates and deletes don't
+     * touch such a column. An entity with a table per tenant is left out.
+     */
+    public static List<String> noCreates(ModelRuntime model, Collection<String> names) {
+        return KeyGeneration.withConnection(model, c -> {
+            SchemaCheck check = new SchemaCheck(c, model);
+            check.collect();
+            check.read();
+            List<String> out = new ArrayList<>();
+            for (String name : names) {
+                ClassDescriptor d = model.entity(name);
+                if (d == null || d.getMultitenantPolicy() instanceof TablePerMultitenantPolicy) {
+                    continue;
+                }
+                List<String> columns = check.unmappedNeedingValue(d);
+                if (!columns.isEmpty()) {
+                    out.add(noCreates(name, columns));
+                }
+            }
+            return out;
+        });
+    }
+
+    /** The warning that agents can't create an entity because these columns, which need a value, are not mapped. */
+    public static String noCreates(String entity, List<String> columns) {
+        return "agents can't create " + entity + ": " + String.join(", ", columns)
+                + (columns.size() == 1 ? " is not mapped, does" : " are not mapped, do")
+                + " not allow NULL and " + (columns.size() == 1 ? "has" : "have")
+                + " no default. Updates and deletes can still be enabled";
+    }
+
+    /** Columns of the entity's tables that are not mapped and that no row can be inserted without. */
+    private List<String> unmappedNeedingValue(ClassDescriptor d) throws SQLException {
+        List<String> out = new ArrayList<>();
         for (DatabaseTable t : d.getTables()) {
             Mapped mapped = tables.get(sql(t));
             if (readable.get(sql(t)).isEmpty()) {
@@ -685,9 +731,8 @@ public final class SchemaCheck {
                     continue;
                 }
                 KeyGeneration.Column column = KeyGeneration.column(connection, at, name);
-                if (column != null && !column.nullable() && !column.autoIncrement() && column.defaultValue() == null) {
-                    out.add(d.getAlias() + ": column " + name + " of " + sql(t) + " is NOT NULL, has no default and "
-                            + "is not in the model, so " + w.definition().name() + " would fail");
+                if (column != null && column.needsValue()) {
+                    out.add(name + " of " + sql(t));
                 }
             }
         }

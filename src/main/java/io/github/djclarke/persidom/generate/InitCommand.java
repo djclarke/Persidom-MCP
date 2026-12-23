@@ -71,7 +71,7 @@ public final class InitCommand {
         out.println("  --type <t>              JDBC table type, e.g. TABLE or VIEW (repeatable; default TABLE)");
         out.println("  --follow-fks <n>        add tables up to n foreign key hops from the selected ones");
         out.println("  --fk-direction <d>      outgoing (default) or both");
-        out.println("  --keep-column <c>       keep a column init would leave out as a stored credential, as TABLE.COLUMN");
+        out.println("  --keep-column <c>       keep a column init would not map, as a stored credential, as TABLE.COLUMN");
         out.println("                          (repeatable; patterns as in --include)");
         out.println("  --max-tables <n>        fail when more tables match (default 200)");
         out.println("  --drivers <dir|jar>     JDBC driver JAR, or a folder of them; copied to the definition's drivers/");
@@ -207,9 +207,14 @@ public final class InitCommand {
                 out.println("  key generation (how a create gets each key; check before enabling creates):");
                 result.keys().forEach((e, n) -> out.println("    " + e + ": " + n));
                 if (!result.leftOut().isEmpty()) {
-                    out.println("  left out, because the name says it holds a password, token or key (to keep one, run init "
+                    out.println("  not mapped, because the name says it holds a password, token or key (to keep one, run init "
                             + "again with --keep-column TABLE.COLUMN):");
                     result.leftOut().forEach(c -> out.println("    " + c));
+                }
+                if (!result.noCreates().isEmpty()) {
+                    out.println("  agents can't create these, because a column that is not mapped does not allow NULL "
+                            + "and has no default (updates and deletes can still be enabled):");
+                    result.noCreates().forEach((e, c) -> out.println("    " + e + ": " + String.join(", ", c)));
                 }
                 if (!result.personal().isEmpty()) {
                     out.println("  personal or payment data, by name, which agents will see (to remove one: edit "

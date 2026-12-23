@@ -160,6 +160,13 @@ jobs:
           CHINOOK_PG_URL: jdbc:postgresql://localhost:5432/chinook
           CHINOOK_PG_DRIVERS: target/chinook/drivers
         run: mvn -B -ntp test -Dtest=ChinookSampleTest#initOnPostgresMatchesCommittedSample
+      - name: UUID columns and keys on PostgreSQL
+        env:
+          PERSIDOM_TEST_PG_URL: jdbc:postgresql://localhost:5432/postgres
+          PERSIDOM_TEST_PG_USER: postgres
+          PERSIDOM_TEST_PG_PASSWORD: postgres
+          PERSIDOM_TEST_PG_DRIVERS: target/chinook/drivers
+        run: mvn -B -ntp test -Dtest=UuidTest
       - name: Music store tests
         run: |
           JAR=$(ls -t target/persidom-mcp-server-*.jar | grep -v original | head -1)
