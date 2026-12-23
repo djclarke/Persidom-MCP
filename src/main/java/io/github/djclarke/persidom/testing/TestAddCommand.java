@@ -227,7 +227,7 @@ public final class TestAddCommand {
             notes.forEach(n -> out.println(n));
             return 0;
         } catch (DefinitionException e) {
-            err.println("Invalid server definition: " + e.getMessage());
+            err.println(e.report());
             return 1;
         } catch (IOException e) {
             err.println("Cannot write the test: " + e.getMessage());

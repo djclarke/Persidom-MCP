@@ -36,6 +36,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import io.github.djclarke.persidom.definition.DatabaseUnavailableException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
 import io.github.djclarke.persidom.model.ModelRuntime;
 import io.github.djclarke.persidom.tools.ToolException;
@@ -115,6 +116,15 @@ class HostOutageTest {
         assertEquals("UNAVAILABLE", record.get("outcome"));
         assertEquals("unknown", ((Map<?, ?>) record.get("change")).get("commit"));
         assertEquals(record.get("requestId"), e.details().get("requestId"));
+    }
+
+    /** So that the host can tell an outage, which passes, from a definition that is wrong (roadmap M22). */
+    @Test
+    void startingWithoutAConnectionSaysItIsAnOutage() {
+        down = true;
+        DatabaseUnavailableException e = assertThrows(DatabaseUnavailableException.class,
+                () -> ModelRuntime.startInHost(model.definition(), new FailingDataSource(), false));
+        assertTrue(e.getMessage().startsWith("The host application's DataSource gives no connection"), e.getMessage());
     }
 
     @Test

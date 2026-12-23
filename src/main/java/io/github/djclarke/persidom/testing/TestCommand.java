@@ -115,7 +115,7 @@ public final class TestCommand {
         try {
             definition = new DefinitionLoader(environment).load(definitionDir);
         } catch (DefinitionException e) {
-            err.println("Invalid server definition: " + e.getMessage());
+            err.println(e.report());
             return 1;
         }
         String server = definition.descriptor().server().name();
@@ -137,7 +137,7 @@ public final class TestCommand {
                 print(r);
             }
         } catch (DefinitionException e) {
-            err.println("Invalid server definition: " + e.getMessage());
+            err.println(e.report());
             return 1;
         }
         long millis = (System.nanoTime() - start) / 1_000_000;

@@ -249,7 +249,9 @@ overloaded and refusing calls with `BUSY`.
 When the database is down, readiness answers `503` with `"status": "DOWN"`, always in JSON and without the database's
 error text. A database that accepts connections but never answers counts as down after 3 seconds, so give the probe a
 timeout of 4 seconds or more if you want the JSON answer; a shorter timeout fails the probe just the same. After a
-database restart, readiness replaces the dead connections it finds and answers `200`. See
+database restart, readiness replaces the dead connections it finds and answers `200`. A server that starts while its
+database is down is live but not ready until it connects
+([Starting while the database is down](connections-and-monitoring.md#starting-while-the-database-is-down)). See
 [Connections, pool and monitoring](connections-and-monitoring.md).
 
 ## Stopping and restarting

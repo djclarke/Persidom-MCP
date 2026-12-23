@@ -39,7 +39,8 @@ servletContext.addServlet("persidom", server.servlet()).addMapping(server.path()
 
 `fromClasspath` finds the definition folder in your application's resources (`src/main/resources/mcp/orders/`), and
 `fromDirectory` reads one from disk. `start()` checks the definition against the database, as the standalone server
-does at startup, and throws a `DefinitionException` that says what is wrong.
+does at startup, and throws a `DefinitionException` that says what is wrong. It is a `DatabaseUnavailableException` when
+the database can't be reached, so your application can decide to try again later.
 
 Call `server.close()` when the application stops. It leaves your `DataSource` open.
 

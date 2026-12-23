@@ -204,6 +204,7 @@ public final class Main {
         }
 
         ServerDefinition definition;
+        ServerStartup startup;
         ModelRuntime model;
         ToolService tools;
         McpHttpServer.Settings http = null;
@@ -222,14 +223,16 @@ public final class Main {
                         + "there is no sign-in to turn off");
                 System.exit(2);
             }
-            model = ModelRuntime.start(definition, driversDir, transportType);
-            tools = new ToolService(model, false, writes);
+            // --validate checks the definition against the database, so it never does without it.
+            startup = validate ? ServerStartup.start(definition, driversDir, transportType, writes, false)
+                    : ServerStartup.start(definition, driversDir, transportType, writes);
+            model = startup.model();
+            tools = startup.tools();
             List<String> differences = validate ? tools.validate() : List.of();
             tools.warnings().forEach(w -> System.err.println("WARNING: " + w));
             differences.forEach(w -> System.err.println("WARNING: " + w));
-            String account = AccountPrivileges.warning(model);
-            if (account != null) {
-                System.err.println("WARNING: " + account);
+            if (startup.down() == null) {
+                accountWarning(model);
             }
             if (definition.descriptor().access() != null && (http == null || !http.auth()) && !validate) {
                 System.err.println("WARNING: access applies to signed-in callers over HTTP. Here there is no sign-in, so "
@@ -240,7 +243,7 @@ public final class Main {
                         + "network unencrypted. Use it only on a private network");
             }
         } catch (DefinitionException e) {
-            System.err.println("Invalid server definition: " + e.getMessage());
+            System.err.println(e.report());
             System.exit(1);
             return;
         }
@@ -310,13 +313,13 @@ public final class Main {
                 server = McpHttpServer.start(model, tools, http);
             } catch (DefinitionException e) {
                 System.err.println(e.getMessage());
-                model.close();
+                startup.close();
                 System.exit(1);
                 return;
             }
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 server.close();
-                model.close();
+                startup.close();
             }, "persidom-shutdown"));
             System.err.println("Persidom MCP server '" + definition.descriptor().server().name()
                     + "' listening on " + http.host() + ":" + server.port() + http.path() + " as " + http.publicUrl()
@@ -333,6 +336,7 @@ public final class Main {
                         + "signing in, writes " + (writes ? "included" : "excluded (--writes definition allows them)")
                         + ". Use it for trying things out, never for shared data");
             }
+            waitForDatabase(startup);
             try {
                 server.join();
             } catch (InterruptedException e) {
@@ -350,7 +354,7 @@ public final class Main {
         Runnable stop = () -> {
             if (stopping.compareAndSet(false, true)) {
                 server.closeGracefully();
-                model.close();
+                startup.close();
             }
         };
         Thread hook = new Thread(stop, "persidom-shutdown");
@@ -358,6 +362,7 @@ public final class Main {
         System.err.println("Persidom MCP server '" + definition.descriptor().server().name()
                 + "' started on stdio with " + tools.tools().size() + " tools; runtime Persidom MCP "
                 + RuntimeVersion.describe(definition.descriptor().runtime(), RuntimeVersion.current()));
+        waitForDatabase(startup);
         try {
             inputClosed.await();
         } catch (InterruptedException e) {
@@ -373,6 +378,30 @@ public final class Main {
         }
         stop.run();
         System.exit(0); // transport and pool threads would otherwise keep the JVM alive
+    }
+
+    private static void accountWarning(ModelRuntime model) {
+        String account = AccountPrivileges.warning(model);
+        if (account != null) {
+            System.err.println("WARNING: " + account);
+        }
+    }
+
+    /** Goes on starting a server that is up without its database (roadmap M22). */
+    private static void waitForDatabase(ServerStartup startup) {
+        if (startup.down() == null) {
+            return;
+        }
+        System.err.println("WARNING: " + startup.down().getMessage() + ". The server started without it "
+                + "(connection.startup: wait), is not ready, and answers UNAVAILABLE until it connects");
+        startup.connectInBackground((model, warnings) -> {
+            warnings.forEach(w -> System.err.println("WARNING: " + w));
+            accountWarning(model);
+            System.err.println("Connected to the database: the server is ready");
+        }, e -> {
+            System.err.println("The database can be reached now, but the server can't use it, and stops. " + e.report());
+            System.exit(1);
+        });
     }
 
     /** slf4j-simple writes to stderr; set its level from the descriptor before any logger is created. */

@@ -50,6 +50,7 @@ import org.eclipse.persistence.sessions.server.ConnectionPool;
 import org.eclipse.persistence.sessions.server.Server;
 
 import io.github.djclarke.persidom.audit.RowHistory;
+import io.github.djclarke.persidom.definition.DatabaseUnavailableException;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.Descriptor;
 import io.github.djclarke.persidom.definition.ServerDefinition;
@@ -167,6 +168,75 @@ public final class ModelRuntime implements AutoCloseable {
         }
     }
 
+    /**
+     * Starts the model of a server whose database is down (roadmap M22): checked and described as {@link #startOffline}
+     * does, but with its JDBC drivers, pool settings and metrics, which {@link #startConnected} takes over once
+     * {@link #probe} finds the database.
+     *
+     * @param down why the database can't be used
+     */
+    public static ModelRuntime startWaiting(ServerDefinition definition, Path driversOverride, String transport,
+                                            DatabaseUnavailableException down) {
+        JdbcDrivers drivers = JdbcDrivers.load(JdbcDrivers.directoryFor(definition, driversOverride));
+        ModelRuntime model;
+        try {
+            model = startWith(definition, drivers, definition.descriptor().connection().pool().resolve(transport),
+                    null, true, null, true, null);
+        } catch (RuntimeException e) {
+            drivers.close();
+            throw e;
+        }
+        model.outage.failed(down.timeout() ? DatabaseFailure.TIMEOUT : DatabaseFailure.UNREACHABLE);
+        model.databaseCheck = new DatabaseCheck(model.connections, () -> false);
+        return model;
+    }
+
+    /**
+     * On a {@linkplain #startWaiting waiting} model: the model on its real database. It borrows this one's drivers,
+     * pool admission and metrics, so closing it leaves those open.
+     */
+    public ModelRuntime startConnected() {
+        return startWith(definition, drivers, connections.settings(), null, false, null, false, this);
+    }
+
+    /** Whether the database can be reached now: null, or why not. Null too when it refuses the server's settings. */
+    public static DatabaseUnavailableException probe(ServerDefinition definition, Path driversOverride) {
+        try (JdbcDrivers drivers = JdbcDrivers.load(JdbcDrivers.directoryFor(definition, driversOverride))) {
+            return probe(definition);
+        }
+    }
+
+    /** The same with the drivers this model has loaded. */
+    public DatabaseUnavailableException probe() {
+        return probe(definition);
+    }
+
+    private static DatabaseUnavailableException probe(ServerDefinition definition) {
+        Descriptor.Connection c = definition.descriptor().connection();
+        try {
+            BoundedConnector.probe(c.url(), nullToEmpty(c.user()), nullToEmpty(c.password()));
+            return null;
+        } catch (RuntimeException e) {
+            return unavailable(e);
+        }
+    }
+
+    /** The failure of a start or a startup check as an outage, or null when the database is not what failed. */
+    public static DatabaseUnavailableException unavailable(Throwable e) {
+        if (e instanceof DatabaseUnavailableException already) {
+            return already;
+        }
+        DatabaseFailure why = DatabaseFailure.whileStarting(e);
+        if (why == null) {
+            return null;
+        }
+        String root = rootMessage(e);
+        String detail = root.lines().findFirst().orElse(root).strip();
+        return new DatabaseUnavailableException("Cannot reach the database: " + detail
+                + (detail.endsWith(".") ? "" : ".") + " Check that it is running, and that connection.url is right",
+                why == DatabaseFailure.TIMEOUT, e);
+    }
+
     private static ModelRuntime startWith(ServerDefinition definition, JdbcDrivers drivers, Descriptor.Pool pool,
                                           Object metrics) {
         return startWith(definition, drivers, pool, metrics, false);
@@ -179,6 +249,16 @@ public final class ModelRuntime implements AutoCloseable {
 
     private static ModelRuntime startWith(ServerDefinition definition, JdbcDrivers drivers, Descriptor.Pool pool,
                                           Object metrics, boolean offline, DataSource hostDataSource) {
+        return startWith(definition, drivers, pool, metrics, offline, hostDataSource, false, null);
+    }
+
+    /**
+     * @param waiting with {@code offline}: for a server that waits for its database, so with metrics
+     * @param waited  the waiting model that this one takes over from, or null
+     */
+    private static ModelRuntime startWith(ServerDefinition definition, JdbcDrivers drivers, Descriptor.Pool pool,
+                                          Object metrics, boolean offline, DataSource hostDataSource,
+                                          boolean waiting, ModelRuntime waited) {
         Descriptor d = definition.descriptor();
         URLClassLoader resourceLoader = new URLClassLoader(
                 new URL[] {toUrl(definition.directory())}, ModelRuntime.class.getClassLoader());
@@ -205,9 +285,10 @@ public final class ModelRuntime implements AutoCloseable {
         // One shared read/write pool. ConnectionGate admits at most max calls, so none waits inside it.
         // CONNECTION_POOL_MIN and friends are only suffixes: the property is eclipselink.connection-pool.min.
         String prefix = PersistenceUnitProperties.CONNECTION_POOL;
-        props.put(prefix + PersistenceUnitProperties.CONNECTION_POOL_MIN, String.valueOf(pool.min()));
-        props.put(prefix + PersistenceUnitProperties.CONNECTION_POOL_INITIAL, String.valueOf(pool.min()));
-        props.put(prefix + PersistenceUnitProperties.CONNECTION_POOL_MAX, String.valueOf(pool.max()));
+        String min = String.valueOf(offline ? 1 : pool.min());
+        props.put(prefix + PersistenceUnitProperties.CONNECTION_POOL_MIN, min);
+        props.put(prefix + PersistenceUnitProperties.CONNECTION_POOL_INITIAL, min);
+        props.put(prefix + PersistenceUnitProperties.CONNECTION_POOL_MAX, String.valueOf(offline ? 1 : pool.max()));
         props.put(PersistenceUnitProperties.WEAVING, "false");
         if (url.startsWith("jdbc:h2:")) {
             // EclipseLink 5.0's H2Platform reads identity values with CALL IDENTITY(), which H2 2.x removed.
@@ -277,6 +358,10 @@ public final class ModelRuntime implements AutoCloseable {
             em.close();
         } catch (PersistenceException | org.eclipse.persistence.exceptions.EclipseLinkException e) {
             closeQuietly(resourceLoader);
+            DatabaseUnavailableException down = offline ? null : unavailable(e);
+            if (down != null) {
+                throw down;
+            }
             throw new DefinitionException(namedQueryFailure(definition, e)
                     .orElseGet(() -> startupFailure(url, mappingFile, e)), e);
         }
@@ -307,13 +392,15 @@ public final class ModelRuntime implements AutoCloseable {
                     + "the tenant (tenancy: { tenant: ${env:TENANT_ID} }): EclipseLink maps those entities to one "
                     + "tenant's tables, and the server and edit need them");
         }
-        ConnectionGate gate = new ConnectionGate(pool);
-        if (hostDataSource == null) {
+        ConnectionGate gate = waited != null ? waited.connections : new ConnectionGate(pool);
+        if (waiting) {
+            gate.idleConnections(() -> 0);
+        } else if (hostDataSource == null) {
             gate.idleConnections(() -> idleConnections(session)); // a host's pool is the host's to measure
         }
         Telemetry telemetry;
         try {
-            telemetry = offline ? Telemetry.NONE : metrics != null
+            telemetry = waited != null ? waited.telemetry : offline && !waiting ? Telemetry.NONE : metrics != null
                     ? Telemetry.withReader(metrics, d.server().name(), gate, d.monitoring().slowQueryMillis())
                     : Telemetry.start(d.monitoring(), d.server().name(), gate);
         } catch (RuntimeException e) {
@@ -321,11 +408,13 @@ public final class ModelRuntime implements AutoCloseable {
             closeQuietly(resourceLoader);
             throw e;
         }
-        if (telemetry.profiler() != null) {
+        if (telemetry.profiler() != null && !offline) {
             session.setProfiler(telemetry.profiler()); // client sessions created from now on inherit it
         }
         ModelRuntime model = new ModelRuntime(definition, drivers, resourceLoader, emf,
                 Collections.unmodifiableMap(entities), gate, telemetry, offline);
+        model.waiting = waiting;
+        model.borrows = waited != null;
         model.kindsApplied = List.copyOf(kindsApplied);
         model.outage = outage;
         if (connector[0] != null) {
@@ -398,7 +487,21 @@ public final class ModelRuntime implements AutoCloseable {
         return kindsApplied;
     }
 
-    /** True for a model started by {@link #startOffline}: deployed against no database, so never queried. */
+    private boolean waiting;
+    private boolean borrows;
+    private volatile ModelRuntime connected;
+
+    /** True for a model started by {@link #startWaiting}, which is offline too. */
+    public boolean waiting() {
+        return waiting;
+    }
+
+    /** The database is there: health is now that of {@code model}, which closes with this one. */
+    public void connected(ModelRuntime model) {
+        this.connected = model;
+    }
+
+    /** True for a model deployed against no database, so never queried: {@link #startOffline}'s and a waiting one. */
     public boolean offline() {
         return offline;
     }
@@ -426,14 +529,16 @@ public final class ModelRuntime implements AutoCloseable {
 
     /** Whether the database answers now, for health checks (docs 5.5). */
     public DatabaseCheck databaseCheck() {
-        return databaseCheck;
+        ModelRuntime live = connected;
+        return live == null ? databaseCheck : live.databaseCheck;
     }
 
     private DatabaseOutage outage;
 
     /** What calls found out about the database, so that they fail at once while it is down (docs 5.6). */
     public DatabaseOutage outage() {
-        return outage;
+        ModelRuntime live = connected;
+        return live == null ? outage : live.outage;
     }
 
     /**
@@ -499,12 +604,17 @@ public final class ModelRuntime implements AutoCloseable {
 
     @Override
     public void close() {
+        if (connected != null) {
+            connected.close();
+        }
         if (emf.isOpen()) {
             emf.close();
         }
-        telemetry.close();
         closeQuietly(resourceLoader);
-        drivers.close();
+        if (!borrows) {
+            telemetry.close();
+            drivers.close();
+        }
     }
 
     /**
@@ -589,8 +699,10 @@ public final class ModelRuntime implements AutoCloseable {
             return nullToEmpty(c.getMetaData().getURL());
         } catch (java.sql.SQLException e) {
             closeQuietly(resourceLoader);
-            throw new DefinitionException("The host application's DataSource gives no connection: "
-                    + rootMessage(e), e);
+            String message = "The host application's DataSource gives no connection: " + rootMessage(e);
+            DatabaseFailure why = DatabaseFailure.whileStarting(e);
+            throw why == null ? new DefinitionException(message, e)
+                    : new DatabaseUnavailableException(message, why == DatabaseFailure.TIMEOUT, e);
         }
     }
 
