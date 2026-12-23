@@ -13,6 +13,9 @@
 
 # Builds the release artifacts for one version into target/release/ (see RELEASING.md):
 #   persidom-mcp-server-<version>.jar   the runtime, built and tested at that version
+#   persidom-mcp-server-<version>-embedded.jar, persidom-mcp-server-<version>.pom
+#                                          the runtime's classes without its libraries, and the POM that names them,
+#                                          for applications that embed it, such as the Spring Boot starter
 #   persidom-mcp-skills-<version>.zip   the design-time skills, one folder per skill (Agent Skills format),
 #                                          each pinned to this release's runtime JAR
 #   persidom-mcp-server-<version>.cdx.json the runtime's SBOM: every library in the JAR, in CycloneDX JSON
@@ -51,7 +54,8 @@ mvn -B -ntp org.cyclonedx:cyclonedx-maven-plugin:makeBom -DprojectType=applicati
 
 rm -rf "$out"
 mkdir -p "$out"
-cp "target/persidom-mcp-server-$version.jar" "$out/"
+cp "target/persidom-mcp-server-$version.jar" "target/embedded/persidom-mcp-server-$version-embedded.jar" "$out/"
+cp pom.xml "$out/persidom-mcp-server-$version.pom"
 jq --arg url "$vex" '.externalReferences = [{type: "exploitability-statement", url: $url}]' "target/$sbom" > "$out/$sbom"
 # The skills zip carries this release's version in each skill's runtime-version file, so a skill unzipped from it
 # downloads the runtime JAR of the same release (scripts/persidom-runtime.sh).

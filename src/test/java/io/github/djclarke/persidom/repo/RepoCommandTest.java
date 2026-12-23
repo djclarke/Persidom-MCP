@@ -232,6 +232,29 @@ class RepoCommandTest {
     }
 
     @Test
+    void commitIncludesAFolderWhoseFilesWereRemoved() throws IOException {
+        Files.createDirectories(app.resolve("old"));
+        Files.writeString(app.resolve("old/pom.xml"), "<project/>\n");
+        git(app, "add", "old");
+        git(app, "commit", "-m", "An older build");
+        assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"));
+        Path dir = definition();
+        git(app, "rm", "-q", "old/pom.xml");
+        Files.writeString(app.resolve("README.md"), "the user's own change\n");
+        assertEquals(0, repo("commit", "--definition", dir.toString(), "--step", "init", "--subject", "sample",
+                "--include", "old"), output());
+        assertEquals("", git(app, "ls-tree", "-r", "--name-only", "HEAD", "old"));
+        assertTrue(git(app, "status", "--porcelain").contains("README.md"), "other changes stay out of the commit");
+
+        String head = git(app, "rev-parse", "HEAD");
+        assertEquals(0, edit(dir, "describe", "Customer", "First"), output());
+        assertEquals(1, repo("commit", "--definition", dir.toString(), "--step", "edit", "--subject", "first",
+                "--include", "nowhere"));
+        assertTrue(output().contains("--include nowhere: git has no such file"), output());
+        assertEquals(head, git(app, "rev-parse", "HEAD"));
+    }
+
+    @Test
     void undoChangesNothingWhenTheOlderDefinitionFailsOrTheLastCommitIsNotAStep() throws IOException {
         assertEquals(0, repo("start", "--repo", app.toString(), "--path", "mcp/sales"));
         Path dir = definition();
@@ -351,6 +374,7 @@ class RepoCommandTest {
         String xml = Files.readString(pom);
         DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(pom.toFile());
         assertTrue(xml.contains("<persidom-mcp.version>0.1.0-alpha.5</persidom-mcp.version>"), xml);
+        assertIndented(xml);
         assertTrue(xml.contains("<definition>${project.basedir}/mcp/sales</definition>"), xml);
         assertTrue(xml.contains("<argument>--validate</argument>") && xml.contains("<argument>package</argument>"));
         assertFalse(xml.contains("fetch-jdbc-driver"), "H2 is bundled, so no driver is fetched");
@@ -368,6 +392,19 @@ class RepoCommandTest {
         assertEquals(0, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0-alpha.5",
                 "--out", app.resolve("mcp/pom.xml").toString()), output());
         assertTrue(Files.readString(app.resolve("mcp/pom.xml")).contains("${project.basedir}/sales<"));
+    }
+
+    /** Each element of a build file starts four spaces further in than its parent. */
+    private static void assertIndented(String xml) {
+        int depth = 0;
+        String body = xml.substring(xml.indexOf("-->") + 3).replaceAll("(?s)<!--.*?-->", "");
+        for (String line : body.lines().filter(l -> l.strip().startsWith("<")).toList()) {
+            String tag = line.strip();
+            depth -= tag.startsWith("</") ? 1 : 0;
+            assertEquals(4 * depth, line.indexOf('<'), line);
+            depth += tag.startsWith("</") || tag.endsWith("/>") || tag.contains("</") ? 0 : 1;
+        }
+        assertEquals(0, depth);
     }
 
     @Test
@@ -470,6 +507,7 @@ class RepoCommandTest {
         // The build: the image's files beside the JAR and the bundle, which every build makes (S44).
         Path pom = app.resolve("pom.xml");
         assertEquals(0, repo("build-file", "--definition", dir.toString(), "--runtime", "0.1.0", "--hosted"), output());
+        assertIndented(Files.readString(app.resolve("pom.xml")));
         String xml = Files.readString(pom);
         assertTrue(xml.contains("<id>package-image-files</id>") && xml.contains("<argument>--no-build</argument>"), xml);
         assertFalse(xml.contains("<mcpb.skip>"), xml);

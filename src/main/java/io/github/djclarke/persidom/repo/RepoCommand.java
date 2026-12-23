@@ -423,6 +423,25 @@ public final class RepoCommand {
         }
         Path top = topLevel(dir);
         String current = committable(top);
+        List<String> paths = new ArrayList<>();
+        paths.add(top.relativize(dir).toString().replace('\\', '/'));
+        // Paths whose files were all removed with "git rm": the removal is staged, and "git add" refuses the path.
+        List<String> removed = new ArrayList<>();
+        for (String inc : includes) {
+            Path p = top.resolve(inc).normalize();
+            if (!p.startsWith(top)) {
+                throw new RepoException("--include must be inside the repository: " + inc);
+            }
+            String path = top.relativize(p).toString().replace('\\', '/');
+            if (git(top, "ls-files", "--cached", "--others", "--exclude-standard", "--", path).output().isBlank()) {
+                if (git(top, "diff", "--cached", "--name-only", "--", path).output().isBlank()) {
+                    throw new RepoException("--include " + inc + ": git has no such file, and none was removed"
+                            + " (paths start at the top of the repository, and ignored files are not committed)");
+                }
+                removed.add(path);
+            }
+            paths.add(path);
+        }
 
         try {
             if (messageFile != null) {
@@ -442,17 +461,8 @@ public final class RepoCommand {
         test(dir, drivers);
         String fingerprint = Fingerprint.of(dir);
 
-        List<String> paths = new ArrayList<>();
-        paths.add(top.relativize(dir).toString().replace('\\', '/'));
-        for (String inc : includes) {
-            Path p = top.resolve(inc).normalize();
-            if (!p.startsWith(top)) {
-                throw new RepoException("--include must be inside the repository: " + inc);
-            }
-            paths.add(top.relativize(p).toString().replace('\\', '/'));
-        }
         List<String> add = new ArrayList<>(List.of("add", "-A", "--"));
-        add.addAll(paths);
+        paths.stream().filter(p -> !removed.contains(p)).forEach(add::add);
         Processes.Result added = git(top, add.toArray(String[]::new));
         if (!added.ok()) {
             throw new RepoException("git add failed:\n" + added.output().strip());
