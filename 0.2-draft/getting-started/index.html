@@ -427,6 +427,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#try-it-on-sample-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Try it on sample data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#from-a-clone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From a clone
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-you-need" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1437,6 +1459,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#try-it-on-sample-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Try it on sample data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#from-a-clone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From a clone
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-you-need" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1607,7 +1651,7 @@
 
 
 <h1 id="getting-started">Getting started<a class="headerlink" href="#getting-started" title="Permanent link">&para;</a></h1>
-<p>There are two ways to start:</p>
+<p>There are three ways to start:</p>
 <table>
 <thead>
 <tr>
@@ -1617,11 +1661,15 @@
 </thead>
 <tbody>
 <tr>
+<td>See it work, with no database of your own</td>
+<td><a href="#try-it-on-sample-data">Try it on sample data</a>, below. The skill creates the database and a server on it, and answers your questions through that server.</td>
+</tr>
+<tr>
 <td>Create an MCP server for your own database</td>
 <td><a href="../building-a-definition/#install-the-skill">Install the skill</a>, open your coding agent in your own folder, and ask it to "create an MCP server for my database". You need no clone, no Maven build and no Java to begin with: the skill downloads the released runtime for you, and offers to download Java if you have none. <a href="../building-a-definition/">Building a server definition</a> explains the steps, and the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/chinook/from-scratch/README.md">Chinook walkthrough</a> runs them on stock Chinook in PostgreSQL.</td>
 </tr>
 <tr>
-<td>See a server working first</td>
+<td>Work from the source code</td>
 <td>Clone this repository and carry on with this page, which builds the runtime and runs the small H2 sample. The <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/chinook/README.md">Chinook</a> and <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/adventureworks/README.md">AdventureWorks</a> samples are larger, on PostgreSQL.</td>
 </tr>
 </tbody>
@@ -1632,6 +1680,29 @@ own git repository, one commit per step, with a Maven build that tests and packa
 (<a href="../your-repository/">Your own repository</a>). In a clone you don't install it: Claude Code and OpenAI Codex find it
 through <code>.claude/skills/</code> and <code>.agents/skills/</code>, and <a href="../building-a-definition/#use-the-skill">other agents</a> take it from
 their own skills folder.</p>
+<h2 id="try-it-on-sample-data">Try it on sample data<a class="headerlink" href="#try-it-on-sample-data" title="Permanent link">&para;</a></h2>
+<p>This is the shortest path, from release 0.2.0. You need a coding agent that supports Agent Skills, but no
+database, no driver and no clone. If you have no Java 21 or later, the skill offers to download one.</p>
+<ol>
+<li><a href="../building-a-definition/#install-the-skill">Install the skill</a>.</li>
+<li>Open your agent in an empty folder and ask it to "create an MCP server on the sample data". It first says what it
+   will download and run, and waits for your yes. Then it shows you the model it built, to accept or correct.</li>
+<li>Ask a question about the data, such as "What did Acme Corp order?" or "Which orders are still open?".</li>
+</ol>
+<p>The next step is a server on <a href="../building-a-definition/#use-the-skill">your own database</a>, which the skill offers when you
+are done.</p>
+<p>The sample is a small sales database with made-up customers, products, orders and order lines, in one H2 file. No database
+server is installed or started. One command creates it, which you can also run yourself, with the runtime JAR
+<a href="#from-a-release">from a release</a>:</p>
+<div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>sample-db<span class="w">              </span><span class="c1"># in ~/.persidom-mcp/sample, or --dir &lt;dir&gt;</span>
+java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>sample-db<span class="w"> </span>--reset<span class="w">      </span><span class="c1"># build it again, without the changes made to it</span>
+</code></pre></div>
+<p>It prints the options that connect <a href="../building-a-definition/"><code>init</code></a> and the other commands to the database. The file
+has two accounts: <code>MCP_READER</code> may only read, and <code>MCP_ORDER_DESK</code> may also change customers, products and orders, for
+trying <a href="../writes-and-locking/">writes</a>. Their passwords are public, because the data is made up. They are in files beside
+the database, so a server on the sample starts with nothing to set.</p>
+<p>The sample is for your own computer: a server in a container can't reach the file. To remove it, delete its folder.</p>
+<h2 id="from-a-clone">From a clone<a class="headerlink" href="#from-a-clone" title="Permanent link">&para;</a></h2>
 <p>The rest of this page starts from a clone. To run the runtime without one, see <a href="#from-a-release">From a release</a>; the
 newest is <code>0.1.0</code>.</p>
 <h2 id="what-you-need">What you need<a class="headerlink" href="#what-you-need" title="Permanent link">&para;</a></h2>

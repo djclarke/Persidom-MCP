@@ -1887,7 +1887,8 @@
 a form they understand. This page covers the three commands that do that, <code>init</code>, <code>edit</code> and <code>call</code>, and the design-time
 skill that drives them with you. The precise rules are in <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#7-generating-a-starter-definition-init">server definition section 7</a>.</p>
 <p>You need a database to design against: a test copy with production's tables, not production itself
-(<a href="../design-database/">Choosing a database to design against</a>).</p>
+(<a href="../design-database/">Choosing a database to design against</a>). If you have none at hand, <code>sample-db</code> creates one with
+made-up sales data (<a href="../getting-started/#try-it-on-sample-data">Try it on sample data</a>).</p>
 <p>The loop is:</p>
 <ol>
 <li><strong>Select</strong> the tables the server is for, and generate a starter definition with <code>init</code>.</li>
@@ -1936,6 +1937,8 @@ result should go. Then it builds the whole model and shows it to you once, to ac
 safe default, it lists for you to refine next, in any order: every entity is <a href="../entity-kinds/"><code>external</code></a> (read from the
 database on each call), and there are no named queries, reports or writes. In a git repository, the first server is one
 commit, which records those defaults as defaults and not as your decisions.</p>
+<p>To see all this before you point it at your own database, choose the
+<a href="../getting-started/#try-it-on-sample-data">sample data</a> when the skill asks. It then asks none of these questions.</p>
 <p>If you prefer to go through the model table by table from the start, say so. Writes always get the full steps, one entity at
 a time.</p>
 <h3 id="install-the-skill">Install the skill<a class="headerlink" href="#install-the-skill" title="Permanent link">&para;</a></h3>
