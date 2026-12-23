@@ -38,7 +38,7 @@ inside Docker from this checkout.
 cd samples/adventureworks/http
 docker compose up -d --build     # first time: a few minutes (loads the database, builds the server)
 docker compose ps                # db, keycloak and openbao "healthy", mcp "running"
-./demo.sh                        # the guided tour; Enter moves to the next step
+./demo.sh                        # the guided tour; Enter moves to the next step, and it stops if a step fails
 ```
 
 `docker compose logs -f mcp` shows the server, including an audit line per tool call with the caller's token

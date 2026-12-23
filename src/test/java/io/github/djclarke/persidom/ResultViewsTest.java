@@ -97,6 +97,40 @@ class ResultViewsTest {
         }
     }
 
+    /** EclipseLink gives these select items no type, so their parts decide it: a decimal stays exact text. */
+    @Test
+    void calculatedNumbersAreNumbersAndCanBeCharted() throws IOException {
+        Map<String, String> decimal = Map.of("type", "string", "format", "decimal");
+        Map<String, String> integer = Map.of("type", "integer");
+        Map<String, Map<String, String>> expected = new java.util.LinkedHashMap<>();
+        expected.put("COALESCE(SUM(o.total), 0)", decimal);
+        expected.put("SUM(COALESCE(o.total, 0))", decimal);
+        // EclipseLink 6 types this one itself, as a Double, and converts the value; EclipseLink 5 leaves it to us.
+        expected.put("COALESCE(SUM(o.total), 0.0)", org.eclipse.persistence.Version.getVersion().startsWith("5.")
+                ? decimal : Map.of("type", "number"));
+        expected.put("SUM(CASE WHEN o.status = 'OPEN' THEN o.total ELSE 0 END)", decimal);
+        expected.put("SUM(CASE o.status WHEN 'OPEN' THEN o.total ELSE 0 END)", decimal);
+        expected.put("COALESCE(SUM(o.version), 0)", integer);
+        expected.put("COALESCE(AVG(o.total), 0)", Map.of("type", "number"));
+        expected.put("COALESCE(MAX(o.status), 'none')", Map.of("type", "string"));
+        for (var e : expected.entrySet()) {
+            boolean number = !e.getKey().contains("'none'");
+            Path copy = withHint(number ? "bar x=region y=totalValue" : "none");
+            Path order = copy.resolve("model/Order.xml");
+            Files.writeString(order, Files.readString(order).replace("SUM(o.total) AS totalValue",
+                    e.getKey() + " AS totalValue"));
+            try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(TestDatabase.environment()).load(copy))) {
+                var result = (Map<?, ?>) McpServerFactory.call(new ToolService(model),
+                        new McpSchema.CallToolRequest("report_sales_by_region", RANGE)).structuredContent();
+                Map<String, String> column = new java.util.LinkedHashMap<>(Map.of("name", "totalValue"));
+                column.putAll(e.getValue());
+                assertEquals(column, ((List<?>) result.get("columns")).get(2), e.getKey());
+                Object value = ((Map<?, ?>) ((List<?>) result.get("rows")).get(0)).get("totalValue");
+                assertEquals(!"string".equals(e.getValue().get("type")), value instanceof Number, e.getKey() + ": " + value);
+            }
+        }
+    }
+
     @Test
     void viewsCanBeTurnedOff() throws IOException {
         Path copy = withHint("bar");

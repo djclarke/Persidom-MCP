@@ -127,6 +127,8 @@ These changes affect programs and agents that call the tools:
   database in read-only mode ([Database outages](connections-and-monitoring.md#database-outages)).
 - A create tool requires a value for each column the definition marks `NOT NULL`, unless the definition fills it or says
   `required: false` ([Writing an operation](writes-and-locking.md#writing-an-operation)).
+- A report column calculated with `COALESCE`, `NULLIF` or `CASE`, such as `COALESCE(SUM(o.total), 0)`, now has the type of
+  its parts, so it can be charted. An average in one is a JSON number, and in 0.1.0 it could be text.
 - An unknown key in `orderBy`, such as `direction` for `dir`, is refused. In 0.1.0 it was ignored, so rows came back in the
   wrong order. `call` and definition tests also refuse unknown arguments on the built-in read tools, so a test that has one
   fails until you correct it.
