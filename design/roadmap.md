@@ -59,7 +59,7 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
   ~~[F3](#enterprise-integration) ([#203](https://github.com/djclarke/Persidom-MCP/issues/203), per-tool and per-entity access)~~ (done) and
   ~~[F5](#enterprise-integration) ([#204](https://github.com/djclarke/Persidom-MCP/issues/204), SBOM and build provenance)~~ (done),
   and Java versions (added 2026-12-21):
-  [V1](#java-versions) ([#206](https://github.com/djclarke/Persidom-MCP/issues/206), CI on Java 21, 25 and the latest release),
+  ~~[V1](#java-versions) ([#206](https://github.com/djclarke/Persidom-MCP/issues/206), CI on Java 21, 25 and the latest release)~~ (done),
   definition repositories (added 2026-12-21): ~~[D7](#definition-repositories-spec-server-definition-36)
   ([#207](https://github.com/djclarke/Persidom-MCP/issues/207), runtime pin) and
   [D8](#definition-repositories-spec-server-definition-36) ([#208](https://github.com/djclarke/Persidom-MCP/issues/208),
@@ -630,7 +630,7 @@ only with a new major version of the runtime.**
 
 | # | | Item | Milestone | Notes |
 |---|:-:|---|---|---|
-| V1 | ⏳ | CI build and test matrix: Java 21 (minimum), Java 25 (LTS) and the latest GA release, on Eclipse Temurin ([#206](https://github.com/djclarke/Persidom-MCP/issues/206)) | [0.2.0](https://github.com/djclarke/Persidom-MCP/milestone/2) (added 2026-12-21) | So each release says which Java versions it was tested on. 21 and 25 run on every pull request and must pass, and the release workflow tests 25 before drafting. The latest GA release (found at run time) runs on pushes to `main` only and is advisory: a failure there is an issue, not a blocked release. See [decision Q2](decisions.md#q2-java-and-build) and [Tested Java versions](../docs/running-the-jvm.md#tested-java-versions). |
+| V1 | ✅ | ~~CI build and test matrix: Java 21 (minimum), Java 25 (LTS) and the latest GA release, on Eclipse Temurin ([#206](https://github.com/djclarke/Persidom-MCP/issues/206))~~ | [0.2.0](https://github.com/djclarke/Persidom-MCP/milestone/2) (added 2026-12-21) | **Done** (2026-12-21, PR 210). So each release says which Java versions it was tested on. 21 and 25 run on every pull request and must pass, and the release workflow tests 25 before drafting. The latest GA release (found at run time) runs on pushes to `main` only and is advisory: a failure there is an issue, not a blocked release. See [decision Q2](decisions.md#q2-java-and-build) and [Tested Java versions](../docs/running-the-jvm.md#tested-java-versions). |
 | V2 | ⏳ | `package --java <feature version>`: choose the default Temurin runtime's version (21, 25, ...) instead of always 21; the container image's `eclipse-temurin` base tag follows it | After V1 | `--jdk` and `--runtime` (P3) stay for other vendors and vetted runtimes. Recorded in `package.json` as now. Only versions V1 tests are offered without a warning. |
 | V3 | ⏳ | Definition repositories pick their Java version: the skill's prerequisite check (D9) accepts any tested version from 21 on, and the build file (D10) and CI template (D4) pin the Java version next to the runtime version | With D10 | A team on Java 25 never has to install 21. |
 | V4 | ⏳ | Default runtime moves to Java 25 LTS | Later | Same as P12, which also tries virtual threads for Jetty requests. The minimum stays 21 until a major version of the runtime. |
