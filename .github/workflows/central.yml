@@ -66,12 +66,12 @@ jobs:
           done
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: refs/tags/v${{ env.VERSION }}
 
       # Writes the server "central" to Maven's settings.xml and imports the signing key.
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"

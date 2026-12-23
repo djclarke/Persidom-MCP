@@ -69,7 +69,7 @@ jobs:
               ;;
           esac
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.SKIP != 'true'
         with:
           ref: main

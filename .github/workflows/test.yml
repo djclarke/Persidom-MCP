@@ -53,12 +53,12 @@ jobs:
           - java: "25"
             cache: maven-verify-java25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: ${{ matrix.cache }}-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
@@ -71,7 +71,7 @@ jobs:
         run: mvn -B -ntp -f load/pom.xml verify
       - name: Keep the test reports when tests fail
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: surefire-reports-java${{ matrix.java }}
           path: target/surefire-reports/
@@ -96,14 +96,14 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           case " 21 25 " in *" $version "*) echo "Already tested by the verify job; skipping." ;; *) echo "run=true" >> "$GITHUB_OUTPUT" ;; esac
       - if: steps.latest.outputs.run == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - if: steps.latest.outputs.run == 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ steps.latest.outputs.version }}
       - if: steps.latest.outputs.run == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: maven-verify-latest-java-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
@@ -113,7 +113,7 @@ jobs:
         run: mvn -B -ntp verify
       - name: Keep the test reports when tests fail
         if: failure() && steps.latest.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: surefire-reports-latest-java
           path: target/surefire-reports/
@@ -131,12 +131,12 @@ jobs:
       PGPASSWORD: postgres
       CHINOOK_DB_PASSWORD: store
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           # "-tests": a cache is never updated, and those saved before this job ran a JUnit test lack Surefire's JUnit
@@ -242,7 +242,7 @@ jobs:
             --test --test-report target/persidom-tests/music-store-history
       - name: Keep the test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: chinook-postgresql-tests
           path: target/persidom-tests/
@@ -269,12 +269,12 @@ jobs:
       PERSIDOM_MYSQL_PASSWORD: root
       PERSIDOM_MYSQL_DRIVERS: target/it-drivers
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: maven-mariadb-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.github/workflows/test.yml') }}
@@ -294,12 +294,12 @@ jobs:
       PERSIDOM_MYSQL_PASSWORD: root
       PERSIDOM_MYSQL_DRIVERS: target/it-drivers
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: maven-mysql-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.github/workflows/test.yml') }}
@@ -321,12 +321,12 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: maven-eclipselink-6-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
@@ -335,7 +335,7 @@ jobs:
         run: mvn -B -ntp -Peclipselink-6 verify
       - name: Keep the test reports when tests fail
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: surefire-reports-eclipselink-6
           path: target/surefire-reports/
