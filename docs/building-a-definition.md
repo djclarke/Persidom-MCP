@@ -324,32 +324,29 @@ Cases `init` handles with a default, and what you can change:
 | A reference to the same table (`REPORTS_TO`) | `reportsTo`, one way | `add-inverse Employee reportsTo directReports` |
 | A join table: its key includes two or more foreign keys (`PLAYLIST_TRACK`), perhaps with a qualifier (`ASSIGNMENT(EMPLOYEE_ID, PROJECT_ID, ROLE)`) | An entity with a relationship to each side, and no collections. The README calls it a many-to-many link when it holds only foreign keys, and otherwise names its qualifier or other values | A link of foreign keys only (`PRODUCT_TAG`) can become a one-way many-to-many: `many-to-many ProductTag product` gives `Product.tags` and hides the table (see below). Otherwise `add-inverse PlaylistTrack playlist tracks` for the side agents start from. A qualified one stays an entity, since agents need the qualifier |
 | A foreign key of several columns | One relationship with a join column per column, named after the target | As for any other |
-| Foreign keys to a unique column that isn't the primary key | When every one to that table uses the same column, that column becomes the entity's key. Otherwise, plain attributes with a warning. See [below](#foreign-keys-to-a-unique-column) | `keys:` in the selection |
+| Foreign keys to a unique column that isn't the primary key | A relationship, like any other. If the declared key has several columns, the unique column becomes the entity's key. See [below](#foreign-keys-to-a-unique-column) | `keys:` in the selection |
 | Two foreign keys that share a column | Both relationships; the first one writes the shared column | As for any other |
 | A unique foreign key | One-to-one, never a collection | `unlink` if the key is enough |
 
 #### Foreign keys to a unique column
 
-Some databases give a table a natural primary key, such as a code, and refer to it everywhere by a unique `id`. A
-relationship goes to an entity's key, so with the declared key an invoice would have no customer. `init` therefore looks
-at the foreign keys between the selected tables:
+Some databases give a table a natural primary key, such as a code, and refer to it everywhere by a unique `id`. `init`
+maps these foreign keys as relationships too, and the table keeps its declared key: an invoice that holds the party's
+`id` shows its `party` as `{"code": "ACME"}`, and a write names the party by that code. The unique column stays an
+attribute of the target, and `edit` refuses to remove it while a relationship refers to it.
 
-- **Every foreign key to the table uses the same unique, `NOT NULL` column:** that column becomes the entity's key, and
-  the relationships are mapped. The declared key becomes a plain attribute. The `init` output and the README say so, and
-  the choice is written to `selection.yaml`, so generating again keeps it. A table that declares no primary key gets
-  one the same way.
-- **They differ, or the selection names another key:** the declared key stays, and a warning gives the line that would
-  map the others, with what it gains and costs:
+There is one exception. When the declared key has several columns, EclipseLink can't map a foreign key of one column to
+it. The unique column (which must be `NOT NULL`) then becomes the entity's key, and the declared key's columns become
+plain attributes or relationships. The `init` output and the README say so ("The key here is id, which foreign keys
+refer to, not the declared ..."), and the choice is written to `selection.yaml`, so generating again keeps it. A table
+that declares no primary key gets one the same way.
 
-    ```text
-    warning: public.person is mapped by its key id, but 2 foreign keys refer to other unique columns, so these stay
-    plain values: public.badge.person_code, public.visit.person_code. To map 2 relationships, put this in
-    selection.yaml and run init again with --selection: keys: { person: [code] } (the 1 relationship to its key in
-    use would become plain values instead)
-    ```
+To keep a declared key of several columns, name it in the selection: `keys: { entity: [name, kind] }`. The foreign keys
+to the unique column then stay plain attributes, each with a warning. Agents find a row by the entity's key
+(`find_entity`), so settle this before you edit the definition: `init` writes the model anew.
 
-To keep a declared key, name it in the selection: `keys: { entity: [control_code] }`. Agents find a row by the entity's
-key (`find_entity`), so settle this before you edit the definition: `init` writes the model anew.
+In [row history](history-and-as-of.md), a version shows such a reference as the value the foreign key held
+(`{"id": 7}`), not the target's key.
 
 #### Ownership: what a delete takes with it
 

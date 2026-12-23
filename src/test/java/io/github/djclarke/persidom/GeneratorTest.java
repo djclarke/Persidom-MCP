@@ -40,6 +40,8 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
 import io.github.djclarke.persidom.definition.OsKeychain;
+import io.github.djclarke.persidom.edit.EditCommand;
+import io.github.djclarke.persidom.edit.ModelEditor;
 import io.github.djclarke.persidom.generate.DefinitionGenerator;
 import io.github.djclarke.persidom.generate.InitCommand;
 import io.github.djclarke.persidom.generate.SchemaModel;
@@ -417,56 +419,139 @@ class GeneratorTest {
     }
 
     @Test
-    void uniqueColumnsEveryForeignKeyUsesBecomeTheKey() throws Exception {
-        String url = unique("uniqueall", "CREATE TABLE UQ_NOKEY (ID INT NOT NULL UNIQUE);"
-                + "CREATE TABLE UQ_CHILD (ID INT PRIMARY KEY, NOKEY_ID INT, "
-                + "CONSTRAINT ONE FOREIGN KEY (NOKEY_ID) REFERENCES UQ_NOKEY(ID), "
-                + "CONSTRAINT TWICE FOREIGN KEY (NOKEY_ID) REFERENCES UQ_NOKEY(ID));");
+    void foreignKeysToUniqueColumnsAreRelationshipsAndTheDeclaredKeyStays() throws Exception {
+        String url = unique("uniqueall", "CREATE TABLE UQ_ALIAS (ID INT PRIMARY KEY, "
+                + "PARTY_CODE VARCHAR(10) REFERENCES UQ_PARTY(CODE), OLD INT REFERENCES UQ_PARTY(OLD_ID));"
+                + "INSERT INTO UQ_ALIAS VALUES (1, 'ACME', NULL);"
+                // The unique column a foreign key refers to can itself be a relationship's.
+                + "CREATE TABLE UQ_ACCOUNT (ID INT PRIMARY KEY, PARTY_ID INT NOT NULL UNIQUE REFERENCES UQ_PARTY(ID));"
+                + "CREATE TABLE UQ_CARD (ID INT PRIMARY KEY, ACCOUNT INT REFERENCES UQ_ACCOUNT(PARTY_ID));"
+                + "INSERT INTO UQ_ACCOUNT VALUES (3, 7); INSERT INTO UQ_CARD VALUES (4, 7);"
+                // Rows that belong to their parent, by its unique column and as part of their key.
+                + "CREATE TABLE UQ_PHONE (PARTY_ID INT REFERENCES UQ_PARTY(ID), NO INT, NUM VARCHAR(9), "
+                + "PRIMARY KEY (PARTY_ID, NO));"
+                + "INSERT INTO UQ_PHONE VALUES (7, 1, '555');");
         Path out = dir.resolve("unique");
         assertEquals(0, init("--url", url, "--user", "sa", "--out", out.toString(), "--include", "*"));
         String readme = Files.readString(out.resolve("README.md"));
-        assertTrue(readme.contains("The key here is ID, not the declared CODE: every foreign key to UQ_PARTY"), readme);
-        assertTrue(readme.contains("The key here is ID, as the table declares none"), readme);
         assertFalse(readme.contains("Warnings:"), readme);
-        assertEquals(Map.of("UQ_PARTY", List.of("ID"), "UQ_NOKEY", List.of("ID")),
-                TableSelection.load(out.resolve(TableSelection.FILE)).keys(), "generating again keeps the keys");
+        assertEquals(Map.of(), TableSelection.load(out.resolve(TableSelection.FILE)).keys());
+        String party = Files.readString(out.resolve("model/UqParty.xml"));
+        assertTrue(party.matches("(?s).*<id [^>]*name=\"code\".*"), party);
+
+        edit(out, "add-query", "UqParty", "parties", "select p from UqParty p", "--graph", "name,uqPhones");
+
+        // Writes take the foreign key's value from the row that the key names.
+        edit(out, "set-kind", "UqInvoice,UqCard,UqPhone", "writable");
+        for (String e : List.of("UqInvoice", "UqCard", "UqPhone")) {
+            edit(out, "lock-changed", e);
+        }
+        Files.writeString(out.resolve("model/UqInvoice.move_write.yaml"), """
+                name: move_invoice
+                description: Changes who an invoice is for
+                action: update
+                set: { party: {}, payer: {} }
+                """);
+        Files.writeString(out.resolve("model/UqCard.move_write.yaml"), """
+                name: move_card
+                description: Changes a card's account
+                action: update
+                set: { account: {} }
+                """);
+        Files.writeString(out.resolve("model/UqPhone.add_write.yaml"), """
+                name: add_phone
+                description: Adds a phone
+                action: create
+                set: { num: {} }
+                """);
+        Files.writeString(out.resolve("persidom.yaml"), Files.readString(out.resolve("persidom.yaml"))
+                + "tools:\n  writes: { UqInvoice: [update], UqCard: [update], UqPhone: [create] }\n");
+        try (Connection c = DriverManager.getConnection(url, "sa", ""); Statement s = c.createStatement()) {
+            s.execute("INSERT INTO UQ_PARTY(CODE, ID, NAME) VALUES ('BETA', 8, 'Beta')");
+            s.execute("INSERT INTO UQ_ACCOUNT VALUES (5, 8)");
+            try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(n -> null).load(out))) {
+                ToolService tools = new ToolService(model);
+                assertEquals("Acme", nested(tools, "UqInvoice", 1, "party").get("name"));
+                assertEquals("Acme", nested(tools, "UqAlias", 1, "partyCode").get("name"));
+                assertEquals(3, ((Number) nested(tools, "UqCard", 4, "account").get("id")).intValue());
+                Map<?, ?> shallow = (Map<?, ?>) tools.call("find_entity", Map.of("entity", "UqInvoice", "id", 1,
+                        "depth", 0)).get("item");
+                assertEquals(Map.of("code", "ACME"), shallow.get("party"), "a reference is the target's key");
+                assertTrue(tools.call("query_parties", Map.of()).toString().contains("num=555"), "its collection");
+                assertEquals(1, ((List<?>) tools.call("query_entities", Map.of("entity", "UqInvoice", "filter",
+                        Map.of("path", "party.code", "op", "eq", "value", "ACME"))).get("items")).size());
+
+                Map<String, Object> change = new java.util.HashMap<>(Map.of("id", 1, "party", "BETA", "payer", "ACME"));
+                change.put("expected", expected("party", "ACME", "payer", null));
+                tools.call("move_invoice", change);
+                change = new java.util.HashMap<>(Map.of("id", 1));
+                change.put("payer", null);
+                change.put("expected", expected("payer", "ACME"));
+                tools.call("move_invoice", change);
+                tools.call("move_card", Map.of("id", 4, "account", 5, "expected", Map.of("account", 3)));
+                tools.call("add_phone", Map.of("partyId", 8, "no", 1, "num", "777"));
+            }
+            try (var rs = s.executeQuery("SELECT i.PARTY_ID, i.PAYER_ID, c.ACCOUNT, p.NUM FROM UQ_INVOICE i, UQ_CARD c, "
+                    + "UQ_PHONE p WHERE p.PARTY_ID = 8")) {
+                assertTrue(rs.next());
+                assertEquals("8 null 8 777", rs.getString(1) + " " + rs.getString(2) + " " + rs.getString(3) + " "
+                        + rs.getString(4));
+            }
+        }
+
+        // The column a relationship refers to stays; unlinking gives the foreign key that column's type.
+        DefinitionException refused = assertThrows(DefinitionException.class,
+                () -> ModelEditor.read(out.resolve("model")).removeAttribute("UqParty", "id", false));
+        assertTrue(refused.getMessage().contains("refers to UqParty.id"), refused.getMessage());
+        edit(out, "unlink", "UqAlias", "old");
+        String alias = Files.readString(out.resolve("model/UqAlias.xml"));
+        assertTrue(alias.contains("name=\"oldId\"") && alias.contains("attribute-type=\"Integer\" name=\"oldId\""), alias);
+    }
+
+    @Test
+    void aTableWithoutAPrimaryKeyIsKeyedByWhatItsForeignKeysUse() throws Exception {
+        String url = unique("uniquenokey", "CREATE TABLE UQ_NOKEY (ID INT NOT NULL UNIQUE);"
+                + "CREATE TABLE UQ_CHILD (ID INT PRIMARY KEY, NOKEY_ID INT, "
+                + "CONSTRAINT ONE FOREIGN KEY (NOKEY_ID) REFERENCES UQ_NOKEY(ID), "
+                + "CONSTRAINT TWICE FOREIGN KEY (NOKEY_ID) REFERENCES UQ_NOKEY(ID));");
+        Path out = dir.resolve("nokey");
+        assertEquals(0, init("--url", url, "--user", "sa", "--out", out.toString(), "--include", "*"));
+        String readme = Files.readString(out.resolve("README.md"));
+        assertTrue(readme.contains("The key here is ID, which foreign keys refer to, as the table declares none"), readme);
+        assertEquals(Map.of("UQ_NOKEY", List.of("ID")),
+                TableSelection.load(out.resolve(TableSelection.FILE)).keys(), "generating again keeps the key");
+    }
+
+    /** EclipseLink refuses a one-column foreign key to an entity with a key of several columns. */
+    @Test
+    void aUniqueColumnReplacesAKeyOfSeveralColumns() throws Exception {
+        String url = unique("uniquecomposite", "CREATE TABLE UQ_ENTITY (NAME VARCHAR(9), KIND INT, ID INT NOT NULL UNIQUE, "
+                + "PRIMARY KEY (NAME, KIND));"
+                + "CREATE TABLE UQ_BILL (ID INT PRIMARY KEY, ENTITY_ID INT REFERENCES UQ_ENTITY(ID), NAME VARCHAR(9), "
+                + "KIND INT, FOREIGN KEY (NAME, KIND) REFERENCES UQ_ENTITY(NAME, KIND));"
+                + "INSERT INTO UQ_ENTITY VALUES ('A', 1, 10), ('B', 2, 20);"
+                + "INSERT INTO UQ_BILL VALUES (1, 10, 'B', 2);");
+        Path out = dir.resolve("composite");
+        assertEquals(0, init("--url", url, "--user", "sa", "--out", out.toString(), "--include", "*"));
+        String readme = Files.readString(out.resolve("README.md"));
+        assertTrue(readme.contains("The key here is ID, which foreign keys refer to, not the declared NAME, KIND"), readme);
+        assertFalse(readme.contains("Warnings:"), readme);
+        assertEquals(Map.of("UQ_ENTITY", List.of("ID")), TableSelection.load(out.resolve(TableSelection.FILE)).keys());
         try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(n -> null).load(out))) {
-            Map<?, ?> invoice = (Map<?, ?>) new ToolService(model).call("find_entity",
-                    Map.of("entity", "UqInvoice", "id", 1, "depth", 1)).get("item");
-            assertEquals("Acme", ((Map<?, ?>) invoice.get("party")).get("name"));
+            Map<?, ?> bill = (Map<?, ?>) new ToolService(model).call("find_entity",
+                    Map.of("entity", "UqBill", "id", 1, "depth", 1)).get("item");
+            assertEquals(List.of("A", "B"), bill.values().stream().filter(Map.class::isInstance)
+                    .map(e -> ((Map<?, ?>) e).get("name")).map(String::valueOf).sorted().toList(), bill.toString());
         }
 
         // Naming the declared key keeps it, and says what that costs.
         Path sel = dir.resolve("declared.yaml");
-        Files.writeString(sel, "include: ['*']\nkeys: { UQ_PARTY: [CODE] }\n");
+        Files.writeString(sel, "include: ['*']\nkeys: { UQ_ENTITY: [NAME, KIND] }\n");
         assertEquals(0, init("--url", url, "--user", "sa", "--out", out.toString(), "--force", "--selection",
                 sel.toString()));
         readme = Files.readString(out.resolve("README.md"));
-        assertTrue(readme.contains("PUBLIC.UQ_PARTY is mapped by its key CODE, but 2 foreign keys refer to other unique "
-                + "columns, so these stay plain values: PUBLIC.UQ_INVOICE.PARTY_ID, PUBLIC.UQ_INVOICE.PAYER_ID. To map 2 "
-                + "relationships, put this in selection.yaml and run init again with --selection: "
-                + "keys: { UQ_PARTY: [ID] }"), readme);
-    }
-
-    @Test
-    void theKeysLineIsPrintedWhenForeignKeysDiffer() throws Exception {
-        String url = unique("uniquesome", "CREATE TABLE UQ_ALIAS (ID INT PRIMARY KEY, "
-                + "PARTY_CODE VARCHAR(10) REFERENCES UQ_PARTY(CODE), OLD INT REFERENCES UQ_PARTY(OLD_ID));");
-        Path out = dir.resolve("mixed");
-        assertEquals(0, init("--url", url, "--user", "sa", "--out", out.toString(), "--include", "*"));
-        String readme = Files.readString(out.resolve("README.md"));
-        assertEquals(readme.indexOf("keys: {"), readme.lastIndexOf("keys: {"), "once per target table");
-        assertTrue(readme.contains("3 foreign keys refer to other unique columns"), readme);
-        assertTrue(readme.contains("To map 2 relationships"), readme);
-        assertTrue(readme.contains("keys: { UQ_PARTY: [ID] } (the 1 relationship to its key in use would become plain "
-                + "values instead)"), readme);
-
-        // A unique column that allows NULL can't be the key.
-        assertEquals(0, init("--url", url, "--user", "sa", "--out", out.toString(), "--force", "--table",
-                "UQ_ALIAS,UQ_PARTY"));
-        readme = Files.readString(out.resolve("README.md"));
-        assertFalse(readme.contains("keys: {"), readme);
-        assertTrue(readme.contains("Those columns can't be the key, as they allow NULL"), readme);
+        assertTrue(readme.contains("PUBLIC.UQ_BILL foreign key [ENTITY_ID] -> UQ_ENTITY is to unique columns [ID], which "
+                + "can't be mapped while the key has 2 columns (NAME, KIND)"), readme);
     }
 
     @Test
@@ -476,6 +561,28 @@ class GeneratorTest {
                 + "CREATE TABLE SH_LINE (ID INT PRIMARY KEY, CLASS_ID INT REFERENCES SH_CLASS(ID), UNIT_ID INT, "
                 + "FOREIGN KEY (CLASS_ID, UNIT_ID) REFERENCES SH_UNIT(CLASS_ID, ID));");
         assertEquals(0, init("--url", url, "--user", "sa", "--out", dir.resolve("sh").toString(), "--include", "SH_*"));
+    }
+
+    /** The related item in a find_entity call at depth 1. */
+    private static Map<?, ?> nested(ToolService tools, String entity, Object id, String relationship) {
+        Map<?, ?> item = (Map<?, ?>) tools.call("find_entity", Map.of("entity", entity, "id", id, "depth", 1)).get("item");
+        return (Map<?, ?>) item.get(relationship);
+    }
+
+    private static Map<String, Object> expected(Object... values) {
+        Map<String, Object> out = new java.util.HashMap<>();
+        for (int i = 0; i < values.length; i += 2) {
+            out.put((String) values[i], values[i + 1]);
+        }
+        return out;
+    }
+
+    private static void edit(Path definition, String... operation) {
+        List<String> args = new java.util.ArrayList<>(List.of("--definition", definition.toString()));
+        args.addAll(List.of(operation));
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        PrintStream out = new PrintStream(buf, true, StandardCharsets.UTF_8);
+        assertEquals(0, new EditCommand(n -> null, out, out).run(args.toArray(String[]::new)), buf::toString);
     }
 
     private static int init(String... args) {

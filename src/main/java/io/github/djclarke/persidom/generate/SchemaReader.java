@@ -19,6 +19,7 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -191,29 +192,34 @@ public final class SchemaReader {
     }
 
     /**
-     * The key that keeps every relationship to {@code t}: when all the foreign keys to it use the same unique,
-     * required columns and those are not its primary key (a table with a natural key that the others refer to by its
-     * unique id), those columns. Otherwise null, and the declared key stays.
+     * The unique, required columns to use as the key of a table that declares none, or declares one of several columns
+     * while foreign keys refer to a unique column instead. EclipseLink maps a foreign key to any unique column of an
+     * entity with a key of one column, but to a key of several columns only a foreign key of as many. So one column
+     * is preferred, then the columns most foreign keys use. Null when the declared key will do, or nothing else can.
      */
     private static List<String> referredKey(SchemaModel.Table t, List<SchemaModel.Table> tables) {
-        Set<Set<String>> used = new HashSet<>();
+        if (t.primaryKey().size() == 1) {
+            return null;
+        }
+        Map<List<String>, Integer> used = new LinkedHashMap<>();
         for (SchemaModel.Table from : tables) {
             for (SchemaModel.ForeignKey fk : from.foreignKeys()) {
-                if (fk.targetTable().equals(t.name()) && Objects.equals(fk.targetSchema(), t.schema())) {
-                    used.add(Set.copyOf(fk.targetColumns()));
+                Set<String> to = Set.copyOf(fk.targetColumns());
+                if (fk.targetTable().equals(t.name()) && Objects.equals(fk.targetSchema(), t.schema())
+                        && (to.size() == 1 || t.primaryKey().isEmpty()) && canBeKey(t, to)) {
+                    used.merge(t.columns().stream().map(SchemaModel.Column::name).filter(to::contains).toList(), 1,
+                            Integer::sum);
                 }
             }
         }
-        if (used.size() != 1) {
-            return null;
-        }
-        Set<String> columns = used.iterator().next();
-        return columns.equals(Set.copyOf(t.primaryKey())) || !canBeKey(t, columns) ? null
-                : t.columns().stream().map(SchemaModel.Column::name).filter(columns::contains).toList();
+        return used.entrySet().stream().min(Comparator
+                .comparing((Map.Entry<List<String>, Integer> e) -> e.getKey().size())
+                .thenComparing(e -> -e.getValue())
+                .thenComparing(e -> String.join(",", e.getKey()))).map(Map.Entry::getKey).orElse(null);
     }
 
     /** True when each row has its own value in these columns, of a type a key can have. */
-    static boolean canBeKey(SchemaModel.Table t, Set<String> columns) {
+    private static boolean canBeKey(SchemaModel.Table t, Set<String> columns) {
         return t.isUnique(List.copyOf(columns)) && columns.stream().map(t::column)
                 .allMatch(c -> c != null && !c.nullable() && DefinitionGenerator.javaType(c) != null);
     }

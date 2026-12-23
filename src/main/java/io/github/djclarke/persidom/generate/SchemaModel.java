@@ -20,8 +20,8 @@ import java.util.Set;
  * The part of a database schema a {@link TableSelection} selected, as read from JDBC metadata.
  *
  * @param identifiers how the database reads names, so the mapping quotes those that need it
- * @param replacedKeys the declared primary key (empty for none) of each table whose key here is instead the unique
- *                     columns that every foreign key to it uses, by {@link Table#qualifiedName()}
+ * @param replacedKeys the declared primary key (empty for none) of each table whose key here is instead a unique
+ *                     column that foreign keys refer to, by {@link Table#qualifiedName()}
  * @param currentSchema the connection's schema, whose tables are found without naming it, or null when not known
  */
 public record SchemaModel(List<Table> tables, List<Sequence> sequences, List<String> warnings,

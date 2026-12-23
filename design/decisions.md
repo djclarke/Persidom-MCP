@@ -850,19 +850,22 @@ ask.
 
 Why: one statement fewer per to-one, with no row lost where the target is optional.
 
-### S50. The key is the one the foreign keys use
+### S50. Foreign keys to a unique column are relationships
 
-*Built 2026-12-22 (roadmap SK14, [#264](https://github.com/djclarke/Persidom-MCP/issues/264)), as the default the issue
-asked to consider.* When every foreign key between the selected tables that refers to a table uses the same unique,
-`NOT NULL` columns, and those are not its primary key, `init` maps them as the entity's key. It says so in its output
-and the README, and writes the key to `selection.yaml`. In every other case the declared key stays, and a warning gives
-the `keys:` line that would map the rest. A key named in the selection always wins.
+*Built 2026-12-23 (roadmap SK14 and R6, [#264](https://github.com/djclarke/Persidom-MCP/issues/264)), after Doug asked
+whether EclipseLink supports them.* `init` maps a foreign key to a unique column as a relationship, whatever the
+target's primary key is, and the declared key stays. Only when the declared key has several columns, or there is none,
+does the unique column become the entity's key. `init` says so and records it in `selection.yaml`, and a key named in the
+selection always wins.
 
-Why: a relationship needs the target's key, so with the declared key these foreign keys become plain numbers. In
-LedgerSMB that was 124 of 251, and an invoice had no customer; with this default 5 are left. Printing the line alone
-would leave a new user to find it among the warnings, for a choice with one sensible answer. When the foreign keys
-differ there isn't one, so the user chooses. Recording the key keeps it when tables are added later, since an entity's
-key is what agents pass to `find_entity`.
+Why: EclipseLink 5.0.2 and 6.0.0-M1 both read, join, batch and write such a relationship correctly, and Persidom already
+shows its target by key. Without it LedgerSMB loses 124 of 251 relationships, and an invoice has no customer. The
+exception is EclipseLink's: it refuses a foreign key with a different number of columns than a target key of several.
+Making the unique column the key everywhere, the first version of this, changed 30 LedgerSMB keys and still lost 5
+relationships; this changes 8 and loses none.
+
+The cost is that following one such reference always queries the database, since EclipseLink's cache finds an entity by
+its key.
 
 ## Releases
 

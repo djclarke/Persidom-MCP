@@ -283,6 +283,11 @@ public final class ModelEditor {
                 remove(inv);
             }
         }
+        String used = referringTo(entity, a);
+        if (used != null) {
+            throw new DefinitionException(used + " refers to " + entity + "." + name + " (its foreign key holds that "
+                    + "value, not the key), so it cannot be removed; unlink " + used + " first");
+        }
         remove(a);
         changes.add("Removed " + entity + "." + name);
     }
@@ -1754,13 +1759,31 @@ public final class ModelEditor {
         return out;
     }
 
+    /** The first other to-one relationship whose foreign key refers to this attribute's column, or null. */
+    private String referringTo(String entity, Element attribute) {
+        List<Element> own = new ArrayList<>(children(attribute, "column"));
+        own.addAll(children(attribute, "join-column"));
+        Set<String> columns = new java.util.HashSet<>();
+        own.forEach(c -> columns.add(c.getAttribute("name")));
+        for (Element a : allAttributes()) {
+            if (a != attribute && a.hasAttribute("target-entity")
+                    && simple(a.getAttribute("target-entity")).equals(entity)
+                    && children(a, "join-column").stream()
+                            .anyMatch(j -> columns.contains(j.getAttribute("referenced-column-name")))) {
+                return owner(a) + "." + a.getAttribute("name");
+            }
+        }
+        return null;
+    }
+
+    /** The target's attribute a join column refers to: its key, or a unique column. Null when it is not a value. */
     private Element targetKey(Element target, Element joinColumn) {
         List<Element> ids = attributesOf(target).stream().filter(a -> a.getLocalName().equals("id")).toList();
         String ref = joinColumn.getAttribute("referenced-column-name");
-        for (Element id : ids) {
-            Element col = first(id, "column");
+        for (Element a : attributesOf(target)) {
+            Element col = isRelationship(a) ? null : first(a, "column");
             if (col != null && col.getAttribute("name").equalsIgnoreCase(ref)) {
-                return id;
+                return a;
             }
         }
         return ids.size() == 1 ? ids.get(0) : null;

@@ -160,22 +160,14 @@ public final class DefinitionGenerator {
         List<String[]> inverse = new ArrayList<>(); // target table, source entity, mapped-by, reason
         Map<String, List<Attr>> toOneAttrs = new LinkedHashMap<>();
         Map<String, List<Attr>> oneToOneAttrs = new LinkedHashMap<>();
-        // Foreign keys to unique columns that are not the target's key: target, columns, the foreign keys.
-        Map<SchemaModel.Table, Map<List<String>, List<String>>> toUnique = new LinkedHashMap<>();
         for (EntityPlan p : byTable.values()) {
             for (SchemaModel.ForeignKey fk : p.table().foreignKeys()) {
                 EntityPlan target = byTable.get(fk.targetSchema() == null ? fk.targetTable()
                         : fk.targetSchema() + "." + fk.targetTable());
-                if (target != null && !Set.copyOf(fk.targetColumns()).equals(Set.copyOf(target.table().primaryKey()))
-                        && target.table().isUnique(fk.targetColumns())) {
-                    toUnique.computeIfAbsent(target.table(), k -> new LinkedHashMap<>())
-                            .computeIfAbsent(fk.targetColumns(), k -> new ArrayList<>())
-                            .add(p.table().qualifiedName() + "." + String.join("+", fk.columns()));
-                    continue;
-                }
-                if (target == null || !Set.copyOf(fk.targetColumns()).equals(Set.copyOf(target.table().primaryKey()))) {
+                String unmapped = target == null ? " is to a table that is not mapped" : notReferable(target.table(), fk);
+                if (unmapped != null) {
                     warnings.add(p.table().qualifiedName() + " foreign key " + fk.columns() + " -> " + fk.targetTable()
-                            + " is not to a selected table's primary key; its columns stay basic attributes");
+                            + unmapped + "; its columns stay basic attributes");
                     continue;
                 }
                 boolean overlapsKey = fk.columns().stream().anyMatch(p.table().primaryKey()::contains);
@@ -216,8 +208,6 @@ public final class DefinitionGenerator {
                 associations.add(p.entity() + " (" + p.table().qualifiedName() + ", " + associationNote(p.table()) + ")");
             }
         }
-
-        toUnique.forEach((t, byColumns) -> warnings.add(otherKey(t, byColumns, byTable)));
 
         String header = """
                 <?xml version="1.0" encoding="UTF-8"?>
@@ -292,9 +282,9 @@ public final class DefinitionGenerator {
                     xml.append(plan.xml());
                     List<String> declared = schema.replacedKeys().get(t.qualifiedName());
                     keyNotes.put(p.entity(), plan.note() + (declared == null ? "" : ". The key here is "
-                            + String.join(", ", t.primaryKey()) + (declared.isEmpty() ? ", as the table declares none"
-                            : ", not the declared " + String.join(", ", declared))
-                            + ": every foreign key to " + t.name() + " refers to it"));
+                            + String.join(", ", t.primaryKey()) + ", which foreign keys refer to"
+                            + (declared.isEmpty() ? ", as the table declares none"
+                                    : ", not the declared " + String.join(", ", declared))));
                 }
                 if (c.remarks() != null) {
                     xml.append("\n                <property name=\"mcp.description\" value=\"").append(esc(c.remarks()))
@@ -334,42 +324,23 @@ public final class DefinitionGenerator {
     }
 
     /**
-     * The warning for foreign keys to {@code t} that its key can't map, with the {@code keys:} line that maps the
-     * most of them. Such a line is only needed when the foreign keys differ, or the selection names another key:
-     * otherwise the reader has already made those columns the key.
+     * Why a foreign key to {@code target} can't be a relationship, or null when it can: its columns are the target's
+     * key or other unique columns, each mapped so that a write can take its value from the target. EclipseLink refuses
+     * a foreign key with fewer or more columns than a target key of several.
      */
-    private String otherKey(SchemaModel.Table t, Map<List<String>, List<String>> byColumns,
-                            Map<String, EntityPlan> byTable) {
-        List<String> all = byColumns.values().stream().flatMap(List::stream).toList();
-        StringBuilder w = new StringBuilder(t.qualifiedName()).append(" is mapped by its key ")
-                .append(String.join(", ", t.primaryKey())).append(", but ").append(all.size())
-                .append(all.size() == 1 ? " foreign key refers" : " foreign keys refer").append(" to other unique columns, ")
-                .append("so these stay plain values: ").append(String.join(", ", all));
-        Map.Entry<List<String>, List<String>> best = byColumns.entrySet().stream()
-                .filter(e -> SchemaReader.canBeKey(t, Set.copyOf(e.getKey())))
-                .max(java.util.Comparator.comparingInt(e -> e.getValue().size())).orElse(null);
-        if (best == null) {
-            return w.append(". Those columns can't be the key, as they allow NULL or have a type a key can't have")
-                    .toString();
+    private static String notReferable(SchemaModel.Table target, SchemaModel.ForeignKey fk) {
+        int key = target.primaryKey().size();
+        if (!Set.copyOf(fk.targetColumns()).equals(Set.copyOf(target.primaryKey()))) {
+            if (!target.isUnique(fk.targetColumns())) {
+                return " is to columns that are neither its key nor unique";
+            }
+            if (key > 1 && key != fk.targetColumns().size()) {
+                return " is to unique columns " + fk.targetColumns() + ", which can't be mapped while the key has "
+                        + key + " columns (" + String.join(", ", target.primaryKey()) + ")";
+            }
         }
-        int gained = best.getValue().size();
-        long lost = byTable.values().stream().flatMap(p -> p.table().foreignKeys().stream())
-                .filter(fk -> t.name().equals(fk.targetTable()) && java.util.Objects.equals(t.schema(), fk.targetSchema())
-                        && Set.copyOf(fk.targetColumns()).equals(Set.copyOf(t.primaryKey()))).count();
-        w.append(". To map ").append(gained == 1 ? "1 relationship" : gained + " relationships").append(", put this in ")
-                .append(TableSelection.FILE).append(" and run init again with --selection: keys: { ")
-                .append(yaml(selectionName(selection, t))).append(": [")
-                .append(String.join(", ", best.getKey().stream().map(c -> yaml(names.sql(c))).toList())).append("] }");
-        if (lost > 0) {
-            w.append(lost >= gained ? " (not recommended: the " : " (the ").append(lost == 1 ? "1 relationship" : lost + " relationships")
-                    .append(" to its key in use would become plain values instead)");
-        }
-        return w.toString();
-    }
-
-    /** A name in a YAML flow collection, in single quotes when it is not a plain word. */
-    private static String yaml(String name) {
-        return name.matches("[A-Za-z_][A-Za-z0-9_.$]*") ? name : "'" + name.replace("'", "''") + "'";
+        return fk.targetColumns().stream().map(target::column).allMatch(c -> c != null && javaType(c) != null) ? null
+                : " is to a column of an unsupported type";
     }
 
     /** Table name endings of rows that belong to a parent row, after the parent's name (ORDER_LINE, INVOICE_ITEM). */

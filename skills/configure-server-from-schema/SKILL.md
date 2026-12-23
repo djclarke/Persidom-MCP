@@ -218,7 +218,7 @@ Corner cases, with their defaults and the options for them:
 | A join table with other values (`PLAYLIST_TRACK.added_at`) | The same; the README says "also holds added_at" | As for a qualified join table |
 | A child table with a position column (`PLAYLIST_TRACK.position`) | A plain integer attribute; no order | `edit ordered Playlist tracks position` when the user confirms the rows have a place (step 5) |
 | A composite foreign key | One to-one relationship with a join column per key column, named after the target | Same as any other |
-| Foreign keys to a unique column that is not the primary key | That column becomes the entity's key when every one to the table uses it; the output says "The key here is". Otherwise they stay plain values, and a warning gives the `keys:` line that maps them and what it costs | Before any `edit`, put the line in `selection.yaml` and run `init` again if agents need those relationships more. `keys:` with the declared key keeps that one |
+| A foreign key to a unique column that is not the primary key | A relationship; the declared key stays. If that key has several columns, the unique column becomes the entity's key instead, and the output says "The key here is" | `keys:` with the declared key in `selection.yaml`, before any `edit`, keeps it; those foreign keys then stay plain values |
 | Tables that belong together with no foreign key in the database | Nothing: `init` maps only declared foreign keys, and `edit` can't add a relationship | Join them in a report, `JOIN Queues q ON q.id = t.queue`, after the user confirms which columns match |
 | A nullable foreign key from a lines-like table | No collection (a child that can exist without its parent does not belong to it) | `add-inverse` if the user wants it |
 

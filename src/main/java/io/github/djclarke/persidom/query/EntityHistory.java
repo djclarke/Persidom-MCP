@@ -118,7 +118,10 @@ public final class EntityHistory {
         return out;
     }
 
-    /** One version in find_entity's depth-0 shape: basic attributes, and to-one references as their keys. */
+    /**
+     * One version in find_entity's depth-0 shape: basic attributes, and to-one references as the value the foreign key
+     * held: the target's key, or its unique attribute that the foreign key refers to.
+     */
     private static Map<String, Object> item(ResultSet rs, ClassDescriptor d, List<String> kept) throws SQLException {
         Map<String, Object> item = new LinkedHashMap<>();
         for (DatabaseMapping m : Mappings.of(d)) {
@@ -134,7 +137,7 @@ public final class EntityHistory {
                 ClassDescriptor target = m.getReferenceDescriptor();
                 for (Map.Entry<DatabaseField, DatabaseField> e : o.getSourceToTargetKeyFields().entrySet()) {
                     DatabaseMapping key = target.getObjectBuilder().getMappingForField(e.getValue());
-                    if (key == null || !kept.contains(e.getKey().getName())) {
+                    if (key == null || !key.isDirectToFieldMapping() || !kept.contains(e.getKey().getName())) {
                         available = false;
                         break;
                     }
