@@ -47,8 +47,8 @@
         <!-- Decision S26: the Eclipse Jetty team's load generator, on the same Jetty HttpClient as the runtime -->
         <jetty-load-generator.version>4.1.16</jetty-load-generator.version>
         <jetty.version>12.1.16</jetty.version>
-        <jackson.version>3.1.8</jackson.version>
-        <junit.version>6.0.3</junit.version>
+        <jackson.version>3.3.1</jackson.version>
+        <junit.version>6.1.3</junit.version>
     </properties>
 
     <dependencies>
@@ -86,13 +86,13 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.5.4</version>
+                <version>3.7.0</version>
             </plugin>
             <plugin>
                 <!-- One runnable JAR: java -jar load/target/persidom-mcp-load.jar -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
-                <version>3.6.1</version>
+                <version>3.6.2</version>
                 <executions>
                     <execution>
                         <phase>package</phase>
