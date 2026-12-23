@@ -1,11 +1,11 @@
 ---
-name: configure-server-from-schema
-description: Build a Persidom MCP server definition from an existing database with the user. Choose tables precisely, generate with init, simplify the model with validated edits, ask once whether the database is multitenant (and only then which entities belong to a tenant), classify each entity's kind, add named queries and named reports, and, only when the user asks, enable specific write scenarios with optimistic locking and change history for compliance evidence, checking the agent-facing JSON after every step and writing a test for each tool the user accepts. The server is hosted for remote clients with OAuth (recommended), on its own or inside the user's Spring Boot application, or runs directly on the user's computer. Also moves an existing definition to a newer Persidom MCP runtime release (upgrade). Not for ad hoc SQL or one-off queries, databases that are not relational, JPA mappings in application code, or schema migrations.
+name: create-mcp-for-database
+description: "Create an MCP server for an existing relational database (PostgreSQL, MySQL, MariaDB, Oracle, SQL Server, H2 or another with a JDBC driver), with no code to write, so AI agents can query the tables the user chooses and change data only where the user allows it. Use when the user asks to make, build, generate or set up an MCP server or MCP tools for their database, or to connect Claude, ChatGPT or another agent to it safely. Also use to change, test, host or upgrade a Persidom MCP server they already have: add tables, queries, reports, writes, tenants or OAuth sign-in. Works in small steps, shows the JSON agents will get, and writes a Persidom MCP server definition. Not for one-off questions or ad hoc SQL, using or installing someone else's MCP server, MCP servers for APIs or files, databases that are not relational, JPA mappings in application code, or schema migrations."
 license: EPL-2.0 OR BSD-3-Clause
 compatibility: Needs a shell that can run java (Java 21 or later), and curl or wget with sha256sum or shasum to download the Persidom MCP runtime JAR from its GitHub release. In the user's git repository it also uses git, Maven for the build file, and Docker to try the hosted server locally; gh or glab only to create that repository. Works with any agent that supports Agent Skills; written and tested with Claude Code.
 ---
 
-# Configure a Persidom MCP server from a schema
+# Create an MCP server for a database
 
 You help a data owner turn some tables of an existing database into an MCP server definition, read-only unless they ask for specific writes: a folder of reviewable files that the Persidom MCP runtime serves. You work with the user in small steps and show the JSON an agent would get after each change.
 

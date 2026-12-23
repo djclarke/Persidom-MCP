@@ -242,10 +242,12 @@ connection:
 - **Size the pool to the database, not to the number of users.** Total connections are instances × `max`. For
   example, PostgreSQL's default of 100 connections serves about nine HTTP instances at `max: 10`. The startup line
   and `--validate` print the pool settings as a reminder.
-- If the database restarts, fails over or a firewall drops idle connections, the first call on each dead pooled
-  connection fails with `DATABASE_ERROR`, and the next call gets a fresh connection. A write that fails this way
-  isn't retried. Before retrying a write, read the row again: optimistic locking makes a retried update safe, but a
-  create has no version, so check whether the row is already there. Clearer answers for outages are planned
+- If the database restarts, fails over or a firewall drops idle connections, the pool is left with dead connections.
+  The server replaces them, and a read that found one runs again on a new connection, so the agent sees a normal
+  answer once the database is back. A write isn't run again. The first one after a restart can fail with
+  `DATABASE_ERROR`; the pool then replaces its dead connections before the next call. Before retrying a write, read the
+  row again: optimistic locking makes a retried update safe, but a create has no version, so check whether the row is
+  already there. Clearer answers while the database is down are planned
   ([roadmap](https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56)).
 
 ### BUSY
@@ -286,8 +288,8 @@ sessions) or add instances when `BUSY` shows up in normal use; raise `queue` onl
 
 - Over HTTP, `GET /health/live` and `GET /health/ready` report the process and the database connection, with the
   pool's `max`, `inUse`, `waiting` and `queue` ([Remote HTTP](remote-http-oauth.md#health-checks)). They answer at
-  once even under overload: readiness never waits for a connection. On stdio, `--validate`
-  does the same job.
+  once even under overload: readiness never waits for a connection. When the database is down or doesn't answer,
+  readiness is `503` within about 3 seconds. On stdio, `--validate` does the same job.
 - Logs and [audit lines](audit.md) are JSON lines on stderr. `logging.level` sets the level.
 
 ## Metrics with OpenTelemetry

@@ -17,7 +17,7 @@ runtime JAR. [NOTICE.md](NOTICE.md) lists it, with each sample's notices.
 ## The H2 samples
 
 Server definitions over the same sample H2 database, a before and after of the
-[configure-server-from-schema](../skills/configure-server-from-schema/SKILL.md) skill.
+[create-mcp-for-database](../skills/create-mcp-for-database/SKILL.md) skill.
 `mvn test` creates the database at `target/test-db/sales` (or `mvn -Psample-db process-test-resources` without the tests).
 
 | Folder | What it is |

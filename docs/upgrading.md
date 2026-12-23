@@ -92,6 +92,9 @@ release notes with you, asks before it changes anything, and commits only a defi
 
 ## From 0.1.0
 
+The design-time skill is now `create-mcp-for-database`; in 0.1.0 it was `configure-server-from-schema`. If you installed it
+from the skills download, delete the old folder when you unzip the new one. Your definition needs no change for this.
+
 A definition made with 0.1.0 has no `runtime:`; its build file's `persidom-mcp.version` names 0.1.0. Its format is
 unchanged. `upgrade` with the 0.2.0 runtime adds `runtime: 0.2.0` and moves the build file to 0.2.0, so from then on
 a 0.1.0 runtime refuses it rather than running it without what it now uses.

@@ -187,7 +187,7 @@ the PostgreSQL JDBC driver, which the runtime does not bundle; `--drivers` point
 
 ## How it was made
 
-This is the flow the [configure-server-from-schema](../../skills/configure-server-from-schema/SKILL.md) skill
+This is the flow the [create-mcp-for-database](../../skills/create-mcp-for-database/SKILL.md) skill
 drives with a data owner, done once and recorded.
 
 **1. Make the database writable safely.** Upstream Chinook has no optimistic lock versions and no generated keys,

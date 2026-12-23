@@ -25,13 +25,13 @@ The loop is:
 
 [Watch the conversation](https://github.com/user-attachments/assets/6c63fc26-521a-4503-87ec-b8636354c66b) (video, 3:49): what you say, what the skill asks and runs, and an agent using the result.
 
-The skill [`skills/configure-server-from-schema`](../skills/configure-server-from-schema/SKILL.md) walks you
+The skill [`skills/create-mcp-for-database`](../skills/create-mcp-for-database/SKILL.md) walks you
 through the whole loop in conversation. It asks what the server is for, picks tables, runs `init`, proposes
 simplifications one at a time, asks who changes each table, writes queries and reports, and only enables writes you
 ask for. It shows you the agent's JSON after each change.
 
 You don't need a clone of this repository. Install the skill (below), open your coding agent in your own folder,
-ideally the git repository where the definition will live, and ask it to "configure a Persidom MCP server for my
+ideally the git repository where the definition will live, and ask it to "create an MCP server for my
 database". In a repository it works on its own branch and commits each step you accept, with the decision behind it
 ([Your own repository](your-repository.md)). The skill fetches the runtime JAR for you: its script, `scripts/persidom-runtime.sh`, downloads the
 runtime release the skill was shipped with from [GitHub Releases](https://github.com/djclarke/Persidom-MCP/releases)
@@ -72,13 +72,20 @@ The skill reaches you through two channels that carry the same `SKILL.md` files:
 
   From a shell, the same is `claude plugin marketplace add djclarke/Persidom-MCP` and
   `claude plugin install persidom-mcp@persidom`: the plugin `persidom-mcp` from the marketplace `persidom`. The skill
-  is then `/persidom-mcp:configure-server-from-schema`, and Claude Code also starts it when you ask for a server for
+  is then `/persidom-mcp:create-mcp-for-database`, and Claude Code also starts it when you ask for a server for
   your database. The plugin is versioned with the releases: the marketplace pins it to the latest final release's
   tag and version, so you get that release's skill, which downloads the runtime of the same release. Pre-releases
   don't move the plugin; this site's default version also stays on the latest final release.
   `/plugin update persidom-mcp@persidom` (or `claude plugin update`) moves you to a newer release once it is
   published. Until the first release after `0.1.0-alpha.2`, which is the first to carry the plugin, the marketplace
   serves the plugin from `main`.
+
+  **Release 0.1.0 of the plugin can't start its skill.** This is fixed for 0.2.0. Until that is released, use the
+  skills download above.
+
+**The skill had another name before 0.2.0.** In 0.1.0 and earlier it is `configure-server-from-schema`. When you install a
+newer skills download, delete the old `configure-server-from-schema` folder from your skills folder, or your agent
+finds both. The plugin replaces it by itself. Definitions made with the old skill need no change for this.
 
 The skill picks the runtime JAR in this order: `PERSIDOM_MCP_JAR`, if you set it to a JAR you built or downloaded
 yourself; the release in `PERSIDOM_MCP_VERSION`, if you set it; the JAR built in a clone, when the skill is in one;

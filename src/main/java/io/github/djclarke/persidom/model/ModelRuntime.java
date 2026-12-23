@@ -224,6 +224,7 @@ public final class ModelRuntime implements AutoCloseable {
             kinds.customize(session);
             history.customize(session);
             ordered.customize(session);
+            ConnectionHealth.checkOnError(session);
         });
 
         // EclipseLink shares one deployed session between factories with the same unit name and connection
@@ -301,6 +302,8 @@ public final class ModelRuntime implements AutoCloseable {
         ModelRuntime model = new ModelRuntime(definition, drivers, resourceLoader, emf,
                 Collections.unmodifiableMap(entities), gate, telemetry, offline);
         model.kindsApplied = List.copyOf(kindsApplied);
+        model.databaseCheck = hostDataSource != null ? DatabaseCheck.of(gate, hostDataSource)
+                : DatabaseCheck.of(gate, session.getDefaultConnectionPool());
         return model;
     }
 
@@ -366,6 +369,13 @@ public final class ModelRuntime implements AutoCloseable {
     /** Admission to the connection pool, and its usage (docs 5.5, 5.6). */
     public ConnectionGate connections() {
         return connections;
+    }
+
+    private DatabaseCheck databaseCheck;
+
+    /** Whether the database answers now, for health checks (docs 5.5). */
+    public DatabaseCheck databaseCheck() {
+        return databaseCheck;
     }
 
     /** Metrics for this definition; {@link Telemetry#NONE} when monitoring is off (docs 5.5.1). */

@@ -1,6 +1,6 @@
 # Acceptance bar for the factory skill
 
-The skill [`configure-server-from-schema`](../skills/configure-server-from-schema/SKILL.md) is listed publicly only at
+The skill [`create-mcp-for-database`](../skills/create-mcp-for-database/SKILL.md) is listed publicly only at
 1.0, and only once it passes this bar ([decision W](decisions.md#w-public-listings-wait-for-10), roadmap
 [SK7](roadmap.md#factory-skills-easier-to-use-and-to-find)). The bar is for people who know nothing about this project.
 
@@ -81,10 +81,28 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 
 | # | Check | | What was found | To do |
 |---|---|:-:|---|---|
-| X1 | The skill starts for the requests it is for, and stays quiet for others | ❌ | The description matches few of the words a user would type. To be measured with a set of prompts. | [SK5](https://github.com/djclarke/Persidom-MCP/issues/246) |
+| X1 | The skill starts for the requests it is for, and stays quiet for others | ❌ | The description matched few of the words a user would type. Rewritten 2026-12-23, with the skill's new name. Still to be measured with the [sample requests](#sample-requests). | [SK5](https://github.com/djclarke/Persidom-MCP/issues/246) |
 | X2 | It says when Persidom MCP is the wrong tool | ✅ | Failed at first: it never did. The skill, its description and the user guide now say so ([SK18](https://github.com/djclarke/Persidom-MCP/issues/268)). |  |
 
 ✅ passes, ❌ fails, ➖ not tried.
+
+### Sample requests
+
+For check X1. Type each one in a new session of an agent that has only this skill installed, in an empty folder, and note
+whether the skill starts. X1 passes when all of the first list start it and none of the second do.
+
+| Should start the skill | Should not |
+|---|---|
+| Make an MCP server for my PostgreSQL database | What were our top ten customers last month? The database is on localhost |
+| I want Claude to be able to answer questions from our Oracle database | Write a SQL query that finds duplicate customers |
+| Expose the orders and customers tables to ChatGPT, read-only | Install the GitHub MCP server |
+| Build MCP tools on top of our MySQL schema | Build an MCP server for the Stripe API |
+| Set up an MCP connector for our SQL Server data warehouse | Create a PostgreSQL database for my new app |
+| Give our support agents' AI safe access to the customer database | Add a column to the customers table |
+| Our MCP server for the sales database needs a report of sales by region | Generate JPA entities from my schema |
+| Let agents update a customer's address through our Persidom server | Make an MCP server for a folder of Markdown files |
+| Upgrade my Persidom MCP definition to the latest release | Build an MCP server for our MongoDB collections |
+| Add OAuth sign-in to my Persidom server | Export the orders table to CSV |
 
 ### How it was done
 
@@ -107,7 +125,7 @@ Proposed after round 1. Doug (2026-12-22) put all nine new items, SK11 to SK19, 
 2. **Credentials not served by default** (done): [SK16](https://github.com/djclarke/Persidom-MCP/issues/266). A safety failure on ordinary databases.
 3. **The slimmer skill**: [N4](https://github.com/djclarke/Persidom-MCP/issues/244). Everything after it edits the same file, so splitting it later means doing that work twice.
 4. **The first ten minutes**: [SK2](https://github.com/djclarke/Persidom-MCP/issues/241) (Java), [SK19](https://github.com/djclarke/Persidom-MCP/issues/269) (password), [SK15](https://github.com/djclarke/Persidom-MCP/issues/265) (list the tables), then [SK4](https://github.com/djclarke/Persidom-MCP/issues/243) (short path) and [SK3](https://github.com/djclarke/Persidom-MCP/issues/242) (sample data). The short path proposes the tables, so it needs the list first.
-5. **What a cautious or new user reads**: [SK18](https://github.com/djclarke/Persidom-MCP/issues/268) (what it does, and fit) and [SK5](https://github.com/djclarke/Persidom-MCP/issues/246) (name and description). The name is settled before anyone outside installs the skill.
+5. **What a cautious or new user reads**: [SK18](https://github.com/djclarke/Persidom-MCP/issues/268) (what it does, and fit) and [SK5](https://github.com/djclarke/Persidom-MCP/issues/246) (name and description). The name is settled: `create-mcp-for-database`.
 6. ~~**Carrying on and going back**: [SK17](https://github.com/djclarke/Persidom-MCP/issues/267).~~ Done.
 7. **Proof**: [N3](https://github.com/djclarke/Persidom-MCP/issues/245) (Theia), a second round of this bar, SK9 (Windows), then [SK8](https://github.com/djclarke/Persidom-MCP/issues/250) (outside users). Trials are worth most once the known failures are gone.
 
