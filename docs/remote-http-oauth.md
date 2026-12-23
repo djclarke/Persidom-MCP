@@ -132,7 +132,8 @@ does: an MCP client sees a `429` as a transport error, not as advice it can act 
 overloaded it answers with the [`BUSY`](connections-and-monitoring.md#busy) tool error instead, which an agent can wait
 on and retry. A load test from one machine needs `perSource` off or high.
 
-Limits are counted per server instance. Behind a balancer with several instances, each instance counts on its own.
+Limits are counted per server instance. Behind a balancer with several instances, each instance counts on its own
+([Running several instances](clustered-deployment.md)).
 
 Run it with the usual command. `--validate` shows the URL, the bind address and the OAuth settings:
 
@@ -192,6 +193,9 @@ Give it 30 seconds before the process is killed. A call that is cut off gets no 
 | `docker stop` | 10 seconds by default: use `docker stop -t 30` |
 
 A server inside your own application stops with it, so set the wait there.
+
+With several instances behind a load balancer, calls can go on during a restart:
+[Restart without losing calls](clustered-deployment.md#restart-without-losing-calls).
 
 ## Setting up Keycloak
 
