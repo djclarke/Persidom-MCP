@@ -1149,6 +1149,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tools-and-entities-per-caller" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tools and entities per caller
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#health-checks" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1486,6 +1497,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tools-and-entities-per-caller" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tools and entities per caller
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#health-checks" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1682,8 +1704,8 @@ on and retry. A load test from one machine needs <code>perSource</code> off or h
 <p>There is one deployment per definition. What each caller may do comes from their token, not from which server
 they reach.</p>
 <ul>
-<li><strong>Reading.</strong> Any signed-in caller can read what the server's database account can read. <code>readScope</code> limits who
-  may connect at all.</li>
+<li><strong>Reading.</strong> Any signed-in caller can read what the server's database account can read, unless you
+  <a href="#tools-and-entities-per-caller">grant tools and entities per caller</a>. <code>readScope</code> limits who may connect at all.</li>
 <li><strong>Writing.</strong> Write tools also need the write scope, <code>&lt;server.name&gt;:write</code> by default. A caller without it doesn't
   see the write tools in the tool list, and a direct call is refused with <code>403 insufficient_scope</code> before the
   database is touched.</li>
@@ -1695,6 +1717,87 @@ they reach.</p>
 <p>Every <a href="../audit/">audit line</a> carries the token's subject and client id, never the token. Every refused request
 (<code>401</code> or <code>403</code>) is a <a href="../audit/#security-events">security event</a> on the same stream, with the reason and the source
 address, for your SIEM.</p>
+<h2 id="tools-and-entities-per-caller">Tools and entities per caller<a class="headerlink" href="#tools-and-entities-per-caller" title="Permanent link">&para;</a></h2>
+<p>Without more settings, everyone who signs in reads everything the definition maps. When people should see different
+parts of it, list who gets what in an <code>access</code> block in <code>persidom.yaml</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">access</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">claim</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">realm_access.roles</span><span class="w">              </span><span class="c1"># the token claim that names a caller's grants. Default: scope</span>
+<span class="w">  </span><span class="nt">grants</span><span class="p">:</span>
+<span class="w">    </span><span class="s">"*"</span><span class="p p-Indicator">:</span><span class="w">                                 </span><span class="c1"># everyone who signs in</span>
+<span class="w">      </span><span class="nt">entities</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">Product</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">support</span><span class="p">:</span><span class="w">                             </span><span class="c1"># callers whose claim holds "support"</span>
+<span class="w">      </span><span class="nt">entities</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">Customer</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">Order</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">OrderLine</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="nt">writes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">update_customer</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">dashboard</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">entities</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">Order</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="nt">tools</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">report_monthly_sales</span><span class="p p-Indicator">]</span><span class="w">      </span><span class="c1"># only this tool</span>
+<span class="w">    </span><span class="nt">sales-managers</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">entities</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"*"</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="nt">writes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"*"</span><span class="p p-Indicator">]</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Gives</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>entities</code></td>
+<td>The entities the caller may read</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>tools</code></td>
+<td>The read tools they may call</td>
+<td>All whose entities they may read</td>
+</tr>
+<tr>
+<td><code>writes</code></td>
+<td>The write tools they may call</td>
+<td>None</td>
+</tr>
+</tbody>
+</table>
+<p><code>"*"</code> in a list means all of them, and <code>report_*</code> every tool whose name starts that way. <code>claim</code> works like
+<code>writeClaim</code>: a scope, a group or a role, with a dotted path for a nested claim.</p>
+<ul>
+<li><strong>The grants add up.</strong> A caller with two roles gets what both give. A caller with none, where there is no <code>"*"</code> grant,
+  sees no tools at all, and the server tells their agent why.</li>
+<li><strong>What a caller may not use isn't there.</strong> Its tools are missing from the tool list, and its entities from
+  <code>list_entities</code>, <code>describe_entity</code> and the resources. Relationships into such an entity are missing too: for a
+  caller who may read <code>Order</code> but not <code>Customer</code>, an order comes without its customer, and filtering on <code>customer.name</code>
+  answers that there is no such attribute.</li>
+<li><strong>Calling it anyway is refused</strong> with <code>403</code> before the database is touched, and is a
+  <a href="../audit/#security-events">security event</a>: <code>tool_not_allowed</code> or <code>entity_not_allowed</code>.</li>
+<li><strong>A tool needs every entity it uses.</strong> A named query or report needs each entity its JPQL reads, in conditions and
+  subqueries too. A write tool needs each entity it changes, and those deleted with it. An entity that a write only
+  refers to by key isn't needed: a caller can create an order for customer 3 without being able to read customers.</li>
+<li><strong>Writing needs both.</strong> The write scope says what the client may do, the grant what the user may do. A write tool
+  needs the two together.</li>
+</ul>
+<p>The server checks the block when it starts, and doesn't start if a grant names an entity or a tool that doesn't exist, or
+a tool whose entities it doesn't include. Without an <code>access</code> block nothing changes: every caller reads everything.
+<code>--validate</code> prints what each grant gives, and what it doesn't and why:</p>
+<div class="highlight"><pre><span></span><code>    dashboard: Order, Product
+      tools: report_monthly_sales
+</code></pre></div>
+<p>Descriptions and <code>instructions</code> are your own words, and every caller who gets the tool or the server reads them as
+written. Don't put in them what some callers shouldn't know.</p>
+<p><code>access</code> applies to callers who sign in. Over stdio and with <code>--no-auth</code> the person running the server sees everything,
+and the server warns about it at startup. The database account still decides what the server itself can reach.</p>
+<p><strong>A policy of your own.</strong> If your rules live elsewhere, implement <code>io.github.djclarke.persidom.access.AccessPolicy</code>,
+register it for Java's <code>ServiceLoader</code>, and name it in place of <code>grants</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">access</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">policy</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-policy</span><span class="w">                      </span><span class="c1"># what its name() returns</span>
+<span class="w">  </span><span class="nt">settings</span><span class="p">:</span><span class="w">                              </span><span class="c1"># handed to it at startup</span>
+<span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${env:POLICY_URL}</span>
+</code></pre></div>
+<p>It is asked on every request, with the caller's claims, which entities and tools they may use. If it fails or gives no
+answer, the request is refused with <code>503</code> and the security event <code>access_undecided</code>. A ready-made connection to a policy
+engine such as Open Policy Agent is on the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#enterprise-integration">roadmap</a> (F4).</p>
 <h2 id="health-checks">Health checks<a class="headerlink" href="#health-checks" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1757,7 +1860,8 @@ they need, and at most 25 seconds.</p>
 <p>For your own definition, <code>repo hosted</code> writes a realm and a Compose file that runs it beside your server
 (<a href="../your-repository/#5-host-it-and-try-it-in-docker">Host it, and try it in Docker</a>). Its public client signs people in
 through the browser, and it gives the write scope only to users with the matching realm role: a client scope that has a
-role scope mapping is left out of the tokens of everyone else, so the default <code>writeClaim</code> works. It is for local use;
+role scope mapping is left out of the tokens of everyone else, so the default <code>writeClaim</code> works. If the definition has
+<a href="#tools-and-entities-per-caller"><code>access</code> grants</a>, the realm has a role for each, which its users hold. It is for local use;
 copy the client, the scopes and the audience mapper to the realm you run in production, not the users.</p>
 <p>The AdventureWorks sample's realm, in <code>samples/adventureworks/http/keycloak</code>, is a working template:</p>
 <ul>
@@ -1779,7 +1883,8 @@ the other ways to connect, such as signing in from Claude Code.</p>
 <li>Dynamic client registration in the sample realm, so clients register themselves.</li>
 <li>Opaque tokens (introspection). Only JWT access tokens are supported.</li>
 <li>Notifications from server to client over HTTP.</li>
-<li>Per-caller row filters and field visibility. Every caller reads through the same database account.</li>
+<li>Row filters and field visibility per caller. Callers who may read an entity see all its rows and the same attributes.
+  On PostgreSQL, <a href="../audit/#following-a-call-into-the-database">row security</a> can choose the rows.</li>
 </ul>
 
 

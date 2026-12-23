@@ -1520,7 +1520,7 @@
 </tr>
 <tr>
 <td><strong>Security event</strong></td>
-<td>One JSON line per request the HTTP server refuses (<code>401</code>, <code>403</code>, <code>429</code>): why, from where, and who, when known, with one summary line for floods</td>
+<td>One JSON line per request the HTTP server refuses (<code>401</code>, <code>403</code>, <code>429</code>, <code>503</code>): why, from where, and who, when known, with one summary line for floods</td>
 <td>stderr, with the audit lines</td>
 <td>Yes</td>
 </tr>
@@ -1621,7 +1621,7 @@ for write tools.</p>
 <tbody>
 <tr>
 <td><code>event</code></td>
-<td><code>auth_failure</code> for a <code>401</code> (the caller is not known), <code>access_denied</code> for a <code>403</code> (the caller is known, or a browser page was refused), <code>rate_limited</code> for a <code>429</code> (<a href="../remote-http-oauth/#request-limits">request limits</a>)</td>
+<td><code>auth_failure</code> for a <code>401</code> (the caller is not known), <code>access_denied</code> for a <code>403</code> (the caller is known, or a browser page was refused) or <code>access_undecided</code>, <code>rate_limited</code> for a <code>429</code> (<a href="../remote-http-oauth/#request-limits">request limits</a>)</td>
 </tr>
 <tr>
 <td><code>status</code>, <code>reason</code></td>
@@ -1637,7 +1637,7 @@ for write tools.</p>
 </tr>
 <tr>
 <td><code>caller</code>, <code>client</code></td>
-<td>Only on a <code>403</code> or a <code>caller_limit</code>, from the valid token. On a <code>401</code> nothing from the token is trusted, so nothing is written</td>
+<td>Only on a <code>403</code>, <code>access_undecided</code> or a <code>caller_limit</code>, from the valid token. On a <code>401</code> nothing from the token is trusted, so nothing is written</td>
 </tr>
 <tr>
 <td><code>retryAfter</code></td>
@@ -1645,7 +1645,11 @@ for write tools.</p>
 </tr>
 <tr>
 <td><code>tool</code></td>
-<td>For <code>write_not_allowed</code>, the write tool that was called</td>
+<td>For <code>write_not_allowed</code>, <code>tool_not_allowed</code> and <code>entity_not_allowed</code>, the tool that was called</td>
+</tr>
+<tr>
+<td><code>entity</code></td>
+<td>For <code>entity_not_allowed</code>, the entity that was asked for</td>
 </tr>
 <tr>
 <td><code>requestId</code>, <code>definition</code></td>
@@ -1711,6 +1715,21 @@ for write tools.</p>
 <td><code>write_not_allowed</code></td>
 <td>403</td>
 <td>A valid token called a write tool without the write scope or role</td>
+</tr>
+<tr>
+<td><code>tool_not_allowed</code></td>
+<td>403</td>
+<td>A valid token called a tool that its <a href="../remote-http-oauth/#tools-and-entities-per-caller">grants</a> don't give</td>
+</tr>
+<tr>
+<td><code>entity_not_allowed</code></td>
+<td>403</td>
+<td>A valid token asked for an entity that its grants don't give</td>
+</tr>
+<tr>
+<td><code>access_undecided</code></td>
+<td>503</td>
+<td>Your own access policy failed, so the caller was refused. Look at the policy, not the caller</td>
 </tr>
 <tr>
 <td><code>origin_not_allowed</code></td>

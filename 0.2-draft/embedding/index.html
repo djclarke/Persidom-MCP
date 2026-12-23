@@ -1557,6 +1557,9 @@ designing and testing it with the <a href="../building-a-definition/">command li
 <code>transport.http.auth.writeScope</code> names another; without it they are not listed, and a call to one gets <code>403</code>. If
 <code>readScope</code> is set, a caller without it is refused. The subject goes into the <a href="../audit/">audit log</a>. For a caller with
 a verified access token, <code>Caller.ofClaims(claims)</code> takes the subject, client and scopes from its claims.</p>
+<p>To give callers different tools and entities, use the definition's
+<a href="../remote-http-oauth/#tools-and-entities-per-caller"><code>access</code> block</a>. It reads the caller's scopes, or any claim passed
+to <code>Caller.ofClaims</code>. An <code>AccessPolicy</code> of your own is found on your application's classpath.</p>
 <p>Persidom trusts what <code>callers</code> returns, so the endpoint must be behind your application's sign-in. MCP clients send
 bearer tokens, not session cookies.</p>
 <p>For development without sign-in, call <code>localOnly()</code> instead. It answers only requests from the same machine that came
