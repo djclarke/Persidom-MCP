@@ -453,7 +453,13 @@ next to the limit on calls at once (S37). Nothing is built yet.
   raise it.
 - **Past the budget, calls get `BUSY`** with a reason and when to retry. Running calls finish.
 - **An optional share per caller,** so that one runaway agent can't use everyone's budget.
-- **Metrics show the time used and the calls refused,** so that a number can be chosen before it is enforced.
+- **A call may overrun the budget.** It starts while any budget is left and always finishes, and the overrun is paid back
+  before new calls start. Why: a call's cost isn't known until it has run, and stopping it would waste the work done.
+- **A burst can use up to one minute's budget at once,** after a quiet minute.
+- **Database time is always measured,** with or without a budget, and is on every audit line as `dbMs`. Why: an
+  administrator can then choose a number before enforcing it. The load test must show that the cost is small.
+- **The same measurement feeds the budget and the published metrics,** which show the time used, the budget, what is left
+  and the calls refused. Why: the numbers an administrator sees must be the ones the budget counts.
 - **Each instance counts on its own, and there are no daily quotas.** Why: those need a store shared by all instances.
 
 ### S60. Access per tool and entity

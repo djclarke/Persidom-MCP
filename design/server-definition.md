@@ -2018,7 +2018,7 @@ An acquired version above the applied one means that a change is waiting or was 
 
 ### 5.11 Database time budget (*proposed 2026-12-23*, roadmap M28)
 
-A server can be given a budget of database time, such as 30 seconds in each minute. `pool.max` and `throttle.maxCalls` limit how many calls use the database at once, but thousands of fast calls can still follow each other. A limit on the number of calls would treat a 2 ms lookup like a 20 second report. Time covers both. Nothing here is built. What is settled is in [decision S61](decisions.md#s61-a-budget-of-database-time), and what is still open in [S61](open-questions.md#s61-details-of-the-database-time-budget).
+A server can be given a budget of database time, such as 30 seconds in each minute. `pool.max` and `throttle.maxCalls` limit how many calls use the database at once, but thousands of fast calls can still follow each other. A limit on the number of calls would treat a 2 ms lookup like a 20 second report. Time covers both. Nothing here is built. What is settled is in [decision S61](decisions.md#s61-a-budget-of-database-time).
 
 #### 5.11.1 Setting it
 
@@ -2069,7 +2069,7 @@ The times come from EclipseLink's profiling hook (`SessionProfiler`: its `Statem
 #### 5.11.4 Seeing it, and choosing a number
 
 - **Audit:** each `tool_call` line gets `dbMs`, its database time. The sum per `caller` or `tool` shows who is causing the load. A change from the control file is a `control_change` line (5.9.6).
-- **Metrics** (names proposed): `persidom.database.time`, the seconds used, by tool; `persidom.database.time.budget`, the limit in force; `persidom.database.time.available`, what is left, below zero after an overrun; and `BUSY` refusals by reason. None carries the caller, which would make a series per user.
+- **Metrics** (names proposed), over Prometheus or OTLP as set in `monitoring.metrics` (5.5.1), from the same measurement that the budget counts: `persidom.database.time`, the seconds used, by tool; `persidom.database.time.budget`, the limit in force; `persidom.database.time.available`, what is left, below zero after an overrun; and `BUSY` refusals by reason. None carries the caller, which would make a series per user. `eclipselink.query.duration` stays as it is, and does not add up to the budget, because it counts nested queries twice.
 - **`/health/ready`** shows the budget and what is left of it.
 
 To choose a number, run without a budget first. Take the seconds used in the busiest normal minute, from the metric or from `dbMs`, and set the budget to about twice that. `dbMs` and the metric are there with or without a budget.
