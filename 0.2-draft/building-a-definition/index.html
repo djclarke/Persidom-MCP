@@ -544,6 +544,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#in-eclipse-theia" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In Eclipse Theia
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-to-expect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What to expect
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1608,6 +1630,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#in-eclipse-theia" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In Eclipse Theia
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-to-expect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What to expect
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2017,17 +2061,36 @@ commands can follow it. Where each agent looks for skills (the skills download g
 <td>Unzip into <code>.agents/skills/</code> or <code>~/.copilot/skills/</code></td>
 </tr>
 <tr>
-<td><a href="https://theia-ide.org">Eclipse Theia IDE</a> (Agent Skills are alpha in Theia AI)</td>
-<td>Add <code>skills/</code> to Theia's skill directories in its AI settings</td>
-<td>Unzip into <code>~/.theia/skills/</code></td>
+<td><a href="https://theia-ide.org">Eclipse Theia IDE</a> 1.78 or later (Agent Skills are alpha in Theia AI)</td>
+<td>Found with no install, through <code>.agents/skills/</code></td>
+<td>Unzip into <code>.agents/skills/</code> or <code>~/.agents/skills/</code>, then see <a href="#in-eclipse-theia">In Eclipse Theia</a></td>
 </tr>
 </tbody>
 </table>
 <p>Claude Code is the one we use and test with, and the <a href="https://github.com/user-attachments/assets/6c63fc26-521a-4503-87ec-b8636354c66b">walkthrough video</a>
-shows it. The other agents read the same file, but the skill has not been run end to end in them yet
+shows it. In Eclipse Theia, the steps have been run on the sample data up to a server that answers in Theia's chat, but not
+yet with a real model choosing them. The other agents read the same file, but the skill has not been run in them yet
 (<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#agent-neutral">roadmap N3</a>). Agents differ in how much they ask before running a command,
 so expect to approve each <code>init</code>, <code>edit</code> and <code>call</code> the first time. Without an agent, run the commands below
 yourself, starting with <a href="#generate-a-starter-definition-init"><code>init</code></a>.</p>
+<h3 id="in-eclipse-theia">In Eclipse Theia<a class="headerlink" href="#in-eclipse-theia" title="Permanent link">&para;</a></h3>
+<p>Checked with a build of Theia 1.78.1, not yet in the downloaded Theia IDE. Use 1.78 or later: in older versions the tool that opens a skill can't open the files in
+its <code>references/</code> folder.</p>
+<ol>
+<li>In the AI settings, turn the AI features on and set up a model. The skill is long and has many steps, so choose a strong
+   one with a large context.</li>
+<li>Unzip the skills download into <code>~/.agents/skills/</code>, or into <code>.agents/skills/</code> in the folder you open. Then
+   reload Theia (<strong>Developer: Reload Window</strong>, or restart it), so that it finds the skill.</li>
+<li>In the AI chat, write to <strong>@Theia</strong>: <code>@Theia create an MCP server for my database</code>. It finds the skill by itself, and may
+   run shell commands. With <strong>@Coder</strong>, first turn on <strong>Shell Execution</strong> under the chat input, then send
+   <code>@Coder /create-mcp-for-database</code> with nothing after it, because Theia drops the text that follows a skill's name.</li>
+<li>Approve the calls. Theia asks for each tool, also for reading the skill, and shows every command before it runs. The
+   arrow beside <strong>Allow</strong> offers <em>Allow for this Chat</em>.</li>
+<li>To ask the finished server questions in the same chat, <a href="../connecting-clients/#eclipse-theia">add it to Theia</a>.</li>
+</ol>
+<p>@Theia's <strong>Memory</strong> is on by default and keeps notes about your work in Theia's own settings folder, outside your project.
+On a database with real data, turn it off under the chat input, so that rows the agent saw don't end up in those notes.</p>
+<h3 id="what-to-expect">What to expect<a class="headerlink" href="#what-to-expect" title="Permanent link">&para;</a></h3>
 <p>The <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/chinook/from-scratch/README.md">Chinook walkthrough</a> is the whole loop on a real database: stock
 Chinook in PostgreSQL, from an empty folder to an agent answering questions, as a script you can rehearse and demo.</p>
 <p>The skill follows a few rules you can rely on:</p>
