@@ -523,6 +523,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#the-short-path-to-a-first-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The short path to a first server
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#install-the-skill" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1548,6 +1559,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#the-short-path-to-a-first-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The short path to a first server
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#install-the-skill" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1853,9 +1875,9 @@ skill that drives them with you. The precise rules are in <a href="https://githu
 <p><img alt="You talk to your coding agent (here Claude Code); the skill drives the Persidom MCP runtime against your database; the result is a server definition that the same runtime serves to agents" src="../media/skill-flow.png" /></p>
 <p><a href="https://github.com/user-attachments/assets/6c63fc26-521a-4503-87ec-b8636354c66b">Watch the conversation</a> (video, 3:49): what you say, what the skill asks and runs, and an agent using the result.</p>
 <p>The skill <a href="https://github.com/djclarke/Persidom-MCP/blob/main/skills/create-mcp-for-database/SKILL.md"><code>skills/create-mcp-for-database</code></a> walks you
-through the whole loop in conversation. It asks what the server is for, picks tables, runs <code>init</code>, proposes
-simplifications one at a time, asks who changes each table, writes queries and reports, and only enables writes you
-ask for. It shows you the agent's JSON after each change.</p>
+through the whole loop in conversation. It starts with a <a href="#the-short-path-to-a-first-server">short path</a> to a first
+read-only server, then refines it with you in small steps: simplifications, who changes each table, queries and reports,
+and only the writes you ask for. It shows you the agent's JSON after each change.</p>
 <p>You don't need a clone of this repository. Install the skill (below), open your coding agent in your own folder,
 ideally the git repository where the definition will live, and ask it to "create an MCP server for my
 database". In a repository it works on its own branch and commits each step you accept, with the decision behind it
@@ -1865,6 +1887,22 @@ once, into <code>~/.persidom-mcp/runtime/</code>, and checks it against the rele
 Maven Central the same way, checked against Central's checksum. You need Java 21 or later, <code>curl</code> or <code>wget</code>, and
 <code>sha256sum</code> or <code>shasum</code> (macOS and Linux have them; on Windows, use WSL or Git Bash). In a clone, the skill uses the
 JAR the clone built instead.</p>
+<h3 id="the-short-path-to-a-first-server">The short path to a first server<a class="headerlink" href="#the-short-path-to-a-first-server" title="Permanent link">&para;</a></h3>
+<p>For a new definition, the skill asks a few things only you know: which database to design against and with which account,
+whether its rows are real, what the data is with some example questions, whether it holds several tenants, and where the
+result should go. Then it builds the whole model and shows it to you once, to accept or correct:</p>
+<ul>
+<li>the tables it chose, what it named them, their descriptions, and which lists it shows inside a record;</li>
+<li>every column and table that is <strong>not mapped</strong>, and what that rules out later;</li>
+<li>any table without a primary key, for you to say what identifies a row;</li>
+<li>the <a href="../sensitive-columns/">sensitive columns</a>: which are hidden, and which personal data you want shown, hidden or masked.</li>
+</ul>
+<p>After your yes you have a working read-only server, and the skill answers one of your questions through it. What it left at a
+safe default, it lists for you to refine next, in any order: every entity is <a href="../entity-kinds/"><code>external</code></a> (read from the
+database on each call), and there are no named queries, reports or writes. In a git repository, the first server is one
+commit, which records those defaults as defaults and not as your decisions.</p>
+<p>If you prefer to go through the model table by table from the start, say so. Writes always get the full steps, one entity at
+a time.</p>
 <h3 id="install-the-skill">Install the skill<a class="headerlink" href="#install-the-skill" title="Permanent link">&para;</a></h3>
 <p>The skill reaches you through two channels that carry the same <code>SKILL.md</code> files:</p>
 <ul>

@@ -1552,7 +1552,9 @@ persidom<span class="w"> </span>repo<span class="w"> </span>create<span class="w
 <p>It uses your own sign-in and stores no token. Repositories are private unless you pass <code>--public</code>. A cloud session
 without your sign-in asks you to create the repository yourself.</p>
 <h2 id="3-one-commit-per-step">3. One commit per step<a class="headerlink" href="#3-one-commit-per-step" title="Permanent link">&para;</a></h2>
-<p>Each step you accept is one commit: <code>init</code>, each <code>edit</code>, the entity kinds, queries, reports and writes. <code>repo commit</code>
+<p>Each step you accept is one commit: <code>init</code>, each <code>edit</code>, the entity kinds, queries, reports and writes. On the skill's
+<a href="../building-a-definition/#the-short-path-to-a-first-server">short path</a> the first commit holds the whole first server, and
+its body lists what was left at a default without asking you. <code>repo commit</code>
 first validates the whole definition against the database, as <code>--validate</code> does, then runs its
 <a href="../testing-a-definition/">tests</a>, as <code>--test</code> does, and commits only if both pass, so every commit in the history is
 a working definition. A right that only a write needs doesn't stop a commit, because the account you design with often
