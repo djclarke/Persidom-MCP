@@ -53,12 +53,16 @@
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <eclipselink.version>5.0.2</eclipselink.version>
-        <mcp.version>2.2.0</mcp.version>
-        <opentelemetry.version>1.68.0</opentelemetry.version>
-        <jackson.version>3.1.8</jackson.version>
+        <mcp.version>2.2.1</mcp.version>
+        <opentelemetry.version>1.69.1</opentelemetry.version>
+        <!-- Always -alpha: no other version is published. A property of its own, so that Dependabot keeps the suffix. -->
+        <opentelemetry-prometheus.version>1.69.1-alpha</opentelemetry-prometheus.version>
+        <!-- The long-term support line, which the MCP SDK uses too. The SDK decides jackson-annotations' version, so a
+             newer Jackson than the SDK's can compile and then fail when it runs. -->
+        <jackson.version>3.1.10</jackson.version>
         <h2.version>2.5.252</h2.version>
         <slf4j.version>2.0.20</slf4j.version>
-        <junit.version>6.0.3</junit.version>
+        <junit.version>6.1.3</junit.version>
         <hsqldb.version>2.7.4</hsqldb.version>
         <jetty.version>12.1.16</jetty.version>
         <nimbus.version>10.11.1</nimbus.version>
@@ -102,7 +106,7 @@
         <dependency>
             <groupId>io.opentelemetry</groupId>
             <artifactId>opentelemetry-exporter-prometheus</artifactId>
-            <version>${opentelemetry.version}-alpha</version>
+            <version>${opentelemetry-prometheus.version}</version>
         </dependency>
         <dependency>
             <groupId>io.opentelemetry</groupId>
@@ -175,7 +179,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.5.4</version>
+                <version>3.7.0</version>
             </plugin>
             <plugin>
                 <!--
@@ -184,7 +188,7 @@
                 -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>
-                <version>3.9.0</version>
+                <version>3.11.0</version>
                 <executions>
                     <execution>
                         <id>copy-test-drivers</id>
@@ -211,7 +215,7 @@
                 -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
-                <version>3.4.1</version>
+                <version>3.5.1</version>
                 <executions>
                     <execution>
                         <id>embedded</id>
@@ -234,7 +238,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
-                <version>3.6.1</version>
+                <version>3.6.2</version>
                 <executions>
                     <execution>
                         <phase>package</phase>
@@ -307,7 +311,7 @@
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>
                         <artifactId>exec-maven-plugin</artifactId>
-                        <version>3.6.3</version>
+                        <version>3.8.0</version>
                         <executions>
                             <execution>
                                 <id>create-sample-db</id>
@@ -343,7 +347,7 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-source-plugin</artifactId>
-                        <version>3.4.0</version>
+                        <version>3.5.0</version>
                         <executions>
                             <execution>
                                 <id>sources</id>
