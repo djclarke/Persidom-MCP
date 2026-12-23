@@ -118,10 +118,26 @@ no title, so add one that says what the data is ([the descriptor](building-a-def
 Desktop bundles and clients that start the server over stdio need no change for the first three. See
 [Remote HTTP with OAuth](remote-http-oauth.md#configuration).
 
-Two changes affect programs and agents that call the tools. A failed call no longer has `structuredContent`; its code
-and details are JSON in the second text block ([Errors](reading-data.md#errors)). A create tool now requires a value for
-each `NOT NULL` column, unless the definition fills it or says `required: false`
-([Writing an operation](writes-and-locking.md#writing-an-operation)).
+These changes affect programs and agents that call the tools:
+
+- A failed call no longer has `structuredContent`. Its text still starts with the code and message, and its code and details
+  are JSON in the second text block ([Errors](reading-data.md#errors)).
+- A database outage is now `UNAVAILABLE`. In 0.1.0 it was `DATABASE_ERROR`, or `PERMISSION_DENIED` for a
+  database in read-only mode ([Database outages](connections-and-monitoring.md#database-outages)).
+- A create tool requires a value for each `NOT NULL` column, unless the definition fills it or says `required: false`
+  ([Writing an operation](writes-and-locking.md#writing-an-operation)).
+- An unknown key in `orderBy`, such as `direction` for `dir`, is refused. In 0.1.0 it was ignored, so rows came back in the
+  wrong order. `call` and definition tests also refuse unknown arguments on the built-in read tools, so a test that has one
+  fails until you correct it.
+
+Also check these on an existing definition:
+
+- Run `edit sensitive` to review columns that may hold passwords, tokens or keys. Only `init` hides them by itself
+  ([Sensitive columns](sensitive-columns.md)).
+- Over HTTP the server now keeps all `pool.max` connections open, unless you set `min`
+  ([Connection pool](connections-and-monitoring.md#connection-pool)).
+- A stopping server finishes its running calls, for up to 25 seconds. With Docker, allow 30 seconds to stop
+  ([Stopping and restarting](remote-http-oauth.md#stopping-and-restarting)).
 
 A build file written by 0.1.0 packages only the JAR, and `upgrade` changes only its pin. To build the desktop bundle
 (`.mcpb`) on every `mvn package` as well, run `repo build-file` again after upgrading. It rewrites the whole file, so
