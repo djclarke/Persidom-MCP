@@ -584,6 +584,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#types-that-are-not-mapped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Types that are not mapped
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#columns-that-are-not-mapped-and-creates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Columns that are not mapped and creates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#passwords-tokens-and-personal-data" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1498,6 +1520,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#types-that-are-not-mapped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Types that are not mapped
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#columns-that-are-not-mapped-and-creates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Columns that are not mapped and creates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#passwords-tokens-and-personal-data" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1896,7 +1940,7 @@ it is <code>"${env:DB_PW}"</code> alone.</p>
 <p><code>--max-tables</code> (default 200) fails rather than generating a huge model.</p>
 <p>For more than a couple of flags, put the selection in a <code>selection.yaml</code> and pass <code>--selection</code>. The format is in
 <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#72-choosing-tables">spec 7.2</a>. It can also name a key for a view or keyless table (<code>keys:</code>),
-which <code>init</code> otherwise skips with a warning, a version column with a nonstandard name (<code>versions:</code>), and columns to
+which <code>init</code> otherwise does not map, a version column with a nonstandard name (<code>versions:</code>), and columns to
 keep although they look like <a href="#passwords-tokens-and-personal-data">stored credentials</a> (<code>keepColumns:</code>). The
 generated definition keeps a copy, so you can regenerate it later.</p>
 <h3 id="what-you-get">What you get<a class="headerlink" href="#what-you-get" title="Permanent link">&para;</a></h3>
@@ -1904,7 +1948,7 @@ generated definition keeps a copy, so you can regenerate it later.</p>
 ├── persidom.yaml     # connection as ${env:...} references, default tools and limits
 ├── model/            # one EclipseLink ORM XML file per entity: Customer.xml, Orders.xml, ...
 ├── selection.yaml           # the selection used
-└── README.md                # tables, relationships, columns left out, environment variables and warnings
+└── README.md                # tables, relationships, columns not mapped, environment variables and warnings
 </code></pre></div>
 <ul>
 <li>One entity per table, each in its own mapping file, <code>model/&lt;Entity&gt;.xml</code>. <code>ORDER_LINE</code> becomes <code>OrderLine</code> in
@@ -1917,35 +1961,58 @@ generated definition keeps a copy, so you can regenerate it later.</p>
 <li>Each key gets the best default for how a create gets it, shown in the <code>init</code> output and the README with what it
   was based on. See <a href="#keys-on-create">Keys on create</a>.</li>
 <li>Table and column comments become descriptions that agents see.</li>
-<li>Columns that look like stored credentials are left out, and personal or payment data is listed. See
+<li>Columns of the database's UUID type are <a href="../reading-data/#numbers-dates-times-and-uuids">strings</a>, as columns, keys
+  and foreign keys.</li>
+<li>A column of a type the server can't represent is not mapped, and the <code>init</code> output and the README say so. A table
+  whose key has such a type is not mapped either, and the other tables are. See
+  <a href="#types-that-are-not-mapped">Types that are not mapped</a>.</li>
+<li>Columns that look like stored credentials are not mapped, and personal or payment data is listed. See
   <a href="#passwords-tokens-and-personal-data">Passwords, tokens and personal data</a>.</li>
-<li>Columns of types the server can't represent (<code>uuid</code>, <code>xml</code> and similar) are skipped with a warning in the README.</li>
 <li>On MariaDB and MySQL, unsigned integers get a type that holds every value. See
   <a href="../connections-and-monitoring/#mariadb-and-mysql">MariaDB and MySQL</a>.</li>
 </ul>
+<h3 id="types-that-are-not-mapped">Types that are not mapped<a class="headerlink" href="#types-that-are-not-mapped" title="Permanent link">&para;</a></h3>
+<p><code>jsonb</code> and <code>json</code>, arrays, <code>xml</code>, <code>inet</code>, <code>interval</code>, <code>tsvector</code> and other types special to one database are not
+mapped, and neither is a PostgreSQL domain based on <code>uuid</code>. A JSON or array column has no fixed shape in the database, so the server could
+not tell an agent what it holds, filter on it or check what a write puts in it. Serving JSON columns as embedded JSON is
+planned for later. The design skill names each such column and asks whether agents need it.</p>
+<p>If agents need part of such a column, give them that part under a name of its own, in a view:</p>
+<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">VIEW</span><span class="w"> </span><span class="n">customer_view</span><span class="w"> </span><span class="k">AS</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">prefs</span><span class="o">-&gt;&gt;</span><span class="s1">'language'</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="k">language</span><span class="p">,</span><span class="w"> </span><span class="n">array_to_string</span><span class="p">(</span><span class="n">tags</span><span class="p">,</span><span class="w"> </span><span class="s1">', '</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">tags</span>
+<span class="k">FROM</span><span class="w"> </span><span class="n">customer</span><span class="p">;</span>
+</code></pre></div>
+<p>Select the view with <code>--type VIEW</code>, and name its key under <code>keys:</code> in the <a href="#choosing-tables">selection</a>.</p>
+<h3 id="columns-that-are-not-mapped-and-creates">Columns that are not mapped and creates<a class="headerlink" href="#columns-that-are-not-mapped-and-creates" title="Permanent link">&para;</a></h3>
+<p>Agents never see a column that is not mapped, and a write can't set it. If such a column does not allow <code>NULL</code> and the
+database does not fill it in (a default, an identity or a computed value), <strong>agents can't create that entity</strong>, because
+the database refuses every new row. Updates and deletes don't touch the column, so they can still be enabled.</p>
+<p>You are told before you rely on it: <code>init</code> and the generated <code>README.md</code> list each such entity with its columns, and
+<code>edit set-kind &lt;Entity&gt; writable</code> and <code>edit remove-attribute</code> repeat it as a warning. <code>--validate</code> names each create that
+would fail. To allow creates, give the column a default in the database. If a trigger fills it in, creates work and you can
+ignore the warning, because the server can't see what a trigger does.</p>
 <h3 id="passwords-tokens-and-personal-data">Passwords, tokens and personal data<a class="headerlink" href="#passwords-tokens-and-personal-data" title="Permanent link">&para;</a></h3>
 <p>Many databases store credentials beside ordinary data: a user's password hash, an API token, a device's SNMP password.
-Agents don't need them, so <code>init</code> leaves out every column whose name and type say it holds one, and names each in its
+Agents don't need them, so <code>init</code> does not map a column whose name and type say it holds one, and names each in its
 output and in the generated <code>README.md</code>:</p>
 <ul>
 <li><strong>What it recognizes:</strong> passwords, passphrases, PSKs and one-time codes, their hashes and salts, tokens, secrets, API,
   access, private and other credential keys, connection strings and SNMP communities, in names such as <code>PASSWORD_HASH</code>,
   <code>authToken</code>, <code>userpwd</code> or <code>api_key</code>. A column that only says something about one stays: a date
   (<code>password_changed_at</code>), a flag (<code>must_change_password</code>), a count (<code>max_tokens</code>) or an identifier (<code>api_key_id</code>).</li>
-<li><strong>A table with such a column in its key,</strong> such as sessions keyed by their token, is left out whole, because every
+<li><strong>A table with such a column in its key,</strong> such as sessions keyed by their token, is not mapped at all, because every
   result shows an entity's key.</li>
-<li><strong>To keep a column</strong> that was left out by mistake, run <code>init</code> again with <code>--keep-column USERS.TOKEN</code>, once for each
+<li><strong>To keep a column</strong> that was not mapped by mistake, run <code>init</code> again with <code>--keep-column USERS.TOKEN</code>, once for each
   (patterns work as in <code>--include</code>, so <code>--keep-column '*.TOKEN'</code> keeps it in every table). It is recorded in
   <code>selection.yaml</code> as <code>keepColumns: [USERS.TOKEN]</code>. Decide this before you refine the model: generating again
   starts the model over.</li>
 </ul>
 <p>Columns whose names say they hold personal or payment data (birth date, social insurance or tax number, passport,
-card or bank account number, PIN) are kept and listed. Decide which ones agents need, and remove the others:
+card or bank account number, PIN) are mapped and listed. Decide which ones agents need, and remove the others:
 <code>edit remove-attribute Employee birthDate</code>.</p>
 <p><strong>This is a check of names, so it can't find everything.</strong> A password in a column called <code>VALUE</code> or <code>DATA</code>, as in a table
 of settings, is served like any other value. So is one inside a JSON document or a comment. Look through the model yourself, and
-give the database account the server uses no access to the columns agents must never see. A left-out column still exists in
-the database: a create on that table needs a default for it when it is <code>NOT NULL</code>.</p>
+give the database account the server uses no access to the columns agents must never see. A column that is not mapped
+can also <a href="#columns-that-are-not-mapped-and-creates">rule out creates</a>.</p>
 <h3 id="the-model-folder">The model folder<a class="headerlink" href="#the-model-folder" title="Permanent link">&para;</a></h3>
 <p>A <code>NOT NULL</code> column is mapped with <code>nullable="false"</code>, so <code>describe_entity</code> tells agents the value is always there:
 the attribute shows <code>"nullable": false</code> and is listed under <code>required</code> in the entity's JSON Schema. Write tools
@@ -2260,7 +2327,12 @@ README lists each entity's choice with its basis:</p>
 <td>supplies the key</td>
 </tr>
 <tr>
-<td>A key that is not a number, such as a country code, a name or a date</td>
+<td>One <code>uuid</code> key with a default, such as <code>gen_random_uuid()</code></td>
+<td><code>uuid</code></td>
+<td>leaves the key out</td>
+</tr>
+<tr>
+<td>Any other key that is not a number, such as a country code, a name, a date or a <code>uuid</code> with no default</td>
 <td><code>caller</code></td>
 <td>supplies the key</td>
 </tr>
@@ -2307,7 +2379,7 @@ java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<
 <tr>
 <td><code>uuid</code></td>
 <td><code>&lt;generated-value strategy="UUID"/&gt;</code></td>
-<td>the key is a character column of at least 36 characters</td>
+<td>the key is a <code>uuid</code> column, or a character column of at least 36 characters</td>
 </tr>
 <tr>
 <td><code>caller</code></td>
@@ -2316,9 +2388,12 @@ java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<
 </tr>
 </tbody>
 </table>
+<p>A <code>uuid</code> key is made before the insert, by the database's own function on PostgreSQL (<code>gen_random_uuid()</code>, version 13
+or later), MySQL and MariaDB (<code>UUID()</code>), and by the server elsewhere. The column's default is not used, so if yours makes
+another kind, such as time-ordered UUIDs, new rows made by agents don't follow it.</p>
 <p>The allocation size is how many keys EclipseLink takes per database round trip. For a sequence it must equal the
 sequence's <code>INCREMENT BY</code>: if it is larger, two servers hand out the same keys; if smaller, keys are skipped. A
-composite key, or one that is not a number, accepts only <code>caller</code> (and <code>uuid</code> for a character key).</p>
+composite key, or one that is not a number, accepts only <code>caller</code> (and <code>uuid</code> for a <code>uuid</code> or character key).</p>
 <p><code>describe_entity</code> shows agents the result as <code>keyGeneration</code>, for example
 <code>{"strategy": "sequence", "sequence": "BATCH_SEQ", "allocationSize": 50, "onCreate": "leave the key out: ..."}</code>.
 <code>--validate</code> adds <code>(key: sequence)</code> to each entity that allows <code>create</code>. When the server starts, every entity a

@@ -754,10 +754,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#numbers-dates-and-times" class="md-nav__link">
+  <a href="#numbers-dates-times-and-uuids" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Numbers, dates and times
+        Numbers, dates, times and UUIDs
       
     </span>
   </a>
@@ -1402,10 +1402,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#numbers-dates-and-times" class="md-nav__link">
+  <a href="#numbers-dates-times-and-uuids" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Numbers, dates and times
+        Numbers, dates, times and UUIDs
       
     </span>
   </a>
@@ -1610,7 +1610,7 @@ parameters and converted to the column's type by the server. Agents never write 
 <p>Every tool that returns a list takes <code>pageSize</code> (default <code>limits.defaultPageSize</code>, at most <code>limits.maxPageSize</code>) and
 <code>cursor</code>. A result has <code>nextCursor</code> only when more rows exist. To get the next page, pass it back as <code>cursor</code> with
 the same other arguments.</p>
-<h2 id="numbers-dates-and-times">Numbers, dates and times<a class="headerlink" href="#numbers-dates-and-times" title="Permanent link">&para;</a></h2>
+<h2 id="numbers-dates-times-and-uuids">Numbers, dates, times and UUIDs<a class="headerlink" href="#numbers-dates-times-and-uuids" title="Permanent link">&para;</a></h2>
 <p>Every server uses one fixed format for values. There are no options to change it.</p>
 <table>
 <thead>
@@ -1652,6 +1652,11 @@ the same other arguments.</p>
 <td><code>"2026-11-23T08:44:00-05:00"</code></td>
 </tr>
 <tr>
+<td><code>UUID</code></td>
+<td>string, 36 characters, lower case</td>
+<td><code>"0b8f2c1e-5d3a-4f6b-9c7e-2a1d8e4f6b90"</code></td>
+</tr>
+<tr>
 <td>binary</td>
 <td>base64 string</td>
 <td></td>
@@ -1663,9 +1668,10 @@ the same other arguments.</p>
   a number.</li>
 <li>Times always show seconds. Zones are never invented or converted: a <code>TIMESTAMP</code> without a zone means whatever
   the database means by it, and <code>describe_entity</code> says so.</li>
+<li>A UUID in a filter or a key may use either case. It must be the whole value: <code>like</code> does not apply to it.</li>
 <li>An input in another format, such as <code>"23/11/2026"</code>, is refused with an example of the right one.</li>
 </ul>
-<p>The full table is in <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#421-numbers-dates-and-times">spec 4.2.1</a>.</p>
+<p>The full table is in <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#421-numbers-dates-times-and-uuids">spec 4.2.1</a>.</p>
 <h2 id="output-schemas">Output schemas<a class="headerlink" href="#output-schemas" title="Permanent link">&para;</a></h2>
 <p>Every tool declares an <code>outputSchema</code>, so a client knows what a call returns before making it. Reports list their
 columns, named queries the shape of their graph, and write tools the item they return. <code>find_entity</code> and

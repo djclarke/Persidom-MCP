@@ -1668,7 +1668,7 @@ into the new definition's <code>drivers/</code> folder, so the commands after it
   <code>model/&lt;Entity&gt;.xml</code>, for a key also in any entity that repeats the column as a plain attribute.</li>
 <li><strong><code>TINYINT(1)</code></strong> is read as true or false, as is usual on these databases. If a column holds other numbers, add
   <code>tinyInt1isBit=false</code> to the JDBC URL before running <code>init</code>.</li>
-<li><strong><code>YEAR</code></strong> is a number. <strong><code>BIT(n)</code></strong> with more than one bit is skipped with a warning.</li>
+<li><strong><code>YEAR</code></strong> is a number. <strong><code>BIT(n)</code></strong> with more than one bit is not mapped, with a warning.</li>
 <li><strong>Databases on one server.</strong> <code>init</code> reads the database in the JDBC URL. To read another one, put its name in the URL.</li>
 <li><strong>Generated keys above 9223372036854775807.</strong> MariaDB reports such a key as a negative number to the create that made
   it. The row itself is stored and read correctly.</li>
