@@ -945,6 +945,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#following-a-call-into-the-database" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Following a call into the database
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-an-audit-line-may-show" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1353,6 +1364,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#following-a-call-into-the-database" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Following a call into the database
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-an-audit-line-may-show" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1489,6 +1511,10 @@ and <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-de
 <tr>
 <td><code>ms</code>, <code>waitMs</code></td>
 <td>Time taken, and time spent waiting for a database connection (only when there was a wait)</td>
+</tr>
+<tr>
+<td><code>dbSession</code></td>
+<td>On PostgreSQL, the process ids of the database sessions the call used (<a href="#following-a-call-into-the-database">below</a>)</td>
 </tr>
 <tr>
 <td><code>rows</code></td>
@@ -1684,6 +1710,115 @@ summary is itself the signal to alert on. The metric <code>persidom.auth.refusal
 share one summary with the source <code>other</code>, so even a spread-out attack writes a bounded number of lines.</p>
 <p><strong>Not yet.</strong> OCSF format, OpenTelemetry log export and ready-made detection rules are on the
 <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#security-events-and-attack-detection">roadmap</a> (X4 to X6). Ask for the one you need.</p>
+<h2 id="following-a-call-into-the-database">Following a call into the database<a class="headerlink" href="#following-a-call-into-the-database" title="Permanent link">&para;</a></h2>
+<p>Every call reaches the database through the server's one account, so the database alone can't tell whose query it is
+running or refusing. On PostgreSQL there are two ways to connect the two. Other databases don't have this yet. If you
+want it for yours, please <a href="https://github.com/djclarke/Persidom-MCP/issues">ask for it</a>.</p>
+<p><strong>Always on, at no cost.</strong> Each audit line has <code>dbSession</code>, the process ids of the PostgreSQL sessions the call used.
+PostgreSQL's log prints the same id in brackets, in its default <code>log_line_prefix</code>. So when a query fails, is cancelled
+or loses its connection, take the time and the id from one log and find them in the other:</p>
+<div class="highlight"><pre><span></span><code>2026-12-23 09:13:26.361 UTC [3487] ERROR:  permission denied for table product
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"time"</span><span class="p">:</span><span class="s2">"2026-12-23T09:13:26.374Z"</span><span class="p">,</span><span class="nt">"event"</span><span class="p">:</span><span class="s2">"tool_call"</span><span class="p">,</span><span class="nt">"requestId"</span><span class="p">:</span><span class="s2">"f0840abf-3040-41cf-9fd4-154b935a458a"</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"caller"</span><span class="p">:</span><span class="s2">"analyst"</span><span class="p">,</span><span class="nt">"tool"</span><span class="p">:</span><span class="s2">"find_entity"</span><span class="p">,</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"DATABASE_ERROR"</span><span class="p">,</span><span class="nt">"ms"</span><span class="p">:</span><span class="mi">16</span><span class="p">,</span><span class="nt">"dbSession"</span><span class="p">:[</span><span class="mi">3487</span><span class="p">]}</span>
+</code></pre></div>
+<p>The server's own <code>Database error in ...</code> line has the request id, the session and PostgreSQL's error code (SQLState,
+such as <code>42501</code> here). Every connection also carries the server's name as its <code>application_name</code>, unless your JDBC URL
+sets <code>ApplicationName</code>, so <code>pg_stat_activity</code> shows which server holds it.</p>
+<p>Calls take turns on a connection, so the id alone doesn't name a call: match the time as well. An id is also the
+wrong one when the server connects through a pooler such as PgBouncer.</p>
+<p><strong>On request: write the call into the session.</strong> To see in the database itself which call a session is running, while it
+runs, set <code>audit.session</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">audit</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">session</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">request</span><span class="w">          </span><span class="c1"># off (default) | request | caller</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>What the PostgreSQL session holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>off</code></td>
+<td>The server's name only</td>
+</tr>
+<tr>
+<td><code>request</code></td>
+<td><code>application_name</code> is the server's name and the request id, such as <code>sales f0840abf-3040-...</code>. It shows in <code>pg_stat_activity</code>, and in the log if <code>log_line_prefix</code> has <code>%a</code></td>
+</tr>
+<tr>
+<td><code>caller</code></td>
+<td>The same, and the settings <code>persidom.request</code>, <code>persidom.caller</code>, <code>persidom.client</code> and <code>persidom.tenant</code>, for row security policies and triggers. Empty when a call has no such value</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What it costs.</strong> With <code>request</code> or <code>caller</code>, each call sends one more small statement before its first query, so it
+takes one more round trip to the database. A call that runs several queries still pays once, as long as they use the
+same connection. Measured on one machine with 4 CPUs, shared by the server and PostgreSQL:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>off</code></th>
+<th><code>request</code></th>
+<th><code>caller</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One row by key, database on the same machine</td>
+<td>0.27 ms</td>
+<td>0.31 ms</td>
+<td>0.35 ms</td>
+</tr>
+<tr>
+<td>One row by key, 0.5 ms network delay</td>
+<td>1.4 ms</td>
+<td>2.2 ms</td>
+<td>2.4 ms</td>
+</tr>
+<tr>
+<td>One row by key, calls per second with 10 callers at full speed</td>
+<td>6,150</td>
+<td>5,150</td>
+<td>5,250</td>
+</tr>
+<tr>
+<td>An order and its lines, calls per second with 10 callers at full speed</td>
+<td>4,850</td>
+<td>3,550</td>
+<td>3,750</td>
+</tr>
+<tr>
+<td>A report of about 15 ms</td>
+<td>no clear difference</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>These time the tool calls alone, without HTTP and sign-in, so the difference an agent sees is smaller in proportion.</p>
+<p>Inside an <a href="../embedding/">application of your own</a>, on its <code>DataSource</code>, the values are written each time the server
+takes a connection and cleared before it goes back, so a call pays two round trips for each connection it takes.</p>
+<p><strong>Rows by caller.</strong> With <code>session: caller</code>, a DBA can let PostgreSQL's row security decide which rows each caller sees:</p>
+<div class="highlight"><pre><span></span><code><span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">note</span><span class="w"> </span><span class="n">ENABLE</span><span class="w"> </span><span class="k">ROW</span><span class="w"> </span><span class="k">LEVEL</span><span class="w"> </span><span class="k">SECURITY</span><span class="p">;</span>
+<span class="k">CREATE</span><span class="w"> </span><span class="n">POLICY</span><span class="w"> </span><span class="n">own_notes</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">note</span>
+<span class="w">  </span><span class="k">USING</span><span class="w"> </span><span class="p">(</span><span class="k">owner</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">current_setting</span><span class="p">(</span><span class="s1">'persidom.caller'</span><span class="p">,</span><span class="w"> </span><span class="k">true</span><span class="p">));</span>
+</code></pre></div>
+<ul>
+<li>The server's account must not own the table, or be a superuser: PostgreSQL's policies don't apply to them.</li>
+<li>The caller is the token's subject over HTTP, and <code>audit.caller</code> on stdio, which whoever starts the server chooses. Rely
+  on it only over HTTP with sign-in.</li>
+<li>Keep such tables <code>external</code> or <code>writable</code>. A <code>reference</code> entity is answered from a cache that all callers share, so its
+  reads may never reach the database, and one caller could be given rows read for another.</li>
+<li>If the values can't be written, the server closes that connection. A query never runs under another caller's values.</li>
+<li>Don't use <code>caller</code> through a pooler in transaction mode, such as PgBouncer's <code>pool_mode = transaction</code>: the settings
+  can land in a different session from the query.</li>
+</ul>
+<p><strong>Personal data.</strong> <code>caller</code> can put user ids into the database's own logs, for example when PostgreSQL logs statements
+with their parameters. <code>request</code> puts only the random request id there, which the audit log resolves to a caller.</p>
 <h2 id="what-an-audit-line-may-show">What an audit line may show<a class="headerlink" href="#what-an-audit-line-may-show" title="Permanent link">&para;</a></h2>
 <p>By default, every argument value is masked as <code>"***"</code>. Entity names, attribute paths, filter operators, <code>select</code>,
 <code>orderBy</code>, page sizes and lock versions are kept, so the line shows what was asked without the data used to ask it.
@@ -1733,6 +1868,7 @@ descriptor:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">audit</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">changes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">audit.mcp_change</span><span class="w">       </span><span class="c1"># table for change records, in the same database</span>
 <span class="w">  </span><span class="nt">caller</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${env:USER}</span><span class="w">             </span><span class="c1"># who a stdio call is recorded as. HTTP uses the token's subject</span>
+<span class="w">  </span><span class="nt">session</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">off</span><span class="w">                    </span><span class="c1"># what each call writes into its PostgreSQL session (see above)</span>
 </code></pre></div>
 <p>The server checks at startup that the table exists and can be read. If it doesn't, startup fails and prints the
 <code>CREATE TABLE</code> and <code>GRANT</code> statements for the DBA, in H2 or PostgreSQL syntax.</p>

@@ -1520,7 +1520,8 @@ Calls run in their own transactions, never in your application's.</p>
 <p><code>server.health()</code> checks the database and reports the pool's use, for your application's own health endpoint. It
 answers within about 3 seconds, also when the database hangs, and never throws. The body
 size limit, allowed origins, per-caller <a href="../remote-http-oauth/#request-limits">request limit</a>, paging limits, audit lines
-and metrics come from the definition. The address, TLS, and limits per source address or on failed sign-ins are your
+and metrics come from the definition, and so does what a call
+<a href="../audit/#following-a-call-into-the-database">writes into its PostgreSQL session</a>. The address, TLS, and limits per source address or on failed sign-ins are your
 application's to set.</p>
 <h2 id="your-applications-own-jpa-code">Your application's own JPA code<a class="headerlink" href="#your-applications-own-jpa-code" title="Permanent link">&para;</a></h2>
 <p>Persidom keeps its own EclipseLink session and mappings, apart from any persistence unit in your application, whether

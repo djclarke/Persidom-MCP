@@ -1949,6 +1949,8 @@ sessions) or add instances when <code>BUSY</code> shows up in normal use; raise 
   once even under overload: readiness never waits for a connection. When the database is down or doesn't answer,
   readiness is <code>503</code> within about 3 seconds. On stdio, <code>--validate</code> does the same job.</li>
 <li>Logs and <a href="../audit/">audit lines</a> are JSON lines on stderr. <code>logging.level</code> sets the level.</li>
+<li>To find the call behind a line in PostgreSQL's log or a session in <code>pg_stat_activity</code>, see
+  <a href="../audit/#following-a-call-into-the-database">Following a call into the database</a>.</li>
 </ul>
 <h2 id="metrics-with-opentelemetry">Metrics with OpenTelemetry<a class="headerlink" href="#metrics-with-opentelemetry" title="Permanent link">&para;</a></h2>
 <p>Metrics are off by default. <code>init</code> writes <code>monitoring.metrics: none</code> into every new descriptor, so a definition
