@@ -81,6 +81,12 @@ Current state, a POC: a working MCP server over streamable HTTP with OAuth or ov
 
 ## Quick start
 
+### Try it on sample data
+
+You need no database for this (from release 0.2.0). Install the skill (step 1 below), open your coding agent in an empty
+folder, and ask it to "create an MCP server on the sample data". It creates a small sales database with made-up rows and a
+server on it. Then ask a question about the data ([how it works](docs/getting-started.md#try-it-on-sample-data)).
+
 ### Create an MCP server for your own database
 
 The skill [`create-mcp-for-database`](skills/create-mcp-for-database/SKILL.md) builds the server with you in
@@ -122,7 +128,7 @@ The tests create the sample "existing" database, an H2 file at `target/test-db/s
 mvn -Psample-db process-test-resources
 ```
 
-Both paths run the same script, `src/test/resources/db/sales-db.sql`, and drop and recreate everything each time. To run the sample server against it:
+Both paths run the same script, `src/main/resources/io/github/djclarke/persidom/sample/sales-db.sql`, and drop and recreate everything each time. To run the sample server against it:
 
 ```sh
 export SALES_DB_URL="jdbc:h2:file:$PWD/target/test-db/sales;AUTO_SERVER=TRUE"

@@ -326,7 +326,7 @@
                                         <argument>-user</argument>
                                         <argument>sa</argument>
                                         <argument>-script</argument>
-                                        <argument>${project.build.testOutputDirectory}/db/sales-db.sql</argument>
+                                        <argument>${project.build.outputDirectory}/io/github/djclarke/persidom/sample/sales-db.sql</argument>
                                     </arguments>
                                 </configuration>
                             </execution>

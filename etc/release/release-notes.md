@@ -98,6 +98,9 @@ Cloudflare. We have run it in OpenCode, and checked the types that Cloudflare's 
 - **A first server sooner.** The skill now asks a few questions, builds a read-only server and shows it once for you to
   correct, then lists what to refine
   ([The short path](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/building-a-definition.md#the-short-path-to-a-first-server)).
+- **Try it with no database.** The skill offers a small made-up sales database to begin with, which the new `sample-db`
+  command creates
+  ([Try it on sample data](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/getting-started.md#try-it-on-sample-data)).
 - **Tests for your tools.** `--test` runs the tests in a definition and rolls back their writes. The skill writes one
   for each query, report and write you accept ([Testing a definition](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/testing-a-definition.md)).
 - **Runtime pin and `upgrade`.** A definition names the release it was built with, and `upgrade` moves it to a newer one

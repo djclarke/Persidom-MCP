@@ -49,6 +49,7 @@ import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
  * java -jar persidom-mcp-server.jar --definition &lt;dir&gt; [--drivers &lt;dir&gt;] [--transport http [--no-auth]] [--validate]
  * java -jar persidom-mcp-server.jar --definition &lt;dir&gt; --test [&lt;test&gt;...] [--test-report &lt;dir&gt;]
  * java -jar persidom-mcp-server.jar tables --url &lt;jdbc-url&gt; [&lt;word&gt;...]
+ * java -jar persidom-mcp-server.jar sample-db [--dir &lt;dir&gt;] [--reset]
  * java -jar persidom-mcp-server.jar init --url &lt;jdbc-url&gt; --out &lt;dir&gt; [selection options]
  * java -jar persidom-mcp-server.jar edit --definition &lt;dir&gt; &lt;operation&gt; ...
  * java -jar persidom-mcp-server.jar call --definition &lt;dir&gt; &lt;tool&gt; ['&lt;json&gt;']
@@ -72,15 +73,17 @@ public final class Main {
         // started without LANG) the JVM would print every non-ASCII character as '?'. The stdio transport
         // writes UTF-8 bytes itself, so only the command line output needs this.
         System.setErr(utf8(FileDescriptor.err));
-        if ((args.length > 0 && List.of("tables", "init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "spring-boot", "secret", "test").contains(args[0]))
+        if ((args.length > 0 && List.of("tables", "init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "spring-boot", "secret", "test", "sample-db").contains(args[0]))
                 || List.of(args).contains("--validate") || List.of(args).contains("--test")) {
             System.setOut(utf8(FileDescriptor.out));
         }
-        if (args.length > 0 && List.of("tables", "init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "spring-boot", "secret", "test").contains(args[0])) {
+        if (args.length > 0 && List.of("tables", "init", "edit", "relationships", "call", "package", "migrate", "upgrade", "check", "repo", "spring-boot", "secret", "test", "sample-db").contains(args[0])) {
             String[] rest = java.util.Arrays.copyOfRange(args, 1, args.length);
             configureLogging("warn");
             int code = switch (args[0]) {
                 case "tables" -> new TablesCommand(System::getenv, System.out, System.err).run(rest);
+                case "sample-db" -> new io.github.djclarke.persidom.sample.SampleDbCommand(System::getenv, System.out,
+                        System.err).run(rest);
                 case "init" -> new InitCommand(System::getenv, System.out).run(rest);
                 case "edit" -> new EditCommand(System::getenv, System.out, System.err).run(rest);
                 case "relationships" -> new RelationshipsCommand(System::getenv, System.out, System.err).run(rest);
@@ -395,6 +398,7 @@ public final class Main {
         out.println("Design time: tables (list them), init (generate from tables), edit (change the model), call (run one tool),");
         out.println("package (JAR, desktop bundle or container image to hand to others):");
         out.println("  ... tables --help | init --help | edit --help | relationships --help | call --definition <dir> <tool> '<json>' | package --help");
+        out.println("No database at hand: sample-db creates a small made-up one to try all this on (sample-db --help)");
         out.println("Tests: test add --definition <dir> <tool> '<json>' writes tests/<name>.yaml from an accepted call");
         out.println("Your repository: check (prerequisites), repo create|start|commit|build-file|hosted (repo --help)");
         out.println("Spring Boot: spring-boot --definition <dir> serves it from inside your application (spring-boot --help)");

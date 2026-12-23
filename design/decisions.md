@@ -1237,6 +1237,22 @@ correct. The walk through one entity at a time stays, for users who ask for it, 
 Why: on Chinook's nine sales tables the full walk asks about 45 things before the server is finished. The short path asks 9
 before the first answer, and a user can judge a working server better than a list of questions about one.
 
+### S59. The sample database comes from the runtime
+
+*Built 2026-12-23 (roadmap SK3, [#242](https://github.com/djclarke/Persidom-MCP/issues/242)).* `sample-db` creates the
+sample sales database from SQL files in the runtime JAR, and the skill offers it once, before the user names a database.
+
+- **One copy of the sample.** The SQL moved from the test resources into the runtime. The tests, `mvn -Psample-db` and the
+  command all use it.
+- **Its passwords are in files,** although they are public. A definition refuses a literal password, and an exception for
+  the sample would teach the wrong habit. With a file, the generated server also starts in any client with nothing to set.
+- **It lives in `~/.persidom-mcp/sample`,** not in the definition's folder, so a database file is never committed.
+- **It stays small.** It is for seeing the steps and a first answer. The Chinook and AdventureWorks samples, on PostgreSQL,
+  are for more.
+
+Why: someone who installs only the skill needed a database, an account and a driver before anything worked. Shipping a
+finished sample definition instead would show a running server, but not what the skill does.
+
 ### C. The skill is named create-mcp-for-database
 
 *Decided 2026-12-23 (Doug), [#246](https://github.com/djclarke/Persidom-MCP/issues/246).* The design-time skill is
