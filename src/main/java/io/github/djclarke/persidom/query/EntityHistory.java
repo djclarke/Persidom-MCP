@@ -26,8 +26,10 @@ import jakarta.persistence.EntityManager;
 
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.expressions.ExpressionBuilder;
+import org.eclipse.persistence.internal.databaseaccess.DatabasePlatform;
 import org.eclipse.persistence.internal.helper.ConversionManager;
 import org.eclipse.persistence.internal.helper.DatabaseField;
+import org.eclipse.persistence.jpa.JpaHelper;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 import org.eclipse.persistence.mappings.OneToOneMapping;
 
@@ -55,17 +57,18 @@ public final class EntityHistory {
             throw new ToolException(ToolException.Code.INVALID_PARAMETER, "'id' is required");
         }
         Mappings.keyExpression(d, new ExpressionBuilder(), id); // validates the id as find_entity does
+        DatabasePlatform platform = JpaHelper.getServerSession(em.getEntityManagerFactory()).getPlatform();
         List<String> keys = Mappings.keyAttributes(d);
         List<String> where = new ArrayList<>();
         List<Object> values = new ArrayList<>();
         for (String k : keys) {
             DatabaseMapping m = d.getMappingForAttributeName(k);
             Object raw = id instanceof Map<?, ?> composite ? composite.get(k) : id;
-            where.add(m.getField().getName() + " = ?");
+            where.add(m.getField().getNameDelimited(platform) + " = ?");
             values.add(Mappings.convert(raw, Mappings.attributeType(m), k));
         }
         List<String> kept = RowHistory.columns(d);
-        String sql = "SELECT " + String.join(", ", kept) + ", " + RowHistory.START + ", " + RowHistory.END + " FROM "
+        String sql = "SELECT " + String.join(", ", RowHistory.columnsSql(d, platform)) + ", " + RowHistory.START + ", " + RowHistory.END + " FROM "
                 + table + " WHERE " + String.join(" AND ", where) + " ORDER BY " + RowHistory.START;
 
         List<Object> versions = new ArrayList<>();
@@ -115,7 +118,10 @@ public final class EntityHistory {
         return out;
     }
 
-    /** One version in find_entity's depth-0 shape: basic attributes, and to-one references as their keys. */
+    /**
+     * One version in find_entity's depth-0 shape: basic attributes, and to-one references as the value the foreign key
+     * held: the target's key, or its unique attribute that the foreign key refers to.
+     */
     private static Map<String, Object> item(ResultSet rs, ClassDescriptor d, List<String> kept) throws SQLException {
         Map<String, Object> item = new LinkedHashMap<>();
         for (DatabaseMapping m : Mappings.of(d)) {
@@ -125,7 +131,8 @@ public final class EntityHistory {
             if (m.isDirectToFieldMapping()) {
                 String col = m.getField().getName();
                 if (kept.contains(col)) {
-                    item.put(m.getAttributeName(), Visibility.json(m, read(rs, col, Mappings.attributeType(m))));
+                    item.put(m.getAttributeName(),
+                            Visibility.json(m, read(rs, kept.indexOf(col) + 1, Mappings.attributeType(m))));
                 }
             } else if (m instanceof OneToOneMapping o && o.isForeignKeyRelationship()) {
                 Map<String, Object> ref = new LinkedHashMap<>();
@@ -134,13 +141,14 @@ public final class EntityHistory {
                 ClassDescriptor target = m.getReferenceDescriptor();
                 for (Map.Entry<DatabaseField, DatabaseField> e : o.getSourceToTargetKeyFields().entrySet()) {
                     DatabaseMapping key = target.getObjectBuilder().getMappingForField(e.getValue());
-                    if (key == null || !kept.contains(e.getKey().getName())) {
+                    if (key == null || !key.isDirectToFieldMapping() || Visibility.of(key).isHidden()
+                            || !kept.contains(e.getKey().getName())) {
                         available = false;
                         break;
                     }
-                    Object v = read(rs, e.getKey().getName(), Mappings.attributeType(key));
+                    Object v = read(rs, kept.indexOf(e.getKey().getName()) + 1, Mappings.attributeType(key));
                     allNull &= v == null;
-                    ref.put(key.getAttributeName(), EntityJson.value(v));
+                    ref.put(key.getAttributeName(), Visibility.json(key, v));
                 }
                 if (available) {
                     item.put(m.getAttributeName(), allNull ? null : ref);
@@ -150,7 +158,7 @@ public final class EntityHistory {
         return item;
     }
 
-    private static Object read(ResultSet rs, String column, Class<?> type) throws SQLException {
+    private static Object read(ResultSet rs, int column, Class<?> type) throws SQLException {
         Object raw = rs.getObject(column);
         if (raw == null || type == null || type.isInstance(raw)) {
             return raw;

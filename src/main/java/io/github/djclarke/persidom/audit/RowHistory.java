@@ -26,17 +26,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 import jakarta.persistence.EntityManager;
 
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.history.HistoryPolicy;
+import org.eclipse.persistence.internal.databaseaccess.DatabasePlatform;
 import org.eclipse.persistence.internal.expressions.SQLInsertStatement;
 import org.eclipse.persistence.internal.helper.DatabaseField;
 import org.eclipse.persistence.internal.helper.DatabaseTable;
 import org.eclipse.persistence.internal.sessions.AbstractRecord;
 import org.eclipse.persistence.internal.sessions.AbstractSession;
+import org.eclipse.persistence.jpa.JpaHelper;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 import org.eclipse.persistence.mappings.DatabaseMapping.WriteType;
 import org.eclipse.persistence.queries.DataModifyQuery;
@@ -71,7 +74,9 @@ public final class RowHistory {
     public static final String START = "row_start";
     public static final String END = "row_end";
 
-    private static final Pattern NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_$]*(\\.[A-Za-z_][A-Za-z0-9_$]*)?");
+    /** The schema may be in double quotes, for one the database finds only by its exact case. */
+    private static final Pattern NAME = Pattern.compile(
+            "((\"[^\".]+\"|[A-Za-z_][A-Za-z0-9_$]*)\\.)?[A-Za-z_][A-Za-z0-9_$]*");
 
     private RowHistory() {
     }
@@ -147,7 +152,8 @@ public final class RowHistory {
             if (em == null) {
                 continue; // checked without the database (package): the table is checked at startup
             }
-            List<String> columns = new ArrayList<>(columns(d));
+            DatabasePlatform platform = JpaHelper.getServerSession(em.getEntityManagerFactory()).getPlatform();
+            List<String> columns = new ArrayList<>(columnsSql(d, platform));
             columns.add(START);
             columns.add(END);
             em.getTransaction().begin();
@@ -161,7 +167,7 @@ public final class RowHistory {
                 throw new DefinitionException(d.getAlias() + " keeps row history in " + table + ", which is "
                         + "missing, lacks a column, or cannot be read by the server's account ("
                         + String.valueOf(e.getMessage()).lines().findFirst().orElse("") + "). Ask the DBA to run:\n"
-                        + ddl(d, table, account));
+                        + ddl(d, table, account, platform));
             } finally {
                 if (em.getTransaction().isActive()) {
                     em.getTransaction().rollback();
@@ -177,18 +183,19 @@ public final class RowHistory {
      * and the account's privileges. Only {@value #END} may be updated, which PostgreSQL can grant
      * per column; H2 grants {@code UPDATE} on the whole table.
      */
-    public static String ddl(ClassDescriptor d, String table, String account) {
-        String source = d.getTables().get(0).getQualifiedName();
+    public static String ddl(ClassDescriptor d, String table, String account, DatabasePlatform platform) {
+        String source = d.getTables().get(0).getQualifiedNameDelimited(platform);
+        List<String> columns = columnsSql(d, platform);
         List<String> keys = new ArrayList<>();
         for (DatabaseField f : d.getPrimaryKeyFields()) {
-            keys.add(f.getName());
+            keys.add(f.getNameDelimited(platform));
         }
         StringBuilder sql = new StringBuilder();
         int dot = table.indexOf('.');
         if (dot > 0) {
             sql.append("CREATE SCHEMA IF NOT EXISTS ").append(table, 0, dot).append(";\n");
         }
-        sql.append("CREATE TABLE ").append(table).append(" AS SELECT ").append(String.join(", ", columns(d)))
+        sql.append("CREATE TABLE ").append(table).append(" AS SELECT ").append(String.join(", ", columns))
                 .append(" FROM ").append(source).append(" WHERE 1 = 0;\n")
                 .append("ALTER TABLE ").append(table).append(" ADD COLUMN ").append(START)
                 .append(" TIMESTAMP WITH TIME ZONE NOT NULL;\n")
@@ -198,8 +205,8 @@ public final class RowHistory {
                         .reduce("", String::concat))
                 .append("ALTER TABLE ").append(table).append(" ADD PRIMARY KEY (").append(String.join(", ", keys))
                 .append(", ").append(START).append(");\n")
-                .append("INSERT INTO ").append(table).append(" (").append(String.join(", ", columns(d))).append(", ")
-                .append(START).append(") SELECT ").append(String.join(", ", columns(d)))
+                .append("INSERT INTO ").append(table).append(" (").append(String.join(", ", columns)).append(", ")
+                .append(START).append(") SELECT ").append(String.join(", ", columns))
                 .append(", CURRENT_TIMESTAMP FROM ").append(source).append(";   -- existing rows' first version\n")
                 .append("GRANT SELECT, INSERT ON ").append(table).append(" TO ").append(account).append(";\n")
                 .append("GRANT UPDATE (").append(END).append(") ON ").append(table).append(" TO ").append(account)
@@ -210,14 +217,23 @@ public final class RowHistory {
 
     /** The entity's mapped columns, which history keeps, in mapping order. */
     public static List<String> columns(ClassDescriptor d) {
+        return names(d, DatabaseField::getName);
+    }
+
+    /** {@link #columns} as SQL writes them, quoted where the mapping quotes them. */
+    public static List<String> columnsSql(ClassDescriptor d, DatabasePlatform platform) {
+        return names(d, f -> f.getNameDelimited(platform));
+    }
+
+    private static List<String> names(ClassDescriptor d, Function<DatabaseField, String> name) {
         Set<String> names = new LinkedHashSet<>();
         for (DatabaseField f : d.getPrimaryKeyFields()) {
-            names.add(f.getName());
+            names.add(name.apply(f));
         }
         for (DatabaseMapping m : d.getMappings()) {
             for (DatabaseField f : m.getFields()) {
                 if (sameTable(d, f)) {
-                    names.add(f.getName());
+                    names.add(name.apply(f));
                 }
             }
         }

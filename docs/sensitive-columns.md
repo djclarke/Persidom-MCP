@@ -90,8 +90,10 @@ Every result and every call names a row by its key, so a key can't be hidden or 
 its key, such as sessions keyed by their token, is not mapped at all, and `init` names it. To map it anyway, say that the
 column is `shown`.
 
-A foreign key to a sensitive column becomes a plain attribute with the column's handling, not a relationship, because a
-relationship shows its target's key.
+A sensitive column that is a foreign key becomes a plain attribute with its handling, not a relationship, because a
+relationship shows its target's key. A foreign key to a sensitive column that isn't the target's key (a unique email, say)
+stays a relationship: agents see the target's key, not the sensitive value. When it can't be a relationship, it is handled
+like the column it refers to, whatever its own name is.
 
 ### What a name check can't find
 

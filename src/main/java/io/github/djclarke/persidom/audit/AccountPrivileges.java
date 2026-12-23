@@ -44,7 +44,8 @@ public final class AccountPrivileges {
                 && model.definition().descriptor().tools().writes().isEmpty();
         Set<String> tables = new TreeSet<>();
         for (ClassDescriptor d : model.entities().values()) {
-            d.getTables().forEach(t -> tables.add(t.getQualifiedName()));
+            d.getTables().forEach(t -> tables.add(t.getTableQualifier().isEmpty() || !t.shouldUseDelimiters()
+                    ? t.getQualifiedName() : "\"" + t.getTableQualifier() + "\"." + t.getName()));
         }
         try {
             return KeyGeneration.withConnection(model, c -> warning(c, tables, readOnly));

@@ -72,6 +72,7 @@ public final class DefinitionGenerator {
 
     private final SchemaModel schema;
     private final TableSelection selection;
+    private final Identifiers names;
     private final Options options;
     private final List<String> warnings = new ArrayList<>();
     private final List<String> versionNotes = new ArrayList<>();
@@ -91,6 +92,7 @@ public final class DefinitionGenerator {
 
     public DefinitionGenerator(SchemaModel schema, TableSelection selection, Options options) {
         this.schema = schema;
+        this.names = schema.identifiers();
         this.selection = selection;
         this.options = options;
         warnings.addAll(schema.warnings());
@@ -195,6 +197,31 @@ public final class DefinitionGenerator {
         return m;
     }
 
+    /**
+     * What a policy says of a column mapped as a plain attribute, or null: as {@link #match}, and a foreign key to a
+     * sensitive column is handled like that column, since it holds the same value whatever its own name is. As a
+     * relationship it needs no such care: agents then see the target's key.
+     */
+    public static SensitivePolicy.Match matchPlain(SensitivePolicy policy, List<SchemaModel.Table> tables,
+                                                   SchemaModel.Table t, SchemaModel.Column c) {
+        SensitivePolicy.Match m = match(policy, tables, t, c);
+        if (m != null && !m.review()) {
+            return m;
+        }
+        for (SchemaModel.ForeignKey fk : t.foreignKeys()) {
+            int i = fk.columns().indexOf(c.name());
+            SchemaModel.Table target = i < 0 ? null : tables.stream().filter(x -> x.name().equals(fk.targetTable())
+                    && java.util.Objects.equals(x.schema(), fk.targetSchema())).findFirst().orElse(null);
+            SchemaModel.Column to = target == null ? null : target.column(fk.targetColumns().get(i));
+            SensitivePolicy.Match of = to == null ? null : match(policy, tables, target, to);
+            if (of != null && !of.isShown()) {
+                return new SensitivePolicy.Match(of.handling(), of.rule(), "refers to " + target.name() + "." + to.name()
+                        + ", " + of.reason(), false);
+            }
+        }
+        return m;
+    }
+
     /** A rule for one column that names none is a typing mistake, and the column would be missed later. */
     private void checkRules() {
         for (SensitivePolicy.Rule r : selection.sensitive().rules()) {
@@ -250,9 +277,10 @@ public final class DefinitionGenerator {
                 }
                 EntityPlan target = byTable.get(fk.targetSchema() == null ? fk.targetTable()
                         : fk.targetSchema() + "." + fk.targetTable());
-                if (target == null || !new HashSet<>(fk.targetColumns()).equals(new HashSet<>(target.table().primaryKey()))) {
+                String unmapped = target == null ? " is to a table that is not mapped" : notReferable(target.table(), fk);
+                if (unmapped != null) {
                     warnings.add(p.table().qualifiedName() + " foreign key " + fk.columns() + " -> " + fk.targetTable()
-                            + " is not to a selected table's primary key; its columns stay basic attributes");
+                            + unmapped + ", so it is not mapped as a relationship; its columns are mapped as plain attributes");
                     continue;
                 }
                 boolean overlapsKey = fk.columns().stream().anyMatch(p.table().primaryKey()::contains);
@@ -260,14 +288,17 @@ public final class DefinitionGenerator {
                 String element = oneToOne ? "one-to-one" : "many-to-one";
                 String attr = relationName(fk, target.entity());
                 attr = unique(attr, p.names(), "Ref");
+                // A column that two foreign keys share is written by the first relationship only.
+                Set<String> written = fkColumnsUsed.getOrDefault(p.table().qualifiedName(), Set.of());
                 StringBuilder xml = new StringBuilder();
                 xml.append("            <").append(element).append(" name=\"").append(attr).append("\" target-entity=\"")
                         .append(pkg).append('.').append(target.entity()).append("\" fetch=\"LAZY\">\n");
                 for (int i = 0; i < fk.columns().size(); i++) {
-                    xml.append("                <join-column name=\"").append(esc(identifier(fk.columns().get(i))))
-                            .append("\" referenced-column-name=\"").append(esc(identifier(fk.targetColumns().get(i))))
+                    xml.append("                <join-column name=\"").append(esc(names.sql(fk.columns().get(i))))
+                            .append("\" referenced-column-name=\"").append(esc(names.sql(fk.targetColumns().get(i))))
                             .append('"')
-                            .append(overlapsKey ? " insertable=\"false\" updatable=\"false\"" : "")
+                            .append(overlapsKey || written.contains(fk.columns().get(i))
+                                    ? " insertable=\"false\" updatable=\"false\"" : "")
                             // NOT NULL: the target is always there, so it is read with an inner join (spec 4.8).
                             .append(isNullable(p.table(), fk.columns().get(i)) ? "" : " nullable=\"false\"")
                             .append("/>\n");
@@ -304,7 +335,6 @@ public final class DefinitionGenerator {
         // One ORM XML file per entity, model/<Entity>.xml (spec 7.4), so each entity's changes stay in its file.
         Map<String, String> files = new LinkedHashMap<>();
         Map<String, String> entityTables = new LinkedHashMap<>();
-        boolean qualify = !selection.schemas().isEmpty();
         for (EntityPlan p : byTable.values()) {
             SchemaModel.Table t = p.table();
             entityTables.put(p.entity(), t.qualifiedName());
@@ -313,9 +343,9 @@ public final class DefinitionGenerator {
             // shows the EclipseLink settings that edit set-kind changes.
             orm.append("\n    <entity class=\"").append(p.entity()).append("\" access=\"VIRTUAL\"")
                     .append(KindXml.readOnlyText(EntityKind.EXTERNAL)).append(">\n");
-            orm.append("        <table name=\"").append(esc(identifier(t.name()))).append('"');
-            if (qualify && t.schema() != null) {
-                orm.append(" schema=\"").append(esc(t.schema())).append('"');
+            orm.append("        <table name=\"").append(esc(names.sql(t.name()))).append('"');
+            if (qualify(t)) {
+                orm.append(" schema=\"").append(esc(names.sql(t.schema()))).append('"');
             }
             orm.append("/>\n");
             orm.append("        ").append(KindXml.cacheText(EntityKind.EXTERNAL, null)).append('\n');
@@ -337,7 +367,9 @@ public final class DefinitionGenerator {
                     continue;
                 }
                 boolean version = c.name().equals(versionColumn);
-                SensitivePolicy.Match found = version ? null : sensitive(t, c);
+                SensitivePolicy.Match plain = version || t.primaryKey().contains(c.name()) ? null
+                        : matchPlain(selection.sensitive(), schema.tables(), t, c);
+                SensitivePolicy.Match found = plain == null || plain.isShown() ? null : plain;
                 if (found != null && !found.handling().mapped()) {
                     notMapped.add(t.qualifiedName() + "." + c.name() + " (" + found.reason() + ")");
                     noteNoCreate(p, c);
@@ -354,7 +386,7 @@ public final class DefinitionGenerator {
                 String name = unique(lowerCamel(c.name()), taken, "Value");
                 Visibility visibility = found == null ? Visibility.SHOWN : found.handling().of(c);
                 SensitivePolicy.Match shown = version || found != null ? null
-                        : match(selection.sensitive(), schema.tables(), t, c);
+                        : key ? match(selection.sensitive(), schema.tables(), t, c) : plain;
                 if (found != null) {
                     protectedAttributes.add(p.entity() + "." + name + " (" + t.qualifiedName() + "." + c.name() + "): "
                             + visibility.text() + ", " + found.reason());
@@ -363,7 +395,7 @@ public final class DefinitionGenerator {
                 }
                 StringBuilder xml = new StringBuilder("            <").append(element)
                         .append(" name=\"").append(name).append("\" attribute-type=\"").append(type).append("\">");
-                xml.append("<column name=\"").append(esc(identifier(c.name()))).append('"');
+                xml.append("<column name=\"").append(esc(names.sql(c.name()))).append('"');
                 if (!key && !c.nullable()) {
                     // NOT NULL: describe_entity and the schemas tell agents the value is always there.
                     xml.append(" nullable=\"false\"");
@@ -425,6 +457,30 @@ public final class DefinitionGenerator {
                             + (warnings.isEmpty() ? "" : ". " + String.join(" ", warnings)));
         }
         return new Mapping(files, entityTables, relationships);
+    }
+
+    /**
+     * Why a foreign key to {@code target} can't be a relationship, or null when it can: its columns are the target's
+     * key or other unique columns, each mapped so that a write can take its value from the target. EclipseLink refuses
+     * a foreign key with fewer or more columns than a target key of several.
+     */
+    private String notReferable(SchemaModel.Table target, SchemaModel.ForeignKey fk) {
+        int key = target.primaryKey().size();
+        if (!Set.copyOf(fk.targetColumns()).equals(Set.copyOf(target.primaryKey()))) {
+            if (!target.isUnique(fk.targetColumns())) {
+                return " is to columns that are neither its key nor unique";
+            }
+            if (key > 1 && key != fk.targetColumns().size()) {
+                return " is to unique columns " + fk.targetColumns() + ", which EclipseLink can't map while the key has "
+                        + key + " columns (" + String.join(", ", target.primaryKey()) + ")";
+            }
+        }
+        if (fk.targetColumns().stream().map(target::column).filter(java.util.Objects::nonNull)
+                .map(c -> sensitive(target, c)).anyMatch(m -> m != null && !m.handling().mapped())) {
+            return " is to a column that is not mapped, as sensitive";
+        }
+        return fk.targetColumns().stream().map(target::column).allMatch(c -> c != null && javaType(c) != null) ? null
+                : " is to a column of an unsupported type";
     }
 
     /** Notes a column that is not mapped when no row can be inserted without it. */
@@ -556,16 +612,15 @@ public final class DefinitionGenerator {
             return new KeyPlan("", note);
         }
         String sequence = KeyGeneration.sequenceInDefault(c.defaultValue());
-        if (sequence != null && !qualifySequences() && sequence.lastIndexOf('.') > 0) {
-            // Like the tables, the sequence is found in the connection's schema unless schemas were selected.
-            sequence = sequence.substring(sequence.lastIndexOf('.') + 1);
-        }
         if (c.autoIncrement()) {
             return new KeyPlan("<generated-value strategy=\"IDENTITY\"/>", "identity: the driver reports " + column
                     + " as auto-increment" + (c.defaultValue() != null ? " (default " + c.defaultValue() + ")" : ""));
         }
         if (sequence != null) {
             SchemaModel.Sequence found = schema.sequence(sequence);
+            if (found != null) {
+                sequence = sequenceName(t, found);
+            }
             long increment = found == null ? 1 : found.increment();
             if (found == null) {
                 warnings.add(column + " draws from sequence " + sequence + ", whose increment could not be read; "
@@ -582,8 +637,9 @@ public final class DefinitionGenerator {
         String note = "caller: " + column + " is neither auto-increment nor filled by a sequence default, so the "
                 + "caller supplies it on create";
         List<String> candidates = schema.sequences().stream()
+                .filter(q -> q.schema() == null || t.schema() == null || q.schema().equals(t.schema()))
                 .filter(q -> q.name().toLowerCase(Locale.ROOT).contains(t.name().toLowerCase(Locale.ROOT)))
-                .map(q -> q.schema() == null || !qualifySequences() ? q.name() : q.schema() + "." + q.name())
+                .map(q -> sequenceName(t, q))
                 .toList();
         if (!candidates.isEmpty()) {
             note += ". Sequence " + String.join(", ", candidates) + " may be meant for it: edit key " + entity
@@ -592,8 +648,17 @@ public final class DefinitionGenerator {
         return new KeyPlan("", note);
     }
 
-    private boolean qualifySequences() {
-        return !selection.schemas().isEmpty();
+    /** A sequence as the mapping of {@code t} names it: with its schema when the table has one, or it is in another. */
+    private String sequenceName(SchemaModel.Table t, SchemaModel.Sequence q) {
+        boolean elsewhere = q.schema() != null && !q.schema().equals(schema.currentSchema() == null ? t.schema()
+                : schema.currentSchema());
+        return (q.schema() != null && (qualify(t) || elsewhere) ? names.sql(q.schema()) + "." : "") + names.sql(q.name());
+    }
+
+    /** Names the schema when the selection does, or when the table is outside the connection's own. */
+    private boolean qualify(SchemaModel.Table t) {
+        return t.schema() != null && (!selection.schemas().isEmpty()
+                || schema.currentSchema() != null && !schema.currentSchema().equals(t.schema()));
     }
 
     /** Column names recognized as an optimistic lock version (spec 7.4), compared case-insensitively. */
@@ -896,31 +961,6 @@ public final class DefinitionGenerator {
         String p = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
         return p.isEmpty() || !Character.isJavaIdentifierStart(p.charAt(0)) ? "model" : p;
     }
-
-    /**
-     * A table or column name as the mapping writes it: quoted when it is an SQL reserved word, such as
-     * AdventureWorks' {@code SalesTerritory.group}, so that EclipseLink's SQL is valid on every database. A quoted
-     * name keeps the exact case the database reported.
-     */
-    public static String identifier(String name) {
-        return RESERVED.contains(name.toUpperCase(Locale.ROOT)) ? "\"" + name + "\"" : name;
-    }
-
-    /** SQL:2016 reserved words that are plausible table or column names. */
-    private static final Set<String> RESERVED = Set.of(
-            "ALL", "ALLOCATE", "ALTER", "AND", "ANY", "ARRAY", "AS", "ASYMMETRIC", "AT", "AUTHORIZATION", "BEGIN",
-            "BETWEEN", "BOTH", "BY", "CALL", "CASE", "CAST", "CHECK", "COLLATE", "COLUMN", "CONDITION", "CONSTRAINT",
-            "CREATE", "CROSS", "CUBE", "CURRENT", "CURRENT_DATE", "CURRENT_TIME", "CURRENT_TIMESTAMP",
-            "CURRENT_USER", "CURSOR", "CYCLE", "DATE", "DAY", "DEFAULT", "DELETE", "DESCRIBE", "DISTINCT", "DO",
-            "DROP", "EACH", "ELSE", "END", "ESCAPE", "EXCEPT", "EXEC", "EXISTS", "FALSE", "FETCH", "FILTER", "FOR",
-            "FOREIGN", "FROM", "FULL", "FUNCTION", "GET", "GRANT", "GROUP", "GROUPING", "HAVING", "HOUR",
-            "IDENTITY", "IN", "INNER", "INSERT", "INTERSECT", "INTERVAL", "INTO", "IS", "JOIN", "LATERAL",
-            "LEADING", "LEFT", "LIKE", "LIMIT", "LOCAL", "MATCH", "MERGE", "MINUTE", "MONTH", "NATURAL", "NEW",
-            "NO", "NOT", "NULL", "OF", "OFFSET", "OLD", "ON", "ONLY", "OR", "ORDER", "OUTER", "OVER", "PARTITION",
-            "PRIMARY", "RANGE", "REFERENCES", "RETURNING", "RIGHT", "ROLLUP", "ROW", "ROWS", "SECOND", "SELECT",
-            "SESSION_USER", "SET", "SOME", "SYMMETRIC", "SYSTEM_USER", "TABLE", "THEN", "TIME", "TIMESTAMP", "TO",
-            "TRAILING", "TRUE", "UNION", "UNIQUE", "UNKNOWN", "UPDATE", "USER", "USING", "VALUE", "VALUES",
-            "WHEN", "WHERE", "WINDOW", "WITH", "YEAR");
 
     private static String esc(String s) {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");

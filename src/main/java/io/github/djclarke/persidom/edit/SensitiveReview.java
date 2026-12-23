@@ -24,6 +24,7 @@ import org.eclipse.persistence.internal.helper.DatabaseTable;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 
 import io.github.djclarke.persidom.generate.DefinitionGenerator;
+import io.github.djclarke.persidom.generate.Identifiers;
 import io.github.djclarke.persidom.generate.SchemaModel;
 import io.github.djclarke.persidom.generate.SchemaReader;
 import io.github.djclarke.persidom.generate.SensitivePolicy;
@@ -57,9 +58,9 @@ final class SensitiveReview {
                     + " -> " + then + ", " + reason;
         }
 
-        void apply(ModelEditor editor) {
+        void apply(ModelEditor editor, Identifiers names) {
             if (attribute == null) {
-                editor.addAttribute(entity, column, otherTable ? simple(table) : null, null, visibility);
+                editor.addAttribute(entity, column, otherTable ? simple(table) : null, null, visibility, names);
             } else if (visibility == null) {
                 editor.removeAttribute(entity, attribute, false);
             } else {
@@ -97,7 +98,11 @@ final class SensitiveReview {
                     continue;
                 }
                 for (SchemaModel.Column c : table.columns()) {
-                    SensitivePolicy.Match m = DefinitionGenerator.match(policy, List.copyOf(tables.values()), table, c);
+                    DatabaseMapping mapping = mapping(d, t, c.name());
+                    boolean plain = mapping != null && mapping.isDirectToFieldMapping() && !Mappings.isKey(d, mapping);
+                    List<SchemaModel.Table> all = List.copyOf(tables.values());
+                    SensitivePolicy.Match m = plain ? DefinitionGenerator.matchPlain(policy, all, table, c)
+                            : DefinitionGenerator.match(policy, all, table, c);
                     if (m != null) {
                         review.column(model, d, t, table, c, m);
                     }
@@ -111,6 +116,11 @@ final class SensitiveReview {
             }
         }
         return review;
+    }
+
+    /** How the model's database reads names, for those a new mapping must quote. */
+    static Identifiers names(ModelRuntime model) {
+        return KeyGeneration.withConnection(model, c -> Identifiers.of(c.getMetaData()));
     }
 
     /** The database's description of every mapped table, by the name the model gives it. */
@@ -223,6 +233,9 @@ final class SensitiveReview {
 
     private static boolean isColumn(ClassDescriptor d, DatabaseField f, DatabaseTable t, String column) {
         DatabaseTable of = f.hasTableName() ? f.getTable() : d.getTables().get(0);
+        if (f.shouldUseDelimiters()) {
+            return of.equals(t) && f.getName().equals(column);
+        }
         return of.equals(t) && f.getName().replace("\"", "").toLowerCase(Locale.ROOT)
                 .equals(column.toLowerCase(Locale.ROOT));
     }

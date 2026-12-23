@@ -39,6 +39,7 @@ import io.github.djclarke.persidom.definition.DefinitionLoader;
 import io.github.djclarke.persidom.definition.MappingFiles;
 import io.github.djclarke.persidom.definition.ServerDefinition;
 import io.github.djclarke.persidom.generate.DefinitionGenerator;
+import io.github.djclarke.persidom.generate.Identifiers;
 import io.github.djclarke.persidom.generate.SchemaModel;
 import io.github.djclarke.persidom.generate.SensitivePolicy;
 import io.github.djclarke.persidom.generate.TableSelection;
@@ -274,8 +275,10 @@ public final class EditCommand {
                     arity(name, a, 0);
                     SensitivePolicy policy = TableSelection.sensitiveIn(dir).with(policyChanges);
                     SensitiveReview review;
+                    Identifiers names;
                     try (ModelRuntime model = ModelRuntime.start(before, drivers)) {
                         review = SensitiveReview.of(model, policy);
+                        names = SensitiveReview.names(model);
                     }
                     review.describe().forEach(out::println);
                     if (!apply) {
@@ -284,7 +287,7 @@ public final class EditCommand {
                                 + "column differently, add --sensitive TABLE.COLUMN=<handling>"));
                         return 0;
                     }
-                    review.changes().forEach(c -> c.apply(editor));
+                    review.changes().forEach(c -> c.apply(editor, names));
                     TableSelection.saveSensitive(dir, policy);
                 }
                 case "add-attribute" -> {
@@ -477,9 +480,10 @@ public final class EditCommand {
                 throw new DefinitionException(c.name() + " is already mapped, as " + entity + "."
                         + mapped.getAttributeName());
             }
-            SensitivePolicy.Match m = DefinitionGenerator.match(policy, List.copyOf(tables.values()), table, c);
+            SensitivePolicy.Match m = DefinitionGenerator.matchPlain(policy, List.copyOf(tables.values()), table, c);
             Visibility v = m == null || m.review() ? null : m.handling().mapped() ? m.handling().of(c) : Visibility.HIDDEN;
-            editor.addAttribute(entity, c, t == d.getTables().get(0) ? null : table.name(), name, v);
+            editor.addAttribute(entity, c, t == d.getTables().get(0) ? null : table.name(), name, v,
+                    SensitiveReview.names(model));
             return;
         }
         throw new DefinitionException("No table of " + entity + " has a column " + column);
