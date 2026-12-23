@@ -82,8 +82,8 @@ Current state, a POC: a working MCP server over streamable HTTP with OAuth or ov
 ### Create an MCP server for your own database
 
 The skill [`create-mcp-for-database`](skills/create-mcp-for-database/SKILL.md) builds the server with you in
-conversation: it finds the tables, generates the server definition, simplifies it with you, and adds the queries,
-reports and writes you ask for. You need Java 21 or later and a coding agent that supports
+conversation: it asks a few questions, shows you a first read-only server to accept or correct, and then refines it with
+you and adds the queries, reports and writes you ask for. You need Java 21 or later and a coding agent that supports
 [Agent Skills](https://agentskills.io), but no clone and no build.
 
 1. **Install the skill.** Download `persidom-mcp-skills-<version>.zip` from the

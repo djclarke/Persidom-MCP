@@ -69,6 +69,10 @@ The result is `{ "entity": "Order", "item": { ... } }`, or the error `NOT_FOUND`
 The result is `{ "entity": "Order", "items": [ ... ], "nextCursor": "...", "count": 132 }`. `count` is returned
 only when you ask for it, because it costs a second query.
 
+Each `orderBy` entry has `by`, an attribute path, and optionally `dir`, `asc` (the default) or `desc`. An argument or key
+that the tool doesn't have is refused, not ignored, so a misspelled sort or filter never gives an answer that only looks
+right. The [`call`](building-a-definition.md#see-what-agents-get-call) command and [definition tests](testing-a-definition.md) refuse the same ones.
+
 Without `select`, items hold the entity's basic attributes and the keys of its to-one relationships. With `select`,
 related data is loaded for the whole page at once: to-one targets, such as an order's customer, in the same statement,
 and each collection, such as its lines with their products, in one more. A row without a target or without lines is

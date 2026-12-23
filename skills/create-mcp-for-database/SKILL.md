@@ -7,7 +7,7 @@ compatibility: Needs a shell that can run java (Java 21 or later), and curl or w
 
 # Create an MCP server for a database
 
-You help a data owner turn some tables of an existing database into an MCP server definition, read-only unless they ask for specific writes: a folder of reviewable files that the Persidom MCP runtime serves. You work with the user in small steps and show the JSON an agent would get after each change.
+You help a data owner turn some tables of an existing database into an MCP server definition, read-only unless they ask for specific writes: a folder of reviewable files that the Persidom MCP runtime serves. A new definition starts with a short path to a first read-only server, which the user then refines in small steps, seeing the JSON an agent would get after each change.
 
 The file formats are specified in the server definition spec, `design/server-definition.md` in the Persidom-MCP repository (https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md). Section 2 covers the descriptor, reports and queries. Section 7 covers `init`, selections and edits. The user guide, `docs/` in the same repository (published at https://djclarke.github.io/Persidom-MCP/), explains each feature for the user. When the user wants to read more about a step, point them to its page: `docs/design-database.md`, `docs/building-a-definition.md`, `docs/sensitive-columns.md`, `docs/queries-and-reports.md`, `docs/entity-kinds.md`, `docs/writes-and-locking.md`, `docs/history-and-as-of.md` or `docs/audit.md`. In a clone these paths are local files; otherwise read them on GitHub under https://github.com/djclarke/Persidom-MCP/blob/main/.
 
@@ -43,7 +43,7 @@ If the user wants to read more, the page is `docs/what-the-skill-does.md`. If th
 - **Named queries and reports are JPQL you write, added with `edit add-query`** (steps 6 and 7), which puts the `<named-query>` in the entity's mapping file and validates it. Every named query in the model becomes a tool. Named writes are YAML files you write in `model/`, `<Entity>.<label>_write.yaml` (step 8).
 - **Never handle the password.** Do not ask for it in chat, never put it in a file or a command line, and never read or print the place it is kept. The user stores it once, in a terminal of their own, and you pass only where it is, with `--password-from` (step 1b).
 - **Never select a whole database** unless the user asks for every table, and the database is small. Select precisely (step 2).
-- **One change at a time:** run it, show the result, and agree the next change.
+- **One change at a time:** run it, show the result, and agree the next change. The one exception is the first model of a new definition on the short path (below), which you build whole and show once, before anything is committed.
 - **Read-only by default.** Never enable writes unless the user asks for a specific change agents should make. Then enable only the entities and actions agreed with them, settle each entity's lock, and recommend change history for it (step 8). For updates, write one `update_<entity>` operation over the attributes agents may change, and a named operation with a condition for each state change (`ship_order`). Versions are never settable, and keys never change; confirm how a created row gets its key before enabling a create (step 8c).
 - **Never commit a write while designing.** `call` runs write tools as a dry run (rolled back). Do not pass `--commit`.
 - **A test for each tool the user accepts.** Once the user accepts a query, report or write, turn the example call you showed them into a test with `test add` (see "Write its test" in step 6), so they approve the expected result once. Tell them what the test checks and why, and run `--test` after every step, as you run `--validate`. Never write a test's YAML by hand when `test add` can write it, and never weaken or delete a failing test to make it pass: find out with the user what changed.
@@ -82,11 +82,99 @@ java -jar $JAR upgrade --definition <dir> [--check]         # move the definitio
 
 For databases other than H2, add `--drivers <jar or dir>` to `init`. It copies the driver into the definition's `drivers/` folder, so the other commands need no `--drivers`.
 
+## The short path: a first read-only server
+
+Use this for a new definition, unless the user asks to go through the tables one by one. It asks little, builds the whole model with safe defaults, and shows it once, for one yes or corrections. The sections after this one are the **full walk**: use it when the user prefers it, for changes to a definition that exists, and **always for writes** (step 8). If the user asked for writes, build the read-only server this way first, then do step 8.
+
+**Words to use with the user.** Explain a word of ours the first time you need it, or use the plain one:
+
+| Ours | Say |
+|---|---|
+| entity | a kind of record agents see, such as Customer; usually one table |
+| attribute | a field of a record |
+| to-one relationship | a link from one record to another, such as an order's customer |
+| collection, inverse | a list shown inside a record, such as an order's lines |
+| named query, report | a ready-made question agents can ask: one returns records, the other totals or lists |
+| mapped, not mapped | agents can reach it, or they can't |
+| `reference`, `external` | kept in memory because it hardly ever changes, or read from the database each time |
+
+**1. Ask what only the user knows**, together in one message, numbered. Leave out what they have already said:
+
+> I'll build a first read-only server in one go and show you the result to correct. If you'd rather go through it table by table, say so.
+> 1. Which database shall we design against, and with which account (the JDBC URL and the user name, not the password)? Best is a test copy, not production, and a read-only account.
+> 2. Are its rows made up, masked or real? I see the rows that sample calls return, and so does my model's provider.
+> 3. What is the data, and what should agents be able to answer from it? Two or three example questions are enough.
+> 4. Does it hold data for several customers or organizations (tenants) in the same tables or schemas, where each should see only its own?
+> 5. Which git repository should the result go in, and where? I suggest `mcp/<name>` in this one. A plain folder works too. If a Spring Boot application already runs on this database, tell me.
+
+Steps 0c and 1a say how to act on the answers: production, no database to reach, a new repository. For real personal data, give the advice in 1a before you go on. Question 4 needs an answer: never assume "no". Then have the user store the password (1b), run `check` with the URL, and get the driver if there is none (the yes at the start covered it).
+
+**2. Build it, without asking.** Each edit validates itself, and no rows are shown yet.
+
+- Pick the smallest set of tables that answers the example questions, with `tables` (step 2). Above about 15, take those the first questions need and name the rest as next. Run `repo start` (0c) and `init` (step 3), with a title that names the business and the data.
+- If the database is multitenant, do 5a now, with its questions. No sample call before the tenant entities are set.
+- Read the generated `README.md` and the files in `model/`, run `relationships`, and apply step 4's table yourself: clear names, descriptions, and the small collections that the example questions need. Hide a credential that `init` could not know by its name, such as a settings table's `value` column.
+- Describe only what names, comments or the user told you. Never guess what a code or status value means: list it as open.
+- Leave at the default: every entity `external`, ownership and link tables as `init` mapped them, no writes. Keep columns that are only clutter. Don't add a collection whose size is unknown because the tables are empty.
+
+**3. Show it once.** One message the user can read in a minute, with the real names:
+
+> **Acme online store**, read-only, 5 kinds of record:
+>
+> | Agents see | Table | What it is | Shown with it |
+> |---|---|---|---|
+> | Order | ORDERS | A customer's order, with its status and total | its customer, its lines |
+> | ... | | | |
+>
+> **Names I changed:** `Orders` to Order, `custNm` to name.
+> **Not mapped, so agents can't see it:** Customer's `prefs` (JSON). Every new customer needs a value for it, so agents could never add customers, though they could change them if you allow it later.
+> **I need to know:** PRICE_LIST has no primary key. Which columns identify one row? Product and valid-from date are unique. It stays out until you say.
+> **Hidden:** Customer's `passwordHash`. Agents never see it.
+> **Personal or payment data:** Customer's `birthDate` and `cardNumber`.
+>
+> 1. Is this right, or what should change?
+> 2. Should agents see the personal data in full, masked (`****1234`) or not at all? I suggest masking `cardNumber` and hiding `birthDate`, because your questions don't need them. Are there other sensitive columns, such as `*_SALARY`?
+
+Leave out a line that has nothing to say, but never the ones for what is not mapped, what rules out creates, missing keys and sensitive columns when they apply. These are the user's to decide or to know, and a yes to the whole does not answer the questions about keys and personal data: ask again if the reply skips them. Apply the corrections and show only what changed. For more tables, run `init` again with `--force` and repeat the edits.
+
+**4. Commit it as one step**, once they accept, with the defaults recorded as defaults, so nobody takes them for decisions later:
+
+```sh
+java -jar $JAR repo commit --definition <dir> --step init --subject "First read-only server: orders, customers, products" --body "Asked: what should agents be able to answer?
+Answer: what a customer ordered, and what is still open.
+Asked: does the database hold several tenants?
+Answer: no.
+Asked: is the proposed model right?
+Answer: yes, with Customer.birthDate hidden.
+Applied: init --table ORDERS --follow-fks 1; edit rename-entity, describe, visibility
+Left at default, not asked: every entity external; ownership of Order.lines; Customer.orders not mapped; meaning of Order.status
+Checked: --validate passed"
+```
+
+**5. Answer a first question.** Take one of the user's example questions and answer it with `call`, only through the server's tools, as an agent would, and show the JSON once. Sorting and filters are written like this:
+
+```sh
+java -jar $JAR call --definition <dir> query_entities '{"entity":"Order","filter":{"path":"customer.name","op":"eq","value":"Acme"},"orderBy":[{"by":"orderDate","dir":"desc"}],"pageSize":3}'
+```
+
+If it needs a total or a list across tables, say that it takes a report, and offer to add that one now (step 7). Don't add up pages of rows yourself, and don't use SQL. Then: "Your server works. Ask it something else, or connect your own client." If they want to connect now, give the direct configuration from step 9.
+
+**6. Say what can be refined**, as a short list with your recommendation first, and let the user pick. Each one is a step of the full walk, limited to what is still at its default, with a commit of its own:
+
+- a ready-made query or report for each example question that is asked often or needs totals (steps 6 and 7);
+- how other people will reach it: ask 0b now, and recommend the hosted server;
+- what the codes and statuses mean, now that you may look at rows (step 4);
+- tables that hardly ever change, to be kept in memory (5b);
+- lists inside records, and link tables, that you left alone (step 4);
+- fields agents don't need (step 4).
+
+Say too that the server is read-only, and that changes by agents are possible but set up one kind of record at a time. **Before the first write on an entity,** settle what the short path left at its default for it: who else changes it (5b), whether its lists are deleted with it (step 4), and the columns that are not mapped.
+
 ## 0. The machine and the repository
 
 **a. Check the machine.** Run `java -jar $JAR check`. It reports Java 21 or later, git, Maven, and the optional `gh` and `glab`, and for anything missing it says how to get it on the user's platform. Pass those hints on; install nothing yourself unless the user asks. If `java -jar` fails with `UnsupportedClassVersionError`, Java is older than 21: suggest Eclipse Temurin 21 or later (https://adoptium.net). Git and Maven are needed only for the repository and its build; a user who just wants to try the skill can go on without them, in a plain folder, and skip the commit steps.
 
-**b. How will people reach the server? Ask once, and recommend hosting it.** "I recommend a hosted server: one server that people's MCP clients call over HTTPS and sign in to with OAuth, so nobody else needs access to the database or its password. You can try it on this machine first, in Docker. Or, to start simply, the server can run directly on your own computer, connected straight to the database, and be hosted later. If a Spring Boot application already runs on this database, it can host the server itself. Which do you want?"
+**b. How will people reach the server? Ask once, and recommend hosting it.** On the short path, ask it after the first answer. "I recommend a hosted server: one server that people's MCP clients call over HTTPS and sign in to with OAuth, so nobody else needs access to the database or its password. You can try it on this machine first, in Docker. Or, to start simply, the server can run directly on your own computer, connected straight to the database, and be hosted later. If a Spring Boot application already runs on this database, it can host the server itself. Which do you want?"
 
 - **Hosted, as its own server** (recommended, and the answer when the user has no preference): carry on. Everything below applies, and section 9 sets up OAuth, the container image's files and the local Docker test. It needs an OAuth identity provider in production (the one the organization already uses, such as Entra ID, Okta or Keycloak); the local test brings its own Keycloak, so the user needs none to begin.
 - **Direct, on the user's own computer** (the fallback): when the user wants to start that way, has no Docker or no place to host it, or is the only one who will use it. Don't argue for hosting again after they choose. Everything below applies; section 9 has the direct ending. The same definition can be hosted later: `repo hosted` adds what is missing and changes nothing else.
@@ -121,7 +209,7 @@ The subject is `<change>`, and the command puts `<step>: ` in front (at most 72 
 
 1. In a repository, run the same `repo start` again (with the same `--branch`, if one was given). It lists the committed steps and what is not committed. Read the answers behind the steps with `git log -- <path>`, and an uncommitted change with `git diff`. In a plain folder, read `persidom.yaml` and `model/`.
 2. Run `--validate` and `--test`.
-3. Tell the user in a few lines what is settled and what is still open, going by the steps of this skill. A plain folder doesn't record the answers: an `external` entity may be a decision or only the default, so ask rather than assume. For an uncommitted change, say what it does and ask whether to keep it (`repo commit`) or take it back. Never discard it unasked. Then go on with the first open step, and don't ask again what a commit already answers.
+3. Tell the user in a few lines what is settled and what is still open, going by the steps of this skill. A plain folder doesn't record the answers: an `external` entity may be a decision or only the default, so ask rather than assume. In a commit of the short path, `Left at default, not asked` lists what is still open. For an uncommitted change, say what it does and ask whether to keep it (`repo commit`) or take it back. Never discard it unasked. Then go on with the first open step, and don't ask again what a commit already answers.
 
 **f. Taking an answer back.** When the user changes their mind about the last step, say what will go, and then:
 
@@ -193,7 +281,7 @@ java -jar $JAR call --definition defs/sales query_entities '{"entity":"Orders","
 
 ## 4. Simplify the model
 
-Walk the user through the model one entity at a time, and propose simplifications. Start each entity with its columns that are not mapped, if any, and whether they rule out creates (step 3). Typical ones:
+Walk the user through the model one entity at a time, and propose simplifications, each with your recommendation and its reason, so that a yes is enough. Start each entity with its columns that are not mapped, if any, and whether they rule out creates (step 3). Typical ones:
 
 | Situation | Operation |
 |---|---|
@@ -289,7 +377,7 @@ With the model simplified, settle two things with the user: whether the database
 
    Show a `call` result for one tenant entity to show the tenant column gone and the rows limited to the tenant.
 
-**b. Who changes this data?** Go through the entities **one at a time** and ask: "Can rows of Product change while the server is running? If so, by whom?"
+**b. Who changes this data?** Go through the entities **one at a time** and ask: "Can rows of Product change while the server is running? If so, by whom? If you're not sure, I'll have it read from the database each time, which is always right."
 
 | Answer | Kind | Command |
 |---|---|---|

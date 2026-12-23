@@ -25,6 +25,9 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 - **Error results.** A failed call no longer has `structuredContent`. Its text still starts with the code and message,
   and a second text block holds the code and details as JSON. Change a program that read `structuredContent.error`
   ([Errors](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/reading-data.md#errors)).
+- **Misspelled arguments are refused.** An unknown key in `orderBy`, such as `direction` for `dir`, was ignored, so rows came
+  back in the wrong order. `call` and definition tests now also refuse unknown arguments on the built-in read tools, so a
+  test that has one fails until you correct it.
 - **Required values on create.** A value for a `NOT NULL` column is now required in a create tool's input, unless the
   definition fills it or says `required: false`.
 - **The skill has a new name.** `configure-server-from-schema` is now `create-mcp-for-database`. If you unzipped the old one
@@ -70,6 +73,9 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 
 - **The Claude Code plugin works again.** The 0.1.0 plugin couldn't start its skill. This is fixed from
   0.2.0: run `/plugin update persidom-mcp@persidom`. Pre-releases don't change the plugin.
+- **A first server sooner.** The skill now asks a few questions, builds a read-only server and shows it once for you to
+  correct, then lists what to refine
+  ([The short path](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/building-a-definition.md#the-short-path-to-a-first-server)).
 - **Tests for your tools.** `--test` runs the tests in a definition and rolls back their writes. The skill writes one
   for each query, report and write you accept ([Testing a definition](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/testing-a-definition.md)).
 - **Runtime pin and `upgrade`.** A definition names the release it was built with, and `upgrade` moves it to a newer one
