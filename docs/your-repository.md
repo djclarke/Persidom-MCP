@@ -25,8 +25,8 @@ Below, `persidom` stands for `java -jar persidom-mcp-server.jar`; the skill find
 ## 1. Check what runs locally
 
 ```sh
-export SALES_PW=...        # in your own shell, never in a file
-persidom check --url jdbc:postgresql://localhost/sales --user mcp_reader --password-env SALES_PW \
+persidom secret set keychain:sales-db        # once: asks for the password, without showing it
+persidom check --url jdbc:postgresql://localhost/sales --user mcp_reader --password-from keychain:sales-db \
   --drivers postgresql-42.7.4.jar
 ```
 
@@ -39,13 +39,15 @@ Persidom MCP 0.1.0 prerequisites on mac:
   optional  glab      glab not installed (only needed to create the repository or open a pull request; plain git works without it)
             -> brew install glab, then glab auth login (optional)
   ok        driver    org.postgresql.Driver 42.7 (from postgresql-42.7.4.jar)
+  ok        password  found in ${keychain:sales-db}
   ok        database  PostgreSQL 16.4 at jdbc:postgresql://localhost/sales as mcp_reader
 Everything the skill needs is here.
 ```
 
 `check` looks for Java 21 or later, git, Maven, the database's JDBC driver and the database itself, and for `gh` and
 `glab`, which are optional. For each missing piece it says how to get it on your platform (Eclipse Temurin for Java),
-and it exits with code 1 while anything required is missing. It installs nothing. With an existing definition, give
+and it exits with code 1 while anything required is missing. It installs nothing. The password can also be in a file or a
+variable ([Where the password comes from](building-a-definition.md#where-the-password-comes-from)). With an existing definition, give
 `--definition <dir>` instead of the connection options, and it reads them from the descriptor.
 
 Java older than 21 cannot start the runtime at all: `java -jar` fails with `UnsupportedClassVersionError`. Install

@@ -23,6 +23,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import io.github.djclarke.persidom.TestDatabase;
+import io.github.djclarke.persidom.definition.DefinitionLoader;
+import io.github.djclarke.persidom.definition.OsKeychain;
 
 /** {@code persidom check} (roadmap D9): reports each prerequisite and how to get a missing one. */
 class CheckCommandTest {
@@ -52,12 +54,36 @@ class CheckCommandTest {
     }
 
     @Test
-    void aMissingPasswordAndAnUnreachableDatabaseAreReported() {
-        int code = check(Map.of(), "Linux", "--url", "jdbc:h2:tcp://localhost:1/nowhere", "--user", "sa",
+    void aMissingPasswordIsReportedInPlaceOfTheDatabasesOwnRefusal() {
+        int code = check(Map.of(), "Linux", "--url", TestDatabase.URL, "--user", TestDatabase.READER_USER,
                 "--password-env", "NOPE_PW");
         assertEquals(1, code, output());
-        assertTrue(output().contains("MISSING   password  NOPE_PW is not set"), output());
+        assertTrue(output().contains("MISSING   password  Environment variable NOPE_PW is not set in the environment this"
+                + " command runs in"), output());
+        assertTrue(output().contains("--password-from keychain:<name>"), output());
+        assertTrue(output().contains("skipped   database  not tried without its password"), output());
+    }
+
+    @Test
+    void anUnreachableDatabaseIsReported() {
+        int code = check(Map.of(), "Linux", "--url", "jdbc:h2:tcp://localhost:1/nowhere", "--user", "sa");
+        assertEquals(1, code, output());
         assertTrue(output().contains("MISSING   database"), output());
+    }
+
+    @Test
+    void thePasswordCanComeFromTheKeychain() {
+        TestDatabase.environment();
+        OsKeychain keychain = new OsKeychain("Linux", (cmd, env, stdin) -> cmd.get(5).equals("sales-db")
+                ? new OsKeychain.Run(0, TestDatabase.READER_PASSWORD, "") : new OsKeychain.Run(1, "", ""));
+        out.reset();
+        new CheckCommand(new DefinitionLoader(n -> null, keychain), new PrintStream(out, true, StandardCharsets.UTF_8),
+                System.err, "Linux").run(new String[] {"--url", TestDatabase.URL, "--user", TestDatabase.READER_USER,
+                "--password-from", "keychain:sales-db"});
+        assertTrue(output().contains("ok        password  found in ${keychain:sales-db}"), output());
+        assertTrue(output().matches("(?s).*ok +database +H2 .* as MCP_READER.*"), output());
+        assertEquals(2, check(Map.of(), "Linux", "--url", TestDatabase.URL, "--password-env", "A", "--password-from",
+                "keychain:b"));
     }
 
     @Test

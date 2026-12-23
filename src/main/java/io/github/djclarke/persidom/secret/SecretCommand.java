@@ -23,12 +23,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
 import io.github.djclarke.persidom.definition.OsKeychain;
+import io.github.djclarke.persidom.definition.Reference;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.dataformat.yaml.YAMLMapper;
@@ -39,8 +38,6 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * found but never a value. The design-time skill and a person by hand use the same steps.
  */
 public final class SecretCommand {
-
-    private static final Pattern REFERENCE = Pattern.compile("\\$\\{([a-z][a-z0-9-]*):([^}]*)}");
 
     private final OsKeychain keychain;
     private final DefinitionLoader loader;
@@ -202,21 +199,24 @@ public final class SecretCommand {
 
     /** Found, default, missing or error for one reference, never its value. */
     private String status(String reference, Path dir) {
-        Matcher m = REFERENCE.matcher(reference);
-        m.matches();
-        String scheme = m.group(1);
-        String ref = m.group(2);
-        int d = ref.indexOf(":-");
-        boolean hasDefault = d >= 0;
-        String bare = "${" + scheme + ":" + (hasDefault ? ref.substring(0, d) : ref) + "}";
+        Reference r = Reference.in(reference).get(0);
         try {
-            loader.resolve(bare, dir);
+            loader.resolve(r.bare(), dir);
             return "found";
         } catch (DefinitionException e) {
             String msg = e.getMessage();
             boolean notFound = msg.startsWith("Environment variable ") || msg.startsWith("Secret file not found")
                     || msg.startsWith("No keychain entry") || (msg.startsWith("Secret ${") && msg.endsWith("not found"));
-            if (notFound && hasDefault) {
+            if (notFound && r.defaultIsReference()) {
+                // Its own reference, one or more: found when the whole default resolves.
+                try {
+                    loader.resolve(r.defaultValue(), dir);
+                    return "not set, found in " + r.defaultValue();
+                } catch (DefinitionException fallback) {
+                    return "missing: " + msg + "; its fallback gives nothing either: " + fallback.getMessage();
+                }
+            }
+            if (notFound && r.defaultValue() != null) {
                 return "not set, default used";
             }
             return (notFound ? "missing: " : "error: ") + msg;
@@ -233,9 +233,9 @@ public final class SecretCommand {
                 collect(node.get(i), path + "[" + i + "]", rows);
             }
         } else if (node.isString()) {
-            Matcher m = REFERENCE.matcher(node.asString());
-            while (m.find()) {
-                rows.add(new String[] {path, m.group()});
+            String value = node.asString();
+            for (Reference r : Reference.in(value)) {
+                rows.add(new String[] {path, value.substring(r.start(), r.end())});
             }
         }
     }

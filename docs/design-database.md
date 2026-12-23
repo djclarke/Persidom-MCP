@@ -212,13 +212,13 @@ The first two keep production safe from your queries, but the rows are the real 
 ## Moving to production
 
 The definition doesn't change. `init` wrote its connection as environment variables, with the design database as the
-default:
+default, and where you keep its password as the password's:
 
 ```yaml
 connection:
   url: "${env:SALES_DB_URL:-jdbc:postgresql://localhost:5432/sales_design}"
   user: "${env:SALES_DB_USER:-mcp_reader}"
-  password: "${env:DB_PW}"
+  password: "${env:SALES_DB_PASSWORD:-${keychain:sales-db}}"
 ```
 
 1. Set all of these variables where the server runs. If the URL is missing, the server uses the design database's
