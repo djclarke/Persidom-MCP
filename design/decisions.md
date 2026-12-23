@@ -432,6 +432,21 @@ can read its database login, config and maintenance state from a vault while it 
 - **The guide tells users to keep the packaged config close to the vault's values.** Why: a server that starts during a
   vault outage runs on the packaged ones, so small differences keep the effect of an outage small.
 
+### S61. A budget of database time
+
+*Decided 2026-12-23 (Doug), for 0.3.0, [#314](https://github.com/djclarke/Persidom-MCP/issues/314),
+[spec 5.11](server-definition.md#511-database-time-budget-proposed-2026-12-23-roadmap-m28).* Throttling includes a budget,
+next to the limit on calls at once (S37). Nothing is built yet.
+
+- **Measured in database time, not in calls.** Why: a fast lookup and a slow report are one call each, but put very
+  different loads on the database.
+- **Off by default, and set in the definition.** The control file or the vault can lower it on a running server, never
+  raise it.
+- **Past the budget, calls get `BUSY`** with a reason and when to retry. Running calls finish.
+- **An optional share per caller,** so that one runaway agent can't use everyone's budget.
+- **Metrics show the time used and the calls refused,** so that a number can be chosen before it is enforced.
+- **Each instance counts on its own, and there are no daily quotas.** Why: those need a store shared by all instances.
+
 ### S45. Secure by default
 
 *Decided 2026-12-22 (Doug), [#229](https://github.com/djclarke/Persidom-MCP/issues/229) and [#230](https://github.com/djclarke/Persidom-MCP/issues/230), spec 5.4.4.* HTTP always assumes OAuth: the server

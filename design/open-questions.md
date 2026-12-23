@@ -72,6 +72,19 @@ refuses and how it ends are settled ([decision S37](decisions.md#s37-the-operato
   a restart to announce.
 - **An invalid file at startup.** Proposed: the server does not start. The alternative is to start in maintenance.
 
+### S61. Details of the database time budget
+
+*Proposed 2026-12-23 (roadmap [M28](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56), [#314](https://github.com/djclarke/Persidom-MCP/issues/314)).* The approach is
+settled ([decision S61](decisions.md#s61-a-budget-of-database-time)). Details of
+[spec 5.11](server-definition.md#511-database-time-budget-proposed-2026-12-23-roadmap-m28) still to confirm:
+
+- **A call may overrun the budget.** Proposed: a call starts while any budget is left, and an overrun is paid back
+  before new calls start. The alternative is to stop a call when the budget runs out, which would waste the work done.
+- **A burst.** Proposed: up to one minute's budget can be used at once.
+- **Measuring always.** Proposed: `dbMs` is on every audit line, with or without a budget, so that an administrator can
+  choose a number first. It adds EclipseLink's profiling hook to every server, so the load test must show that the cost
+  is small. Otherwise it is measured only with metrics on or a budget set.
+
 ### S57. Details of settings from a vault
 
 *Proposed 2026-12-23 (roadmap [M27](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56), [#297](https://github.com/djclarke/Persidom-MCP/issues/297)).* The approach is
