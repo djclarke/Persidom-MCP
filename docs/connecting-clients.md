@@ -51,6 +51,29 @@ server?", and shows how to build each package.
 
 ## Eclipse Theia
 
+Add the server to `.theia/settings.json` in the folder you open, or to your user settings:
+
+```json
+{
+  "ai-features.mcp.mcpServers": {
+    "sales": {
+      "command": "java",
+      "args": ["-jar", "/path/to/persidom-mcp-server.jar", "--definition", "/path/to/sales-mcp"]
+    }
+  }
+}
+```
+
+- Theia uses a folder's own settings only when you trust the folder.
+- Use full paths. If Theia doesn't find `java`, give its full path too.
+- Add an `env` block only for settings the definition doesn't have. Leave passwords out of it: keep them in your computer's
+  keychain or in a file ([Credentials](connections-and-monitoring.md#credentials)).
+- A new server starts when you reload Theia, or with **MCP: Start MCP Server** in the Command Palette.
+- **Then give the agent its tools.** No agent has them until you do: in the AI chat, type `@Theia`, open the capabilities (the
+  tools icon under the input), and tick your server under **MCP**. Without this the agent says that it can't reach the data.
+
+Theia asks before each tool call. This was checked with a build of Theia 1.78.1 on the skill's sample database.
+
 The [retrieval agent sample](../samples/retrieval-agent/README.md) runs in the AI chat of the [Eclipse Theia IDE](https://theia-ide.org).
 `theia/setup.sh` writes a `.theia/settings.json` that starts the server over stdio, with the read tools allowed
 without asking and the write tools set to ask first. Theia does not pass the server's instructions to the model, so

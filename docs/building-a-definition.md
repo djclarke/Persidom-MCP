@@ -137,13 +137,35 @@ commands can follow it. Where each agent looks for skills (the skills download g
 | [Claude Code](https://code.claude.com/docs/en/skills) | Found with no install, through `.claude/skills/` | Unzip into `.claude/skills/` or `~/.claude/skills/`, or install the plugin (above) |
 | [OpenAI Codex](https://learn.chatgpt.com/docs/build-skills) | Found with no install, through `.agents/skills/` | Unzip into `.agents/skills/` or `~/.agents/skills/` |
 | [VS Code](https://code.visualstudio.com/docs/agent-customization/agent-skills) (GitHub Copilot) | The local agent reads `.claude/skills/` and `.agents/skills/` too; other Copilot sessions read `.github/skills/` | Unzip into `.agents/skills/` or `~/.copilot/skills/` |
-| [Eclipse Theia IDE](https://theia-ide.org) (Agent Skills are alpha in Theia AI) | Add `skills/` to Theia's skill directories in its AI settings | Unzip into `~/.theia/skills/` |
+| [Eclipse Theia IDE](https://theia-ide.org) 1.78 or later (Agent Skills are alpha in Theia AI) | Found with no install, through `.agents/skills/` | Unzip into `.agents/skills/` or `~/.agents/skills/`, then see [In Eclipse Theia](#in-eclipse-theia) |
 
 Claude Code is the one we use and test with, and the [walkthrough video](https://github.com/user-attachments/assets/6c63fc26-521a-4503-87ec-b8636354c66b)
-shows it. The other agents read the same file, but the skill has not been run end to end in them yet
+shows it. In Eclipse Theia, the steps have been run on the sample data up to a server that answers in Theia's chat, but not
+yet with a real model choosing them. The other agents read the same file, but the skill has not been run in them yet
 ([roadmap N3](../design/roadmap.md#agent-neutral)). Agents differ in how much they ask before running a command,
 so expect to approve each `init`, `edit` and `call` the first time. Without an agent, run the commands below
 yourself, starting with [`init`](#generate-a-starter-definition-init).
+
+### In Eclipse Theia
+
+Checked with a build of Theia 1.78.1, not yet in the downloaded Theia IDE. Use 1.78 or later: in older versions the tool that opens a skill can't open the files in
+its `references/` folder.
+
+1. In the AI settings, turn the AI features on and set up a model. The skill is long and has many steps, so choose a strong
+   one with a large context.
+2. Unzip the skills download into `~/.agents/skills/`, or into `.agents/skills/` in the folder you open. Then
+   reload Theia (**Developer: Reload Window**, or restart it), so that it finds the skill.
+3. In the AI chat, write to **@Theia**: `@Theia create an MCP server for my database`. It finds the skill by itself, and may
+   run shell commands. With **@Coder**, first turn on **Shell Execution** under the chat input, then send
+   `@Coder /create-mcp-for-database` with nothing after it, because Theia drops the text that follows a skill's name.
+4. Approve the calls. Theia asks for each tool, also for reading the skill, and shows every command before it runs. The
+   arrow beside **Allow** offers *Allow for this Chat*.
+5. To ask the finished server questions in the same chat, [add it to Theia](connecting-clients.md#eclipse-theia).
+
+@Theia's **Memory** is on by default and keeps notes about your work in Theia's own settings folder, outside your project.
+On a database with real data, turn it off under the chat input, so that rows the agent saw don't end up in those notes.
+
+### What to expect
 
 The [Chinook walkthrough](../samples/chinook/from-scratch/README.md) is the whole loop on a real database: stock
 Chinook in PostgreSQL, from an empty folder to an agent answering questions, as a script you can rehearse and demo.

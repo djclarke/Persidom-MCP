@@ -105,6 +105,9 @@ Cloudflare. We have run it in OpenCode, and checked the types that Cloudflare's 
 - **Try it with no database.** The skill offers a small made-up sales database to begin with, which the new `sample-db`
   command creates
   ([Try it on sample data](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/getting-started.md#try-it-on-sample-data)).
+- **The skill in Eclipse Theia.** The guide now has the steps for Theia 1.78 or later, and the skill no longer relies on what only
+  Claude Code tells it, such as the folder it is in
+  ([In Eclipse Theia](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/building-a-definition.md#in-eclipse-theia)).
 - **Tests for your tools.** `--test` runs the tests in a definition and rolls back their writes. The skill writes one
   for each query, report and write you accept ([Testing a definition](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/testing-a-definition.md)).
 - **Runtime pin and `upgrade`.** A definition names the release it was built with, and `upgrade` moves it to a newer one
