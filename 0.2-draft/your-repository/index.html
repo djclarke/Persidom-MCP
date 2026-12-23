@@ -1696,7 +1696,8 @@ persidom<span class="w"> </span>repo<span class="w"> </span>commit<span class="w
   build file it did not write. Give <code>--out mcp/pom.xml</code> to write it beside the definition instead. If that application is
   on Spring Boot, it can also <a href="../spring-boot/">serve the definition itself</a>.</li>
 <li><strong>Behind a proxy,</strong> give Maven <code>-Dhttps.proxyHost=... -Dhttps.proxyPort=...</code> (for example in <code>MAVEN_OPTS</code>).</li>
-<li>The driver comes from the JAR in the definition's <code>drivers/</code> folder, or the usual driver for the URL; give
+<li>The driver is the version of the JAR in the definition's <code>drivers/</code> folder, if the build file can tell it from the JAR or
+  its file name (<code>postgresql-42.7.8.jar</code>), or else the usual driver for the URL; give
   <code>--driver groupId:artifactId:version</code> for another. H2 needs none, since the runtime bundles it.</li>
 </ol>
 <p>The runtime must be a release: in a development build of the runtime, give <code>--runtime &lt;release&gt;</code>.</p>
@@ -1722,6 +1723,10 @@ docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> 
 </ul>
 <p>The realm has a user <code>reader</code> (password <code>reader</code>), and <code>writer</code> (password <code>writer</code>) when the definition has writes. They,
 and Keycloak's development mode, are for this test only. Run the command again after you add writes.</p>
+<p>With an <a href="../remote-http-oauth/#tools-and-entities-per-caller"><code>access</code></a> block, both users get the realm role of <strong>every</strong>
+grant, so <code>reader</code> can read all that the grants give. To see what one grant gives, take roles away: open
+<code>http://localhost:8180/admin</code> (<code>admin</code> / <code>admin</code>), choose the definition's realm, then <strong>Users</strong>, <code>reader</code> and <strong>Role mapping</strong>. Sign in
+again afterwards, because a token keeps the roles it was issued with.</p>
 <p><strong>The database.</strong> The Compose file passes on the variables your descriptor reads, so set them as for <code>mvn package</code>, or
 keep them in <code>hosted/&lt;name&gt;/.env</code>, which git ignores. Inside a container <code>localhost</code> is the container, so a database on
 your own machine is <code>host.docker.internal</code>. The Compose file makes that change to the default URL in the descriptor; for
