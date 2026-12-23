@@ -45,6 +45,7 @@ import org.eclipse.persistence.mappings.OneToManyMapping;
 
 import io.github.djclarke.persidom.generate.DefinitionGenerator;
 import io.github.djclarke.persidom.generate.SchemaModel;
+import io.github.djclarke.persidom.generate.SchemaReader;
 import io.github.djclarke.persidom.query.Mappings;
 import io.github.djclarke.persidom.write.NamedWrite;
 
@@ -498,9 +499,13 @@ public final class SchemaCheck {
         DatabaseMetaData md = connection.getMetaData();
         Set<String> held = new TreeSet<>();
         String schema = t.getTableQualifier().isEmpty() ? connection.getSchema() : t.getTableQualifier();
-        for (String s : schema == null ? java.util.Collections.<String>singletonList(null) : cases(schema)) {
+        // On MySQL and MariaDB the qualifier is a database of the server, which JDBC calls a catalog.
+        String own = SchemaReader.catalogOf(connection);
+        for (String q : schema == null ? java.util.Collections.<String>singletonList(null) : cases(schema)) {
+            String catalog = own == null || q == null ? own : q;
+            String s = own == null ? q : null;
             for (String n : cases(t.getName())) {
-                try (ResultSet rs = md.getTablePrivileges(null, s, n)) {
+                try (ResultSet rs = md.getTablePrivileges(catalog, s, n)) {
                     while (rs.next()) {
                         add(held, rs);
                     }
@@ -510,7 +515,7 @@ public final class SchemaCheck {
                     }
                     return Set.of(); // the driver cannot say
                 }
-                try (ResultSet rs = md.getColumnPrivileges(null, s, n, "%")) {
+                try (ResultSet rs = md.getColumnPrivileges(catalog, s, n, "%")) {
                     while (rs.next()) {
                         add(held, rs);
                     }
@@ -615,13 +620,17 @@ public final class SchemaCheck {
         if (is == Family.NUMBER) {
             int precision = r.precision();
             boolean exact = mappedType.equals("java.math.BigDecimal") || mappedType.equals("Integer")
-                    || mappedType.equals("Long");
+                    || mappedType.equals("Long") || mappedType.equals("java.math.BigInteger");
             String size = exact && mappedType.equals("java.math.BigDecimal") && precision > 0
                     ? "(" + precision + "," + r.scale() + ")" : "";
             if (whole(attribute) && (!exact || r.scale() > 0)) {
                 return column + size + ", whose fractions do not fit " + attribute.getSimpleName();
             }
-            if (whole(attribute) && digits(mappedType) > digits(attribute.getSimpleName())) {
+            // init maps a BIGINT UNSIGNED version as a Long: it counts changes, and never gets that far.
+            boolean version = f.equals(m.getDescriptor().getOptimisticLockingPolicy() == null ? null
+                    : m.getDescriptor().getOptimisticLockingPolicy().getWriteLockField());
+            if (whole(attribute) && digits(mappedType) > digits(attribute.getSimpleName())
+                    && !(version && mappedType.equals("java.math.BigInteger") && digits(attribute.getSimpleName()) == 18)) {
                 return column + size + ", which holds larger numbers than " + attribute.getSimpleName();
             }
             if (attribute == BigDecimal.class && f.getPrecision() > 0 && !size.isEmpty()

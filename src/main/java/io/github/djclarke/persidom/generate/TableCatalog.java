@@ -52,6 +52,8 @@ public final class TableCatalog {
     private final Connection connection;
     private final DatabaseMetaData meta;
     private final String catalog;
+    /** MySQL and MariaDB: the server's databases take the place of schemas, as in {@link SchemaReader}. */
+    private final boolean databases;
 
     /**
      * A table or view.
@@ -68,7 +70,7 @@ public final class TableCatalog {
 
         /** Whether the mapping can hold its name: EclipseLink splits a name at a dot and can't escape a quote. */
         public boolean usable() {
-            return !Identifiers.unusable(name) && (jdbcSchema == null || !Identifiers.unusable(jdbcSchema));
+            return !Identifiers.unusable(name) && (schema == null || !Identifiers.unusable(schema));
         }
 
         String qualified() {
@@ -82,14 +84,15 @@ public final class TableCatalog {
 
     /** The schema {@code init} finds a table in when its name has none, or null where there is none. */
     public String defaultSchema() throws SQLException {
-        return connection.getSchema();
+        return databases ? connection.getCatalog() : connection.getSchema();
     }
 
     /** @param catalog the catalog to search, or null for the connection's */
     public TableCatalog(Connection connection, String catalog) throws SQLException {
         this.connection = connection;
         this.meta = connection.getMetaData();
-        this.catalog = catalog != null ? catalog : connection.getCatalog();
+        this.databases = connection.getSchema() == null && meta.supportsCatalogsInTableDefinitions();
+        this.catalog = catalog != null || databases ? catalog : connection.getCatalog();
     }
 
     /**
@@ -107,7 +110,30 @@ public final class TableCatalog {
                 }
             }
         }
+        // Each database of a MySQL or MariaDB server by name: what no name means depends on the driver.
+        List<String> catalogs = new ArrayList<>();
+        if (databases && catalog == null) {
+            try (ResultSet rs = meta.getCatalogs()) {
+                while (rs.next()) {
+                    String database = rs.getString("TABLE_CAT");
+                    if (schemas.isEmpty() ? !SYSTEM_SCHEMAS.contains(database.toUpperCase(Locale.ROOT))
+                            : schemas.stream().anyMatch(s -> same(s, database))) {
+                        catalogs.add(database);
+                    }
+                }
+            }
+        } else {
+            catalogs.add(catalog);
+        }
         List<Entry> out = new ArrayList<>();
+        for (String c : catalogs) {
+            list(c, types, schemas, out);
+        }
+        out.sort(Comparator.comparing((Entry e) -> e.schema() == null ? "" : e.schema()).thenComparing(Entry::name));
+        return out;
+    }
+
+    private void list(String catalog, List<String> types, List<String> schemas, List<Entry> out) throws SQLException {
         try (ResultSet rs = meta.getTables(catalog, null, "%", types.toArray(String[]::new))) {
             while (rs.next()) {
                 String cat = rs.getString("TABLE_CAT");
@@ -125,8 +151,6 @@ public final class TableCatalog {
                         jdbcSchema));
             }
         }
-        out.sort(Comparator.comparing((Entry e) -> e.schema() == null ? "" : e.schema()).thenComparing(Entry::name));
-        return out;
     }
 
     /**
@@ -288,8 +312,7 @@ public final class TableCatalog {
             if (!e.name().equalsIgnoreCase(name) || !e.usable()) {
                 continue;
             }
-            boolean elsewhere = e.jdbcSchema() != null && !searched.contains(null)
-                    && !searched.contains(e.jdbcSchema());
+            boolean elsewhere = e.schema() != null && !searched.contains(null) && !searched.contains(e.schema());
             // The exact name is always found as typed. A name found in no other way was typed in quotes.
             String flag = elsewhere ? "--table " + e.qualified() : e.name().equals(name) ? "" : "--table " + e.name();
             if (!e.isTable()) {
@@ -314,14 +337,14 @@ public final class TableCatalog {
             int score = distance(wanted, name, e);
             if (score < Integer.MAX_VALUE) {
                 // a searched schema's names come first among equals
-                scored.add(new Scored(e, score * 2 + (searched.contains(null) || searched.contains(e.jdbcSchema())
+                scored.add(new Scored(e, score * 2 + (searched.contains(null) || searched.contains(e.schema())
                         ? 0 : 1)));
             }
         }
         scored.sort(Comparator.comparingInt(Scored::score).thenComparingInt(s -> s.entry().name().length()));
         Set<String> out = new LinkedHashSet<>();
         for (Scored s : scored) {
-            boolean here = searched.contains(null) || searched.contains(s.entry().jdbcSchema());
+            boolean here = searched.contains(null) || searched.contains(s.entry().schema());
             String text = here ? s.entry().name() : s.entry().qualified();
             out.add(s.score() >= COMMENT * 2 ? text + " (in its comment)" : text);
             if (out.size() == SUGGESTIONS) {

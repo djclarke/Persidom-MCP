@@ -36,9 +36,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
+import io.github.djclarke.persidom.definition.DefinitionLoader;
+import io.github.djclarke.persidom.generate.InitCommand;
 import io.github.djclarke.persidom.generate.SchemaReader;
 import io.github.djclarke.persidom.generate.TableSelection;
 import io.github.djclarke.persidom.generate.TablesCommand;
+import io.github.djclarke.persidom.model.ModelRuntime;
+import io.github.djclarke.persidom.tools.ToolService;
 
 /** {@code tables}, and the names {@code init} suggests when a table is not found. */
 class TablesCommandTest {
@@ -101,7 +105,7 @@ class TablesCommandTest {
         Run r = tables();
         assertEquals(0, r.code(), r.err());
         assertTrue(r.out().startsWith("8 tables and views:"), r.out());
-        assertTrue(r.out().contains("Schema HR, 1:\n  EMPLOYEE: "), r.out());
+        assertTrue(r.out().contains("Schema HR, 1, named for init as HR.<table>:\n  EMPLOYEE: "), r.out());
         assertFalse(r.out().contains("INFORMATION_SCHEMA"), r.out());
         assertTrue(r.out().contains("  CUSTOMER: ~2 rows; key ID; 2 foreign keys from AR (2)\n"), r.out());
         assertTrue(r.out().contains("key ID; 2 foreign keys to CUSTOMER (2)\n      Sales invoices, one row each\n"),
@@ -197,10 +201,65 @@ class TablesCommandTest {
     @Test
     void aTableInAnotherSchemaOrOfAnotherTypeIsNamedWithItsFlag() {
         assertTrue(notFound("employee").contains("There is HR.EMPLOYEE (--table HR.EMPLOYEE)."), notFound("employee"));
-        assertTrue(notFound("customer_names").contains("a view (--type TABLE --type \"VIEW\")."),
+        assertTrue(notFound("customer_names").contains("a view (--table CUSTOMER_NAMES --type TABLE --type \"VIEW\")."),
                 notFound("customer_names"));
         String both = notFound("employee", "customer", "costumer");
         assertTrue(both.contains("Table employee ") && both.contains("Table costumer ") && !both.contains(
                 "Table customer "), "every missing name at once: " + both);
+    }
+
+    @Test
+    void anUnknownTableInANamedSchemaIsReportedNotFound() {
+        String message = notFound("HR.CUSTOMR");
+        assertTrue(message.startsWith("Table HR.CUSTOMR not found in schema(s) HR "), message);
+        assertTrue(message.contains("CUSTOMER"), message);
+    }
+
+    /** One name in several schemas, and names that need quotes: each entity reads the table that was named. */
+    @Test
+    void eachTableOfAMixOfSchemasIsMappedAsItself(@TempDir Path dir) throws Exception {
+        String url = "jdbc:h2:mem:mix;DB_CLOSE_DELAY=-1";
+        try (Connection c = DriverManager.getConnection(url, "sa", "secret"); Statement s = c.createStatement()) {
+            for (String table : List.of("ORDERS", "SHOP.ORDERS", "\"Sales Dept\".\"Orders\"", "SHOP.ONLY_HERE",
+                    "\"Sales Dept\".\"c,d\"")) {
+                int dot = table.indexOf('.');
+                if (dot > 0) {
+                    s.execute("CREATE SCHEMA IF NOT EXISTS " + table.substring(0, dot));
+                }
+                s.execute("CREATE TABLE " + table + " (ID INT PRIMARY KEY, NOTE VARCHAR(40))");
+                s.execute("INSERT INTO " + table + " VALUES (1, '" + table + "')");
+            }
+            s.execute("ALTER TABLE ORDERS ADD SHOP_ID INT DEFAULT 1 REFERENCES SHOP.ORDERS(ID)");
+
+            Path out = dir.resolve("mix");
+            ByteArrayOutputStream log = new ByteArrayOutputStream();
+            int code = InitCommand.run(new String[] {"--url", url, "--user", "sa", "--password-env", "PW", "--table",
+                    "orders,shop.orders,Sales Dept.Orders,\"Sales Dept\".\"c,d\",shop.only_here", "--out",
+                    out.toString()}, Map.of("PW", "secret"), new PrintStream(log, true, StandardCharsets.UTF_8));
+            assertEquals(0, code, log.toString(StandardCharsets.UTF_8));
+            assertEquals(Map.of("Orders", "ORDERS", "OrdersShop", "SHOP.ORDERS",
+                    "OrdersSalesDept", "\"Sales Dept\".\"Orders\"", "CD", "\"Sales Dept\".\"c,d\"",
+                    "OnlyHere", "SHOP.ONLY_HERE"), notes(out));
+            String orders = Files.readString(out.resolve("model/Orders.xml"));
+            assertTrue(orders.contains("<table name=\"ORDERS\"/>"), "no schema for the connection's own: " + orders);
+            assertTrue(orders.contains("target-entity=\"mix.OrdersShop\""), orders);
+            s.execute("SHUTDOWN");
+        }
+    }
+
+    /** The NOTE of each entity's only row. */
+    private static Map<String, Object> notes(Path definition) throws Exception {
+        Map<String, Object> notes = new java.util.TreeMap<>();
+        try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(Map.of("PW", "secret")::get).load(definition));
+                var files = Files.list(definition.resolve("model"))) {
+            ToolService tools = new ToolService(model);
+            assertEquals(List.of(), tools.validate());
+            for (Path f : files.toList()) {
+                String entity = f.getFileName().toString().replace(".xml", "");
+                List<?> items = (List<?>) tools.call("query_entities", Map.of("entity", entity)).get("items");
+                notes.put(entity, ((Map<?, ?>) items.get(0)).get("note"));
+            }
+        }
+        return notes;
     }
 }

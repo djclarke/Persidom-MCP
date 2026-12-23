@@ -29,6 +29,34 @@ If a connection fails with `No suitable driver`, the runtime has no driver for t
 java -jar persidom-mcp-server.jar --definition defs/sales --drivers ~/jdbc/postgresql
 ```
 
+## Tested databases
+
+| Database | Tested | How |
+|---|---|---|
+| H2 | Every change | The whole test suite |
+| PostgreSQL 16 | Every change | The Chinook sample: `init`, `--validate`, and its reads and writes, with and without row history |
+| MariaDB 11.4 | Every change | `init`, `--validate`, reads, a create and an update, with MariaDB's own driver |
+| MySQL 8.0 | Every change | The same as MariaDB, with MySQL's own driver |
+| Others with a JDBC driver, such as Oracle, SQL Server and Db2 | No | Expected to work through EclipseLink's support for them. Check a new definition with `--validate` and a few calls |
+
+If you use one of the others, please [open an issue](https://github.com/djclarke/Persidom-MCP/issues) with what you find.
+
+### MariaDB and MySQL
+
+- **Unsigned integers.** `INT UNSIGNED` is mapped to `Long` and `BIGINT UNSIGNED` to `java.math.BigInteger`, so large
+  values come back as stored. An optimistic lock version stays a `Long`, since it only counts changes.
+- **Definitions made with 0.1.0** mapped these columns to `Integer` and `Long`, and return large values as negative
+  numbers. `--validate` names each such column (`holds larger numbers than Integer`). Change its `attribute-type` in
+  `model/<Entity>.xml`, for a key also in any entity that repeats the column as a plain attribute.
+- **`TINYINT(1)`** is read as true or false, as is usual on these databases. If a column holds other numbers, add
+  `tinyInt1isBit=false` to the JDBC URL before running `init`.
+- **`YEAR`** is a number. **`BIT(n)`** with more than one bit is skipped with a warning.
+- **Databases on one server** take the place of schemas. `init` reads the database in the JDBC URL. For a table in
+  another one, name both (`--table orders,archive.orders`) or use `--schema archive`. The mapping then names that database,
+  and foreign keys into it are followed to the right table.
+- **Generated keys above 9223372036854775807.** MariaDB reports such a key as a negative number to the create that made
+  it. The row itself is stored and read correctly.
+
 ## Credentials
 
 A definition never holds a password. It holds a **reference** to one, resolved when the server starts:
