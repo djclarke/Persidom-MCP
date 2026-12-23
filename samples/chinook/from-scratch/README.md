@@ -278,7 +278,7 @@ The skill writes [model/Customer.contact_write.yaml](files/Customer.contact_writ
 
 ```sh
 call update_customer_contact '{"id":2,"expected":{"email":"leonekohler@surfeu.de"},"email":"leone.kohler@example.de"}'
-# PERMISSION_DENIED: the server's database account is read-only
+# UNAVAILABLE: The database accepts no changes from this server. ... or the server's database account is read-only
 ```
 
 That is the point to make: the server design allows the write, but the account doesn't. Writes need an account with

@@ -212,7 +212,40 @@ set to the values it has just read.
 | `ALREADY_EXISTS` | A create whose key already exists | |
 | `INVALID_PARAMETER` | A value outside its type, `allowed` list or bounds | Fix the value |
 | `CONSTRAINT_VIOLATION` | The database refused it: not null, unique, foreign key or check | Fix the data |
-| `PERMISSION_DENIED` | The database account lacks the grant, or is read-only | Ask the DBA |
+| `PERMISSION_DENIED` | The database account lacks the grant | Ask the DBA |
+| `TIMEOUT` | The database gave up on the change, for example while it waited for a row another user is changing. Nothing was changed | Retry once, then tell the user |
+| `UNAVAILABLE`, `reason: unreachable` or `timeout` | The database is down or doesn't answer. Nothing was changed, unless `outcome` is `unknown` (below) | Tell the user. Retry at most once, after `retryAfterSeconds` |
+| `UNAVAILABLE`, `reason: read_only` | The database accepts no changes: it is read-only for now, as during maintenance or on a standby after a failover, or the server's account is read-only. Nothing was changed, and reads work | Tell the user, who can try later or ask the DBA which it is |
+| `UNAVAILABLE`, `outcome: unknown` | The connection was lost while the change was being saved | Don't repeat the call. Read first (below) |
+
+### When a write's outcome is unknown
+
+If the connection to the database is lost just as a change commits, nobody can tell from the outside whether it was
+made. The server says so, instead of guessing:
+
+```text
+UNAVAILABLE: The connection to the database was lost while this change was being saved, so it may or may not have been made. Do not repeat the call. Tell the user, and once the database answers again, call find_entity with {"entity":"Customer","id":60,"refresh":true} to see what happened. This create would have made Customer 60. If it is there with the values you sent, the create worked: do not create it again. ...
+```
+
+```json
+{ "error": { "code": "UNAVAILABLE",
+    "details": { "reason": "unreachable", "outcome": "unknown", "entity": "Customer", "id": 60,
+      "refresh": { "tool": "find_entity", "arguments": { "entity": "Customer", "id": 60, "refresh": true } },
+      "requestId": "8c1f..." } } }
+```
+
+`entity` and `id` name the row the change was about. For a create, `id` is the key the new row was given, so the agent
+can look for that row. `refresh` is the call to make once the database is back. It reads past the cache, and for a row
+locked through its parent, such as an order line, it reads the parent with all of its rows. There is no
+`retryAfterSeconds`, so a program doesn't take it for leave to retry.
+
+- **Create:** if the row is there, the create worked. A create has no version to stop a second one, so repeating it
+  blindly could add the same order twice.
+- **Update:** if the row has the values sent, the update worked. If it still has the version sent, nothing was changed.
+- **Delete:** if the row is gone, the delete worked.
+
+The agent then tells the user what it found, and asks before it makes the change again. The
+[audit record](audit.md) of the call says `"commit": "unknown"` in its `change`.
 
 ## Keeping evidence
 

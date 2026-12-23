@@ -180,7 +180,7 @@ jobs:
           PERSIDOM_TEST_PG_USER: postgres
           PERSIDOM_TEST_PG_PASSWORD: postgres
           PERSIDOM_TEST_PG_DRIVERS: target/chinook/drivers
-        run: mvn -B -ntp test -Dtest='DatabaseOutageTest*'
+        run: mvn -B -ntp test -Dtest='DatabaseOutageTest*,UnavailableTest*'
       # In a schema, and as a role, of its own.
       - name: The call in the PostgreSQL session
         env:
@@ -248,7 +248,7 @@ jobs:
           path: target/persidom-tests/
           retention-days: 7
 
-  # MariaDB and MySQL (roadmap SK13, #263): init, --validate, reads and writes, each with the database's own driver.
+  # MariaDB and MySQL (roadmap SK13, #263): init, --validate, reads and writes, and outages, each with the database's own driver.
   # The servers and drivers are used by these jobs only. MySQL is the one the GitHub runner image already has
   # installed (stopped by default); MariaDB is not on the image, so it runs as a container.
   mariadb:
@@ -283,8 +283,16 @@ jobs:
         run: mvn -B -ntp dependency:copy -Dartifact=org.mariadb.jdbc:mariadb-java-client:3.5.1 -DoutputDirectory=target/it-drivers
       - name: init, --validate, reads and writes on MariaDB
         run: mvn -B -ntp test -Dtest=MySqlMariaDbTest
-      - name: The test ran, and was not skipped
-        run: grep -q 'skipped="0"' target/surefire-reports/TEST-io.github.djclarke.persidom.MySqlMariaDbTest.xml
+      # In a database, and as an account, of its own. Its connections go through a proxy that cuts and freezes them.
+      - name: Database restarts, outages and freezes on MariaDB
+        run: mvn -B -ntp test -Dtest='DatabaseOutageTest$OnMySql,UnavailableTest$OnMySql*'
+      - name: The tests ran, and were not skipped
+        run: |
+          for t in MySqlMariaDbTest DatabaseOutageTest UnavailableTest; do
+            report="target/surefire-reports/TEST-io.github.djclarke.persidom.$t.xml"
+            grep -q '<testcase ' "$report"
+            if grep '<skipped' "$report"; then exit 1; fi
+          done
 
   mysql:
     runs-on: ubuntu-latest
@@ -312,8 +320,16 @@ jobs:
         run: mvn -B -ntp dependency:copy -Dartifact=com.mysql:mysql-connector-j:9.1.0 -DoutputDirectory=target/it-drivers
       - name: init, --validate, reads and writes on MySQL
         run: mvn -B -ntp test -Dtest=MySqlMariaDbTest
-      - name: The test ran, and was not skipped
-        run: grep -q 'skipped="0"' target/surefire-reports/TEST-io.github.djclarke.persidom.MySqlMariaDbTest.xml
+      # In a database, and as an account, of its own. Its connections go through a proxy that cuts and freezes them.
+      - name: Database restarts, outages and freezes on MySQL
+        run: mvn -B -ntp test -Dtest='DatabaseOutageTest$OnMySql,UnavailableTest$OnMySql*'
+      - name: The tests ran, and were not skipped
+        run: |
+          for t in MySqlMariaDbTest DatabaseOutageTest UnavailableTest; do
+            report="target/surefire-reports/TEST-io.github.djclarke.persidom.$t.xml"
+            grep -q '<testcase ' "$report"
+            if grep '<skipped' "$report"; then exit 1; fi
+          done
 
   # Advisory: the same suite on the newest EclipseLink 6.0 milestone (Jakarta Persistence 4.0), profile
   # eclipselink-6 in pom.xml. A failure here is a finding to look into, not a blocked merge (#139).

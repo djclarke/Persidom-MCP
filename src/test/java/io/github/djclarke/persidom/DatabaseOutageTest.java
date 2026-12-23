@@ -14,84 +14,38 @@ package io.github.djclarke.persidom;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.SQLException;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import org.eclipse.persistence.internal.databaseaccess.Accessor;
-import org.eclipse.persistence.jpa.JpaHelper;
-import org.eclipse.persistence.sessions.server.ConnectionPool;
-import org.h2.tools.Server;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import io.github.djclarke.persidom.definition.DefinitionLoader;
-import io.github.djclarke.persidom.edit.EditCommand;
-import io.github.djclarke.persidom.generate.InitCommand;
-import io.github.djclarke.persidom.http.McpHttpServer;
 import io.github.djclarke.persidom.model.ConnectionGate;
 import io.github.djclarke.persidom.model.DatabaseCheck;
-import io.github.djclarke.persidom.model.JdbcDrivers;
-import io.github.djclarke.persidom.model.ModelRuntime;
-import io.github.djclarke.persidom.tools.Json;
 import io.github.djclarke.persidom.tools.ToolException;
-import io.github.djclarke.persidom.tools.ToolService;
 
 /**
  * What a database restart, outage or freeze does to pooled connections and to {@code /health/ready}
- * (design/server-definition.md 5.5, 5.6; roadmap M15, M17). The server reaches its database through a {@link TcpProxy}
- * that makes the trouble. The same tests run on H2 and, when PERSIDOM_TEST_PG_URL, PERSIDOM_TEST_PG_USER,
- * PERSIDOM_TEST_PG_PASSWORD and PERSIDOM_TEST_PG_DRIVERS (a directory with the driver) are set, on PostgreSQL, in a
- * schema of their own.
+ * (design/server-definition.md 5.5, 5.6; roadmap M15, M17), on each {@link OutageFixture} database. What calls answer
+ * is in {@link UnavailableTest}.
  */
 class DatabaseOutageTest {
-
-    static final String SCHEMA = "persidom_outage";
-    static final int POOL = 3;
 
     @Nested
     class OnH2 extends Tests {
 
-        private static final AtomicInteger DATABASES = new AtomicInteger();
-        private Server h2;
-
         @Override
-        void connect() throws Exception {
-            String name = "outage" + DATABASES.incrementAndGet();
-            h2 = Server.createTcpServer("-tcpPort", "0").start();
-            url = "jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE";
-            user = "sa";
-            password = "";
-            sql("SELECT 1"); // creates it, which a TCP connection may not
-            proxy = new TcpProxy("127.0.0.1", h2.getPort());
-            proxied = "jdbc:h2:tcp://127.0.0.1:" + proxy.port() + "/mem:" + name;
-        }
-
-        @AfterEach
-        void stop() {
-            h2.stop();
+        Database database() {
+            return Database.H2;
         }
     }
 
@@ -99,15 +53,8 @@ class DatabaseOutageTest {
     class OnPostgreSql extends Tests {
 
         @Override
-        void connect() throws Exception {
-            url = System.getenv("PERSIDOM_TEST_PG_URL");
-            Assumptions.assumeTrue(url != null, "PERSIDOM_TEST_PG_URL not set");
-            user = System.getenv("PERSIDOM_TEST_PG_USER");
-            password = System.getenv("PERSIDOM_TEST_PG_PASSWORD");
-            drivers = Path.of(System.getenv("PERSIDOM_TEST_PG_DRIVERS"));
-            URI server = URI.create(url.substring("jdbc:".length()));
-            proxy = new TcpProxy(server.getHost(), server.getPort() < 0 ? 5432 : server.getPort());
-            proxied = "jdbc:postgresql://127.0.0.1:" + proxy.port() + server.getPath();
+        Database database() {
+            return Database.POSTGRESQL;
         }
 
         /** As the database itself ends them, in a restart or a switchover, rather than the network. */
@@ -119,62 +66,37 @@ class DatabaseOutageTest {
         }
     }
 
-    abstract static class Tests {
+    /** MariaDB or MySQL, whichever is given. */
+    @Nested
+    class OnMySql extends Tests {
 
-        @TempDir
-        Path dir;
-        /** The database itself, and the same through the proxy. */
-        String url;
-        String proxied;
-        String user;
-        String password;
-        Path drivers;
-        TcpProxy proxy;
-        ModelRuntime model;
-        ToolService tools;
-        McpHttpServer http;
-
-        abstract void connect() throws Exception;
-
-        @BeforeEach
-        void serve() throws Exception {
-            connect();
-            sql("DROP SCHEMA IF EXISTS " + SCHEMA + " CASCADE");
-            sql("CREATE SCHEMA " + SCHEMA);
-            sql("CREATE TABLE " + SCHEMA + ".customer (id INT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, "
-                    + "name VARCHAR(40) NOT NULL UNIQUE, version INT NOT NULL)");
-            sql("INSERT INTO " + SCHEMA + ".customer (name, version) VALUES ('Ann', 1)");
-            run((o, e) -> InitCommand.run(withDrivers("--url", proxied, "--user", user, "--password-env", "PW",
-                    "--schema", SCHEMA, "--include", "*", "--force", "--out", dir.toString()), env(), o));
-            run((o, e) -> new EditCommand(env()::get, o, e).run(withDrivers("--definition", dir.toString(), "set-kind",
-                    "Customer", "writable")));
-            Files.writeString(dir.resolve("model/Customer.create_write.yaml"), "name: create_customer\naction: create\n"
-                    + "set: { name: { required: true } }\n");
-            Path descriptor = dir.resolve("persidom.yaml");
-            Files.writeString(descriptor, Files.readString(descriptor).replaceFirst("(?m)^connection:\n",
-                    "connection:\n  pool: { min: " + POOL + ", max: " + POOL + ", waitSeconds: 0 }\n")
-                    + "tools:\n  writes:\n    Customer: [create]\n");
-
-            model = ModelRuntime.start(new DefinitionLoader(env()::get).load(dir), drivers, "http");
-            tools = new ToolService(model);
-            http = McpHttpServer.start(model, tools, new McpHttpServer.Settings("127.0.0.1", 0, "/mcp",
-                    "http://localhost/mcp", List.of(), 1 << 20, null, null, null, null, List.of()));
-            fillPool();
+        @Override
+        Database database() {
+            return Database.MYSQL;
         }
 
-        @AfterEach
-        void close() throws Exception {
-            if (http != null) {
-                http.close();
+        /** As a restart does: MariaDB also leaves a last message on the connection, which the next call reads. */
+        @Test
+        void aReadSurvivesTheDatabaseEndingItsConnections() throws Exception {
+            try (Connection admin = DriverManager.getConnection(url, user, password);
+                 Statement kill = admin.createStatement()) {
+                List<Long> ids = new ArrayList<>();
+                try (ResultSet rs = kill.executeQuery("SELECT id FROM information_schema.processlist WHERE user = '"
+                        + serverUser + "'")) {
+                    while (rs.next()) {
+                        ids.add(rs.getLong(1));
+                    }
+                }
+                assertEquals(POOL, ids.size());
+                for (long id : ids) {
+                    kill.execute("KILL " + id);
+                }
             }
-            if (proxy != null) {
-                proxy.close();
-            }
-            if (model != null) {
-                model.close();
-                sql("DROP SCHEMA " + SCHEMA + " CASCADE");
-            }
+            assertEquals("Ann", name(1));
         }
+    }
+
+    abstract static class Tests extends OutageFixture {
 
         // ---- stale connections (M15) ------------------------------------------------------------------------
 
@@ -273,96 +195,6 @@ class DatabaseOutageTest {
                 held.forEach(ConnectionGate.Permit::close);
                 proxy.thaw();
             }
-        }
-
-        // ---- helpers ----------------------------------------------------------------------------------------
-
-        Map<?, ?> ready(int status, String text) throws Exception {
-            long start = System.nanoTime();
-            HttpResponse<String> r = get("/health/ready");
-            long ms = millisSince(start);
-            assertEquals(status, r.statusCode(), r.body());
-            assertTrue(r.headers().firstValue("Content-Type").orElse("").startsWith("application/json"), r.body());
-            Map<String, Object> body = Json.read(r.body());
-            assertEquals(text, body.get("status"));
-            assertTrue(List.of("status", "busy", "pool").containsAll(body.keySet()), "no internal text: " + body);
-            assertTrue(ms < DatabaseCheck.LIMIT_MILLIS + 1000, "answered in " + ms + " ms");
-            return body;
-        }
-
-        boolean live() throws Exception {
-            return get("/health/live").statusCode() == 200;
-        }
-
-        private HttpResponse<String> get(String path) throws Exception {
-            return HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + http.port()
-                    + path)).build(), HttpResponse.BodyHandlers.ofString());
-        }
-
-        String name(int id) {
-            return (String) ((Map<?, ?>) tools.call("find_entity", Map.of("entity", "Customer", "id", id))
-                    .get("item")).get("name");
-        }
-
-        void create(String name) {
-            assertNotNull(tools.call("create_customer", Map.of("name", name)));
-        }
-
-        ConnectionPool pool() {
-            return JpaHelper.getServerSession(model.entityManagerFactory()).getDefaultConnectionPool();
-        }
-
-        /** Every connection open and used once, so each is one a restart would leave dead in the pool. */
-        private void fillPool() {
-            List<Accessor> taken = new ArrayList<>();
-            for (int i = 0; i < POOL; i++) {
-                taken.add(pool().acquireConnection());
-            }
-            assertEquals(POOL, taken.stream().distinct().toList().size());
-            taken.forEach(pool()::releaseConnection);
-        }
-
-        Map<String, String> env() {
-            return Map.of("PW", password);
-        }
-
-        interface Command {
-            int run(PrintStream out, PrintStream err);
-        }
-
-        static void run(Command command) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            PrintStream p = new PrintStream(out, true, StandardCharsets.UTF_8);
-            assertEquals(0, command.run(p, p), () -> out.toString(StandardCharsets.UTF_8));
-        }
-
-        String[] withDrivers(String... args) {
-            List<String> all = new ArrayList<>(List.of(args));
-            if (drivers != null) {
-                all.addAll(0, List.of("--drivers", drivers.toString()));
-            }
-            return all.toArray(String[]::new);
-        }
-
-        /** Runs SQL past the proxy. */
-        void sql(String statement) throws SQLException {
-            try (JdbcDrivers loaded = drivers == null ? null : JdbcDrivers.load(drivers);
-                 Connection c = DriverManager.getConnection(url, user, password)) {
-                c.createStatement().execute(statement);
-            }
-        }
-
-        int count() throws SQLException {
-            try (JdbcDrivers loaded = drivers == null ? null : JdbcDrivers.load(drivers);
-                 Connection c = DriverManager.getConnection(url, user, password);
-                 var rs = c.createStatement().executeQuery("SELECT COUNT(*) FROM " + SCHEMA + ".customer")) {
-                rs.next();
-                return rs.getInt(1);
-            }
-        }
-
-        static long millisSince(long start) {
-            return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
         }
     }
 }

@@ -119,15 +119,19 @@ public final class TestRunner {
                 }
                 Object result;
                 String errorCode = null;
+                boolean refused = false;
                 try {
                     result = tx.step(() -> tools.call(step.call(), arguments));
                 } catch (ToolException e) {
                     result = e.toError();
                     errorCode = e.code().name();
+                    // The account lacks the grant, or it or the whole database is read-only.
+                    refused = e.code() == ToolException.Code.PERMISSION_DENIED || e.details() != null
+                            && "read_only".equals(e.details().get("reason"));
                 }
                 // The JSON as an agent receives it: plain strings, numbers, lists and maps.
                 Object json = Json.read(Json.write(result));
-                if (errorCode != null && errorCode.equals("PERMISSION_DENIED") && !expect.containsKey("error")
+                if (refused && !expect.containsKey("error")
                         && tools.tools().stream().anyMatch(t -> t.name().equals(step.call())
                         && t.kind() != ToolService.Kind.READ)) {
                     return new Result(test, kind, Status.SKIPPED, where + "the database account may not make this change, "

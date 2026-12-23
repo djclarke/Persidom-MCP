@@ -18,6 +18,7 @@ import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -35,6 +36,10 @@ final class TcpProxy implements AutoCloseable {
     private final Object change = new Object();
     private boolean frozen;
     private volatile boolean refusing;
+    /** The text to cut at, as {@link #cutAt} was asked, or null. */
+    private volatile String cutText;
+    private volatile boolean cutAfterwards;
+    private volatile String freezeText;
 
     TcpProxy(String host, int port) throws IOException {
         this.host = host;
@@ -77,6 +82,26 @@ final class TcpProxy implements AutoCloseable {
         refusing = false;
     }
 
+    /**
+     * Closes every connection, and refuses new ones, when the client next sends {@code text}.
+     *
+     * @param delivered whether the database still gets it, and only its answer is lost
+     */
+    void cutAt(String text, boolean delivered) {
+        cutAfterwards = delivered;
+        cutText = text;
+    }
+
+    /** Freezes when the client next sends {@code text}, which the database doesn't get before {@link #thaw}. */
+    void freezeAt(String text) {
+        freezeText = text;
+    }
+
+    /** Whether the bytes hold the text, in one or two bytes a character. */
+    private static boolean holds(byte[] buffer, int n, String text) {
+        return new String(buffer, 0, n, StandardCharsets.ISO_8859_1).replace("\0", "").contains(text);
+    }
+
     @Override
     public void close() throws IOException {
         listener.close();
@@ -92,30 +117,55 @@ final class TcpProxy implements AutoCloseable {
                     close(client);
                     continue;
                 }
-                Socket server = new Socket(host, port);
+                Socket server;
+                try {
+                    server = new Socket(host, port);
+                } catch (IOException e) {
+                    close(client); // the database is not there
+                    continue;
+                }
                 open.add(client);
                 open.add(server);
-                daemon(() -> pass(client, server));
-                daemon(() -> pass(server, client));
+                daemon(() -> pass(client, server, true));
+                daemon(() -> pass(server, client, false));
             } catch (IOException e) {
-                // closed, or the database is not there: the client sees its connection end
+                // closed
             }
         }
     }
 
-    private void pass(Socket from, Socket to) {
+    private void pass(Socket from, Socket to, boolean fromClient) {
         byte[] buffer = new byte[8192];
         try (from; to) {
             InputStream in = from.getInputStream();
             OutputStream out = to.getOutputStream();
             for (int n = in.read(buffer); n >= 0; n = in.read(buffer)) {
+                if (fromClient && freezeText != null && holds(buffer, n, freezeText)) {
+                    freezeText = null;
+                    freeze();
+                }
                 synchronized (change) {
                     while (frozen) {
                         change.wait();
                     }
                 }
+                String text = cutText;
+                boolean cut = fromClient && text != null && holds(buffer, n, text);
+                if (cut) {
+                    cutText = null;
+                    if (!cutAfterwards) {
+                        refuse();
+                        return;
+                    }
+                    close(from); // its answer has nowhere to go
+                }
                 out.write(buffer, 0, n);
                 out.flush();
+                if (cut) {
+                    Thread.sleep(300); // the database acts on it
+                    refuse();
+                    return;
+                }
             }
         } catch (IOException e) {
             // cut

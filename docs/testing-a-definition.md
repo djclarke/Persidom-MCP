@@ -124,8 +124,8 @@ java -jar persidom-mcp-server.jar --definition my-server --test --writes none
 reaches the database. The server offers no write tools in that run, as when it is served with `--writes none`.
 
 Write tests need an account that may write, even though nothing is kept. Without `--writes none`, a write test whose
-account may not make a change (the database answers `PERMISSION_DENIED`) is also reported as skipped, with the
-reason, rather than failed. To skip a test on purpose, give it `skip: <reason>`.
+account may not make a change (the call answers `PERMISSION_DENIED`, or `UNAVAILABLE` with `reason: read_only`) is also
+reported as skipped, with the reason, rather than failed. To skip a test on purpose, give it `skip: <reason>`.
 
 Keys the database generates from a sequence or identity column are used up by rolled-back creates, as by any
 rolled-back insert, so a generated id can skip numbers. Assert on keys from earlier steps (`${order.item.id}`), not

@@ -153,7 +153,8 @@ schema.
 | `NOT_FOUND` | No row with that key |
 | `LIMIT_EXCEEDED`, `TIMEOUT` | Over a configured limit |
 | `BUSY` | Every database connection stayed in use. Wait a few seconds and retry once ([Connections](connections-and-monitoring.md#busy)) |
-| `DATABASE_ERROR` | The database refused the query. The message never carries SQL or credentials |
+| `UNAVAILABLE` | The database is down or doesn't answer. The call isn't at fault: tell the user, and retry at most once, after `details.retryAfterSeconds` ([Database outages](connections-and-monitoring.md#database-outages)) |
+| `DATABASE_ERROR` | The database refused the query. The message never carries SQL or credentials. `details.requestId` finds the call in the [audit log](audit.md) |
 
 Write tools add their own codes ([Writes](writes-and-locking.md#errors)).
 

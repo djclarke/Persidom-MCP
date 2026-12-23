@@ -44,10 +44,12 @@ public final class Health {
     public Status ready() {
         ConnectionGate gate = model.connections();
         DatabaseCheck.State database = model.databaseCheck().check();
-        boolean up = database != DatabaseCheck.State.DOWN;
+        // Busy with calls that hang is not ready: one of them already found the database down.
+        boolean up = database != DatabaseCheck.State.DOWN
+                && !(database == DatabaseCheck.State.BUSY && model.outage().isDown());
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("status", up ? "UP" : "DOWN");
-        if (database == DatabaseCheck.State.BUSY) {
+        if (up && database == DatabaseCheck.State.BUSY) {
             details.put("busy", true);
         }
         details.put("pool", Map.of("max", gate.settings().max(), "inUse", gate.inUse(), "waiting", gate.waiting(),

@@ -13,6 +13,7 @@
 package io.github.djclarke.persidom.model;
 
 import java.sql.SQLException;
+import java.util.concurrent.TimeUnit;
 
 import org.eclipse.persistence.internal.databaseaccess.Accessor;
 import org.eclipse.persistence.internal.sessions.AbstractSession;
@@ -36,17 +37,22 @@ final class ConnectionHealth extends ServerPlatformBase {
 
     /** How long a connection may take to prove that it is alive. */
     static final int VALID_SECONDS = 2;
+    /** How long a dead connection may take to close: over TLS, closing waits for the database's goodbye. */
+    private static final int CLOSE_MILLIS = 100;
 
-    private ConnectionHealth(DatabaseSession session) {
+    private final DatabaseOutage outage;
+
+    private ConnectionHealth(DatabaseSession session, DatabaseOutage outage) {
         super(session);
+        this.outage = outage;
         disableRuntimeServices(); // as EclipseLink's NoServerPlatform, the default outside an application server
         disableJTA();
     }
 
     /** Turns the check on. Called before the session logs in. */
-    static void checkOnError(org.eclipse.persistence.sessions.Session session) {
+    static void checkOnError(org.eclipse.persistence.sessions.Session session, DatabaseOutage outage) {
         Server server = (Server) session;
-        server.setServerPlatform(new ConnectionHealth(server));
+        server.setServerPlatform(new ConnectionHealth(server, outage));
         server.getLogin().setConnectionHealthValidatedOnError(true);
     }
 
@@ -54,7 +60,33 @@ final class ConnectionHealth extends ServerPlatformBase {
     public boolean wasFailureCommunicationBased(SQLException exception, Accessor connection,
                                                 AbstractSession sessionForProfile) {
         java.sql.Connection jdbc = connection.getConnection();
-        return jdbc != null && !isValid(jdbc);
+        if (jdbc == null) {
+            return false;
+        }
+        boolean dead = isDead(jdbc, exception);
+        if (dead) { // EclipseLink closes it next
+            BoundedConnector.limitWaits(jdbc, CLOSE_MILLIS);
+        }
+        return dead;
+    }
+
+    private boolean isDead(java.sql.Connection jdbc, SQLException exception) {
+        if (exception != null && DatabaseFailure.of(exception) == DatabaseFailure.TIMEOUT) {
+            outage.hung();
+            return true;
+        }
+        // While the database hangs, each of the pool's other connections would take VALID_SECONDS to fail its check.
+        if (exception == null && outage.justHung()) {
+            return true;
+        }
+        long start = System.nanoTime();
+        if (isValid(jdbc)) {
+            return false;
+        }
+        if (exception == null && System.nanoTime() - start >= TimeUnit.SECONDS.toNanos(VALID_SECONDS)) {
+            outage.hung();
+        }
+        return true;
     }
 
     static boolean isValid(java.sql.Connection connection) {

@@ -29,13 +29,13 @@ and [2.10](../design/server-definition.md#210-change-history-and-change-records)
 | `caller` | The token's subject over HTTP, or `audit.caller` on stdio (default: the OS user) |
 | `client`, `tenant` | The token's client id, when known |
 | `tool`, `kind` | The tool, and `read`, `create`, `update` or `delete` |
-| `outcome` | `ok`, or the error code (`CONFLICT`, `BUSY`, ...) |
+| `outcome` | `ok`, or the error code (`CONFLICT`, `BUSY`, `UNAVAILABLE`, ...) |
 | `ms`, `waitMs` | Time taken, and time spent waiting for a database connection (only when there was a wait) |
 | `dbSession` | On PostgreSQL, the process ids of the database sessions the call used ([below](#following-a-call-into-the-database)) |
 | `rows` | Items or report rows returned, or 1 for a single item or a write |
 | `arguments` | The call's arguments, with values masked (below) |
 | `test` | `true` for a call made by a [definition test](testing-a-definition.md), which was rolled back |
-| `change` | For a successful write: action, entity, key, versions before and after, and attribute names |
+| `change` | For a successful write: action, entity, key, versions before and after, and attribute names. With `"commit": "unknown"`, the connection was lost as the change committed, so [it may not have been made](writes-and-locking.md#when-a-writes-outcome-is-unknown) |
 | `definition` | The definition's fingerprint |
 
 Failed calls and calls to unknown tools are logged too. Requests the server refuses before any tool runs, over HTTP,

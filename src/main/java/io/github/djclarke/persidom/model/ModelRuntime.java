@@ -69,6 +69,12 @@ public final class ModelRuntime implements AutoCloseable {
     /** EclipseLink descriptor or mapping property carrying a human description for agents. */
     public static final String DESCRIPTION_PROPERTY = "mcp.description";
 
+    /** How long past the query timeout a connection waits for the database before it is given up. */
+    static final int NETWORK_MARGIN_SECONDS = 5;
+
+    /** Between EclipseLink's attempts to reconnect. Its default of 5 s made a call to a stopped database take 10 s. */
+    private static final int RECONNECT_DELAY_MILLIS = 250;
+
     private final ServerDefinition definition;
     private final JdbcDrivers drivers;
     private final URLClassLoader resourceLoader;
@@ -139,7 +145,8 @@ public final class ModelRuntime implements AutoCloseable {
                                            boolean tenantPerCaller) {
         Descriptor.Pool pool = definition.descriptor().connection().pool().resolve("host");
         ModelRuntime model = startWith(definition, JdbcDrivers.load(null), pool, null, false,
-                new HostDataSource(dataSource));
+                new HostDataSource(dataSource, networkTimeoutMillis(
+                        definition.descriptor().limits().queryTimeoutSeconds())));
         model.tenantPerCaller = tenantPerCaller;
         return model;
     }
@@ -176,6 +183,10 @@ public final class ModelRuntime implements AutoCloseable {
         URLClassLoader resourceLoader = new URLClassLoader(
                 new URL[] {toUrl(definition.directory())}, ModelRuntime.class.getClassLoader());
         DynamicClassLoader dcl = new EntityClassLoader(resourceLoader);
+
+        DatabaseOutage outage = new DatabaseOutage();
+        int networkMillis = networkTimeoutMillis(d.limits().queryTimeoutSeconds());
+        BoundedConnector[] connector = new BoundedConnector[1];
 
         Map<String, Object> props = new HashMap<>();
         props.put(PersistenceUnitProperties.CLASSLOADER, dcl);
@@ -230,7 +241,14 @@ public final class ModelRuntime implements AutoCloseable {
             if (postgres) {
                 session.getEventManager().addListener(tag);
             }
-            ConnectionHealth.checkOnError(session);
+            ConnectionHealth.checkOnError(session, outage);
+            org.eclipse.persistence.sessions.DatabaseLogin login =
+                    (org.eclipse.persistence.sessions.DatabaseLogin) session.getLogin();
+            login.setDelayBetweenConnectionAttempts(RECONNECT_DELAY_MILLIS);
+            if (hostDataSource == null) {
+                login.setConnector(connector[0] =
+                        new BoundedConnector(login.getConnector(), networkMillis, outage));
+            }
         });
 
         // EclipseLink shares one deployed session between factories with the same unit name and connection
@@ -308,6 +326,10 @@ public final class ModelRuntime implements AutoCloseable {
         ModelRuntime model = new ModelRuntime(definition, drivers, resourceLoader, emf,
                 Collections.unmodifiableMap(entities), gate, telemetry, offline);
         model.kindsApplied = List.copyOf(kindsApplied);
+        model.outage = outage;
+        if (connector[0] != null) {
+            connector[0].started();
+        }
         model.sessionTag = postgres ? tag : null;
         model.databaseCheck = hostDataSource != null ? DatabaseCheck.of(gate, hostDataSource)
                 : DatabaseCheck.of(gate, session.getDefaultConnectionPool());
@@ -404,6 +426,21 @@ public final class ModelRuntime implements AutoCloseable {
     /** Whether the database answers now, for health checks (docs 5.5). */
     public DatabaseCheck databaseCheck() {
         return databaseCheck;
+    }
+
+    private DatabaseOutage outage;
+
+    /** What calls found out about the database, so that they fail at once while it is down (docs 5.6). */
+    public DatabaseOutage outage() {
+        return outage;
+    }
+
+    /**
+     * The longest wait for the database's answer: past the query timeout, so that a slow query on a healthy database
+     * ends with its own error first. 0, no limit, when queries have none.
+     */
+    static int networkTimeoutMillis(int queryTimeoutSeconds) {
+        return queryTimeoutSeconds <= 0 ? 0 : (queryTimeoutSeconds + NETWORK_MARGIN_SECONDS) * 1000;
     }
 
     /** Metrics for this definition; {@link Telemetry#NONE} when monitoring is off (docs 5.5.1). */

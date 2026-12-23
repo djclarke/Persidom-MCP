@@ -303,13 +303,17 @@ public final class McpServerFactory {
                     + "changed since you read it and nothing was written: read it again (details.refresh names the "
                     + "call), compare it with the change you meant, tell the user what is different, and retry only "
                     + "if the change still applies to the new state, asking the user when unsure. Each "
-                    + "write returns the new version, so you can make a follow-up change without reading again.\n");
+                    + "write returns the new version, so you can make a follow-up change without reading again. "
+                    + "UNAVAILABLE with outcome unknown means a write may or may not have been made: never repeat it "
+                    + "before you have read the data again and asked the user.\n");
         }
         sb.append("Use list_entities and describe_entity to learn the model, query_entities with a structured "
                 + "filter to find rows, and page with nextCursor. When you need related rows for many items, ask for "
                 + "them in the same call with select paths through the relationship, not with one call per item. "
                 + "When you call these tools from code, run at most "
-                + atOnce(model) + " calls at a time, and on BUSY wait before you retry. Results only include what "
+                + atOnce(model) + " calls at a time, and on BUSY wait before you retry. UNAVAILABLE "
+                + "means the database is down, not that your call is wrong: tell the user, and retry at most once, after "
+                + "details.retryAfterSeconds. list_entities and describe_entity still work then. Results only include what "
                 + "the server's database account can read.");
         return sb.toString();
     }

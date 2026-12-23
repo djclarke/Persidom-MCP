@@ -25,7 +25,6 @@ import java.util.function.Function;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
-import jakarta.persistence.QueryTimeoutException;
 
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.dynamic.DynamicEntity;
@@ -57,6 +56,8 @@ import io.github.djclarke.persidom.write.NamedWrite;
 import io.github.djclarke.persidom.json.EntityJson;
 import io.github.djclarke.persidom.model.ActiveCall;
 import io.github.djclarke.persidom.model.ConnectionGate;
+import io.github.djclarke.persidom.model.DatabaseFailure;
+import io.github.djclarke.persidom.model.DatabaseOutage;
 import io.github.djclarke.persidom.model.EntityKind;
 import io.github.djclarke.persidom.model.KeyGeneration;
 import io.github.djclarke.persidom.model.ModelRuntime;
@@ -92,6 +93,7 @@ public final class ToolService {
         final Set<Integer> sessions = new LinkedHashSet<>(2);
         Change change;
         long waitedMillis;
+        boolean commitUnknown;
 
         Call(CallContext context) {
             this.context = context;
@@ -719,6 +721,9 @@ public final class ToolService {
                 tenantOf(c);
             }
             if (outer == null && usesDatabase(name)) {
+                if (!model.outage().over(() -> model.databaseCheck().check())) {
+                    throw unavailable(model.outage().reason(), call);
+                }
                 permit = admit(call);
             }
             if (shared != null) {
@@ -729,17 +734,21 @@ public final class ToolService {
             return result;
         } catch (ToolException e) {
             outcome = e.code().name();
+            if (e.code() == ToolException.Code.UNAVAILABLE && e.getCause() != null) { // a write whose commit was cut off
+                call.commitUnknown = true;
+                e.details().put("requestId", c.requestId());
+                logDatabaseError(name, call, e.getCause());
+                DatabaseFailure why = DatabaseFailure.of(e.getCause());
+                if (why != null && why.isOutage()) {
+                    model.outage().failed(why);
+                }
+            }
             throw e;
-        } catch (QueryTimeoutException e) {
-            outcome = "TIMEOUT";
-            throw new ToolException(ToolException.Code.TIMEOUT,
-                    "The query took longer than " + limits.queryTimeoutSeconds() + "s; narrow the filter");
         } catch (PersistenceException | DatabaseException e) {
-            outcome = "DATABASE_ERROR";
-            AUDIT.warn("Database error in {} (request {}, database session {}, SQLState {}): {}", name, c.requestId(),
-                    call.sessions, sqlState(e), e.toString().replace("\n", " "));
-            // Never pass SQL, connection details or driver messages back to the agent.
-            throw new ToolException(ToolException.Code.DATABASE_ERROR, "The database reported an error");
+            ToolException error = databaseError(name, e, call);
+            outcome = error.code().name();
+            logDatabaseError(name, call, e);
+            throw error;
         } finally {
             if (permit != null) {
                 permit.close();
@@ -756,9 +765,63 @@ public final class ToolService {
             }
             if (audit) {
                 auditLog.write(record(name, safeArgs, c, outcome, (System.nanoTime() - start) / 1_000_000, result,
-                        call.change, call.waitedMillis, call.sessions));
+                        call));
             }
         }
+    }
+
+    private static void logDatabaseError(String tool, Call call, Throwable e) {
+        AUDIT.warn("Database error in {} (request {}, database session {}, SQLState {}): {}", tool,
+                call.context.requestId(), call.sessions, sqlState(e), e.toString().replace("\n", " "));
+    }
+
+    /**
+     * A database failure as the agent sees it (spec 4.2): what it can do about it, and never SQL, connection details
+     * or driver messages. The request id is the one in the audit record and the server's log.
+     */
+    private ToolException databaseError(String name, RuntimeException e, Call call) {
+        DatabaseFailure why = DatabaseFailure.of(e);
+        if (why == null) {
+            return new ToolException(ToolException.Code.DATABASE_ERROR, "The database reported an error",
+                    Map.of("requestId", call.context.requestId()));
+        }
+        if (why.isOutage()) {
+            model.outage().failed(why);
+        }
+        if (why != DatabaseFailure.STATEMENT_TIMEOUT) {
+            return unavailable(why, call);
+        }
+        Tool tool = tools.get(name);
+        return new ToolException(ToolException.Code.TIMEOUT, tool == null || tool.kind() == Kind.READ
+                ? "The query took longer than " + limits.queryTimeoutSeconds() + "s; narrow the filter"
+                : "The database gave up on this change: it took too long, or waited too long for a row that another "
+                        + "user is changing. Nothing was changed. Retry once; if it fails again, tell the user");
+    }
+
+    /**
+     * The database can't be used now (spec 4.2). Only for calls that read or changed nothing: a write cut off while
+     * it committed gets its own error ({@link NamedWrite}).
+     */
+    private ToolException unavailable(DatabaseFailure why, Call call) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        if (why == DatabaseFailure.READ_ONLY) {
+            details.put("reason", "read_only");
+            details.put("requestId", call.context.requestId());
+            return new ToolException(ToolException.Code.UNAVAILABLE, "The database accepts no changes from this "
+                    + "server. Nothing was changed. Either the database is read-only for now, as during maintenance or "
+                    + "after a failover, or the server's database account is read-only. Reads still work. Do not "
+                    + "retry now: tell the user, who can try again later or ask the data owner which it is", details);
+        }
+        DatabaseOutage outage = model.outage();
+        boolean timeout = why == DatabaseFailure.TIMEOUT;
+        int wait = outage.retryAfterSeconds();
+        details.put("reason", timeout ? "timeout" : "unreachable");
+        details.put("retryAfterSeconds", wait);
+        details.put("requestId", call.context.requestId());
+        return new ToolException(ToolException.Code.UNAVAILABLE, (timeout ? "The database has stopped answering"
+                : "The database can't be reached") + ". Nothing was read or changed, and nothing is wrong with your "
+                + "call. Tell the user that the database is unavailable. Retry the same call at most once, after "
+                + wait + " seconds or when the user asks", details);
     }
 
     /** The database's own code for the failure, such as 57014 for a cancelled query; null when it gave none. */
@@ -816,6 +879,14 @@ public final class ToolService {
             admission = new ConnectionGate.Admission(null, ConnectionGate.Refusal.TIMEOUT);
         }
         Descriptor.Pool pool = gate.settings();
+        // While this call waited, one that held a connection found the database down.
+        if (model.outage().isDown()) {
+            if (admission.admitted()) {
+                admission.permit().close();
+            }
+            call.waitedMillis = admission.admitted() ? admission.permit().waitedMillis() : 0;
+            throw unavailable(model.outage().reason(), call);
+        }
         if (!admission.admitted()) {
             boolean full = admission.refusal() == ConnectionGate.Refusal.QUEUE_FULL;
             model.telemetry().connectionTimeout();
@@ -839,8 +910,10 @@ public final class ToolService {
 
     /** One audit record (spec 5.5): who, what, how it ended, and how much data it returned or changed. */
     private Map<String, Object> record(String name, Map<String, Object> args, CallContext c, String outcome, long ms,
-                                       Map<String, Object> result, Change change, long waitedMillis,
-                                       Set<Integer> sessions) {
+                                       Map<String, Object> result, Call call) {
+        Change change = call.change;
+        long waitedMillis = call.waitedMillis;
+        Set<Integer> sessions = call.sessions;
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("time", OffsetDateTime.now().toString());
         r.put("event", "tool_call");
@@ -883,6 +956,9 @@ public final class ToolService {
             putIfNotNull(ch, "values", change.values());
             if (changeTable != null) {
                 ch.put("table", changeTable.table());
+            }
+            if (call.commitUnknown) {
+                ch.put("commit", "unknown"); // the connection was lost while it committed
             }
             r.put("change", ch);
         }
