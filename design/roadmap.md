@@ -53,6 +53,7 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
   ~~[M18](#database-outages-and-maintenance-spec-server-definition-42-49-56) ([#193](https://github.com/djclarke/Persidom-MCP/issues/193))~~ (done),
   ~~[M19](#database-outages-and-maintenance-spec-server-definition-42-49-56) ([#194](https://github.com/djclarke/Persidom-MCP/issues/194))~~ (done),
   ~~[M20](#database-outages-and-maintenance-spec-server-definition-42-49-56) ([#195](https://github.com/djclarke/Persidom-MCP/issues/195))~~ (done),
+  ~~[M26](#database-outages-and-maintenance-spec-server-definition-42-49-56) ([#295](https://github.com/djclarke/Persidom-MCP/issues/295), added 2026-12-23)~~ (done),
   and enterprise integration ([below](#enterprise-integration), added 2026-12-21):
   ~~[F1](#enterprise-integration) ([#202](https://github.com/djclarke/Persidom-MCP/issues/202), caller in the database session)~~ (done),
   [F3](#enterprise-integration) ([#203](https://github.com/djclarke/Persidom-MCP/issues/203), per-tool and per-entity access) and
@@ -410,6 +411,7 @@ HTTP 500 page or hang (fixed by M17). The rule throughout: never a blind retry o
 | M23 | 🔜 | Declared maintenance: an administrator writes a small control file that a running server reads every few seconds. Calls then get `UNAVAILABLE` `reason: maintenance` with `until` and the administrator's message, running calls finish, and pooled connections close. `from` and `until` schedule a window ahead of time ([#283](https://github.com/djclarke/Persidom-MCP/issues/283)) | Next | For 0.3.0 (Doug, 2026-12-23). Needs M18. Design: [spec 5.9](server-definition.md#59-operator-control-file-proposed-2026-12-23-roadmap-m23-and-m25), [decision S37](decisions.md#s37-the-operator-control-file); still open: [S37](open-questions.md#s37-details-of-the-operator-control-file). A server that restarts while the database is down also needs M22. |
 | M24 | ⏳ | Serve `reference` entities from the shared cache while the database is down, marked `stale: true` with the time they were read | Later | Today `find_entity` on a `reference` entity still queries the database, so the cache gives no availability. Key lookups would check the cache first. |
 | M25 | 🔜 | Live throttling: `throttle.maxCalls` in the same control file lowers how many calls use the database at once, without a restart; past it, `BUSY` with `reason: throttled` ([#283](https://github.com/djclarke/Persidom-MCP/issues/283)) | Next | For 0.3.0, with M23. Raised by Doug, 2026-12-23. Per instance, like `pool.max`, which it can lower but never raise. |
+| M26 | ✅ | ~~Let running calls finish when an HTTP server stops: take no new requests, and wait up to 25 seconds for the running ones ([#295](https://github.com/djclarke/Persidom-MCP/issues/295))~~ | Next, 0.2.0 | **Done** (2026-12-23). Before, a write running during a restart was saved but its caller got a dropped connection. Jetty's `GracefulHandler` and stop timeout; no new library. `ShutdownTest`. An embedded server stops with its host, which decides how long to wait. |
 
 ## Load testing
 

@@ -280,6 +280,7 @@ final class HostedCommand {
                     # Shares Keycloak's network, so that http://localhost:%8$d is Keycloak for the server as well as for the
                     # browser. The server's port is therefore published below.
                     network_mode: "service:keycloak"
+                    stop_grace_period: 30s      # running calls get up to 25 seconds to finish
                     depends_on:
                       - keycloak
 

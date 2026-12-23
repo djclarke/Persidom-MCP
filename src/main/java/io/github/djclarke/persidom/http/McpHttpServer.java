@@ -33,6 +33,7 @@ import org.eclipse.jetty.server.Request;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.server.handler.DoSHandler;
+import org.eclipse.jetty.server.handler.GracefulHandler;
 import org.eclipse.jetty.util.thread.QueuedThreadPool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,6 +66,12 @@ public final class McpHttpServer implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(McpHttpServer.class);
     static final String METADATA_PATH = "/.well-known/oauth-protected-resource";
+
+    /**
+     * How long stopping waits for running calls (roadmap M26). Without it a write could be saved and its answer lost.
+     * Under the 30 seconds that Kubernetes gives a container to stop.
+     */
+    static final Duration STOP_TIMEOUT = Duration.ofSeconds(25);
 
     private final Settings settings;
     private final McpEndpoint endpoint;
@@ -240,11 +247,10 @@ public final class McpHttpServer implements AutoCloseable {
         context.addServlet(metadata, METADATA_PATH);
         context.addServlet(metadata, METADATA_PATH + "/*");
         context.addServlet(new ServletHolder("health", new HealthServlet(new Health(model))), "/health/*");
-        if (settings.perSource() != null) {
-            jetty.setHandler(perSourceLimit(context, settings.perSource(), events));
-        } else {
-            jetty.setHandler(context);
-        }
+        // Counts running requests, so that stopping waits for them.
+        jetty.setHandler(new GracefulHandler(settings.perSource() == null ? context
+                : perSourceLimit(context, settings.perSource(), events)));
+        jetty.setStopTimeout(STOP_TIMEOUT.toMillis());
         try {
             jetty.start();
         } catch (Exception e) {
@@ -310,6 +316,7 @@ public final class McpHttpServer implements AutoCloseable {
         return settings;
     }
 
+    /** Takes no new requests, waits up to {@link #STOP_TIMEOUT} for the running ones, then stops. */
     @Override
     public void close() {
         try {

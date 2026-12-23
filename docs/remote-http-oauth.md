@@ -177,6 +177,22 @@ timeout of 4 seconds or more if you want the JSON answer; a shorter timeout fail
 database restart, readiness replaces the dead connections it finds and answers `200`. See
 [Connections, pool and monitoring](connections-and-monitoring.md).
 
+## Stopping and restarting
+
+An upgrade or a new definition needs a restart. When the server is told to stop (`SIGTERM`, as `docker stop` and
+Kubernetes send), it takes no new requests, lets the running calls finish, and then exits. It waits only as long as
+they need, and at most 25 seconds.
+
+Give it 30 seconds before the process is killed. A call that is cut off gets no answer, even when its change was saved.
+
+| Where it runs | Grace period |
+|---|---|
+| Kubernetes | 30 seconds by default, so nothing to set (`terminationGracePeriodSeconds`) |
+| Docker Compose | 10 seconds by default: set `stop_grace_period: 30s` on the server |
+| `docker stop` | 10 seconds by default: use `docker stop -t 30` |
+
+A server inside your own application stops with it, so set the wait there.
+
 ## Setting up Keycloak
 
 For your own definition, `repo hosted` writes a realm and a Compose file that runs it beside your server
