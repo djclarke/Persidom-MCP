@@ -210,6 +210,8 @@ defs/sales/
 - Columns that look like stored credentials are left out, and personal or payment data is listed. See
   [Passwords, tokens and personal data](#passwords-tokens-and-personal-data).
 - Columns of types the server can't represent (`uuid`, `xml` and similar) are skipped with a warning in the README.
+- On MariaDB and MySQL, unsigned integers get a type that holds every value. See
+  [MariaDB and MySQL](connections-and-monitoring.md#mariadb-and-mysql).
 
 ### Passwords, tokens and personal data
 

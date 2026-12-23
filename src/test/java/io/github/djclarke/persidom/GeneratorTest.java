@@ -201,6 +201,35 @@ class GeneratorTest {
         assertEquals(java.sql.Types.INTEGER, SchemaReader.jdbcType(java.sql.Types.INTEGER, null));
     }
 
+    /** As the MariaDB and MySQL drivers report them; MySqlMariaDbTest checks the values on a real server. */
+    @Test
+    void unsignedIntegersGetATypeThatHoldsEveryValue() {
+        assertEquals("Integer", javaType(java.sql.Types.TINYINT, "TINYINT UNSIGNED", 3));
+        assertEquals("Integer", javaType(java.sql.Types.SMALLINT, "SMALLINT UNSIGNED", 5));
+        assertEquals("Integer", javaType(java.sql.Types.INTEGER, "MEDIUMINT UNSIGNED", 8));
+        assertEquals("Long", javaType(java.sql.Types.INTEGER, "INT UNSIGNED", 10));
+        assertEquals("Long", javaType(java.sql.Types.INTEGER, "INT UNSIGNED ZEROFILL", 10));
+        assertEquals("Long", javaType(java.sql.Types.INTEGER, "INTEGER UNSIGNED", 10), "as a result set reports it");
+        assertEquals("java.math.BigInteger", javaType(java.sql.Types.BIGINT, "BIGINT UNSIGNED", 20));
+        // MariaDB's driver 3.5.1 already reports the larger JDBC type for a result set.
+        assertEquals("Integer", javaType(java.sql.Types.INTEGER, "SMALLINT UNSIGNED", 5));
+        assertEquals("Long", javaType(java.sql.Types.BIGINT, "INTEGER UNSIGNED", 10));
+        assertEquals("java.math.BigInteger", javaType(java.sql.Types.DECIMAL, "BIGINT UNSIGNED", 20));
+        assertEquals("Integer", javaType(java.sql.Types.INTEGER, "INT", 10));
+        assertEquals("Long", javaType(java.sql.Types.BIGINT, "BIGINT", 19));
+        assertEquals("Integer", javaType(java.sql.Types.INTEGER, null, 10));
+
+        assertEquals("Integer", javaType(java.sql.Types.DATE, "YEAR", 4));
+        assertEquals("java.time.LocalDate", javaType(java.sql.Types.DATE, "DATE", 10));
+        assertEquals("Boolean", javaType(java.sql.Types.BIT, "BIT", 1));
+        assertEquals(null, javaType(java.sql.Types.BIT, "BIT", 8), "a string of bits is not true or false");
+    }
+
+    private static String javaType(int jdbcType, String typeName, int size) {
+        return DefinitionGenerator.javaType(new SchemaModel.Column("C", jdbcType, typeName, size, 0, true, null, false,
+                null));
+    }
+
     @Test
     void versionColumnsNamedInTheSelection() throws Exception {
         Path sel = dir.resolve("versions.yaml");

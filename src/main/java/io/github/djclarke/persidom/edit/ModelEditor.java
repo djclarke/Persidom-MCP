@@ -1163,6 +1163,11 @@ public final class ModelEditor {
             throw new DefinitionException(entity + "." + attribute + " is not a basic attribute");
         }
         String type = a.getAttribute("attribute-type").replace("java.lang.", "");
+        if (type.equals("java.math.BigInteger") || type.equals("BigInteger")) {
+            // A BIGINT UNSIGNED column (MySQL, MariaDB). A version counts changes and never passes a Long.
+            type = "Long";
+            a.setAttribute("attribute-type", type);
+        }
         if (!List.of("Integer", "Long", "int", "long").contains(type)) {
             throw new DefinitionException(entity + "." + attribute + " is " + (type.isEmpty() ? "untyped" : type)
                     + "; a version must be an integer attribute");

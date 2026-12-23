@@ -1018,7 +1018,7 @@ Agents commonly lose precision on decimals and confuse time zones, so every serv
 |---|---|---|---|---|
 | `DECIMAL`, `NUMERIC` | `BigDecimal` | **string**, plain notation, scale as stored | `{"type":"string","format":"decimal","scale":2}` | `"1234.50"` |
 | `REAL`, `FLOAT`, `DOUBLE` | `Float`, `Double` | number | `{"type":"number"}` | `0.25` |
-| `SMALLINT`, `INTEGER`, `BIGINT` | `Integer`, `Long` | number | `{"type":"integer"}` | `1042` |
+| `SMALLINT`, `INTEGER`, `BIGINT` | `Integer`, `Long`; `BigInteger` for `BIGINT UNSIGNED` | number | `{"type":"integer"}` | `1042` |
 | `DATE` | `LocalDate` | string, ISO-8601 date | `format: date` | `"2026-11-23"` |
 | `TIME` | `LocalTime` | string, ISO-8601 local time | `format: local-time` | `"08:44:00"` |
 | `TIMESTAMP` | `LocalDateTime` | string, ISO-8601 local date-time, **no zone** | `format: local-date-time` | `"2026-11-23T08:44:00"` |
@@ -1787,7 +1787,7 @@ Column, key and foreign key metadata is never read for tables outside the select
 ```
 
 - **Entities:** one VIRTUAL entity per selected table with a key. Table names become `UpperCamel` (`ORDER_LINE` → `OrderLine`) and columns become `lowerCamel`. Names are not singularized: renaming `Orders` to `Order` is the skill's first suggestion. A schema is written on `<table>` only when the selection names schemas.
-- **Types** come from `java.sql.Types`: integers → `Integer`/`Long`, `DECIMAL` with scale → `BigDecimal`, `DATE`/`TIME`/`TIMESTAMP` → `java.time`, character → `String`, binary → `byte[]`. A distinct type (a PostgreSQL `DOMAIN`, such as AdventureWorks' `Phone`) maps as the type it is based on (`SOURCE_DATA_TYPE`). A column of another type (`uuid`, `xml`, ...) is skipped with a warning.
+- **Types** come from `java.sql.Types`: integers → `Integer`/`Long`, `DECIMAL` with scale → `BigDecimal`, `DATE`/`TIME`/`TIMESTAMP` → `java.time`, character → `String`, binary → `byte[]`. A distinct type (a PostgreSQL `DOMAIN`, such as AdventureWorks' `Phone`) maps as the type it is based on (`SOURCE_DATA_TYPE`). MySQL and MariaDB report an unsigned integer as the signed type with `UNSIGNED` in its name; it gets the next larger type (`INT UNSIGNED` → `Long`, `BIGINT UNSIGNED` → `BigInteger`, or `Long` for a version column), and `YEAR` maps to `Integer`. A column of another type (`uuid`, `xml`, `BIT(n)` over one bit, ...) is skipped with a warning.
 - **Stored credentials are left out** (*built 2026-12-22*, roadmap SK16): a column whose name says it holds a password, its hash or salt, a token, a secret or a credential key is not mapped, and is named in the `init` output and the README.
   - The type decides doubtful names: dates, flags, small numbers and texts of up to 3 characters never count, and a larger whole number counts only when the name ends in the credential word. A name ending in `id`, `type`, `count` and similar describes a credential and stays.
   - A foreign key to a column that is not a credential itself stays: `API_KEY` referencing `API_KEYS.ID`.

@@ -36,6 +36,7 @@ import org.eclipse.persistence.sequencing.Sequence;
 import org.eclipse.persistence.sequencing.TableSequence;
 import org.eclipse.persistence.sequencing.UUIDSequence;
 
+import io.github.djclarke.persidom.generate.SchemaReader;
 import io.github.djclarke.persidom.query.Mappings;
 
 /**
@@ -284,10 +285,15 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
     public static Column column(Connection c, DatabaseTable table, String column) throws SQLException {
         DatabaseMetaData md = c.getMetaData();
         String schema = table.getTableQualifier().isEmpty() ? null : table.getTableQualifier();
+        String catalog = SchemaReader.catalogOf(c);
+        if (catalog != null && schema != null) { // the qualifier names another database of the server
+            catalog = schema;
+            schema = null;
+        }
         for (String t : variants(table.getName())) {
             for (String s : schema == null ? java.util.Collections.<String>singletonList(null) : variants(schema)) {
                 for (String col : variants(column)) {
-                    try (ResultSet rs = md.getColumns(null, s, t, col)) {
+                    try (ResultSet rs = md.getColumns(catalog, s, t, col)) {
                         if (rs.next()) {
                             String def = rs.getString("COLUMN_DEF");
                             String auto;
