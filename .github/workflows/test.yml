@@ -13,7 +13,7 @@
 # Runs the whole test suite (mvn verify) on every pull request and every push to main, so a change is checked
 # before it merges, not first by the release workflow. The suite needs no database server: it uses H2. The
 # chinook-postgresql job also runs the Chinook music store's definition tests on PostgreSQL, the samples' database, and
-# the mariadb and mysql jobs run MySqlMariaDbTest on those databases.
+# the mariadb and mysql jobs run MySqlMariaDbTest on those databases. The skills job checks the design-time skill's format.
 #
 # Java versions (roadmap V1, #206; docs/running-the-jvm.md#tested-java-versions): the suite runs on Eclipse Temurin
 # 21 (the minimum, and the runtime packages bundle) and 25 (the current LTS), and both must pass. The classes are
@@ -76,6 +76,21 @@ jobs:
           name: surefire-reports-java${{ matrix.java }}
           path: target/surefire-reports/
           retention-days: 7
+
+  # The Agent Skills format, with its reference validator (roadmap N4). SkillFilesTest, in the suite above, checks the size
+  # of each SKILL.md and that it lists its reference files.
+  skills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: etc/skills/requirements.txt
+      - run: pip install -r etc/skills/requirements.txt
+      - name: Validate every skill
+        run: for skill in skills/*/; do agentskills validate "$skill" || exit 1; done
 
   # Advisory: the same suite on the latest GA Java release (roadmap V1), so a problem on a new Java release shows
   # up before it becomes the next LTS. A failure here is a finding to open an issue for, not a blocked merge or
