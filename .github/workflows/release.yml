@@ -42,14 +42,14 @@ jobs:
       matrix:
         java: ["25"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
       # Restores the test workflow's cache for this Java version but never saves one, so the release adds no
       # cache of its own (and can't race the test workflow for a key).
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository
           key: maven-verify-java${{ matrix.java }}-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
@@ -62,6 +62,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write          # create the draft release and upload its assets
+      id-token: write          # prove to Sigstore which workflow run signs the attestation
+      attestations: write      # store the attestation on this repository
     env:
       VERSION: ${{ inputs.version }}
       TAG: v${{ inputs.version }}
@@ -69,7 +71,7 @@ jobs:
       JAVA_TESTED: "Java 21 and Java 25"
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check the version is not released
         run: |
@@ -78,7 +80,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -129,6 +131,26 @@ jobs:
       # the pin-release workflow deletes it.
       - name: Push the release commit
         run: git push --force origin "$COMMIT:refs/heads/release/draft-$TAG"
+
+      # Signed proof of which workflow, repository and commit built each file (roadmap F5, #204). It is made here, by
+      # the run that builds the files, and not on publishing. The attestation is public even while the release is a
+      # draft: it has the files' names and SHA-256, never their contents. It names main's commit ($GITHUB_SHA), which
+      # the release commit is on top of.
+      - name: Attest the build provenance of every file
+        id: attest
+        uses: actions/attest@v4
+        with:
+          subject-path: target/release/*
+
+      # The same check users run (docs/getting-started.md, "Check where a download was built"), before anyone gets a draft.
+      - name: Verify the attestation
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          for file in target/release/*; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --bundle "$BUNDLE" \
+                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          done
 
       - name: Create the draft release
         run: |

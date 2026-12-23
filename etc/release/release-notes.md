@@ -55,6 +55,10 @@ Persidom MCP @VERSION@, built from @COMMIT@.
   ([Following a call into the database](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/audit.md#following-a-call-into-the-database)).
 - **JVM settings.** Desktop bundles and container images come with memory settings, and
   [Running the JVM](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/running-the-jvm.md) helps you size your own.
+- **Proof of what you run.** Every release now has a list of the libraries in the runtime (SBOM) and signed build
+  provenance for each file. The SBOM links to a VEX file, which says which reported vulnerabilities don't affect the
+  runtime, and why
+  ([Check where a download was built](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/getting-started.md#check-where-a-download-was-built)).
 - **Fixed:** a container image packaged with `metrics: none` could not start.
 
 ### Building and maintaining a definition
@@ -112,6 +116,7 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 |---|---|
 | `persidom-mcp-server-@VERSION@.jar` | The runtime: one JAR with all its dependencies. Needs Java 21 or later; tested on @JAVA_TESTED@ (Eclipse Temurin). |
 | `persidom-mcp-skills-@VERSION@.zip` | The design-time skills in [Agent Skills](https://agentskills.io) format, one folder per skill. Unzip into your agent's skills folder, for example `.agents/skills/` or `.claude/skills/`. |
+| `persidom-mcp-server-@VERSION@.cdx.json` | The runtime's software bill of materials (SBOM), in CycloneDX JSON. |
 | `LICENSE.md`, `NOTICE.md` | The licenses (EPL-2.0 OR BSD-3-Clause) and the notices for what the runtime bundles. |
 | `SHA256SUMS` | SHA-256 of every file above. |
 
@@ -119,6 +124,8 @@ Check a download before you use it:
 
 ```sh
 sha256sum -c --ignore-missing SHA256SUMS        # macOS: shasum -a 256 -c --ignore-missing SHA256SUMS
+gh attestation verify persidom-mcp-server-@VERSION@.jar --repo @REPOSITORY@ \
+    --signer-workflow @REPOSITORY@/.github/workflows/release.yml       # optional: where it was built
 ```
 
 ## Getting started

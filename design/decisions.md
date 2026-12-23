@@ -374,6 +374,18 @@ counters would need shared state. The summary line is named for every refusal, n
 counts every refusal. No new library: Jetty's `DoSHandler` for the per-source limit, and one small leaky bucket that
 also serves as its tracker, because failed sign-ins and callers are only known after the servlet has read the token.
 
+### S37. The operator control file
+
+*Decided 2026-12-23 (Doug), for 0.3.0, [#283](https://github.com/djclarke/Persidom-MCP/issues/283),
+[spec 5.9](server-definition.md#59-operator-control-file-proposed-2026-12-23-roadmap-m23-and-m25).* An administrator
+declares maintenance in a control file that the running server reads.
+
+- **Maintenance refuses reads and writes** unless the file says `block: writes`. Why: the aim is no database traffic.
+- **Maintenance ends by itself at `until`.** Without `until` it lasts until the file changes, which is the choice for
+  work that may overrun. Why: a forgotten file must not keep the server closed.
+- **A server can start while its database is down** (M22, [#287](https://github.com/djclarke/Persidom-MCP/issues/287)), in the same release. Why: servers are often
+  restarted during maintenance, and would otherwise fail to start.
+
 ### S45. Secure by default
 
 *Decided 2026-12-22 (Doug), [#229](https://github.com/djclarke/Persidom-MCP/issues/229) and [#230](https://github.com/djclarke/Persidom-MCP/issues/230), spec 5.4.4.* HTTP always assumes OAuth: the server
@@ -1061,6 +1073,44 @@ the marketplace has room for more plugins later.
 
 Why: the logic stays in a script that works by hand and in any agent, the skill stays the single source, and a
 checksum guards every download. Pinning to release tags gives plugin users the same tested builds as the zip.
+
+### S41. Supply-chain tools for releases
+
+*Decided 2026-12-23 (Doug, by merging [#282](https://github.com/djclarke/Persidom-MCP/pull/282)), roadmap F5.* Releases
+have a CycloneDX SBOM, written by the CycloneDX Maven plugin (Apache-2.0), and build provenance from GitHub's artifact
+attestations (`actions/attest`, MIT, with keyless Sigstore signing). The SBOM is CycloneDX only, not also SPDX. These are
+build tools; nothing ships in the JAR.
+
+Why: both are free for a public repository, need no key to keep, and users check a file with one `gh` command. Eclipse
+options considered: Eclipse jbom (Apache-2.0, incubating) writes CycloneDX too, but is not a Maven plugin; Eclipse
+Apoapsis (ORT) is a review server, better suited to a later licence audit. Not chosen: signing with `cosign`, and the
+SLSA GitHub generator.
+
+### S55. Vulnerability scanners
+
+*Decided 2026-12-23 (Doug).* Dependabot watches the repositories, and a weekly workflow checks the libraries that ship
+with OWASP Dependency-Check and with OSV-Scanner. OSV-Scanner was agreed on two conditions, checked the same day:
+
+- **Its license fits Eclipse projects.** It is Apache-2.0, the license that Eclipse Steady and Eclipse Apoapsis use too.
+- **No Eclipse project does the same.** Eclipse Steady did, but passed its termination review in October 2026. Eclipse
+  Apoapsis (ORT Server) also reports vulnerabilities, but is a server with its own database, Keycloak and Kubernetes
+  integration, for checking many projects, which is too much for one weekly check.
+
+Both tools only run in the workflow; nothing is added to the JAR. The checks are apart from the test workflow, so a
+vulnerability published overnight doesn't block an unrelated pull request. How to handle a finding is in
+[RELEASING.md](../RELEASING.md#known-vulnerabilities).
+
+### S56. VEX statements in OpenVEX, on main
+
+*Decided 2026-12-23 (Doug).* The project says which vulnerabilities reported for its libraries don't affect the runtime,
+in one [OpenVEX](https://openvex.dev) file on `main`, which every release's SBOM links to. A committer approves each
+statement ([RELEASING.md](../RELEASING.md#vex)).
+
+Why: an SBOM is fixed when a release is made, but vulnerabilities are found afterwards, so the statements have to live
+outside the release. Not chosen: CycloneDX VEX, which names one SBOM's serial number, so each release would need its own
+file. A statement of this form was tried with Trivy 0.77, from the file and through a link in the SBOM. Grype was not
+run: it reads OpenVEX, but by its code (0.124) it takes no product name from a CycloneDX SBOM of an application, so it
+probably won't apply these statements to ours.
 
 ### S22. Docs draft version name
 

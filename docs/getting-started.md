@@ -66,7 +66,8 @@ Builds on 6.0 are for trying it out. Releases are built on 5.0 until EclipseLink
 > and formats, and there is no support.
 
 A release of Persidom MCP is a [GitHub Release](https://github.com/djclarke/Persidom-MCP/releases) with the
-runtime JAR, the design-time skills as a zip, the licenses and notices, and a `SHA256SUMS` file. With a release you
+runtime JAR, the design-time skills as a zip, a list of the libraries in the JAR (SBOM), the licenses and notices, and a
+`SHA256SUMS` file. With a release you
 need Java 21 or later, but no clone and no Maven:
 
 ```sh
@@ -84,6 +85,38 @@ from a release after `0.1.0-alpha.2` downloads and checks the runtime JAR of its
 download the JAR yourself. The runtime is not in any Maven repository: to run it from a Maven build,
 install the downloaded JAR into your local repository with `mvn install:install-file`
 ([how](../RELEASING.md#using-a-release-from-maven)).
+
+#### Check where a download was built
+
+`SHA256SUMS` shows that a download is complete. Each file of a release after `0.2.0-alpha.1` also has signed **build
+provenance**: proof that this repository's release workflow built it on GitHub, and from which commit. Check it with
+the [GitHub CLI](https://cli.github.com), signed in to any GitHub account:
+
+```sh
+gh attestation verify persidom-mcp-server-{{ release }}.jar --repo djclarke/Persidom-MCP \
+    --signer-workflow djclarke/Persidom-MCP/.github/workflows/release.yml
+```
+
+It fails for a file that was changed or built anywhere else, and for older releases, which have no provenance.
+The commit it names is the one on `main` that the release was built from; the release's tag is one commit later, which
+only sets the skill's runtime version.
+
+#### See which libraries are in the JAR
+
+`persidom-mcp-server-<version>.cdx.json` is the runtime's software bill of materials (SBOM), in releases after
+`0.2.0-alpha.1`: every library in the JAR with its version, license and checksums, in
+[CycloneDX](https://cyclonedx.org) 1.6 JSON.
+Vulnerability scanners and tools such as Dependency-Track read it. A library that another one has built into its own
+JAR is not listed separately: for example, Nimbus JOSE + JWT carries a copy of Gson. JDBC drivers you add yourself are
+not in it either.
+
+A scanner can report a vulnerability that doesn't affect the runtime, because it is in code the runtime doesn't have or
+use. The project lists those, with the reason, in a [VEX file](https://github.com/djclarke/Persidom-MCP/blob/main/.vex/persidom-mcp-server.openvex.json)
+in [OpenVEX](https://openvex.dev) format, and the SBOM links to it. For example, [Trivy](https://trivy.dev) reads both:
+
+```sh
+trivy sbom persidom-mcp-server-{{ release }}.cdx.json --vex sbom-ref --show-suppressed
+```
 
 ## A server is a definition plus the runtime
 

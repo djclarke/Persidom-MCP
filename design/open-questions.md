@@ -55,17 +55,6 @@ matters for the bundled JRE packages) and OpenFGA (relationship-based, a separat
 called over HTTP with the JDK's client, so the runtime gains no dependency; the policy format question
 ([Q9](#q9-policy-format-and-location)) is settled with F3.
 
-### S41. Supply-chain tools for releases
-
-*Proposed 2026-12-21 (roadmap [F5](roadmap.md#enterprise-integration), [#204](https://github.com/djclarke/Persidom-MCP/issues/204)).*
-Build tools only; nothing ships in the JAR. Proposed: the CycloneDX Maven plugin (Apache-2.0, OWASP) for the SBOM, and
-GitHub's artifact attestations (`actions/attest`, keyless Sigstore signing, free for public repositories, checked
-with `gh attestation verify`) for provenance. Eclipse options considered: Eclipse jbom (Apache-2.0, incubating) also
-writes CycloneDX SBOMs, including from a running JVM, but is not a Maven plugin; the Eclipse Apoapsis project's ORT
-(Apache-2.0) is a licence and vulnerability review toolkit, better suited to a later licence audit than to a release
-step. Alternatives to attestations: Sigstore `cosign` signatures (Apache-2.0) or the SLSA GitHub generator
-(Apache-2.0). Open: whether the SBOM is CycloneDX only or also SPDX (proposed: CycloneDX only).
-
 ### S36. Starting without the database
 
 *Proposed (2026-12-21, roadmap [M22](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56)):*
@@ -73,13 +62,15 @@ step. Alternatives to attestations: Sigstore `cosign` signatures (Apache-2.0) or
 in a loop and readiness already says when to send traffic; `fail` over stdio, so a desktop user sees the problem at
 once. Open: whether `--validate` and `--test` always fail (proposed: yes).
 
-### S37. How an operator declares maintenance
+### S37. Details of the operator control file
 
-*Proposed (2026-12-21, roadmap [M23](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56)):*
-options are a window in the descriptor (start, end, message), a flag file the server watches, or an admin endpoint
-behind its own OAuth scope. Proposed: the flag file first (no new endpoint to secure, works the same for stdio and
-HTTP), the descriptor window second. Open: whether maintenance refuses only writes or reads too (proposed: a setting,
-writes only by default).
+*Proposed 2026-12-23 (roadmap [M23 and M25](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56), [#283](https://github.com/djclarke/Persidom-MCP/issues/283)).* What maintenance
+refuses and how it ends are settled ([decision S37](decisions.md#s37-the-operator-control-file)). Two details of
+[spec 5.9](server-definition.md#59-operator-control-file-proposed-2026-12-23-roadmap-m23-and-m25) are still to confirm:
+
+- **The scheduled window.** Proposed: `from` in the same file, instead of a window in the descriptor, which would need
+  a restart to announce.
+- **An invalid file at startup.** Proposed: the server does not start. The alternative is to start in maintenance.
 
 ### S32. Skills served by a generated server
 

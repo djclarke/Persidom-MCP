@@ -22,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -64,14 +65,29 @@ class SkillRuntimeScriptTest {
         return Files.writeString(jar, "");
     }
 
+    /** A {@code gh} that records its arguments and answers with this exit code, first on the script's path. */
+    private Path gh(int exit) throws IOException {
+        Path gh = temp.resolve("bin/gh");
+        Files.createDirectories(gh.getParent());
+        Files.writeString(gh, "#!/bin/sh\necho \"$*\" > '" + temp.resolve("gh-args") + "'\nexit " + exit + "\n");
+        assertTrue(gh.toFile().setExecutable(true));
+        return gh.getParent();
+    }
+
     private Result run() throws IOException, InterruptedException {
+        return run(Map.of());
+    }
+
+    private Result run(Map<String, String> environment) throws IOException, InterruptedException {
         Path out = temp.resolve("out");
         Path err = temp.resolve("err");
         ProcessBuilder b = new ProcessBuilder("/bin/sh", skill.resolve("scripts/persidom-runtime.sh").toString())
                 .redirectOutput(out.toFile()).redirectError(err.toFile());
         b.environment().remove("PERSIDOM_MCP_JAR");
         b.environment().remove("PERSIDOM_MCP_VERSION");
+        b.environment().remove("PERSIDOM_MCP_ATTESTATION");
         b.environment().put("PERSIDOM_MCP_HOME", temp.resolve("home").toString());
+        b.environment().putAll(environment);
         int exit = b.start().waitFor();
         return new Result(exit, Files.readString(out).strip(), Files.readString(err));
     }
@@ -120,6 +136,42 @@ class SkillRuntimeScriptTest {
             cached(runtime);
             assertFalse(run().err().contains("WARNING"), runtime);
         }
+    }
+
+    @Test
+    void aRequiredAttestationIsVerifiedAgainstTheReleaseWorkflow() throws Exception {
+        versions("0.2.0", "0.2");
+        Path jar = cached("0.2.0");
+        String path = gh(0) + ":" + System.getenv("PATH");
+        Result r = run(Map.of("PATH", path, "PERSIDOM_MCP_ATTESTATION", "require"));
+        assertEquals(0, r.exit(), r.err());
+        assertEquals(jar.toRealPath(), Path.of(r.out()).toRealPath());
+        String args = Files.readString(temp.resolve("gh-args"));
+        assertTrue(args.startsWith("attestation verify "), args);
+        assertTrue(args.contains("--repo djclarke/Persidom-MCP "
+                + "--signer-workflow djclarke/Persidom-MCP/.github/workflows/release.yml"), args);
+    }
+
+    @Test
+    void aJarWithoutTheRequiredAttestationIsRefused() throws Exception {
+        versions("0.2.0", "0.2");
+        cached("0.2.0");
+        String path = gh(1) + ":" + System.getenv("PATH");
+        Result r = run(Map.of("PATH", path, "PERSIDOM_MCP_ATTESTATION", "require"));
+        assertEquals(1, r.exit());
+        assertEquals("", r.out());
+        assertTrue(r.err().contains("could not verify the build provenance"), r.err());
+    }
+
+    @Test
+    void theAttestationIsNotCheckedUnlessRequired() throws Exception {
+        versions("0.2.0", "0.2");
+        cached("0.2.0");
+        String path = gh(1) + ":" + System.getenv("PATH");
+        assertEquals(0, run(Map.of("PATH", path)).exit());
+        assertFalse(Files.exists(temp.resolve("gh-args")));
+        Result typo = run(Map.of("PATH", path, "PERSIDOM_MCP_ATTESTATION", "required"));
+        assertEquals(1, typo.exit(), "a misspelt value must not turn the check off");
     }
 
     @Test

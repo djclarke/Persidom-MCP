@@ -154,6 +154,23 @@
     </dependencies>
 
     <build>
+        <pluginManagement>
+            <!-- Run by name, never by the build itself; the versions are here so that Dependabot updates them. -->
+            <plugins>
+                <plugin>
+                    <!-- The SBOM: etc/release/build-release.sh and the vulnerabilities workflow -->
+                    <groupId>org.cyclonedx</groupId>
+                    <artifactId>cyclonedx-maven-plugin</artifactId>
+                    <version>2.9.3</version>
+                </plugin>
+                <plugin>
+                    <!-- The vulnerabilities workflow -->
+                    <groupId>org.owasp</groupId>
+                    <artifactId>dependency-check-maven</artifactId>
+                    <version>13.1.0</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

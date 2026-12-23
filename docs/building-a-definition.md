@@ -91,7 +91,8 @@ The skill picks the runtime JAR in this order: `PERSIDOM_MCP_JAR`, if you set it
 yourself; the release in `PERSIDOM_MCP_VERSION`, if you set it; the JAR built in a clone, when the skill is in one;
 otherwise the release in the skill's `runtime-version` file. If that release is older than the skill, the script warns
 that some of the skill's commands may be missing. `PERSIDOM_MCP_HOME` moves the download cache
-(default `~/.persidom-mcp`). Run `sh scripts/persidom-runtime.sh --help` in the skill's folder for
+(default `~/.persidom-mcp`). With `PERSIDOM_MCP_ATTESTATION=require`, the script also verifies
+[where the release's JAR was built](getting-started.md#check-where-a-download-was-built), and refuses it otherwise. Run `sh scripts/persidom-runtime.sh --help` in the skill's folder for
 the details.
 
 The skill is a plain `SKILL.md` in the open [Agent Skills](https://agentskills.io) format: a name, a description and
