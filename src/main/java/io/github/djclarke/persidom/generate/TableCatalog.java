@@ -217,6 +217,30 @@ public final class TableCatalog {
         return out;
     }
 
+    /**
+     * The tablespace of each table, by {@link Entry#qualified()}, or null on a database this can't read them from. Only
+     * PostgreSQL so far: H2, MySQL and MariaDB have none to group tables by, and JDBC metadata doesn't report them.
+     * Views have none.
+     */
+    public Map<String, String> tablespaces() throws SQLException {
+        if (!meta.getDatabaseProductName().toLowerCase(Locale.ROOT).contains("postgresql")) {
+            return null;
+        }
+        // reltablespace is 0 for a table in the database's default tablespace.
+        String sql = "SELECT n.nspname, c.relname, t.spcname FROM pg_catalog.pg_class c "
+                + "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+                + "JOIN pg_catalog.pg_database d ON d.datname = current_database() "
+                + "JOIN pg_catalog.pg_tablespace t ON t.oid = COALESCE(NULLIF(c.reltablespace, 0), d.dattablespace) "
+                + "WHERE c.relkind IN ('r', 'p', 'm')";
+        Map<String, String> out = new HashMap<>();
+        try (PreparedStatement s = connection.prepareStatement(sql); ResultSet rs = s.executeQuery()) {
+            while (rs.next()) {
+                out.put(rs.getString(1) + "." + rs.getString(2), rs.getString(3));
+            }
+        }
+        return out;
+    }
+
     /** One table's estimate from the driver's table statistics, which Oracle's, SQL Server's and others report. */
     public OptionalLong estimate(Entry e) {
         if (!e.isTable()) {

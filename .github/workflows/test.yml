@@ -164,6 +164,27 @@ jobs:
           JAR=$(ls -t target/persidom-mcp-server-*.jar | grep -v original | head -1)
           java -jar "$JAR" --definition samples/chinook/music-store --drivers target/chinook/drivers \
             --test --test-report target/persidom-tests/music-store
+      # Only PostgreSQL's tablespaces are read, and H2 has none (TablesCommandTest covers the rest of the command).
+      - name: tables lists by schema, word and tablespace
+        run: |
+          JAR=$(ls -t target/persidom-mcp-server-*.jar | grep -v original | head -1)
+          tables() {
+            java -jar "$JAR" tables --url jdbc:postgresql://localhost:5432/chinook --user postgres \
+              --password-env PGPASSWORD --drivers target/chinook/drivers "$@" > target/tables.txt
+            cat target/tables.txt
+          }
+          tables invoice
+          grep -E '^  invoice: .*key invoice_id; .*to customer' target/tables.txt
+          if grep -i tablespace target/tables.txt; then exit 1; fi
+          sudo install -d -o postgres /var/lib/postgresql/archive
+          psql -v ON_ERROR_STOP=1 -q -d chinook -c "CREATE TABLESPACE archive LOCATION '/var/lib/postgresql/archive'"
+          psql -v ON_ERROR_STOP=1 -q -d chinook -c 'ALTER TABLE genre SET TABLESPACE archive'
+          tables --tablespace 'arch*'
+          grep -F 'Tablespaces (--tablespace): archive 1, pg_default' target/tables.txt
+          grep -E '^  genre: .*tablespace archive' target/tables.txt
+          test "$(grep -c '^  [a-z]' target/tables.txt)" = 1
+          psql -v ON_ERROR_STOP=1 -q -d chinook -c 'ALTER TABLE genre SET TABLESPACE pg_default'
+          psql -v ON_ERROR_STOP=1 -q -d chinook -c 'DROP TABLESPACE archive'
       # The rights a write needs are checked exactly only on PostgreSQL (SchemaCheckTest covers the rest on H2).
       - name: --validate finds what does not fit the model
         run: |

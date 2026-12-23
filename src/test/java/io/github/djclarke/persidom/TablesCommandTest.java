@@ -143,6 +143,14 @@ class TablesCommandTest {
     }
 
     @Test
+    void aDatabaseWithoutTablespacesSaysHowElseToSelect() {
+        Run r = tables("--tablespace", "archive");
+        assertEquals(1, r.code());
+        assertTrue(r.err().contains("PostgreSQL only so far. Select by --schema"), r.err());
+        assertFalse(tables().out().contains("ablespace"), "nothing about them where there are none");
+    }
+
+    @Test
     void refusesBadArguments() {
         assertEquals(2, run(MAX).code());
         assertEquals(2, tables("--limit", "x").code());

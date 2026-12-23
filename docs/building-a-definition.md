@@ -149,11 +149,17 @@ are the estimates the database keeps for itself, so they can be out of date, and
 | Tables about something | One or more words: part of the name or of the comment, singular or plural. A word of up to three letters has to stand alone there | `tables invoice customer` |
 | A family of tables | A glob, or a regex with `re:`, for the whole name, as in `init --include` | `tables 'SALES_*'` |
 | One schema | `--schema` (default: every schema but the database's own) | `tables --schema hr` |
+| One tablespace | `--tablespace`, a name or pattern (PostgreSQL) | `tables --tablespace archive` |
 | Not these | `--exclude` | `--exclude '*_AUDIT'` |
 
 The list stays short on a large database, so it doesn't fill an agent's context. Up to 40 tables are described. When more
 match, they are only named, with their estimated rows, and past 400 they are counted by how their names start
-(`gl_* 24`). Narrow the list with a word, a pattern or a schema to see more about fewer tables, or raise `--limit`.
+(`gl_* 24`). Narrow the list with a word, a pattern, a schema or a tablespace to see more about fewer tables, or raise `--limit`.
+
+When a PostgreSQL database has more than one tablespace, the list names them and shows each table's. Other databases'
+tablespaces, such as Oracle's and Db2's, aren't read yet but could be:
+[open an issue](https://github.com/djclarke/Persidom-MCP/issues) if you need them. `init` selects by name, pattern
+and schema, so pass it the tables you found with `--table`.
 
 ## Generate a starter definition: `init`
 

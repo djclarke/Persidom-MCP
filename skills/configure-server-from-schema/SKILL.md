@@ -164,7 +164,7 @@ Ask what the server is for: the questions agents will answer. Then pick the smal
 java -jar $JAR tables --url <jdbc-url> --user <user> --password-from keychain:sales-db --drivers <jar> [<word>...]
 ```
 
-It shows comments, estimated rows, keys and foreign keys, and never reads or counts rows. Words come from the user's questions (`tables invoice customer`) and match names and comments; `'SALES_*'` matches whole names. When too many tables match, it only names them: narrow with a word, a pattern or `--schema` rather than raising `--limit`. Names can mislead (invoices may be in `ar`), so when a word finds nothing useful, run it without words. Then:
+It shows comments, estimated rows, keys and foreign keys, and never reads or counts rows. Words come from the user's questions (`tables invoice customer`) and match names and comments; `'SALES_*'` matches whole names. When too many tables match, it only names them: narrow with a word, a pattern, `--schema` or `--tablespace` (PostgreSQL) rather than raising `--limit`. Names can mislead (invoices may be in `ar`), so when a word finds nothing useful, run it without words. Then:
 
 - Start from a few **seed tables** the user agreed to (`--table ORDERS,CUSTOMER`), and pull in related ones with `--follow-fks 1` (outgoing) or `--fk-direction both`. Raise the depth one step at a time.
 - Use **patterns** for families of tables: `--include 'SALES_*'`, or a regex with `--include 're:^(ORD|CUST).*'`. Remove noise with `--exclude '*_AUDIT' --exclude 'TMP_*'`.

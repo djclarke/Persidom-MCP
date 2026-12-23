@@ -21,10 +21,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
@@ -76,6 +78,7 @@ public final class TablesCommand {
         PasswordSource.USAGE.forEach(out::println);
         out.println("  --drivers <dir|jar>     JDBC driver JAR, or a folder of them");
         out.println("  --schema <s>            only this schema (repeatable; default: all but the database's own)");
+        out.println("  --tablespace <t>        only tables in this tablespace, a name or pattern (repeatable; PostgreSQL only)");
         out.println("  --catalog <c>           catalog to search (default: the connection's)");
         out.println("  --exclude <pattern>     leave out matching tables (repeatable)");
         out.println("  --limit <n>             describe up to n tables (default " + DEFAULT_LIMIT
@@ -91,6 +94,7 @@ public final class TablesCommand {
         Path drivers = null;
         int limit = DEFAULT_LIMIT;
         List<String> schemas = new ArrayList<>();
+        List<Pattern> tablespaces = new ArrayList<>();
         List<Predicate<TableCatalog.Entry>> words = new ArrayList<>();
         List<Predicate<TableCatalog.Entry>> exclude = new ArrayList<>();
         try {
@@ -121,6 +125,7 @@ public final class TablesCommand {
                     }
                     case "--drivers" -> drivers = Path.of(v);
                     case "--schema" -> schemas.add(v);
+                    case "--tablespace" -> tablespaces.add(TableSelection.pattern(v));
                     case "--catalog" -> catalog = v;
                     case "--exclude" -> {
                         var p = TableSelection.pattern(v);
@@ -158,10 +163,18 @@ public final class TablesCommand {
                 c.setReadOnly(true);
                 TableCatalog tables = new TableCatalog(c, catalog);
                 List<TableCatalog.Entry> all = tables.list(schemas);
+                Map<String, String> spaces = tables.tablespaces();
+                if (spaces == null && !tablespaces.isEmpty()) {
+                    throw new DefinitionException("--tablespace works on PostgreSQL only so far. Select by --schema, a "
+                            + "word or a pattern instead");
+                }
+                Map<String, String> spaceOf = spaces == null ? Map.of() : spaces;
                 List<TableCatalog.Entry> matched = all.stream()
                         .filter(e -> words.isEmpty() || words.stream().anyMatch(w -> w.test(e)))
+                        .filter(e -> tablespaces.isEmpty() || spaceOf.containsKey(e.qualified()) && tablespaces.stream()
+                                .anyMatch(t -> t.matcher(spaceOf.get(e.qualified())).matches()))
                         .filter(e -> exclude.stream().noneMatch(x -> x.test(e))).toList();
-                print(tables, all, matched, limit);
+                print(tables, all, matched, limit, spaceOf);
             }
             return 0;
         } catch (DefinitionException e) {
@@ -174,8 +187,8 @@ public final class TablesCommand {
         }
     }
 
-    private void print(TableCatalog tables, List<TableCatalog.Entry> all, List<TableCatalog.Entry> matched, int limit)
-            throws SQLException {
+    private void print(TableCatalog tables, List<TableCatalog.Entry> all, List<TableCatalog.Entry> matched, int limit,
+                       Map<String, String> spaceOf) throws SQLException {
         if (all.isEmpty()) {
             out.println("No tables or views that this account can see. Check the database in the URL, --schema, and "
                     + "the account's rights.");
@@ -194,13 +207,21 @@ public final class TablesCommand {
         boolean name = matched.size() <= maxNames;
         out.println(matched.size() == all.size() ? count(all.size()) + ":"
                 : matched.size() + " of " + count(all.size()) + ":");
+        // Worth a line only when there is a choice: most databases keep everything in one tablespace.
+        Map<String, Integer> spaces = new TreeMap<>();
+        all.stream().map(e -> spaceOf.get(e.qualified())).filter(Objects::nonNull)
+                .forEach(t -> spaces.merge(t, 1, Integer::sum));
+        if (spaces.size() > 1) {
+            out.println("Tablespaces (--tablespace): " + String.join(", ", spaces.entrySet().stream()
+                    .map(t -> t.getKey() + " " + t.getValue()).toList()));
+        }
         for (Map.Entry<String, List<TableCatalog.Entry>> s : bySchema.entrySet()) {
             out.println();
             out.println((s.getKey().isEmpty() ? "(no schema)" : "Schema " + s.getKey()) + ", " + s.getValue().size()
                     + ":");
             if (describe) {
                 for (TableCatalog.Entry e : s.getValue()) {
-                    describe(tables, e, rows);
+                    describe(tables, e, rows, spaces.size() > 1 ? spaceOf.get(e.qualified()) : null);
                 }
             } else if (name) {
                 wrapped(s.getValue().stream().map(e -> e.name() + brief(e, rows.get(e.qualified()))).toList());
@@ -220,7 +241,8 @@ public final class TablesCommand {
             out.println((name ? "In brackets: the database's estimate of the rows, or the type. "
                     : "Too many to name: counted by how their names start. ")
                     + "To see comments, keys and foreign keys, narrow the list to " + limit
-                    + " or fewer with a word, a pattern (ORDER*) or --schema, or raise --limit.");
+                    + " or fewer with a word, a pattern (ORDER*)" + (spaces.size() > 1 ? ", --schema or --tablespace" : " or --schema")
+                    + ", or raise --limit.");
         }
     }
 
@@ -228,7 +250,8 @@ public final class TablesCommand {
         return n == 1 ? "1 table or view" : n + " tables and views";
     }
 
-    private void describe(TableCatalog tables, TableCatalog.Entry e, Map<String, Long> rows) throws SQLException {
+    private void describe(TableCatalog tables, TableCatalog.Entry e, Map<String, Long> rows, String space)
+            throws SQLException {
         TableCatalog.Links links = tables.links(e);
         Long n = rows.get(e.qualified());
         if (n == null && rows.isEmpty()) {
@@ -245,6 +268,9 @@ public final class TablesCommand {
             facts.add("rows unknown");
         }
         facts.add(links.key().isEmpty() ? "no key" : "key " + String.join(", ", links.key()));
+        if (space != null) {
+            facts.add("tablespace " + space);
+        }
         if (!links.to().isEmpty()) {
             facts.add(linked(links.to(), "to"));
         }
