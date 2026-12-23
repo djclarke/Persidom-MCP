@@ -41,6 +41,10 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 - **Inside your application.** A [Spring Boot](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/spring-boot.md) starter, in a repository of its own, serves a
   definition from a Spring Boot application. Other Java applications can use the
   [embedding API](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/embedding.md).
+- **Different access for different callers.** An `access` block in `persidom.yaml` grants entities, read tools and write tools
+  by a scope, group or role in the caller's token. Callers don't see what they weren't granted, and a call to it is refused
+  before it reaches the database. Without the block, everyone who signs in still reads everything
+  ([Tools and entities per caller](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/remote-http-oauth.md#tools-and-entities-per-caller)).
 - **Security events and request limits.** Every refused request is a [security event](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/audit.md#security-events) in
   the audit log and is counted in a metric. Repeated failed sign-ins get `429`, and you can limit requests per address
   and per caller ([Request limits](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/remote-http-oauth.md#request-limits)).
