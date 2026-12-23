@@ -539,6 +539,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#see-what-is-there-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        See what is there: tables
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#generate-a-starter-definition-init" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1497,6 +1508,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#see-what-is-there-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        See what is there: tables
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#generate-a-starter-definition-init" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1881,6 +1903,65 @@ Chinook in PostgreSQL, from an empty folder to an agent answering questions, as 
   example call it showed you, so you approve the expected result once, and it runs the tests after each step.</li>
 </ul>
 <p>The commands below are what the skill runs, so you can also use them by hand.</p>
+<h2 id="see-what-is-there-tables">See what is there: <code>tables</code><a class="headerlink" href="#see-what-is-there-tables" title="Permanent link">&para;</a></h2>
+<p>When you don't know the table names, list them before you generate anything:</p>
+<div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>tables<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--url<span class="w"> </span><span class="s2">"jdbc:postgresql://localhost:5432/sales"</span><span class="w"> </span>--user<span class="w"> </span>mcp_reader<span class="w"> </span>--password-from<span class="w"> </span>keychain:sales-db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--drivers<span class="w"> </span>~/jdbc/postgresql<span class="w"> </span>invoice<span class="w"> </span>customer
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>2 of 170 tables and views:
+
+Schema public, 2:
+  ar: ~48210 rows; key id; 2 foreign keys to customer, employee; 1 foreign key from payment
+      Sales invoices, one row each
+  customer: ~912 rows; key id; 3 foreign keys from ar, contact, orders
+</code></pre></div>
+<p>The password options are the same as for <a href="#generate-a-starter-definition-init"><code>init</code></a>. The list shows each table's comment, estimated rows, key, and the tables its foreign keys lead to and come from. <code>tables</code>
+reads names and other metadata only, over a read-only connection. It never reads or counts a table's rows: the counts
+are the estimates the database keeps for itself, so they can be out of date, and <code>rows unknown</code> means it has none yet.</p>
+<table>
+<thead>
+<tr>
+<th>To list</th>
+<th>Use</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tables about something</td>
+<td>One or more words: part of the name or of the comment, singular or plural. A word of up to three letters has to stand alone there</td>
+<td><code>tables invoice customer</code></td>
+</tr>
+<tr>
+<td>A family of tables</td>
+<td>A glob, or a regex with <code>re:</code>, for the whole name, as in <code>init --include</code></td>
+<td><code>tables 'SALES_*'</code></td>
+</tr>
+<tr>
+<td>One schema</td>
+<td><code>--schema</code> (default: every schema but the database's own)</td>
+<td><code>tables --schema hr</code></td>
+</tr>
+<tr>
+<td>One tablespace</td>
+<td><code>--tablespace</code>, a name or pattern (PostgreSQL)</td>
+<td><code>tables --tablespace archive</code></td>
+</tr>
+<tr>
+<td>Not these</td>
+<td><code>--exclude</code></td>
+<td><code>--exclude '*_AUDIT'</code></td>
+</tr>
+</tbody>
+</table>
+<p>The list stays short on a large database, so it doesn't fill an agent's context. Up to 40 tables are described. When more
+match, they are only named, with their estimated rows, and past 400 they are counted by how their names start
+(<code>gl_* 24</code>). Narrow the list with a word, a pattern, a schema or a tablespace to see more about fewer tables, or raise <code>--limit</code>.</p>
+<p>When a PostgreSQL database has more than one tablespace, the list names them and shows each table's. Other databases'
+tablespaces, such as Oracle's and Db2's, aren't read yet but could be:
+<a href="https://github.com/djclarke/Persidom-MCP/issues">open an issue</a> if you need them. <code>init</code> selects by name, pattern
+and schema, so pass it the tables you found with <code>--table</code>.</p>
 <h2 id="generate-a-starter-definition-init">Generate a starter definition: <code>init</code><a class="headerlink" href="#generate-a-starter-definition-init" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>keychain:sales-db<span class="w">     </span><span class="c1"># once: asks for the password</span>
 
@@ -1983,13 +2064,18 @@ it is <code>"${env:DB_PW}"</code> alone.</p>
 </tr>
 </tbody>
 </table>
+<p><a href="#see-what-is-there-tables"><code>tables</code></a> lists the names to choose from. When a table you name isn't found, <code>init</code> says
+where that name does exist (another schema, or a view that needs <code>--type</code>), or else suggests the nearest names.</p>
 <p>Type names as you know them: case matters only when two names differ in nothing else. <code>--table blogpost</code> finds
 PostgreSQL's <code>"BlogPost"</code>. If there is a <code>"BLOGPOST"</code> too, <code>init</code> asks for the exact name in double quotes:
 <code>--table '"BlogPost"'</code>. The same goes for <code>--schema</code>, <code>SCHEMA.TABLE</code>, and the tables and columns under <code>keys:</code>.</p>
 <p>The mapping uses the plain name wherever that is enough: a table in the connection's own schema is written without the
-schema, and a name without quotes. A table elsewhere (<code>--table orders,archive.orders</code>) is written with its schema, and
-foreign keys between the two are mapped to the right one, even when both have a table of the same name. With
-<code>--schema</code>, every table is written with its schema, so the definition doesn't depend on the connection's.</p>
+schema, and a name without quotes. For a table elsewhere, name its schema: <code>--table orders,archive.orders</code> makes the
+entities <code>Orders</code> and <code>OrdersArchive</code>, and the second is written with its schema. Foreign keys between the two are
+mapped to the right one, even when both have a table of the same name. With <code>--schema</code>, every table is written with its
+schema, so the definition doesn't depend on the connection's. On MariaDB and MySQL, name another database of the server
+the same way. A tablespace never has to be named, because the database finds a table without it.</p>
+<p>A table whose name, or whose schema's name, contains a dot or a double quote is not mapped, and <code>init</code> warns about it.</p>
 <p><code>--max-tables</code> (default 200) fails rather than generating a huge model.</p>
 <p>For more than a couple of flags, put the selection in a <code>selection.yaml</code> and pass <code>--selection</code>. The format is in
 <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#72-choosing-tables">spec 7.2</a>. It can also name a key for a view or keyless table (<code>keys:</code>),

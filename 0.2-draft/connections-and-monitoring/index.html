@@ -1669,7 +1669,9 @@ into the new definition's <code>drivers/</code> folder, so the commands after it
 <li><strong><code>TINYINT(1)</code></strong> is read as true or false, as is usual on these databases. If a column holds other numbers, add
   <code>tinyInt1isBit=false</code> to the JDBC URL before running <code>init</code>.</li>
 <li><strong><code>YEAR</code></strong> is a number. <strong><code>BIT(n)</code></strong> with more than one bit is not mapped, with a warning.</li>
-<li><strong>Databases on one server.</strong> <code>init</code> reads the database in the JDBC URL. To read another one, put its name in the URL.</li>
+<li><strong>Databases on one server</strong> take the place of schemas. <code>init</code> reads the database in the JDBC URL. For a table in
+  another one, name both (<code>--table orders,archive.orders</code>) or use <code>--schema archive</code>. The mapping then names that database,
+  and foreign keys into it are followed to the right table.</li>
 <li><strong>Generated keys above 9223372036854775807.</strong> MariaDB reports such a key as a negative number to the create that made
   it. The row itself is stored and read correctly.</li>
 </ul>
