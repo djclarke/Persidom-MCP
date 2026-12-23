@@ -102,11 +102,22 @@ once. Open: whether `--validate` and `--test` always fail (proposed: yes).
 
 ### S37. How an operator declares maintenance
 
-*Proposed (2026-12-21, roadmap [M23](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56)):*
-options are a window in the descriptor (start, end, message), a flag file the server watches, or an admin endpoint
-behind its own OAuth scope. Proposed: the flag file first (no new endpoint to secure, works the same for stdio and
-HTTP), the descriptor window second. Open: whether maintenance refuses only writes or reads too (proposed: a setting,
-writes only by default).
+*Proposed 2026-12-21, reworked 2026-12-23 (roadmap
+[M23 and M25](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56), [#283](https://github.com/djclarke/Persidom-MCP/issues/283)).*
+Proposed: a control file that the server reads every 5 seconds, for maintenance and for throttling. The design, and why a file rather than an admin
+endpoint, is in [spec 5.9](server-definition.md#59-operator-control-file-proposed-2026-12-23-roadmap-m23-and-m25).
+Doug set the release, 0.3.0 (2026-12-23). To settle:
+
+- **What maintenance refuses.** Proposed: reads and writes, because the aim is no database traffic, with
+  `block: writes` as the option. This replaces the earlier proposal, writes only by default.
+- **What happens at `until`.** Proposed: maintenance ends by itself. The risk is work that overruns, and the answer to
+  that is to leave `until` out. The alternative is that `until` only informs agents and the administrator always ends
+  maintenance by hand, which is safer for overruns, but a forgotten file keeps the server closed.
+- **The scheduled window.** Proposed: `from` in the same file, instead of the window in the descriptor proposed before,
+  which would need a restart to announce.
+- **An invalid file at startup.** Proposed: the server does not start. The alternative is to start in maintenance.
+- **Starting while the database is down** (M22) stays *Later*. Proposed: schedule it for 0.3.0 too, because servers are
+  often restarted during maintenance.
 
 ### S32. Skills served by a generated server
 

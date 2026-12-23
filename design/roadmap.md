@@ -1,6 +1,6 @@
 # Roadmap: tracked future work
 
-Items agreed for later milestones, so they are not lost. Each one links to the spec section that describes it. When an item is scheduled (milestone *Next*), open a GitHub issue for it, link the issue in its row, and put the issue in a release milestone ([0.1.0](https://github.com/djclarke/Persidom-MCP/milestone/1), [0.2.0](https://github.com/djclarke/Persidom-MCP/milestone/2), [1.0.0](https://github.com/djclarke/Persidom-MCP/milestone/4)). *Later* and *On request* items stay here, with no issue, until they are scheduled. Pull requests that implement an item reference its issue (see [CONTRIBUTING.md](../CONTRIBUTING.md#roadmap-items-and-issues)).
+Items agreed for later milestones, so they are not lost. Each one links to the spec section that describes it. When an item is scheduled (milestone *Next*), open a GitHub issue for it, link the issue in its row, and put the issue in a release milestone ([0.1.0](https://github.com/djclarke/Persidom-MCP/milestone/1), [0.2.0](https://github.com/djclarke/Persidom-MCP/milestone/2), [0.3.0](https://github.com/djclarke/Persidom-MCP/milestone/5), [1.0.0](https://github.com/djclarke/Persidom-MCP/milestone/4)). *Later* and *On request* items stay here, with no issue, until they are scheduled. Pull requests that implement an item reference its issue (see [CONTRIBUTING.md](../CONTRIBUTING.md#roadmap-items-and-issues)).
 
 **Status** (second column):
 
@@ -100,6 +100,8 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
   [N3](#agent-neutral) ([#245](https://github.com/djclarke/Persidom-MCP/issues/245), Eclipse Theia),
   [N4](#agent-neutral) ([#244](https://github.com/djclarke/Persidom-MCP/issues/244), slimmer `SKILL.md`, checked in CI) and
   [P13](#packaging-spec-server-definition-35) ([#248](https://github.com/djclarke/Persidom-MCP/issues/248), MCP Registry `server.json`).
+- [0.3.0](https://github.com/djclarke/Persidom-MCP/milestone/5) (added 2026-12-23), operator controls:
+  [M23 and M25](#database-outages-and-maintenance-spec-server-definition-42-49-56) ([#283](https://github.com/djclarke/Persidom-MCP/issues/283), a control file for maintenance and live throttling).
 - [1.0.0](https://github.com/djclarke/Persidom-MCP/milestone/4), where the skill is first listed publicly ([decision W](decisions.md#w-public-listings-wait-for-10)):
   [SK8](#factory-skills-easier-to-use-and-to-find) ([#250](https://github.com/djclarke/Persidom-MCP/issues/250), trials with outside users) and
   [SK6](#factory-skills-easier-to-use-and-to-find) ([#247](https://github.com/djclarke/Persidom-MCP/issues/247), the listings).
@@ -404,8 +406,9 @@ hang. The rule throughout: never a blind retry of a write; when its outcome is u
 | M20 | 🔜 | Writes on a read-only database (maintenance, a hot standby after failover): `UNAVAILABLE` `reason: read_only`, naming both causes, instead of `PERMISSION_DENIED` telling the user to change the account ([#195](https://github.com/djclarke/Persidom-MCP/issues/195)) | Next | Reads keep working. [S35](open-questions.md#s35-a-read-only-database-or-a-read-only-account). |
 | M21 | ⏳ | Database state in health and metrics: `/health/ready` reports `database: up, down or read_only` and since when; a `persidom.database.available` gauge and counts per `UNAVAILABLE` reason; one audit line when the state changes | Later | An operational event, not a security event ([X1](#security-events-and-attack-detection)). |
 | M22 | ⏳ | Start without the database: `connection.startup: wait` starts the server (HTTP live but not ready; stdio answers `list_entities` and `describe_entity`) and returns `UNAVAILABLE` until the first connection succeeds | Later | Reuses the offline deployment `package` uses. Today the server exits with "Invalid server definition", the wrong label for an outage. [S36](open-questions.md#s36-starting-without-the-database). |
-| M23 | ⏳ | Declared maintenance: a window in the descriptor or an operator's signal, during which calls get `UNAVAILABLE` `reason: maintenance` with `until`, and the server instructions say so | Later | [S37](open-questions.md#s37-how-an-operator-declares-maintenance). |
+| M23 | 🔜 | Declared maintenance: an administrator writes a small control file that a running server reads every few seconds. Calls then get `UNAVAILABLE` `reason: maintenance` with `until` and the administrator's message, running calls finish, and pooled connections close. `from` and `until` schedule a window ahead of time ([#283](https://github.com/djclarke/Persidom-MCP/issues/283)) | Next | For 0.3.0 (Doug, 2026-12-23). Needs M18. Design: [spec 5.9](server-definition.md#59-operator-control-file-proposed-2026-12-23-roadmap-m23-and-m25), open points: [S37](open-questions.md#s37-how-an-operator-declares-maintenance). A server that restarts while the database is down also needs M22. |
 | M24 | ⏳ | Serve `reference` entities from the shared cache while the database is down, marked `stale: true` with the time they were read | Later | Today `find_entity` on a `reference` entity still queries the database, so the cache gives no availability. Key lookups would check the cache first. |
+| M25 | 🔜 | Live throttling: `throttle.maxCalls` in the same control file lowers how many calls use the database at once, without a restart; past it, `BUSY` with `reason: throttled` ([#283](https://github.com/djclarke/Persidom-MCP/issues/283)) | Next | For 0.3.0, with M23. Raised by Doug, 2026-12-23. Per instance, like `pool.max`, which it can lower but never raise. |
 
 ## Load testing
 
