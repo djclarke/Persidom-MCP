@@ -46,6 +46,8 @@ These work as documented, and are not vulnerabilities:
 The runtime JAR contains third-party libraries. Each release after `0.2.0-alpha.1` lists them in an SBOM, and has
 signed build provenance
 ([Check where a download was built](docs/getting-started.md#check-where-a-download-was-built)). The project checks them
-for known vulnerabilities every week. If a scanner reports one, first see whether a newer release has the fixed library.
-If not, open an ordinary issue with the CVE and the scanner's output, because it is public already. If you can show that
-it can be exploited through Persidom MCP, report it privately, as above.
+for known vulnerabilities every week, and says which ones don't affect the runtime, and why, in a
+[VEX file](docs/getting-started.md#see-which-libraries-are-in-the-jar) that scanners can read. If a scanner reports one
+that isn't there, first see whether a newer release has the fixed library. If not, open an ordinary issue with the CVE
+and the scanner's output, because it is public already. If you can show that it can be exploited through Persidom MCP,
+report it privately, as above.
