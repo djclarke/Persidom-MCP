@@ -72,6 +72,20 @@ refuses and how it ends are settled ([decision S37](decisions.md#s37-the-operato
   a restart to announce.
 - **An invalid file at startup.** Proposed: the server does not start. The alternative is to start in maintenance.
 
+### S57. Details of settings from a vault
+
+*Proposed 2026-12-23 (roadmap [M27](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56), [#297](https://github.com/djclarke/Persidom-MCP/issues/297)).* The approach is
+settled ([decision S57](decisions.md#s57-settings-from-a-vault)). Details of
+[spec 5.10](server-definition.md#510-settings-from-a-vault-proposed-2026-12-23-roadmap-m27) still to confirm:
+
+- **A live vault token.** May a server that polls keep a read-only token in memory, or its AppRole secret ID for repeated
+  use? Today the token is revoked after startup. Proposed: yes, limited to that server's three items.
+- **The pool's upper limit.** Proposed: a new `connection.pool.limit`, by default `pool.max`.
+- **The intervals.** Proposed: 5 minutes for credentials, 60 seconds for config and 15 for maintenance.
+- **The vault lost while running.** Proposed: the last values stay, and a control file with content takes over.
+- **A neutral name.** Is `${vault:...}` wanted beside `${openbao:...}`?
+- **HashiCorp Vault.** The API is the same, but it isn't tested (roadmap C15).
+
 ### S32. Skills served by a generated server
 
 *Proposed 2026-12-21 (roadmap [Y1 to Y6](roadmap.md#skills-served-over-mcp-spec-server-definition-441), not

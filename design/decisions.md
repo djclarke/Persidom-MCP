@@ -402,6 +402,21 @@ declares maintenance in a control file that the running server reads.
 - **A server can start while its database is down** (M22, [#287](https://github.com/djclarke/Persidom-MCP/issues/287)), in the same release. Why: servers are often
   restarted during maintenance, and would otherwise fail to start.
 
+### S57. Settings from a vault
+
+*Decided 2026-12-23 (Doug), [#297](https://github.com/djclarke/Persidom-MCP/issues/297), [spec 5.10](server-definition.md#510-settings-from-a-vault-proposed-2026-12-23-roadmap-m27).* A server
+can read its database login, config and maintenance state from a vault while it runs. Nothing is built yet.
+
+- **The standard vault API that OpenBao implements,** so that the vault can be replaced. No vendor library.
+- **Credentials, config and maintenance are three separate items,** each read again at a regular interval.
+- **A layer on top of the control file (S37).** The server asks the vault first, if it is enabled, and otherwise checks
+  the file.
+- **A server starts without its vault.** The password then comes from a file. EclipseLink-encrypted passwords are not
+  used ([C16](#c16-the-database-password-is-plain-text-to-eclipselink)).
+- **Metrics show when new config was acquired and when it was applied.**
+- **The guide tells users to keep the packaged config close to the vault's values.** Why: a server that starts during a
+  vault outage runs on the packaged ones, so small differences keep the effect of an outage small.
+
 ### S45. Secure by default
 
 *Decided 2026-12-22 (Doug), [#229](https://github.com/djclarke/Persidom-MCP/issues/229) and [#230](https://github.com/djclarke/Persidom-MCP/issues/230), spec 5.4.4.* HTTP always assumes OAuth: the server

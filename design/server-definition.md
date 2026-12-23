@@ -1890,6 +1890,70 @@ Replace the file in one step (write a new file beside it, then rename it), so th
 
 An endpoint could be added later for callers who need the audit identity. It would set the same states.
 
+### 5.10 Settings from a vault (*proposed 2026-12-23*, roadmap M27)
+
+A running server can read its database login, a few settings and its maintenance state from a vault, on a schedule. This is a layer on top of the control file (5.9): with no vault, 5.9 works as described there. Nothing here is built. What is settled is in [decision S57](decisions.md#s57-settings-from-a-vault), and what is still open in [S57](open-questions.md#s57-details-of-settings-from-a-vault).
+
+**The vault API.** Only the parts that OpenBao and HashiCorp Vault share, as in 5.3.2: key/value version 2 reads (`GET /v1/MOUNT/data/PATH`, whose answer carries `version` and `created_time`), and token or AppRole login. The client is the JDK's, so there is no new library.
+
+#### 5.10.1 Three items
+
+| Item | Example path | Read every (proposed) | How it is applied |
+|---|---|---|---|
+| Credentials | `secret/sales-mcp/db` | 5 minutes, and when the database refuses the sign-in | One connection is tried with the new login, which is then used for new connections. Open ones carry on. If the try fails, the old login stays |
+| Config | `secret/sales-mcp/config` | 60 seconds | An allow list, starting with the pool's `min`, `max`, `waitSeconds` and `queue` |
+| Maintenance | `secret/sales-mcp/maintenance` | 15 seconds | The content and rules of the control file (5.9.1), throttling included |
+
+Each item has its own path, so each can have its own policy: an operator who may start maintenance can't read the database password. Each instance adds a small random delay, so they don't all call the vault at once.
+
+Config can't turn on writes, change sign-in or add tools. Every instance adds to the database's connections, so the pool needs an upper limit too: a new `connection.pool.limit`, which defaults to `pool.max`. `pool.max` stays the normal packaged size, and the vault can go above it only up to `pool.limit`.
+
+#### 5.10.2 The vault first, then the file
+
+**Maintenance and throttling.** The server asks the vault, if one is enabled. It uses the control file when the vault isn't enabled, can't be reached, or has no maintenance item. While the vault answers with one, the file has no effect, and the server warns if the file has content.
+
+**The database password.** The definition names both sources:
+
+```yaml
+connection:
+  password: ${openbao:secret/sales-mcp/db#password:-${file:/run/secrets/sales-db-password}}
+```
+
+Today this default applies only when the vault answers that the secret doesn't exist. It has to apply when the vault can't be reached or is sealed too. A refused request (`403`) means a wrong setup, so it stays an error. Once the vault is back, its login is used. The file follows the owner-only rule ([C10](decisions.md#c10-a-secret-file-others-can-read-stops-the-server)).
+
+#### 5.10.3 When the vault is away
+
+| Case | What the server does |
+|---|---|
+| Vault lost while running | Keeps the last valid values. For maintenance, a control file with content takes over, so an operator can still act. An empty file changes nothing, so a short outage doesn't end a maintenance window set in the vault |
+| Vault away at start | Starts on the packaged config, and keeps trying |
+| Vault away at start, with a password file | Uses the file's password |
+| No database login at all at start | Starts but is not ready. Calls get `UNAVAILABLE` with the reason until a login arrives. Builds on M22 |
+| Maintenance unknown at start | Uses the control file. With no file, serves normally, with a warning |
+| An item that breaks a rule | Rejects that version as a whole, keeps the last valid one, and reports it |
+
+Nothing from the vault is written to disk. A server that restarts during an outage therefore runs on its packaged config, so the guide tells users to **keep the packaged config close to the vault's values**: package what normal service needs, use the vault for short-term changes, and put a value that has become permanent in the next version of the definition.
+
+#### 5.10.4 Metrics and audit
+
+Acquired and applied are separate, because a server can fetch a version and then reject it. Each metric has the item as an attribute. The names are proposed.
+
+| Metric | What it tells |
+|---|---|
+| `persidom.vault.reads` | Reads by result: `changed`, `unchanged`, `unreachable`, `denied` or `invalid` |
+| `persidom.vault.last_read` | Time of the last successful read, changed or not |
+| `persidom.vault.acquired.time`, `persidom.vault.acquired.version` | When the newest version arrived, and its number in the vault |
+| `persidom.vault.applied.time`, `persidom.vault.applied.version` | When a version took effect, and its number |
+| `persidom.vault.differences` | How many config settings differ from the packaged ones. Zero means that a vault outage changes nothing in the config |
+
+An acquired version above the applied one means that a change is waiting or was rejected. For credentials, applied means that a connection with the new login succeeded. Each change is also one line on the audit stream, with the version and the names of the changed settings. No metric or log line holds a secret.
+
+#### 5.10.5 What it costs
+
+**A live vault token.** Today the server revokes its token after startup, so none stays in memory (5.3.2). A server that polls needs a token it can renew, or an AppRole secret ID it can use more than once. The policy should allow reading that server's three paths and nothing else. A server that doesn't poll keeps today's behavior.
+
+**An embedded server** (5.8) takes only maintenance and throttling from the vault, because its host owns the pool and the login.
+
 ## 6. Validation at startup
 
 The runtime refuses to start, with a clear message, if any of these fail:
