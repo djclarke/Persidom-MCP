@@ -81,6 +81,8 @@ public final class SchemaCheck {
     /** Columns of each table that can be read, by their names in SQL. */
     private final Map<String, Map<String, Reported>> readable = new LinkedHashMap<>();
     private final List<String> mismatches = new ArrayList<>();
+    /** The mismatches of each entity that are not only a missing right to read. */
+    private final Map<String, List<String>> misfits = new LinkedHashMap<>();
     private final List<String> missingGrants = new ArrayList<>();
     private final List<String> unprovenGrants = new ArrayList<>();
     private final List<String> differences = new ArrayList<>();
@@ -116,6 +118,14 @@ public final class SchemaCheck {
     /** Mapped tables and columns that are missing or that the account may not read: reads fail. */
     public List<String> mismatches() {
         return List.copyOf(mismatches);
+    }
+
+    /**
+     * By entity, the mismatches that granting a right does not cure: a table or column the database does not find by
+     * the name in the mapping, or can't read.
+     */
+    public Map<String, List<String>> misfits() {
+        return java.util.Collections.unmodifiableMap(misfits);
     }
 
     /** Rights the enabled writes need and the account does not have: those writes fail. */
@@ -220,18 +230,25 @@ public final class SchemaCheck {
             readable.put(table, found);
             String entity = e.getValue().entity();
             if (bad.isEmpty() || bad.size() == columns.size() && failure(failed) != Failure.NO_COLUMN) {
-                mismatches.add(entity + ": " + switch (failure(failed)) {
+                mismatch(entity, failed, entity + ": " + switch (failure(failed)) {
                     case NO_TABLE -> "table " + table + " does not exist, or " + account + " cannot see it";
                     case DENIED -> account + " may not read table " + table + " (grant SELECT)";
                     default -> "table " + table + " cannot be read: " + firstLine(failed);
                 });
                 continue;
             }
-            bad.forEach((column, problem) -> mismatches.add(columns.get(column) + ": " + switch (failure(problem)) {
+            bad.forEach((column, problem) -> mismatch(entity, problem, columns.get(column) + ": " + switch (failure(problem)) {
                 case NO_COLUMN -> "column " + column + " does not exist in " + table;
                 case DENIED -> account + " may not read column " + column + " of " + table + " (grant SELECT)";
                 default -> "column " + column + " of " + table + " cannot be read: " + firstLine(problem);
             }));
+        }
+    }
+
+    private void mismatch(String entity, SQLException problem, String text) {
+        mismatches.add(text);
+        if (failure(problem) != Failure.DENIED) {
+            misfits.computeIfAbsent(entity, k -> new ArrayList<>()).add(text);
         }
     }
 

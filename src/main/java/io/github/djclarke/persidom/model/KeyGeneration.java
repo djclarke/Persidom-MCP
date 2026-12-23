@@ -28,6 +28,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.eclipse.persistence.descriptors.ClassDescriptor;
+import org.eclipse.persistence.internal.databaseaccess.DatasourcePlatform;
 import org.eclipse.persistence.internal.helper.DatabaseField;
 import org.eclipse.persistence.internal.helper.DatabaseTable;
 import org.eclipse.persistence.mappings.DatabaseMapping;
@@ -216,12 +217,14 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
         Sequence s = d.getSequence() instanceof DefaultSequence ds ? ds.getDefaultSequence() : d.getSequence();
         TableSequence t = (TableSequence) s;
         String table = t.getQualifiedTableName();
+        DatasourcePlatform platform = (DatasourcePlatform) s.getDatasourcePlatform();
+        String keyColumn = keyField.getNameDelimited(platform);
+        String keyTable = entityTable.getQualifiedNameDelimited(platform);
         String row = d.getSequenceNumberName();
         String ddl = "CREATE TABLE " + table + " (" + t.getNameFieldName() + " VARCHAR(255) PRIMARY KEY, "
                 + t.getCounterFieldName() + " BIGINT NOT NULL);\nINSERT INTO " + table + " ("
                 + t.getNameFieldName() + ", " + t.getCounterFieldName() + ") VALUES ('" + row
-                + "', (SELECT COALESCE(MAX(" + keyField.getName() + "), 0) FROM " + entityTable.getQualifiedName()
-                + "));";
+                + "', (SELECT COALESCE(MAX(" + keyColumn + "), 0) FROM " + keyTable + "));";
         Long counter;
         try (PreparedStatement ps = c.prepareStatement("SELECT " + t.getCounterFieldName() + " FROM " + table
                 + " WHERE " + t.getNameFieldName() + " = ?")) {
@@ -238,10 +241,10 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
             return List.of("Sequence table " + table + " has no row " + t.getNameFieldName() + " = '" + row
                     + "'. Ask the DBA to run:\nINSERT INTO " + table + " (" + t.getNameFieldName() + ", "
                     + t.getCounterFieldName() + ") VALUES ('" + row + "', (SELECT COALESCE(MAX("
-                    + keyField.getName() + "), 0) FROM " + entityTable.getQualifiedName() + "));");
+                    + keyColumn + "), 0) FROM " + keyTable + "));");
         }
-        try (PreparedStatement ps = c.prepareStatement("SELECT MAX(" + keyField.getName() + ") FROM "
-                + entityTable.getQualifiedName()); ResultSet rs = ps.executeQuery()) {
+        try (PreparedStatement ps = c.prepareStatement("SELECT MAX(" + keyColumn + ") FROM "
+                + keyTable); ResultSet rs = ps.executeQuery()) {
             if (rs.next() && rs.getObject(1) != null && rs.getLong(1) > counter) {
                 return List.of(table + " row '" + row + "' is at " + counter + ", below the highest key "
                         + rs.getLong(1) + " in " + entityTable.getQualifiedName() + ", so new keys would collide. "
@@ -344,11 +347,13 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
     }
 
     private static final Pattern NEXTVAL = Pattern.compile(
-            "(?i)(?:nextval\\s*\\(\\s*'([^']+)'|NEXT\\s+VALUE\\s+FOR\\s+([\\w.\"$]+))");
+            "(?i)(?:nextval\\s*\\(\\s*'([^']+)'|NEXT\\s+VALUE\\s+FOR\\s+"
+            + "((?:\"[^\"]+\"|[\\w$]+)(?:\\.(?:\"[^\"]+\"|[\\w$]+))*))");
 
     /**
      * The sequence a column default draws from: PostgreSQL's {@code nextval('orders_id_seq'::regclass)} or the
-     * standard {@code NEXT VALUE FOR "PUBLIC"."ORDER_SEQ"}; null for any other default.
+     * standard {@code NEXT VALUE FOR "PUBLIC"."ORDER_SEQ"}; null for any other default. A name that needs its quotes,
+     * such as {@code "BlogPost_Id_seq"}, keeps them.
      */
     public static String sequenceInDefault(String columnDefault) {
         if (columnDefault == null) {
@@ -358,8 +363,12 @@ public record KeyGeneration(Strategy strategy, List<String> keys, String generat
         if (!m.find()) {
             return null;
         }
-        String name = (m.group(1) != null ? m.group(1) : m.group(2)).replace("\"", "");
-        return name;
+        if (m.group(1) != null) {
+            return m.group(1); // PostgreSQL quotes a name only when it must
+        }
+        // H2 quotes every name. One in a single case is the name the database uses without quotes.
+        return Pattern.compile("\"([A-Z_][A-Z0-9_$]*|[a-z_][a-z0-9_$]*)\"").matcher(m.group(2)).replaceAll(r ->
+                Matcher.quoteReplacement(r.group(1)));
     }
 
     public static boolean isNumber(Class<?> type) {

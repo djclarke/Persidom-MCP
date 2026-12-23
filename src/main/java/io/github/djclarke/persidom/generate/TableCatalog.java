@@ -28,7 +28,6 @@ import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.Predicate;
-import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
 /**
@@ -67,6 +66,11 @@ public final class TableCatalog {
             return type.equals("TABLE");
         }
 
+        /** Whether the mapping can hold its name: EclipseLink splits a name at a dot and can't escape a quote. */
+        public boolean usable() {
+            return !Identifiers.unusable(name) && (jdbcSchema == null || !Identifiers.unusable(jdbcSchema));
+        }
+
         String qualified() {
             return schema == null ? name : schema + "." + name;
         }
@@ -74,6 +78,11 @@ public final class TableCatalog {
 
     /** What one table is linked to: its key columns, and the tables its foreign keys lead to and come from. */
     public record Links(List<String> key, List<String> to, List<String> from) {
+    }
+
+    /** The schema {@code init} finds a table in when its name has none, or null where there is none. */
+    public String defaultSchema() throws SQLException {
+        return connection.getSchema();
     }
 
     /** @param catalog the catalog to search, or null for the connection's */
@@ -105,7 +114,7 @@ public final class TableCatalog {
                 String jdbcSchema = rs.getString("TABLE_SCHEM");
                 String schema = jdbcSchema == null || jdbcSchema.isEmpty() ? cat : jdbcSchema;
                 if (schemas.isEmpty() ? schema != null && SYSTEM_SCHEMAS.contains(schema.toUpperCase(Locale.ROOT))
-                        : schemas.stream().noneMatch(s -> unquoted(s).equalsIgnoreCase(schema))) {
+                        : schemas.stream().noneMatch(s -> same(s, schema))) {
                     continue;
                 }
                 String type = rs.getString("TABLE_TYPE");
@@ -265,30 +274,24 @@ public final class TableCatalog {
      * the nearest names. It lists the names of the whole database, so it is only for that error.
      *
      * @param searched the schemas that were searched
-     * @param identifier how an unquoted name is looked up, to tell which names have to be quoted
      */
-    String suggest(String table, List<String> searched, UnaryOperator<String> identifier) {
+    String suggest(String table, List<String> searched) {
         List<Entry> all;
         try {
             all = list(List.of());
         } catch (SQLException e) {
             return "";
         }
-        boolean qualified = table.indexOf('.') > 0 && !table.startsWith("\"");
-        String name = unquoted(qualified ? table.substring(table.indexOf('.') + 1) : table);
+        String name = unquoted(table.substring(Identifiers.schemaEnd(table) + 1));
         List<String> found = new ArrayList<>();
         for (Entry e : all) {
-            if (!e.name().equalsIgnoreCase(name)) {
+            if (!e.name().equalsIgnoreCase(name) || !e.usable()) {
                 continue;
             }
             boolean elsewhere = e.jdbcSchema() != null && !searched.contains(null)
                     && !searched.contains(e.jdbcSchema());
-            boolean quote = !identifier.apply(e.name()).equals(e.name());
-            String flag = "";
-            if (elsewhere || quote) {
-                String text = (elsewhere ? e.schema() + "." : "") + (quote ? "\"" + e.name() + "\"" : e.name());
-                flag = "--table " + (quote ? "'" + text + "'" : text);
-            }
+            // The exact name is always found as typed. A name found in no other way was typed in quotes.
+            String flag = elsewhere ? "--table " + e.qualified() : e.name().equals(name) ? "" : "--table " + e.name();
             if (!e.isTable()) {
                 flag = (flag + " --type TABLE --type \"" + e.type() + "\"").strip();
             }
@@ -397,6 +400,11 @@ public final class TableCatalog {
             }
         }
         return row[b.length()];
+    }
+
+    /** Whether a user's name, exact in double quotes and in any case without, is this one. */
+    private static boolean same(String given, String name) {
+        return Identifiers.quoted(given.strip()) ? unquoted(given).equals(name) : given.strip().equalsIgnoreCase(name);
     }
 
     private static String unquoted(String name) {

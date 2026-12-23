@@ -42,6 +42,9 @@ import io.github.djclarke.persidom.tools.ToolService;
  */
 public final class InitCommand {
 
+    /** A comma between names, not one inside a name in double quotes. */
+    private static final String NAMES = ",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)";
+
     private final DefinitionLoader loader;
     private final PrintStream out;
 
@@ -130,7 +133,7 @@ public final class InitCommand {
                     case "--drivers" -> drivers = Path.of(v);
                     case "--catalog" -> catalog = v;
                     case "--schema" -> schemas.add(v);
-                    case "--table" -> tables.addAll(Arrays.stream(v.split(",")).map(String::strip)
+                    case "--table" -> tables.addAll(Arrays.stream(v.split(NAMES)).map(String::strip)
                             .filter(t -> !t.isEmpty()).toList());
                     case "--include" -> include.add(v);
                     case "--exclude" -> exclude.add(v);
@@ -200,6 +203,9 @@ public final class InitCommand {
             try (ModelRuntime model = ModelRuntime.start(def, null)) {
                 // Designing needs only the structure: an account that may not read the rows is a warning.
                 ToolService tools = new ToolService(model, false, true, true);
+                if (!tools.unservable().isEmpty()) {
+                    throw new DefinitionException(notStarting(dir, tools, result));
+                }
                 out.println("Wrote " + dir);
                 out.println("  entities: " + String.join(", ", model.entities().keySet()));
                 out.println("  relationships: " + result.relationships().size());
@@ -240,6 +246,16 @@ public final class InitCommand {
                     + JdbcDrivers.missingDriverHint(e, drivers != null));
             return 1;
         }
+    }
+
+    /** Why the definition just written can't be served, and which tables to leave out so that it can. */
+    private static String notStarting(Path dir, ToolService tools, DefinitionGenerator.Result result) {
+        StringBuilder m = new StringBuilder("the definition was written to " + dir + ", but its server would not start:");
+        tools.unservable().values().forEach(problems -> problems.forEach(p -> m.append("\n  - ").append(p)));
+        List<String> tables = tools.unservable().keySet().stream().map(result.entities()::get).toList();
+        return m.append("\nLeave out ").append(tables.size() == 1 ? "this table" : "these tables").append(" (")
+                .append(String.join(", ", tables)).append("): take a table out of --table, or add it to --exclude by its "
+                + "name without the schema. Then run init again with --force").toString();
     }
 
     /** For tests. */

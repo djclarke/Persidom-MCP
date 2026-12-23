@@ -18,8 +18,10 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
@@ -215,13 +217,19 @@ public final class TablesCommand {
             out.println("Tablespaces (--tablespace): " + String.join(", ", spaces.entrySet().stream()
                     .map(t -> t.getKey() + " " + t.getValue()).toList()));
         }
+        String own = tables.defaultSchema();
+        Map<String, List<String>> schemasOf = new HashMap<>();
+        all.forEach(e -> schemasOf.computeIfAbsent(e.name().toLowerCase(Locale.ROOT), k -> new ArrayList<>())
+                .add(e.schema()));
         for (Map.Entry<String, List<TableCatalog.Entry>> s : bySchema.entrySet()) {
             out.println();
+            boolean elsewhere = own != null && !s.getKey().equals(own);
             out.println((s.getKey().isEmpty() ? "(no schema)" : "Schema " + s.getKey()) + ", " + s.getValue().size()
-                    + ":");
+                    + (elsewhere ? ", named for init as " + s.getKey() + ".<table>:" : ":"));
             if (describe) {
                 for (TableCatalog.Entry e : s.getValue()) {
-                    describe(tables, e, rows, spaces.size() > 1 ? spaceOf.get(e.qualified()) : null);
+                    describe(tables, e, rows, spaces.size() > 1 ? spaceOf.get(e.qualified()) : null,
+                            schemasOf.get(e.name().toLowerCase(Locale.ROOT)));
                 }
             } else if (name) {
                 wrapped(s.getValue().stream().map(e -> e.name() + brief(e, rows.get(e.qualified()))).toList());
@@ -232,7 +240,7 @@ public final class TablesCommand {
         out.println();
         if (describe) {
             out.println("Row counts are the database's estimates. Choose tables for init with --table <name>,... "
-                    + "(--table <schema>.<name> outside the connection's schema).");
+                    + (own == null ? "" : "A name without a schema is looked for in " + own + ", the connection's own."));
             if (matched.stream().anyMatch(e -> !e.isTable())) {
                 out.println("For a view or another type, add --type to init, once for each type: --type TABLE --type "
                         + "VIEW. A view has no key: name one under 'keys' in the selection file.");
@@ -250,8 +258,8 @@ public final class TablesCommand {
         return n == 1 ? "1 table or view" : n + " tables and views";
     }
 
-    private void describe(TableCatalog tables, TableCatalog.Entry e, Map<String, Long> rows, String space)
-            throws SQLException {
+    private void describe(TableCatalog tables, TableCatalog.Entry e, Map<String, Long> rows, String space,
+                          List<String> schemas) throws SQLException {
         TableCatalog.Links links = tables.links(e);
         Long n = rows.get(e.qualified());
         if (n == null && rows.isEmpty()) {
@@ -268,6 +276,13 @@ public final class TablesCommand {
             facts.add("rows unknown");
         }
         facts.add(links.key().isEmpty() ? "no key" : "key " + String.join(", ", links.key()));
+        if (!e.usable()) {
+            facts.add("can't be served: a dot or a quote in its name");
+        }
+        List<String> others = schemas.stream().filter(s -> s != null && !s.equals(e.schema())).distinct().toList();
+        if (!others.isEmpty()) {
+            facts.add("another in schema " + String.join(", ", others));
+        }
         if (space != null) {
             facts.add("tablespace " + space);
         }

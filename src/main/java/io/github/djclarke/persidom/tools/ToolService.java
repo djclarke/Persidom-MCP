@@ -130,6 +130,8 @@ public final class ToolService {
     /** While a definition test runs, the one rolled-back transaction its calls share (spec 3.7). */
     private SharedTransaction shared;
 
+    private Map<String, List<String>> unservable = Map.of();
+
     public ToolService(ModelRuntime model) {
         this(model, false);
     }
@@ -344,6 +346,7 @@ public final class ToolService {
      */
     private void checkSchema(boolean validating) {
         SchemaCheck check = schemaCheck(false);
+        unservable = check.misfits();
         if (!check.mismatches().isEmpty()) {
             List<String> all = new ArrayList<>(check.mismatches());
             all.addAll(check.missingGrants());
@@ -356,6 +359,14 @@ public final class ToolService {
             warnings.add("Some writes will fail:" + list(check.missingGrants()));
         }
         warnings.addAll(check.unprovenGrants());
+    }
+
+    /**
+     * By entity, what keeps the server from starting on this database whatever the account is granted. Only a
+     * definition that is being validated gets this far with any.
+     */
+    public Map<String, List<String>> unservable() {
+        return unservable;
     }
 
     private SchemaCheck schemaCheck(boolean compare) {

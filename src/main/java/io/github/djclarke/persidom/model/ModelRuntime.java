@@ -35,6 +35,8 @@ import jakarta.persistence.spi.PersistenceUnitInfo;
 import org.eclipse.persistence.config.PersistenceUnitProperties;
 import org.eclipse.persistence.internal.jpa.deployment.SEPersistenceUnitInfo;
 import org.eclipse.persistence.descriptors.ClassDescriptor;
+import org.eclipse.persistence.exceptions.DescriptorException;
+import org.eclipse.persistence.exceptions.IntegrityException;
 import org.eclipse.persistence.descriptors.TablePerMultitenantPolicy;
 import org.eclipse.persistence.dynamic.DynamicClassLoader;
 import org.eclipse.persistence.dynamic.DynamicClassWriter;
@@ -475,10 +477,27 @@ public final class ModelRuntime implements AutoCloseable {
         return false;
     }
 
+    /** EclipseLink's "Exception Description" alone, on one line. */
+    private static String description(Throwable t) {
+        return String.valueOf(t.getMessage()).lines().map(String::strip)
+                .filter(l -> l.startsWith("Exception Description: ")).findFirst()
+                .map(l -> l.substring("Exception Description: ".length()))
+                .orElseGet(() -> String.valueOf(t.getMessage()).lines().findFirst().orElse(""));
+    }
+
     private static String rootMessage(Throwable t) {
         Throwable root = t;
         while (root.getCause() != null && root.getCause() != root) {
             root = root.getCause();
+        }
+        if (root instanceof IntegrityException integrity) {
+            // Its own message is only a heading over the problems found in every mapping.
+            List<?> found = integrity.getIntegrityChecker().getCaughtExceptions();
+            if (!found.isEmpty()) {
+                return found.stream().map(x -> x instanceof DescriptorException d && d.getDescriptor() != null
+                        ? d.getDescriptor().getAlias() + ": " + description(d) : description((Throwable) x))
+                        .distinct().limit(10).collect(java.util.stream.Collectors.joining("; "));
+            }
         }
         String message = root.getMessage();
         return message == null ? root.getClass().getSimpleName() : message.strip();

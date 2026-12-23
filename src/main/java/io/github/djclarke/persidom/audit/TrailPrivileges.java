@@ -57,9 +57,9 @@ public final class TrailPrivileges {
         DatabaseMetaData md = c.getMetaData();
         String user = md.getUserName();
         int dot = table.indexOf('.');
-        String schema = dot < 0 ? null : table.substring(0, dot);
+        String schema = dot < 0 ? null : table.substring(0, dot).replace("\"", "");
         String name = dot < 0 ? table : table.substring(dot + 1);
-        String schemaPattern = schema == null ? null
+        String schemaPattern = schema == null || table.startsWith("\"") ? schema
                 : md.storesUpperCaseIdentifiers() ? schema.toUpperCase(Locale.ROOT)
                 : md.storesLowerCaseIdentifiers() ? schema.toLowerCase(Locale.ROOT) : schema;
         for (String n : new TreeSet<>(List.of(name, name.toUpperCase(Locale.ROOT), name.toLowerCase(Locale.ROOT)))) {
