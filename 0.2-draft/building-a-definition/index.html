@@ -1880,7 +1880,8 @@ finds both. The plugin replaces it by itself. Definitions made with the old skil
 yourself; the release in <code>PERSIDOM_MCP_VERSION</code>, if you set it; the JAR built in a clone, when the skill is in one;
 otherwise the release in the skill's <code>runtime-version</code> file. If that release is older than the skill, the script warns
 that some of the skill's commands may be missing. <code>PERSIDOM_MCP_HOME</code> moves the download cache
-(default <code>~/.persidom-mcp</code>). Run <code>sh scripts/persidom-runtime.sh --help</code> in the skill's folder for
+(default <code>~/.persidom-mcp</code>). With <code>PERSIDOM_MCP_ATTESTATION=require</code>, the script also verifies
+<a href="../getting-started/#check-where-a-download-was-built">where the release's JAR was built</a>, and refuses it otherwise. Run <code>sh scripts/persidom-runtime.sh --help</code> in the skill's folder for
 the details.</p>
 <p>The skill is a plain <code>SKILL.md</code> in the open <a href="https://agentskills.io">Agent Skills</a> format: a name, a description and
 instructions. It uses no features of one particular agent. Everything it does is a shell command (<code>init</code>, <code>edit</code>,

@@ -458,6 +458,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="From a release">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#check-where-a-download-was-built" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check where a download was built
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#see-which-libraries-are-in-the-jar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        See which libraries are in the JAR
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
       </ul>
@@ -1384,6 +1412,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="From a release">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#check-where-a-download-was-built" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check where a download was built
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#see-which-libraries-are-in-the-jar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        See which libraries are in the JAR
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
       </ul>
@@ -1560,7 +1616,8 @@ mvn<span class="w"> </span>-Peclipselink-snapshot<span class="w"> </span>package
 and formats, and there is no support.</p>
 </blockquote>
 <p>A release of Persidom MCP is a <a href="https://github.com/djclarke/Persidom-MCP/releases">GitHub Release</a> with the
-runtime JAR, the design-time skills as a zip, the licenses and notices, and a <code>SHA256SUMS</code> file. With a release you
+runtime JAR, the design-time skills as a zip, a list of the libraries in the JAR (SBOM), the licenses and notices, and a
+<code>SHA256SUMS</code> file. With a release you
 need Java 21 or later, but no clone and no Maven:</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-LO<span class="w"> </span>https://github.com/djclarke/Persidom-MCP/releases/download/v0.1.0/persidom-mcp-server-0.1.0.jar
 curl<span class="w"> </span>-LO<span class="w"> </span>https://github.com/djclarke/Persidom-MCP/releases/download/v0.1.0/SHA256SUMS
@@ -1575,6 +1632,23 @@ from a release after <code>0.1.0-alpha.2</code> downloads and checks the runtime
 download the JAR yourself. The runtime is not in any Maven repository: to run it from a Maven build,
 install the downloaded JAR into your local repository with <code>mvn install:install-file</code>
 (<a href="https://github.com/djclarke/Persidom-MCP/blob/main/RELEASING.md#using-a-release-from-maven">how</a>).</p>
+<h4 id="check-where-a-download-was-built">Check where a download was built<a class="headerlink" href="#check-where-a-download-was-built" title="Permanent link">&para;</a></h4>
+<p><code>SHA256SUMS</code> shows that a download is complete. Each file of a release after <code>0.2.0-alpha.1</code> also has signed <strong>build
+provenance</strong>: proof that this repository's release workflow built it on GitHub, and from which commit. Check it with
+the <a href="https://cli.github.com">GitHub CLI</a>, signed in to any GitHub account:</p>
+<div class="highlight"><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>persidom-mcp-server-0.1.0.jar<span class="w"> </span>--repo<span class="w"> </span>djclarke/Persidom-MCP<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--signer-workflow<span class="w"> </span>djclarke/Persidom-MCP/.github/workflows/release.yml
+</code></pre></div>
+<p>It fails for a file that was changed or built anywhere else, and for older releases, which have no provenance.
+The commit it names is the one on <code>main</code> that the release was built from; the release's tag is one commit later, which
+only sets the skill's runtime version.</p>
+<h4 id="see-which-libraries-are-in-the-jar">See which libraries are in the JAR<a class="headerlink" href="#see-which-libraries-are-in-the-jar" title="Permanent link">&para;</a></h4>
+<p><code>persidom-mcp-server-&lt;version&gt;.cdx.json</code> is the runtime's software bill of materials (SBOM), in releases after
+<code>0.2.0-alpha.1</code>: every library in the JAR with its version, license and checksums, in
+<a href="https://cyclonedx.org">CycloneDX</a> 1.6 JSON.
+Vulnerability scanners and tools such as Dependency-Track read it. A library that another one has built into its own
+JAR is not listed separately: for example, Nimbus JOSE + JWT carries a copy of Gson. JDBC drivers you add yourself are
+not in it either.</p>
 <h2 id="a-server-is-a-definition-plus-the-runtime">A server is a definition plus the runtime<a class="headerlink" href="#a-server-is-a-definition-plus-the-runtime" title="Permanent link">&para;</a></h2>
 <p>The runtime is the same for every server. What makes a server is its <strong>server definition</strong>: a folder of files you
 can review in git, with no code and no passwords.</p>
