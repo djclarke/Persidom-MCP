@@ -77,8 +77,8 @@ public final class LoadGraph {
     }
 
     /** What the shape needs: the selection, or the entity's default shape when it is null. */
-    public static LoadGraph of(ClassDescriptor root, EntityJson.Selection selection) {
-        return plan(root, EntityJson.relationships(root, selection));
+    public static LoadGraph of(ClassDescriptor root, EntityJson.Selection selection, EntityJson.View view) {
+        return plan(root, EntityJson.relationships(root, selection, view));
     }
 
     /** What {@code find_entity}'s default shape needs, with to-one targets nested to {@code depth}. */

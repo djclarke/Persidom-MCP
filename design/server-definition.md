@@ -88,6 +88,11 @@ tools:
 # tenancy:                          # required when the model has multitenant entities (2.9)
 #   tenant: ${env:TENANT_ID}        # one tenant per process; claim: tenant_id (HTTP) is not built yet (K4)
 
+# access:                           # what each signed-in caller may use (5.4.8); default: everything
+#   claim: realm_access.roles       # default: scope
+#   grants:
+#     support: { entities: [Customer, Order], writes: [update_customer] }
+
 limits:
   defaultPageSize: 50
   maxPageSize: 500
@@ -1552,7 +1557,7 @@ The server is an OAuth **resource server** as the MCP authorization spec defines
 
 #### 5.4.3 Identity, database access and writes
 
-- **Reading.** Unchanged from requirements 5.0: one shared database account, and **any authenticated caller can read what that account can read**. An optional `readScope` narrows who may connect at all.
+- **Reading.** Unchanged from requirements 5.0: one shared database account, and **any authenticated caller can read what that account can read**, unless `access` narrows it (5.4.8). An optional `readScope` narrows who may connect at all.
 - **Writing.** A definition with writes (2.7) also needs a **write scope** on the caller's token, by default `<server.name>:write` (for example `order-desk:write`). Configurable as a scope (default) or as a value of another claim, such as a groups or roles claim (*decided 2026-11-25*).
   - A caller without it does not see the write tools in `tools/list` (a per-request tool filter on the one stateless server), and a direct call to one is refused with `403` and `error="insufficient_scope"` before the database is touched (SR-3 per caller).
   - `writeClaim` may be a dotted path to a nested claim, such as `realm_access.roles` for Keycloak realm roles. A string claim is read as a space-separated list (as `scope` is), an array claim as a list of values. Keycloak grants per-user permissions as roles rather than scopes, so the Keycloak sample uses this.
@@ -1626,6 +1631,35 @@ Request limits slow an attacker down instead of only reporting them ([S42](decis
 - **Keycloak:** an optional Maven profile runs the sample realm with Testcontainers, for CI with Docker.
 - **Manual:** MCP Inspector and a Claude custom connector against the Compose sample, before each release.
 
+#### 5.4.8 Access per tool and entity (*built 2026-12-23*, roadmap F3)
+
+The optional `access` block says what each signed-in caller may use ([S60](decisions.md#s60-access-per-tool-and-entity), requirements SR-3, SR-4 and SR-11).
+
+```yaml
+access:
+  claim: realm_access.roles        # default scope; read as writeClaim is
+  grants:
+    "*": { entities: [Product] }   # every signed-in caller
+    support:
+      entities: [Customer, Order]
+      tools: [find_entity]         # default: every read tool whose entities the grant can read
+      writes: [update_customer]    # default: none
+  # or, instead of grants and claim:
+  # policy: my-policy              # an AccessPolicy plugin
+  # settings: { url: "${env:POLICY_URL}" }
+```
+
+- **A caller has the sum** of the grants their claim names, plus `"*"`. With none they have nothing: `tools/list` is empty and the instructions say so. No `access` block means no narrowing.
+- **What a tool needs.** The general tools need nothing beyond the entity asked for. A named query or report needs every entity its JPQL names or reaches, in any clause, join or subquery; a path that cannot be resolved needs every entity. A write needs every entity it changes, including the lock holder, its items and the parts deleted with it, and every entity whose values it compares under changed-attributes locking. It does not need an entity it only refers to by key. A grant that names a tool without its entities fails validation; a wildcard leaves such a tool out, and `--validate` says which entity is missing.
+- **One view per access.** Callers with the same tools and entities share one filtered view of the stateless MCP server, kept for the last 200 combinations. Everything a caller is told comes from their view: `tools/list` with its schemas and enums, the instructions, resources, `list_entities`, `describe_entity`, results, the shape of a write's answer, and what a `CONFLICT` says to read again.
+- **Relationships** into an entity the caller may not read are not in the view. A path through one gives the same `UNKNOWN_ATTRIBUTE` as a name that does not exist. A named query's items lose them too, and so does its output schema.
+- **Refusals.** A `tools/call` or a `resources/read` of something that exists but is not granted is refused with `403` (`error="insufficient_scope"`, naming no scope) before the database is touched: `tool_not_allowed` or `entity_not_allowed` (5.5.2). A name that does not exist at all stays an ordinary tool error. This tells a caller who guesses a name that it exists, which was preferred to hiding probing from the security events.
+- **The write scope still applies**, in addition (5.4.3). A granted write without the scope is `write_not_allowed`. `tools.writes`, `--writes none` and the database's own grants narrow further, as ever.
+- **Scopes.** With `claim: scope`, the grants are listed in the metadata's `scopes_supported`.
+- **Plugin.** `AccessPolicy` (`name`, `start(settings, surface)`, `allowed(caller, surface)`) is loaded with `ServiceLoader`, like `SecretResolver`, and asked on every request. It can only choose among what the definition has. If it throws or answers `null` the request is refused with `503` (`access_undecided`). `package` does not load it.
+- **Local callers** (stdio, `--no-auth`, an embedded `localOnly()` server) have no token and see everything, with a warning at startup.
+- *Not part of this:* row filters (SR-5) and field visibility per caller (SR-8), roadmap H6. The author's descriptions and instructions are not filtered.
+
 ### 5.5 Health, logging and monitoring
 
 - `GET /health/live`: process is up. `GET /health/ready`: definition loaded and a pooled connection validates; the body also carries `pool` (`max`, `inUse`, `waiting`). The readiness check takes its connection through the same admission as tool calls (5.6). It answers within 3 seconds whatever state the database is in (*built 2026-12-23*, roadmap M17): the check runs in its own thread, one at a time, probes that come meanwhile share it, and one that takes longer counts as down until it ends. A dead connection is replaced and the check made once more, so a restarted database is `UP`; `503` is always JSON with `status: DOWN` and never carries error text. When every connection is busy with tool calls it still answers `200` with `"busy": true`, because the calls show the database answers, and dropping a saturated instance from the load balancer would push its load onto the others; but once a call has found the database down (5.6), it answers `503`. (HTTP only; for stdio, `--validate` serves the same purpose.)
@@ -1667,7 +1701,7 @@ monitoring:                         # optional; off by default
 Every request the HTTP server refuses before a tool runs is written as a security event on the audit stream, next to the `tool_call` lines, and counted in a metric ([S27](decisions.md#s27-security-events-for-a-siem)). The deployment's log pipeline, or an OpenTelemetry Collector, takes the lines to its SIEM; the server pushes to no SIEM itself, so it needs no queue or retry when a SIEM is down.
 
 - **Events.** `"event":"auth_failure"` for every `401`, `"event":"access_denied"` for every `403` and `"event":"rate_limited"` for every `429` (request limits, 5.4.6, with `retryAfter`), one line each, with `time`, `requestId` (assigned), `status`, `reason`, `source`, `userAgent` (cut to 200 characters), `method`, `path` (never the query string), `tool` when the server read it, and `definition`.
-- **Reasons**, a fixed vocabulary (`Refusal`), so a rule can match on them. `401`: `missing_token` (no `Authorization: Bearer` header; every new MCP client sends one such request to find the sign-in, so one per sign-in is normal), `malformed_token` (not a JWT, unsigned, encrypted, an unexpected `typ`, or no `exp`), `bad_signature` (a published key id whose signature does not match), `unknown_key` (a key id or algorithm the issuer does not publish), `expired`, `not_yet_valid`, `wrong_issuer`, `wrong_audience`, and `keys_unavailable` (the server could not reach the issuer's keys, so it could not check the token). `403`: `missing_read_scope`, `write_not_allowed` (with `tool`), `origin_not_allowed` (a browser origin not in `allowedOrigins`, checked before the token), and `not_local` (an embedded server without sign-in, 5.8, called from another machine or through a proxy). `429` (5.4.6): `sign_in_limit`, `source_limit` and `caller_limit` (with `caller` and `client`). Nimbus reports token failures as messages, not codes, so `TokenValidator` maps its messages and a test pins each one: a Nimbus upgrade that rewords one fails the build instead of mislabelling events. Later reasons: a tenant mismatch (K4) and row filters.
+- **Reasons**, a fixed vocabulary (`Refusal`), so a rule can match on them. `401`: `missing_token` (no `Authorization: Bearer` header; every new MCP client sends one such request to find the sign-in, so one per sign-in is normal), `malformed_token` (not a JWT, unsigned, encrypted, an unexpected `typ`, or no `exp`), `bad_signature` (a published key id whose signature does not match), `unknown_key` (a key id or algorithm the issuer does not publish), `expired`, `not_yet_valid`, `wrong_issuer`, `wrong_audience`, and `keys_unavailable` (the server could not reach the issuer's keys, so it could not check the token). `403`: `missing_read_scope`, `write_not_allowed` (with `tool`), `tool_not_allowed` and `entity_not_allowed` (5.4.8, with `tool` and `entity`), `origin_not_allowed` (a browser origin not in `allowedOrigins`, checked before the token), and `not_local` (an embedded server without sign-in, 5.8, called from another machine or through a proxy). `429` (5.4.6): `sign_in_limit`, `source_limit` and `caller_limit` (with `caller` and `client`). `503`: `access_undecided` (an access policy plugin failed, 5.4.8; event `access_denied`). Nimbus reports token failures as messages, not codes, so `TokenValidator` maps its messages and a test pins each one: a Nimbus upgrade that rewords one fails the build instead of mislabelling events. Later reasons: a tenant mismatch (K4) and row filters.
 - **The token is never written.** On a `401` the token's claims are not trusted, so no subject or client is written either (an `unverifiedSubject` option is still open in [S27](open-questions.md#s27-security-events-for-a-siem)). On a `403` the token was valid, so the line carries `caller` and `client`, as a `tool_call` line does.
 - **Source address.** The connection's address, unless that address is one of `transport.http.trustedProxies` (addresses, CIDR ranges such as `10.0.0.0/8`, or address ranges, matched with Eclipse Jetty's `InetAddressSet`). Then `X-Forwarded-For` is read from the right and the first hop that is not a trusted proxy is the source, because a client can put any value at the left of the header. Header values are only matched as literal addresses, never looked up in DNS. With no trusted proxies (the default) the header is ignored.
 - **On with the audit lines.** `logging.audit: false` turns security events off with them; the server then logs each refusal at `INFO` on its own log instead, so it is not lost.
@@ -1966,6 +2000,7 @@ The runtime refuses to start, with a clear message, if any of these fail:
 5a. Every named query: graph and orderBy paths, filter, parameter types and uses; per-query bindings refer only to mapped attributes.
 5b. Every write operation (2.7), whether or not `tools.writes` enables it; every entity in `tools.writes` exists, lists known actions, and is locked if it allows update or delete; and every entity's lock: version attributes are integers, `mcp.lock-through` names an owning to-one relationship to an entity with a version, only `CHANGED_COLUMNS` optimistic locking is used besides versions, and the attributes a write compares under it compare exactly (4.9).
 5c. Entity kinds and tenancy (2.8, 2.9): `tools.writes` lists only `writable` entities; `reference` entities refer only to `reference` entities and are not multitenant; shared entities do not refer to tenant entities; `tenancy` is set exactly when the model has tenant entities; for table per tenant with a fixed `tenant`, that tenant's tables exist.
+5d. Every access grant (5.4.8): its entities and tools exist, its `tools` only read and its `writes` only write, and each tool it names has all its entities in the grant or in `"*"`. For a plugin policy, the plugin is found and starts.
 6. Every prompt: front matter, argument names used in the body.
 7. Tool name uniqueness (including `report_`, `query_` and write operation names) and MCP name rules.
 

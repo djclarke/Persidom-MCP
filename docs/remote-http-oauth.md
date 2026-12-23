@@ -145,8 +145,8 @@ java -jar persidom-mcp-server.jar --definition defs/sales --transport http
 There is one deployment per definition. What each caller may do comes from their token, not from which server
 they reach.
 
-- **Reading.** Any signed-in caller can read what the server's database account can read. `readScope` limits who
-  may connect at all.
+- **Reading.** Any signed-in caller can read what the server's database account can read, unless you
+  [grant tools and entities per caller](#tools-and-entities-per-caller). `readScope` limits who may connect at all.
 - **Writing.** Write tools also need the write scope, `<server.name>:write` by default. A caller without it doesn't
   see the write tools in the tool list, and a direct call is refused with `403 insufficient_scope` before the
   database is touched.
@@ -158,6 +158,80 @@ they reach.
 Every [audit line](audit.md) carries the token's subject and client id, never the token. Every refused request
 (`401` or `403`) is a [security event](audit.md#security-events) on the same stream, with the reason and the source
 address, for your SIEM.
+
+## Tools and entities per caller
+
+Without more settings, everyone who signs in reads everything the definition maps. When people should see different
+parts of it, list who gets what in an `access` block in `persidom.yaml`:
+
+```yaml
+access:
+  claim: realm_access.roles              # the token claim that names a caller's grants. Default: scope
+  grants:
+    "*":                                 # everyone who signs in
+      entities: [Product]
+    support:                             # callers whose claim holds "support"
+      entities: [Customer, Order, OrderLine]
+      writes: [update_customer]
+    dashboard:
+      entities: [Order]
+      tools: [report_monthly_sales]      # only this tool
+    sales-managers:
+      entities: ["*"]
+      writes: ["*"]
+```
+
+| Key | Gives | Default |
+|---|---|---|
+| `entities` | The entities the caller may read | None |
+| `tools` | The read tools they may call | All whose entities they may read |
+| `writes` | The write tools they may call | None |
+
+`"*"` in a list means all of them, and `report_*` every tool whose name starts that way. `claim` works like
+`writeClaim`: a scope, a group or a role, with a dotted path for a nested claim.
+
+- **The grants add up.** A caller with two roles gets what both give. A caller with none, where there is no `"*"` grant,
+  sees no tools at all, and the server tells their agent why.
+- **What a caller may not use isn't there.** Its tools are missing from the tool list, and its entities from
+  `list_entities`, `describe_entity` and the resources. Relationships into such an entity are missing too: for a
+  caller who may read `Order` but not `Customer`, an order comes without its customer, and filtering on `customer.name`
+  answers that there is no such attribute.
+- **Calling it anyway is refused** with `403` before the database is touched, and is a
+  [security event](audit.md#security-events): `tool_not_allowed` or `entity_not_allowed`.
+- **A tool needs every entity it uses.** A named query or report needs each entity its JPQL reads, in conditions and
+  subqueries too. A write tool needs each entity it changes, and those deleted with it. An entity that a write only
+  refers to by key isn't needed: a caller can create an order for customer 3 without being able to read customers.
+- **Writing needs both.** The write scope says what the client may do, the grant what the user may do. A write tool
+  needs the two together.
+
+The server checks the block when it starts, and doesn't start if a grant names an entity or a tool that doesn't exist, or
+a tool whose entities it doesn't include. Without an `access` block nothing changes: every caller reads everything.
+`--validate` prints what each grant gives, and what it doesn't and why:
+
+```text
+    dashboard: Order, Product
+      tools: report_monthly_sales
+```
+
+Descriptions and `instructions` are your own words, and every caller who gets the tool or the server reads them as
+written. Don't put in them what some callers shouldn't know.
+
+`access` applies to callers who sign in. Over stdio and with `--no-auth` the person running the server sees everything,
+and the server warns about it at startup. The database account still decides what the server itself can reach.
+
+**A policy of your own.** If your rules live elsewhere, implement `io.github.djclarke.persidom.access.AccessPolicy`,
+register it for Java's `ServiceLoader`, and name it in place of `grants`:
+
+```yaml
+access:
+  policy: my-policy                      # what its name() returns
+  settings:                              # handed to it at startup
+    url: ${env:POLICY_URL}
+```
+
+It is asked on every request, with the caller's claims, which entities and tools they may use. If it fails or gives no
+answer, the request is refused with `503` and the security event `access_undecided`. A ready-made connection to a policy
+engine such as Open Policy Agent is on the [roadmap](../design/roadmap.md#enterprise-integration) (F4).
 
 ## Health checks
 
@@ -198,7 +272,8 @@ A server inside your own application stops with it, so set the wait there.
 For your own definition, `repo hosted` writes a realm and a Compose file that runs it beside your server
 ([Host it, and try it in Docker](your-repository.md#5-host-it-and-try-it-in-docker)). Its public client signs people in
 through the browser, and it gives the write scope only to users with the matching realm role: a client scope that has a
-role scope mapping is left out of the tokens of everyone else, so the default `writeClaim` works. It is for local use;
+role scope mapping is left out of the tokens of everyone else, so the default `writeClaim` works. If the definition has
+[`access` grants](#tools-and-entities-per-caller), the realm has a role for each, which its users hold. It is for local use;
 copy the client, the scopes and the audience mapper to the realm you run in production, not the users.
 
 The AdventureWorks sample's realm, in `samples/adventureworks/http/keycloak`, is a working template:
@@ -224,4 +299,5 @@ the other ways to connect, such as signing in from Claude Code.
 - Dynamic client registration in the sample realm, so clients register themselves.
 - Opaque tokens (introspection). Only JWT access tokens are supported.
 - Notifications from server to client over HTTP.
-- Per-caller row filters and field visibility. Every caller reads through the same database account.
+- Row filters and field visibility per caller. Callers who may read an entity see all its rows and the same attributes.
+  On PostgreSQL, [row security](audit.md#following-a-call-into-the-database) can choose the rows.

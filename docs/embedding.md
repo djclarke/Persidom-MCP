@@ -66,6 +66,10 @@ Every caller reads. The write tools need the write scope, `<server.name>:write` 
 `readScope` is set, a caller without it is refused. The subject goes into the [audit log](audit.md). For a caller with
 a verified access token, `Caller.ofClaims(claims)` takes the subject, client and scopes from its claims.
 
+To give callers different tools and entities, use the definition's
+[`access` block](remote-http-oauth.md#tools-and-entities-per-caller). It reads the caller's scopes, or any claim passed
+to `Caller.ofClaims`. An `AccessPolicy` of your own is found on your application's classpath.
+
 Persidom trusts what `callers` returns, so the endpoint must be behind your application's sign-in. MCP clients send
 bearer tokens, not session cookies.
 

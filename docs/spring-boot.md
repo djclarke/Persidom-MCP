@@ -73,7 +73,7 @@ of the starter, from 0.2.0 on, come from Maven Central. For any other version,
 | | Comes from |
 |---|---|
 | Database connections | The application's `DataSource`, or another one named in `persidom.data-source` |
-| Sign-in | Spring Security. Writing needs the scope `<server name>:write`, as on the [standalone server](remote-http-oauth.md) |
+| Sign-in | Spring Security. Writing needs the scope `<server name>:write`, as on the [standalone server](remote-http-oauth.md), and so do [grants per caller](remote-http-oauth.md#tools-and-entities-per-caller) |
 | Address, TLS, container | The application |
 | Health | A `persidom` indicator in Spring Boot Actuator |
 | Everything else | The definition, unchanged |

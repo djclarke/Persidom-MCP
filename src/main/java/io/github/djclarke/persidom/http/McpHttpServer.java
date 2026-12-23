@@ -39,6 +39,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.github.djclarke.persidom.audit.Refusal;
+import io.github.djclarke.persidom.access.GrantPolicy;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.Descriptor;
 import io.github.djclarke.persidom.model.ModelRuntime;
@@ -243,7 +244,8 @@ public final class McpHttpServer implements AutoCloseable {
         SecurityEvents events = endpoint.events();
         context.addServlet(new ServletHolder("mcp", endpoint.servlet()), settings.path());
         ServletHolder metadata = new ServletHolder("metadata", new MetadataServlet(settings,
-                model.definition().descriptor().server()));
+                model.definition().descriptor().server(),
+                tools.accessPolicy() instanceof GrantPolicy g ? g.scopes() : List.of()));
         context.addServlet(metadata, METADATA_PATH);
         context.addServlet(metadata, METADATA_PATH + "/*");
         context.addServlet(new ServletHolder("health", new HealthServlet(new Health(model))), "/health/*");
@@ -354,9 +356,13 @@ public final class McpHttpServer implements AutoCloseable {
         private final transient Settings settings;
         private final transient Descriptor.Server server;
 
-        MetadataServlet(Settings settings, Descriptor.Server server) {
+        private final transient List<String> grantScopes;
+
+        /** @param grantScopes the {@code access} grants that are scopes, for clients to ask for */
+        MetadataServlet(Settings settings, Descriptor.Server server, List<String> grantScopes) {
             this.settings = settings;
             this.server = server;
+            this.grantScopes = grantScopes;
         }
 
         @Override
@@ -375,6 +381,7 @@ public final class McpHttpServer implements AutoCloseable {
             if ("scope".equals(settings.writeClaim())) {
                 scopes.add(settings.writeScope());
             }
+            grantScopes.stream().filter(s -> !scopes.contains(s)).forEach(scopes::add);
             if (!scopes.isEmpty()) {
                 m.put("scopes_supported", scopes);
             }

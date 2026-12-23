@@ -311,6 +311,11 @@ public final class NamedReport {
         return jpql.definition().toolBase();
     }
 
+    /** The entities it reads. */
+    public Set<String> entities() {
+        return jpql.entities();
+    }
+
     public List<OutputColumn> columns() {
         return columns;
     }
