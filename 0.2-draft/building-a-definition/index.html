@@ -946,6 +946,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../sensitive-columns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensitive columns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../reading-data/" class="md-nav__link">
         
   
@@ -2079,15 +2107,15 @@ the same way. A tablespace never has to be named, because the database finds a t
 <p><code>--max-tables</code> (default 200) fails rather than generating a huge model.</p>
 <p>For more than a couple of flags, put the selection in a <code>selection.yaml</code> and pass <code>--selection</code>. The format is in
 <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#72-choosing-tables">spec 7.2</a>. It can also name a key for a view or keyless table (<code>keys:</code>),
-which <code>init</code> otherwise does not map, a version column with a nonstandard name (<code>versions:</code>), and columns to
-keep although they look like <a href="#passwords-tokens-and-personal-data">stored credentials</a> (<code>keepColumns:</code>). The
-generated definition keeps a copy, so you can regenerate it later.</p>
+which <code>init</code> otherwise does not map, a version column with a nonstandard name (<code>versions:</code>), and your rules for
+<a href="../sensitive-columns/">sensitive columns</a> (<code>sensitive:</code>). The generated definition keeps a copy, so you can regenerate it
+later.</p>
 <h3 id="what-you-get">What you get<a class="headerlink" href="#what-you-get" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>defs/sales/
 ├── persidom.yaml     # connection as ${env:...} references, default tools and limits
 ├── model/            # one EclipseLink ORM XML file per entity: Customer.xml, Orders.xml, ...
 ├── selection.yaml           # the selection used
-└── README.md                # tables, relationships, columns not mapped, environment variables and warnings
+└── README.md                # tables, relationships, sensitive columns, columns not mapped, environment variables, warnings
 </code></pre></div>
 <ul>
 <li>One entity per table, each in its own mapping file, <code>model/&lt;Entity&gt;.xml</code>. <code>ORDER_LINE</code> becomes <code>OrderLine</code> in
@@ -2110,7 +2138,7 @@ generated definition keeps a copy, so you can regenerate it later.</p>
 <li>A column of a type the server can't represent is not mapped, and the <code>init</code> output and the README say so. A table
   whose key has such a type is not mapped either, and the other tables are. See
   <a href="#types-that-are-not-mapped">Types that are not mapped</a>.</li>
-<li>Columns that look like stored credentials are not mapped, and personal or payment data is listed. See
+<li>Columns that look like stored credentials are mapped and hidden, and personal or payment data is listed. See
   <a href="#passwords-tokens-and-personal-data">Passwords, tokens and personal data</a>.</li>
 <li>On MariaDB and MySQL, unsigned integers get a type that holds every value. See
   <a href="../connections-and-monitoring/#mariadb-and-mysql">MariaDB and MySQL</a>.</li>
@@ -2142,32 +2170,22 @@ planned for later. The design skill names each such column and asks whether agen
 database does not fill it in (a default, an identity or a computed value), <strong>agents can't create that entity</strong>, because
 the database refuses every new row. Updates and deletes don't touch the column, so they can still be enabled.</p>
 <p>You are told before you rely on it: <code>init</code> and the generated <code>README.md</code> list each such entity with its columns, and
-<code>edit set-kind &lt;Entity&gt; writable</code> and <code>edit remove-attribute</code> repeat it as a warning. <code>--validate</code> names each create that
-would fail. To allow creates, give the column a default in the database. If a trigger fills it in, creates work and you can
+<code>edit set-kind &lt;Entity&gt; writable</code>, <code>edit remove-attribute</code> and <code>edit sensitive</code> repeat it as a warning. <code>--validate</code> names each create that
+would fail. To allow creates, give the column a default in the database, or map a sensitive one and <a href="../sensitive-columns/#what-can-happen-to-a-column">hide
+it</a>. If a trigger fills it in, creates work and you can
 ignore the warning, because the server can't see what a trigger does.</p>
 <h3 id="passwords-tokens-and-personal-data">Passwords, tokens and personal data<a class="headerlink" href="#passwords-tokens-and-personal-data" title="Permanent link">&para;</a></h3>
 <p>Many databases store credentials beside ordinary data: a user's password hash, an API token, a device's SNMP password.
-Agents don't need them, so <code>init</code> does not map a column whose name and type say it holds one, and names each in its
-output and in the generated <code>README.md</code>:</p>
-<ul>
-<li><strong>What it recognizes:</strong> passwords, passphrases, PSKs and one-time codes, their hashes and salts, tokens, secrets, API,
-  access, private and other credential keys, connection strings and SNMP communities, in names such as <code>PASSWORD_HASH</code>,
-  <code>authToken</code>, <code>userpwd</code> or <code>api_key</code>. A column that only says something about one stays: a date
-  (<code>password_changed_at</code>), a flag (<code>must_change_password</code>), a count (<code>max_tokens</code>) or an identifier (<code>api_key_id</code>).</li>
-<li><strong>A table with such a column in its key,</strong> such as sessions keyed by their token, is not mapped at all, because every
-  result shows an entity's key.</li>
-<li><strong>To keep a column</strong> that was not mapped by mistake, run <code>init</code> again with <code>--keep-column USERS.TOKEN</code>, once for each
-  (patterns work as in <code>--include</code>, so <code>--keep-column '*.TOKEN'</code> keeps it in every table). It is recorded in
-  <code>selection.yaml</code> as <code>keepColumns: [USERS.TOKEN]</code>. Decide this before you refine the model: generating again
-  starts the model over.</li>
-</ul>
-<p>Columns whose names say they hold personal or payment data (birth date, social insurance or tax number, passport,
-card or bank account number, PIN) are mapped and listed. Decide which ones agents need, and remove the others:
-<code>edit remove-attribute Employee birthDate</code>.</p>
-<p><strong>This is a check of names, so it can't find everything.</strong> A password in a column called <code>VALUE</code> or <code>DATA</code>, as in a table
-of settings, is served like any other value. So is one inside a JSON document or a comment. Look through the model yourself, and
-give the database account the server uses no access to the columns agents must never see. A column that is not mapped
-can also <a href="#columns-that-are-not-mapped-and-creates">rule out creates</a>.</p>
+<code>init</code> recognizes them by name and type, and maps them <strong>hidden</strong>: the entity has the attribute, so a write can set it, and
+no result shows it. Columns named like personal or payment data (birth date, tax number, card number) are mapped and shown,
+and listed for you to decide on. Both lists are in the <code>init</code> output and in the generated <code>README.md</code>.</p>
+<p>You can give your own naming patterns, and choose whether the columns they match are mapped, and shown, hidden or masked in
+results: <code>--sensitive '*_SALARY=masked'</code>. You can also change this at any later time, and review every entity that is
+already mapped: <code>edit sensitive</code>. <strong><a href="../sensitive-columns/">Sensitive columns</a> lists every built-in name and rule,</strong> the
+options, the masks, and what agents can do with a hidden or masked attribute.</p>
+<p>A check of names can't find everything. A password in a column called <code>VALUE</code> or <code>DATA</code>, as in a table of settings, is
+served like any other value, so look through the model yourself. A column that is not mapped can also
+<a href="#columns-that-are-not-mapped-and-creates">rule out creates</a>.</p>
 <h3 id="the-model-folder">The model folder<a class="headerlink" href="#the-model-folder" title="Permanent link">&para;</a></h3>
 <p>A <code>NOT NULL</code> column is mapped with <code>nullable="false"</code>, so <code>describe_entity</code> tells agents the value is always there:
 the attribute shows <code>"nullable": false</code> and is listed under <code>required</code> in the entity's JSON Schema. Write tools
@@ -2301,7 +2319,8 @@ relationship: its column is mapped as a plain attribute, with a warning in the <
 want the relationship, you can name the unique column as the entity's key in the
 <a href="#tables-without-a-primary-key">selection</a>.</p>
 <p>In <a href="../history-and-as-of/">row history</a>, a version shows such a reference as the value the foreign key held
-(<code>{"id": 7}</code>), not the target's key.</p>
+(<code>{"id": 7}</code>), not the target's key. It is masked when that attribute of the target is, and not shown when the attribute
+is <a href="../sensitive-columns/">hidden</a>.</p>
 <h4 id="ownership-what-a-delete-takes-with-it">Ownership: what a delete takes with it<a class="headerlink" href="#ownership-what-a-delete-takes-with-it" title="Permanent link">&para;</a></h4>
 <p>A collection <code>init</code> maps is <strong>owned</strong>: its rows belong to the parent, so deleting an order deletes its lines in the
 same transaction (EclipseLink's <code>private-owned</code>). A delete never follows a to-one relationship, so deleting an order
@@ -2380,7 +2399,19 @@ until you update the write: simplify the model before writing writes.</p>
 </tr>
 <tr>
 <td><code>remove-attribute &lt;Entity&gt; &lt;attr&gt;... [--with-inverse]</code></td>
-<td>Hides attributes from agents. Keys can't be removed</td>
+<td>Removes attributes, so their columns are not mapped. Keys can't be removed</td>
+</tr>
+<tr>
+<td><code>add-attribute &lt;Entity&gt; &lt;COLUMN&gt; [&lt;name&gt;]</code></td>
+<td>Maps a column that is not mapped. A <a href="../sensitive-columns/">sensitive</a> one starts hidden or masked</td>
+</tr>
+<tr>
+<td><code>visibility &lt;Entity&gt;.&lt;attr&gt; shown\|hidden\|masked [&lt;mask&gt;]</code></td>
+<td>What agents see of the attribute's values (<a href="../sensitive-columns/#masks">masks</a>)</td>
+</tr>
+<tr>
+<td><code>sensitive [&lt;options&gt;] [--apply]</code></td>
+<td>Compares every mapped entity with your rules for <a href="../sensitive-columns/#changing-the-rules-later">sensitive columns</a>. Changes nothing without <code>--apply</code></td>
 </tr>
 <tr>
 <td><code>add-inverse &lt;Entity&gt; &lt;relationship&gt; [&lt;name&gt;]</code></td>
@@ -2454,7 +2485,8 @@ until you update the write: simplify the model before writing writes.</p>
 <li>Rename plural or cryptic names: <code>rename-entity Orders Order</code>, <code>rename-attribute Customer custNm name</code>.</li>
 <li>Add a collection agents need with its parent, after <code>relationships</code> shows it is small: <code>add-inverse Orders customer</code>.
   Remove one that isn't needed: <code>remove-attribute Order orderLines</code>.</li>
-<li>Hide columns agents don't need: <code>remove-attribute Customer internalNotes</code>.</li>
+<li>Remove columns agents don't need: <code>remove-attribute Customer internalNotes</code>. If a write must still set the column, hide it
+  instead: <code>visibility Customer.internalNotes hidden</code>.</li>
 <li>Describe what names don't say: <code>describe Order.status "OPEN, SHIPPED or CANCELLED"</code>. Descriptions flow into tool
   descriptions and JSON Schema, which is how agents learn what the data means.</li>
 </ul>

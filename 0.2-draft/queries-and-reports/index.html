@@ -622,6 +622,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../sensitive-columns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensitive columns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../reading-data/" class="md-nav__link">
         
   
@@ -1538,6 +1566,8 @@ agents to call does not belong in the model. The precise rules are in
 <li>Paths such as <code>o.customer.region</code> are inner joins. Use <code>LEFT JOIN o.customer c</code> and select <code>c.region</code> to keep rows
   with no related entity.</li>
 <li>A <code>&lt;</code> or <code>&amp;</code> in the JPQL goes in a CDATA section, as above, or is written <code>&amp;lt;</code> and <code>&amp;amp;</code>.</li>
+<li>A column that selects a masked attribute shows it masked, and one that would show a hidden attribute stops the server from
+  starting (<a href="../sensitive-columns/#in-named-queries-and-reports">sensitive columns</a>).</li>
 <li>Reports always read the database, whatever the <a href="../entity-kinds/">kinds</a> of the entities they use.</li>
 </ul>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>

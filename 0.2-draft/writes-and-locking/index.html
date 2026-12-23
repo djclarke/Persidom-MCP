@@ -622,6 +622,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../sensitive-columns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensitive columns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../reading-data/" class="md-nav__link">
         
   
@@ -1525,6 +1553,8 @@ trigger. To require a value the database allows to be empty, there are two ways.
 write's <code>set</code> requires it for that tool only, and existing rows may still be empty. <a href="../building-a-definition/#refine-it-edit"><code>edit required
 &lt;Entity&gt;.&lt;attr&gt;</code></a> makes it required across the model, for reads and every
 write, and needs every row to have a value first.</p>
+<p>A <a href="../sensitive-columns/#in-writes">hidden or masked</a> attribute can be under <code>set</code> too. An update keeps the stored value when
+the caller sends back the masked value it read, and refuses any other masked value.</p>
 <p>Versions can never be set by a caller, and keys can't be changed. On create, a key the database or EclipseLink
 generates is left out, and any other key (a code, a composite key) is a required input. Which applies to each
 entity is its key generation: see <a href="../building-a-definition/#keys-on-create">keys on create</a>. Good patterns:</p>

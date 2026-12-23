@@ -622,6 +622,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../sensitive-columns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensitive columns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../reading-data/" class="md-nav__link">
         
   
@@ -1508,7 +1536,8 @@ version of a deleted row. Who made each change isn't returned: that is in the ch
 <p>History keeps every mapped attribute, including those marked <code>confidential</code> with
 <a href="../audit/#what-an-audit-line-may-show"><code>edit audit</code></a>. History is evidence of what a row was, so whoever reads it
 (auditors, <code>entity_history</code>, <code>asOf</code> reads) is expected to apply the data protection policies that govern that data.
-<code>confidential</code> still keeps values out of audit lines and change records. See the decision,
+<code>confidential</code> still keeps values out of audit lines and change records. An attribute that agents see
+<a href="../sensitive-columns/">hidden or masked</a> is hidden or masked in <code>entity_history</code> and <code>asOf</code> reads too. See the decision,
 <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/decisions.md#s13b-row-history-keeps-every-attribute">S13b</a>.</p>
 <h2 id="protecting-the-history">Protecting the history<a class="headerlink" href="#protecting-the-history" title="Permanent link">&para;</a></h2>
 <p>History tables should belong to a role other than the server's account. The account needs only <code>SELECT</code> and

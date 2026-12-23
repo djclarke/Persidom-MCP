@@ -622,6 +622,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../sensitive-columns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensitive columns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../reading-data/" class="md-nav__link">
         
   
@@ -1697,7 +1725,8 @@ java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<
 </tbody>
 </table>
 <p>Mark <code>values</code> on attributes whose values help an audit and aren't sensitive, such as a status or a quantity. Mark
-<code>confidential</code> on personal or secret data, such as email addresses, phone numbers or salaries.</p>
+<code>confidential</code> on personal or secret data, such as email addresses, phone numbers or salaries. These marks are about the audit trail only.
+What agents see of a value is its <a href="../sensitive-columns/">visibility</a>.</p>
 <h2 id="change-records">Change records<a class="headerlink" href="#change-records" title="Permanent link">&para;</a></h2>
 <p>Change records are the database's own list of every change agents made. Turn them on by naming a table in the
 descriptor:</p>
