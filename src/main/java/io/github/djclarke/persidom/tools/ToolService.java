@@ -39,6 +39,10 @@ import org.eclipse.persistence.queries.ReportQueryResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.github.djclarke.persidom.access.AccessPolicy;
+import io.github.djclarke.persidom.access.Allowed;
+import io.github.djclarke.persidom.access.GrantPolicy;
+import io.github.djclarke.persidom.access.Surface;
 import io.github.djclarke.persidom.audit.AttributeAudit;
 import io.github.djclarke.persidom.audit.AuditLog;
 import io.github.djclarke.persidom.audit.Change;
@@ -152,6 +156,12 @@ public final class ToolService {
     private final List<String> warnings = new ArrayList<>();
     private final Map<String, Function<Map<String, Object>, Map<String, Object>>> redactors = new LinkedHashMap<>();
     private final EntityJson json;
+    /** The service this one shows a part of ({@link #forCaller}); itself for the one that holds everything. */
+    private final ToolService whole;
+    /** What the caller of this service may use; null for everything. */
+    private final Allowed allowed;
+    private final Surface surface;
+    private final AccessPolicy accessPolicy;
     private final Map<String, NamedReport> reports = new LinkedHashMap<>();
     private final Map<String, NamedQuery> queries = new LinkedHashMap<>();
     private final Map<String, NamedWrite> writes = new LinkedHashMap<>();
@@ -163,6 +173,38 @@ public final class ToolService {
     private SharedTransaction shared;
 
     private Map<String, List<String>> unservable = Map.of();
+
+    /** The part of {@code whole} that {@code allowed} gives. */
+    private ToolService(ToolService whole, Allowed allowed) {
+        this.whole = whole;
+        this.allowed = allowed;
+        this.surface = whole.surface;
+        this.accessPolicy = whole.accessPolicy;
+        this.model = whole.model;
+        this.limits = whole.limits;
+        this.audit = whole.audit;
+        this.fingerprint = whole.fingerprint;
+        this.configuredCaller = whole.configuredCaller;
+        this.configuredTenant = whole.configuredTenant;
+        this.multitenant = whole.multitenant;
+        this.changeTable = whole.changeTable;
+        this.dryRun = whole.dryRun;
+        this.writesEnabled = whole.writesEnabled;
+        this.redactors.putAll(whole.redactors);
+        this.reports.putAll(whole.reports);
+        this.queries.putAll(whole.queries);
+        this.writes.putAll(whole.writes);
+        this.locks.putAll(whole.locks);
+        this.json = new EntityJson(limits.maxPageSize(), new EntityJson.View() {
+            @Override
+            public boolean shows(ClassDescriptor d, DatabaseMapping m) {
+                return !m.isForeignReferenceMapping()
+                        || allowed.entities().contains(m.getReferenceDescriptor().getAlias());
+            }
+        });
+        addReadTools();
+        addWriteTools();
+    }
 
     public ToolService(ModelRuntime model) {
         this(model, false);
@@ -188,6 +230,8 @@ public final class ToolService {
      *               descriptor can be changed in the next step (docs 2.9)
      */
     public ToolService(ModelRuntime model, boolean dryRun, boolean writesEnabled, boolean validating) {
+        this.whole = this;
+        this.allowed = null;
         this.model = model;
         this.dryRun = dryRun;
         this.writesEnabled = writesEnabled;
@@ -234,100 +278,7 @@ public final class ToolService {
             writes.put(w.toolName(), NamedWrite.compile(w, model));
         }
 
-        Descriptor.Tools enabled = d.tools();
-        if (enabled.list_entities()) {
-            add(new Tool("list_entities", "List entities",
-                    "List the entities (tables) this server exposes, with descriptions, keys and relationships. "
-                            + "Start here.",
-                    schema(Map.of(), List.of()), listEntitiesOutput(), this::listEntities));
-        }
-        if (enabled.describe_entity()) {
-            add(new Tool("describe_entity", "Describe an entity",
-                    "Attributes, types, key, relationships and the JSON Schema of one entity.",
-                    schema(Map.of("entity", entityParam()), List.of("entity")),
-                    describeEntityOutput(), this::describeEntity));
-        }
-        Map<String, String> history = RowHistory.tables(model.entities().values());
-        Map<String, Object> asOfParam = history.isEmpty() ? null : Map.of("type", "string", "format", "date-time",
-                "description", "Read the data as it was at this time (ISO-8601 with an offset, such as "
-                        + "2026-12-10T14:30:00Z), from row history. Only entities that keep history: "
-                        + String.join(", ", history.keySet()) + "; paths into other entities are refused");
-        if (enabled.find_entity()) {
-            add(new Tool("find_entity", "Find an entity by key",
-                    "Fetch one entity by primary key. Optionally choose attributes with 'select' (paths such as "
-                            + "'customer.name' or 'lines.quantity') and how deep to nest related entities.",
-                    schema(ordered(
-                            "entity", entityParam(),
-                            "id", Map.of("description", "Primary key value, or an object of key attributes"),
-                            "select", selectParam(),
-                            "depth", Map.of("type", "integer", "minimum", 0, "maximum", limits.maxDepth(),
-                                    "description", "Levels of to-one relationships to nest (default 1)"),
-                            "refresh", Map.of("type", "boolean",
-                                    "description", "Read the entity and the related entities it returns from the "
-                                            + "database, never from a cache. Use after a CONFLICT (default false)"),
-                            "asOf", asOfParam),
-                            List.of("entity", "id")),
-                    findEntityOutput(!history.isEmpty()), this::findEntity));
-        }
-        if (enabled.query_entities()) {
-            add(new Tool("query_entities", "Query entities",
-                    "Query one entity with a structured filter, sorting and paging. Filter nodes: "
-                            + "{\"and\":[...]}, {\"or\":[...]}, {\"not\":{...}} or "
-                            + "{\"path\":\"customer.region\",\"op\":\"eq\",\"value\":\"EAST\"}. Operators: eq ne lt le "
-                            + "gt ge in notIn like isNull isNotNull between. Prefer report tools for totals.",
-                    schema(ordered(
-                            "entity", entityParam(),
-                            "filter", Map.of("type", "object", "description", "Structured filter (see description)"),
-                            "select", selectParam(),
-                            "orderBy", Map.of("type", "array", "items", Map.of("type", "object", "properties",
-                                    ordered("by", Map.of("type", "string"),
-                                            "dir", Map.of("type", "string", "enum", List.of("asc", "desc"))),
-                                    "required", List.of("by"), "additionalProperties", false)),
-                            "pageSize", Map.of("type", "integer", "minimum", 1, "maximum", limits.maxPageSize()),
-                            "cursor", Map.of("type", "string", "description", "nextCursor from a previous page"),
-                            "count", Map.of("type", "boolean", "description", "Also return the total match count"),
-                            "asOf", asOfParam),
-                            List.of("entity")),
-                    queryEntitiesOutput(!history.isEmpty()), this::queryEntities));
-        }
-        if (enabled.find_entity() && !history.isEmpty()) {
-            // Row history is part of reading a row: offered with find_entity, for entities that keep it (spec 2.10).
-            add(new Tool("entity_history", "History of an entity",
-                    "Every version of one row, oldest first: each with rowStart (when it became current), rowEnd "
-                            + "(when it was replaced or deleted; null for the current version) and the item as it was "
-                            + "then. Use it to answer who changed what and what it was before; join the version to "
-                            + "find out which write made it. Entities with history: "
-                            + String.join(", ", history.keySet()) + ".",
-                    schema(ordered(
-                            "entity", Map.of("type", "string", "enum", List.copyOf(history.keySet()),
-                                    "description", "Entity name; only entities that keep row history"),
-                            "id", Map.of("description", "Primary key value, or an object of key attributes"),
-                            "pageSize", Map.of("type", "integer", "minimum", 1, "maximum", limits.maxPageSize()),
-                            "cursor", Map.of("type", "string", "description", "nextCursor from a previous page")),
-                            List.of("entity", "id")),
-                    entityHistoryOutput(), this::entityHistory));
-        }
-        if (enabled.reports()) {
-            for (NamedReport r : reports.values()) {
-                NamedQueryDefinition def = r.definition();
-                add(new Tool(r.toolName(), def.title() == null ? r.name() : def.title(),
-                        (def.description() == null ? "" : def.description() + " ")
-                                + "Columns: " + String.join(", ", r.columns().stream().map(NamedReport.OutputColumn::name).toList()) + ".",
-                        r.inputSchema(limits.maxPageSize()), r.outputSchema(), args -> runReport(r, args)));
-                redactors.put(r.toolName(), Redactor::parameters);
-            }
-        }
-        if (enabled.queries()) {
-            for (NamedQuery q : queries.values()) {
-                NamedQueryDefinition def = q.definition();
-                add(new Tool(q.toolName(), def.title() == null ? q.name() : def.title(),
-                        (def.description() == null ? "" : def.description() + " ")
-                                + "Returns " + q.root().getAlias() + " items with: " + (q.graphPaths().isEmpty()
-                                ? "its attributes and to-one references" : String.join(", ", q.graphPaths())) + ".",
-                        q.inputSchema(limits.maxPageSize()), q.outputSchema(), args -> runQuery(q, args)));
-                redactors.put(q.toolName(), Redactor::parameters);
-            }
-        }
+        addReadTools();
         EntityKind.check(model.entities().values());
         if (!model.kindsApplied().isEmpty()) {
             warnings.add("the mapping files of " + String.join(", ", model.kindsApplied()) + " do not show their "
@@ -338,19 +289,24 @@ public final class ToolService {
         // A host application that names each caller's tenant is a tenant source, as tenancy.claim will be (K4).
         Multitenancy.check(model.entities().values(), model.tenantPerCaller()
                 ? new Descriptor.Tenancy(null, "caller") : d.tenancy(), !validating, warnings);
-        checkWritableEntities(enabled.writes());
+        checkWritableEntities(d.tools().writes());
         for (NamedWrite w : writes.values()) {
-            String notWritable = allowed(w) ? notWritable(w) : null;
+            String notWritable = enabled(w) ? notWritable(w) : null;
             if (notWritable != null) {
                 throw new DefinitionException(notWritable);
             }
         }
-        // The dry-run service (the call command) can preview operations before their entity is enabled.
-        for (NamedWrite w : exposedWrites()) {
-            WriteDefinition def = w.definition();
-            add(new Tool(def.toolName(), def.title() == null ? def.name() : def.title(), w.toolDescription(),
-                    w.inputSchema(), w.outputSchema(), args -> runWrite(w, args), Kind.valueOf(w.action().name())));
-            redactors.put(def.toolName(), w::redact);
+        addWriteTools();
+        this.surface = surfaceOf();
+        List<String> accessProblems = new ArrayList<>();
+        this.accessPolicy = d.access() == null || model.offline() && d.access().policy() != null ? null
+                : GrantPolicy.of(d.access(), surface, ToolService.class.getClassLoader(), accessProblems);
+        if (!accessProblems.isEmpty()) {
+            String message = "access does not fit the definition:" + list(accessProblems);
+            if (!validating) {
+                throw new DefinitionException(message);
+            }
+            warnings.add(message);
         }
         if (model.offline()) {
             // Checked without the database (package, docs 3.5.2): the tables are checked when the server starts.
@@ -376,6 +332,181 @@ public final class ToolService {
         if (multitenant) {
             Multitenancy.checkTables(model, configuredTenant, warnings);
         }
+    }
+
+    private void addReadTools() {
+        Descriptor.Tools enabled = model.definition().descriptor().tools();
+        boolean any = !entities().isEmpty();
+        if (any && enabled.list_entities() && offered("list_entities")) {
+            add(new Tool("list_entities", "List entities",
+                    "List the entities (tables) this server exposes, with descriptions, keys and relationships. "
+                            + "Start here.",
+                    schema(Map.of(), List.of()), listEntitiesOutput(), this::listEntities));
+        }
+        if (any && offered("describe_entity") && enabled.describe_entity()) {
+            add(new Tool("describe_entity", "Describe an entity",
+                    "Attributes, types, key, relationships and the JSON Schema of one entity.",
+                    schema(Map.of("entity", entityParam()), List.of("entity")),
+                    describeEntityOutput(), this::describeEntity));
+        }
+        Map<String, String> history = RowHistory.tables(entities().values());
+        Map<String, Object> asOfParam = history.isEmpty() ? null : Map.of("type", "string", "format", "date-time",
+                "description", "Read the data as it was at this time (ISO-8601 with an offset, such as "
+                        + "2026-12-10T14:30:00Z), from row history. Only entities that keep history: "
+                        + String.join(", ", history.keySet()) + "; paths into other entities are refused");
+        if (any && offered("find_entity") && enabled.find_entity()) {
+            add(new Tool("find_entity", "Find an entity by key",
+                    "Fetch one entity by primary key. Optionally choose attributes with 'select' (paths such as "
+                            + "'customer.name' or 'lines.quantity') and how deep to nest related entities.",
+                    schema(ordered(
+                            "entity", entityParam(),
+                            "id", Map.of("description", "Primary key value, or an object of key attributes"),
+                            "select", selectParam(),
+                            "depth", Map.of("type", "integer", "minimum", 0, "maximum", limits.maxDepth(),
+                                    "description", "Levels of to-one relationships to nest (default 1)"),
+                            "refresh", Map.of("type", "boolean",
+                                    "description", "Read the entity and the related entities it returns from the "
+                                            + "database, never from a cache. Use after a CONFLICT (default false)"),
+                            "asOf", asOfParam),
+                            List.of("entity", "id")),
+                    findEntityOutput(!history.isEmpty()), this::findEntity));
+        }
+        if (any && offered("query_entities") && enabled.query_entities()) {
+            add(new Tool("query_entities", "Query entities",
+                    "Query one entity with a structured filter, sorting and paging. Filter nodes: "
+                            + "{\"and\":[...]}, {\"or\":[...]}, {\"not\":{...}} or "
+                            + "{\"path\":\"customer.region\",\"op\":\"eq\",\"value\":\"EAST\"}. Operators: eq ne lt le "
+                            + "gt ge in notIn like isNull isNotNull between. Prefer report tools for totals.",
+                    schema(ordered(
+                            "entity", entityParam(),
+                            "filter", Map.of("type", "object", "description", "Structured filter (see description)"),
+                            "select", selectParam(),
+                            "orderBy", Map.of("type", "array", "items", Map.of("type", "object", "properties",
+                                    ordered("by", Map.of("type", "string"),
+                                            "dir", Map.of("type", "string", "enum", List.of("asc", "desc"))),
+                                    "required", List.of("by"), "additionalProperties", false)),
+                            "pageSize", Map.of("type", "integer", "minimum", 1, "maximum", limits.maxPageSize()),
+                            "cursor", Map.of("type", "string", "description", "nextCursor from a previous page"),
+                            "count", Map.of("type", "boolean", "description", "Also return the total match count"),
+                            "asOf", asOfParam),
+                            List.of("entity")),
+                    queryEntitiesOutput(!history.isEmpty()), this::queryEntities));
+        }
+        if (offered("entity_history") && enabled.find_entity() && !history.isEmpty()) {
+            // Row history is part of reading a row: offered with find_entity, for entities that keep it (spec 2.10).
+            add(new Tool("entity_history", "History of an entity",
+                    "Every version of one row, oldest first: each with rowStart (when it became current), rowEnd "
+                            + "(when it was replaced or deleted; null for the current version) and the item as it was "
+                            + "then. Use it to answer who changed what and what it was before; join the version to "
+                            + "find out which write made it. Entities with history: "
+                            + String.join(", ", history.keySet()) + ".",
+                    schema(ordered(
+                            "entity", Map.of("type", "string", "enum", List.copyOf(history.keySet()),
+                                    "description", "Entity name; only entities that keep row history"),
+                            "id", Map.of("description", "Primary key value, or an object of key attributes"),
+                            "pageSize", Map.of("type", "integer", "minimum", 1, "maximum", limits.maxPageSize()),
+                            "cursor", Map.of("type", "string", "description", "nextCursor from a previous page")),
+                            List.of("entity", "id")),
+                    entityHistoryOutput(), this::entityHistory));
+        }
+        if (enabled.reports()) {
+            for (NamedReport r : reports()) {
+                NamedQueryDefinition def = r.definition();
+                add(new Tool(r.toolName(), def.title() == null ? r.name() : def.title(),
+                        (def.description() == null ? "" : def.description() + " ")
+                                + "Columns: " + String.join(", ", r.columns().stream().map(NamedReport.OutputColumn::name).toList()) + ".",
+                        r.inputSchema(limits.maxPageSize()), r.outputSchema(), args -> runReport(r, args)));
+                redactors.put(r.toolName(), Redactor::parameters);
+            }
+        }
+        if (enabled.queries()) {
+            for (NamedQuery q : queries()) {
+                NamedQueryDefinition def = q.definition();
+                add(new Tool(q.toolName(), def.title() == null ? q.name() : def.title(),
+                        (def.description() == null ? "" : def.description() + " ")
+                                + "Returns " + q.root().getAlias() + " items with: " + (q.graphPaths().isEmpty()
+                                ? "its attributes and to-one references" : String.join(", ", graphPaths(q))) + ".",
+                        q.inputSchema(limits.maxPageSize()), q.outputSchema(json.reach()), args -> runQuery(q, args)));
+                redactors.put(q.toolName(), Redactor::parameters);
+            }
+        }
+    }
+
+    private void addWriteTools() {
+        // The dry-run service (the call command) can preview operations before their entity is enabled.
+        for (NamedWrite w : exposedWrites()) {
+            WriteDefinition def = w.definition();
+            add(new Tool(def.toolName(), def.title() == null ? def.name() : def.title(), w.toolDescription(),
+                    w.inputSchema(), w.outputSchema(json.reach()), args -> runWrite(w, args), Kind.valueOf(w.action().name())));
+            redactors.put(def.toolName(), w::redact);
+        }
+    }
+
+    /**
+     * Everything this server offers. A write that the descriptor enables is there with {@code --writes none} too, so the
+     * same definition is valid either way.
+     */
+    private Surface surfaceOf() {
+        List<Surface.Tool> all = new ArrayList<>();
+        for (Tool t : tools.values()) {
+            if (t.kind() == Kind.READ) {
+                all.add(new Surface.Tool(t.name(), false, needs(t.name())));
+            }
+        }
+        writes.values().stream().filter(w -> dryRun || enabled(w))
+                .forEach(w -> all.add(new Surface.Tool(w.definition().toolName(), true, w.entities())));
+        return new Surface(model.definition().descriptor().server().name(), model.entities().keySet(), all);
+    }
+
+    /** The entities a tool always reads or changes; none for the general tools, whose caller names the entity. */
+    private Set<String> needs(String tool) {
+        return reports.containsKey(tool) ? reports.get(tool).entities()
+                : queries.containsKey(tool) ? queries.get(tool).entities()
+                : writes.containsKey(tool) ? writes.get(tool).entities() : Set.of();
+    }
+
+    /** What the definition offers, for an {@link AccessPolicy} to choose from. */
+    public Surface surface() {
+        return surface;
+    }
+
+    /** Decides what each signed-in caller may use; null when the definition has no {@code access}. */
+    public AccessPolicy accessPolicy() {
+        return accessPolicy;
+    }
+
+    /**
+     * The same tools as a caller sees who may use only {@code allowed}: the tools whose entities they may read, the
+     * entities among theirs, and results without the relationships that lead to others (spec 5.4.8). Everything else is
+     * as unknown to it as if the definition did not have it.
+     */
+    public ToolService forCaller(Allowed allowed) {
+        return new ToolService(whole, allowed);
+    }
+
+    /** The entities this service shows, by name. */
+    public Map<String, ClassDescriptor> entities() {
+        if (allowed == null) {
+            return model.entities();
+        }
+        Map<String, ClassDescriptor> out = new LinkedHashMap<>(model.entities());
+        out.keySet().retainAll(allowed.entities());
+        return out;
+    }
+
+    /** Whether this is what one caller may use, and less than everything. */
+    public boolean restricted() {
+        return allowed != null;
+    }
+
+    /** Whether there is a tool of this name here. */
+    public boolean hasTool(String name) {
+        return tools.containsKey(name);
+    }
+
+    /** Whether the caller may use a tool, by its name and the entities it needs. */
+    private boolean offered(String tool) {
+        return allowed == null || allowed.tools().contains(tool) && allowed.entities().containsAll(needs(tool));
     }
 
     /**
@@ -409,7 +540,7 @@ public final class ToolService {
     }
 
     private SchemaCheck schemaCheck(boolean compare) {
-        List<NamedWrite> served = writesEnabled ? writes.values().stream().filter(this::allowed).toList() : List.of();
+        List<NamedWrite> served = writesEnabled ? writes.values().stream().filter(this::enabled).toList() : List.of();
         return SchemaCheck.run(model, served, changeTable == null ? null : changeTable.table(), compare);
     }
 
@@ -516,7 +647,7 @@ public final class ToolService {
      */
     public void audit(Map<String, Object> record) {
         if (audit) {
-            auditLog.write(record);
+            whole.auditLog.write(record);
         }
     }
 
@@ -530,10 +661,11 @@ public final class ToolService {
      * operation's action (none by default), or every one for the dry-run service.
      */
     public Collection<NamedWrite> exposedWrites() {
-        return writes.values().stream().filter(w -> dryRun || writesEnabled && allowed(w)).toList();
+        return writes.values().stream().filter(w -> (dryRun || writesEnabled && enabled(w))
+                && offered(w.definition().toolName())).toList();
     }
 
-    private boolean allowed(NamedWrite w) {
+    private boolean enabled(NamedWrite w) {
         return model.definition().descriptor().tools().writes().getOrDefault(w.root().getAlias(), List.of())
                 .contains(w.definition().action());
     }
@@ -629,7 +761,8 @@ public final class ToolService {
         EntityManager em = entityManager();
         try {
             Call call = CURRENT.get();
-            return write.run(em, args, json, dryRun, tools.containsKey("find_entity"), (tx, change) -> {
+            NamedWrite.Reader reader = new NamedWrite.Reader(tools.containsKey("find_entity"), json.reach());
+            return write.run(em, args, json, dryRun, reader, (tx, change) -> {
                 if (call != null) {
                     call.change = change;
                 }
@@ -652,8 +785,13 @@ public final class ToolService {
         this.shared = transaction;
     }
 
+    /** The attribute paths of a named query's graph that its items show here. */
+    public List<String> graphPaths(NamedQuery q) {
+        return q.graphPaths(json.reach());
+    }
+
     public Collection<NamedQuery> queries() {
-        return queries.values();
+        return queries.values().stream().filter(q -> offered(q.toolName())).toList();
     }
 
     public Collection<Tool> tools() {
@@ -678,7 +816,7 @@ public final class ToolService {
     }
 
     public Collection<NamedReport> reports() {
-        return reports.values();
+        return reports.values().stream().filter(r -> offered(r.toolName())).toList();
     }
 
     /** Calls a tool by name for a caller with no identity of its own (stdio, the call command). */
@@ -709,7 +847,7 @@ public final class ToolService {
         ConnectionGate.Permit permit = null;
         try {
             Tool tool = tools.get(name);
-            if (tool == null && writes.containsKey(name)) {
+            if (tool == null && allowed == null && writes.containsKey(name)) {
                 throw new ToolException(ToolException.Code.INVALID_PARAMETER, "Write operation '" + name
                         + "' is not enabled: tools.writes in the descriptor does not allow "
                         + writes.get(name).definition().action() + " on " + writes.get(name).root().getAlias());
@@ -767,7 +905,7 @@ public final class ToolService {
                         outcome, System.nanoTime() - start);
             }
             if (audit) {
-                auditLog.write(record(name, safeArgs, c, outcome, (System.nanoTime() - start) / 1_000_000, result,
+                whole.auditLog.write(record(name, safeArgs, c, outcome, (System.nanoTime() - start) / 1_000_000, result,
                         call));
             }
         }
@@ -1014,12 +1152,13 @@ public final class ToolService {
 
     private Map<String, Object> listEntities(Map<String, Object> args) {
         List<Object> entities = new ArrayList<>();
-        for (ClassDescriptor d : model.entities().values()) {
+        for (ClassDescriptor d : entities().values()) {
             Map<String, Object> e = new LinkedHashMap<>();
             e.put("name", d.getAlias());
             putIfNotNull(e, "description", ModelRuntime.description(d));
             e.put("key", Mappings.keyAttributes(d));
-            e.put("relationships", Mappings.of(d).stream().filter(DatabaseMapping::isForeignReferenceMapping)
+            e.put("relationships", Mappings.of(d).stream()
+                    .filter(m -> m.isForeignReferenceMapping() && json.reach().shows(d, m))
                     .map(DatabaseMapping::getAttributeName).toList());
             entities.add(e);
         }
@@ -1040,7 +1179,7 @@ public final class ToolService {
         out.put("key", Mappings.keyAttributes(d));
         out.put("keyGeneration", KeyGeneration.of(d).describe());
         Lock lock = locks.get(d.getAlias());
-        if (lock != null) {
+        if (lock != null && (lock.through() == null || json.reach().shows(d, lock.through()))) {
             out.put("lock", lock.describe());
         }
         String versionAttribute = Mappings.versionAttribute(d);
@@ -1049,7 +1188,7 @@ public final class ToolService {
         Map<String, Object> props = new LinkedHashMap<>();
         for (DatabaseMapping m : Mappings.of(d)) {
             Visibility visibility = Visibility.of(m);
-            if (visibility.isHidden()) {
+            if (visibility.isHidden() || !json.reach().shows(d, m)) {
                 continue;
             }
             if (visibility.isMasked()) {
@@ -1130,9 +1269,10 @@ public final class ToolService {
             throw new ToolException(ToolException.Code.INVALID_PARAMETER, "'id' is required");
         }
         int depth = intArg(args, "depth", Math.min(1, limits.maxDepth()), 0, limits.maxDepth());
-        EntityJson.Selection selection = EntityJson.Selection.parse(d, stringList(args.get("select"), "select"));
+        EntityJson.Selection selection = EntityJson.Selection.parse(d, stringList(args.get("select"), "select"),
+                json.reach());
         AsOf asOf = AsOf.parse(args.get("asOf"));
-        EntityJson.View view = asOf != null ? asOf : EntityJson.View.CURRENT;
+        EntityJson.View view = json.reach().and(asOf != null ? asOf : EntityJson.View.CURRENT);
         if (asOf != null) {
             asOf.requireHistory(d);
             checkPaths(asOf, d, selection);
@@ -1150,7 +1290,7 @@ public final class ToolService {
             q.refreshIdentityMapResult();
             q.cascadeAllParts();
         }
-        LoadGraph graph = selection != null ? LoadGraph.of(d, selection) : LoadGraph.ofDepth(d, depth, view);
+        LoadGraph graph = selection != null ? LoadGraph.of(d, selection, view) : LoadGraph.ofDepth(d, depth, view);
         graph.applyTo(q, eb);
         EntityManager em = entityManager();
         try {
@@ -1177,7 +1317,7 @@ public final class ToolService {
         int offset = Cursors.decode(args.get("cursor"));
         EntityManager em = entityManager();
         try {
-            return checkSize(EntityHistory.read(em, d, args.get("id"), offset, pageSize));
+            return checkSize(EntityHistory.read(em, d, args.get("id"), offset, pageSize, json.reach()));
         } finally {
             em.close();
         }
@@ -1187,9 +1327,10 @@ public final class ToolService {
         ClassDescriptor d = entityArg(args);
         int pageSize = intArg(args, "pageSize", limits.defaultPageSize(), 1, limits.maxPageSize());
         int offset = Cursors.decode(args.get("cursor"));
-        EntityJson.Selection selection = EntityJson.Selection.parse(d, stringList(args.get("select"), "select"));
+        EntityJson.Selection selection = EntityJson.Selection.parse(d, stringList(args.get("select"), "select"),
+                json.reach());
         AsOf asOf = AsOf.parse(args.get("asOf"));
-        EntityJson.View view = asOf != null ? asOf : EntityJson.View.CURRENT;
+        EntityJson.View view = json.reach().and(asOf != null ? asOf : EntityJson.View.CURRENT);
         if (asOf != null) {
             asOf.requireHistory(d);
             checkPaths(asOf, d, selection);
@@ -1197,7 +1338,7 @@ public final class ToolService {
 
         ExpressionBuilder eb = new ExpressionBuilder();
         List<AttributePath> used = new ArrayList<>();
-        Filters.checkVisible(args.get("filter"), d);
+        Filters.checkVisible(args.get("filter"), d, json.reach());
         Expression where = Filters.toExpression(args.get("filter"), d, eb, Set.of(), null, used);
         if (asOf != null) {
             used.forEach(p -> asOf.checkPath(d, p));
@@ -1231,7 +1372,7 @@ public final class ToolService {
                     throw new ToolException(ToolException.Code.INVALID_PARAMETER,
                             "orderBy 'dir' must be asc or desc, not '" + dir + "'");
                 }
-                AttributePath p = AttributePath.resolveVisible(d, by);
+                AttributePath p = AttributePath.resolveVisible(d, by, json.reach());
                 if (Visibility.of(p.last()).isMasked()) {
                     throw new ToolException(ToolException.Code.INVALID_PARAMETER,
                             "orderBy '" + by + "' is masked, so rows can't be sorted by it");
@@ -1251,7 +1392,7 @@ public final class ToolService {
             q.addOrdering(eb.get(key).ascending()); // stable paging
         }
         q.setIsReadOnly(true);
-        LoadGraph.of(d, selection).applyTo(q, eb);
+        LoadGraph.of(d, selection, view).applyTo(q, eb);
 
         EntityManager em = entityManager();
         try {
@@ -1404,7 +1545,7 @@ public final class ToolService {
     }
 
     private Map<String, Object> entityParam() {
-        return Map.of("type", "string", "enum", List.copyOf(model.entities().keySet()),
+        return Map.of("type", "string", "enum", List.copyOf(entities().keySet()),
                 "description", "Entity name, from list_entities");
     }
 
@@ -1486,9 +1627,12 @@ public final class ToolService {
     private ClassDescriptor entityArg(Map<String, Object> args) {
         Object name = args.get("entity");
         ClassDescriptor d = name == null ? null : model.entity(name.toString());
+        if (d != null && allowed != null && !allowed.entities().contains(d.getAlias())) {
+            d = null;
+        }
         if (d == null) {
             throw new ToolException(ToolException.Code.UNKNOWN_ENTITY,
-                    "Unknown entity '" + name + "'; use one of " + model.entities().keySet());
+                    "Unknown entity '" + name + "'; use one of " + entities().keySet());
         }
         return d;
     }

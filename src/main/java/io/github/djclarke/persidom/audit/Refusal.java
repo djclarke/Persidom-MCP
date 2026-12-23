@@ -18,7 +18,8 @@ import java.util.Locale;
  * Why the HTTP server refused a request before any tool ran (design/server-definition.md 5.5.2, roadmap X1). The
  * vocabulary is fixed, so a SIEM rule or an alert can match on it. A {@code 401} is an {@code auth_failure}: the
  * caller is not known. A {@code 403} is an {@code access_denied}: the caller is known, or the request came from a
- * browser origin that is not allowed. A {@code 429} is {@code rate_limited}: a request limit (roadmap H10, X7).
+ * browser origin that is not allowed. So is a {@code 503}: what the caller may use could not be decided. A
+ * {@code 429} is {@code rate_limited}: a request limit (roadmap H10, X7).
  */
 public enum Refusal {
 
@@ -42,6 +43,12 @@ public enum Refusal {
     MISSING_READ_SCOPE(403),
     /** A valid token called a write tool without the write scope or role. */
     WRITE_NOT_ALLOWED(403),
+    /** A caller whose {@code access} grants do not include a tool called it, or read its resource. */
+    TOOL_NOT_ALLOWED(403),
+    /** A caller whose {@code access} grants do not include an entity named it in a call, or read its resource. */
+    ENTITY_NOT_ALLOWED(403),
+    /** The {@code access.policy} plugin could not decide, so the request was refused. */
+    ACCESS_UNDECIDED(503),
     /** A browser page from an origin not in {@code allowedOrigins}. */
     ORIGIN_NOT_ALLOWED(403),
     /** A server without sign-in got a request from another machine, or through a proxy or tunnel. */
@@ -72,12 +79,14 @@ public enum Refusal {
         return name().toLowerCase(Locale.ROOT);
     }
 
-    /** {@code auth_failure} for a {@code 401}, {@code access_denied} for a {@code 403}, {@code rate_limited} for a
-     * {@code 429}. */
+    /**
+     * {@code auth_failure} for a {@code 401}, {@code access_denied} for a {@code 403} or {@code 503},
+     * {@code rate_limited} for a {@code 429}.
+     */
     public String event() {
         return switch (status) {
             case 401 -> "auth_failure";
-            case 403 -> "access_denied";
+            case 403, 503 -> "access_denied";
             default -> "rate_limited";
         };
     }

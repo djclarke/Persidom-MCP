@@ -73,16 +73,19 @@ public final class JpqlQuery {
     private final ClassLoader loader;
     private final DatabaseQuery parsed;
     private final List<Parameters.Parameter> parameters;
+    private final Set<String> entities;
     private final Consumer<DatabaseQuery> customizer;
     private final ConcurrentMap<Set<String>, DatabaseQuery> variants = new ConcurrentHashMap<>();
 
     private JpqlQuery(NamedQueryDefinition definition, AbstractSession session, ClassLoader loader,
-                      DatabaseQuery parsed, List<Parameters.Parameter> parameters, Consumer<DatabaseQuery> customizer) {
+                      DatabaseQuery parsed, List<Parameters.Parameter> parameters, Set<String> entities,
+                      Consumer<DatabaseQuery> customizer) {
         this.definition = definition;
         this.session = session;
         this.loader = loader;
         this.parsed = parsed;
         this.parameters = parameters;
+        this.entities = entities;
         this.customizer = customizer;
     }
 
@@ -162,7 +165,8 @@ public final class JpqlQuery {
                 throw new DefinitionException(where + "hint " + hint + " describes a parameter the query does not use");
             }
         }
-        return new JpqlQuery(def, session, loader(session), parsed, List.copyOf(params), q -> { });
+        return new JpqlQuery(def, session, loader(session), parsed, List.copyOf(params),
+                JpqlEntities.of(def.jpql(), model.entities()), q -> { });
     }
 
     /** Where {@code :name} first appears in the query text, or the end if it does not. */
@@ -177,7 +181,7 @@ public final class JpqlQuery {
 
     /** A copy of this query that applies {@code customizer} to every query it builds, then checks the variants. */
     JpqlQuery customized(Consumer<DatabaseQuery> customizer) {
-        JpqlQuery q = new JpqlQuery(definition, session, loader, parsed, parameters, customizer);
+        JpqlQuery q = new JpqlQuery(definition, session, loader, parsed, parameters, entities, customizer);
         q.checkOptional();
         return q;
     }
@@ -205,6 +209,11 @@ public final class JpqlQuery {
     /** The query as EclipseLink parsed it from the mapping file; do not run or change it. */
     DatabaseQuery parsed() {
         return parsed;
+    }
+
+    /** The entities it reads, conditions and subqueries included. */
+    Set<String> entities() {
+        return entities;
     }
 
     List<Parameters.Parameter> parameters() {

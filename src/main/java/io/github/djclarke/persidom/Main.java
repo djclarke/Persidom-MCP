@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import io.github.djclarke.persidom.access.Allowed;
+import io.github.djclarke.persidom.access.GrantPolicy;
 import io.github.djclarke.persidom.audit.AccountPrivileges;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
@@ -229,6 +231,10 @@ public final class Main {
             if (account != null) {
                 System.err.println("WARNING: " + account);
             }
+            if (definition.descriptor().access() != null && (http == null || !http.auth()) && !validate) {
+                System.err.println("WARNING: access applies to signed-in callers over HTTP. Here there is no sign-in, so "
+                        + "whoever calls this server can use everything the definition serves");
+            }
             if (http != null && http.auth() && definition.descriptor().transport().http().allowPlainHttp()) {
                 System.err.println("WARNING: transport.http.allowPlainHttp is on: tokens and signing keys may cross the "
                         + "network unencrypted. Use it only on a private network");
@@ -286,6 +292,7 @@ public final class Main {
             var history = io.github.djclarke.persidom.audit.RowHistory.tables(model.entities().values());
             out.println("  history:  " + (history.isEmpty() ? "none" : String.join(", ", history.entrySet().stream()
                     .map(h -> h.getKey() + " -> " + h.getValue()).toList())));
+            access(tools).forEach(out::println);
             out.println("  tools:    " + String.join(", ", tools.tools().stream().map(ToolService.Tool::name).toList()));
             if (http != null) {
                 out.println("  http:     " + http.publicUrl() + " (bind " + http.host() + ":" + http.port() + ")");
@@ -416,6 +423,33 @@ public final class Main {
             default -> Telemetry.available() ? "off"
                     : "off (packaged without the OpenTelemetry libraries)";
         };
+    }
+
+    /** What each grant of {@code access} gives (spec 5.4.8), for {@code --validate}. */
+    private static List<String> access(ToolService tools) {
+        if (tools.accessPolicy() == null) {
+            return List.of("  access:   every caller may read every entity");
+        }
+        if (!(tools.accessPolicy() instanceof GrantPolicy policy)) {
+            return List.of("  access:   decided by the policy " + tools.accessPolicy().name());
+        }
+        List<String> out = new java.util.ArrayList<>();
+        out.add("  access:   by " + policy.claim());
+        policy.grants().keySet().forEach(name -> {
+            Allowed allowed = policy.holding(name);
+            ToolService part = tools.forCaller(allowed);
+            out.add("    " + (GrantPolicy.ALL.equals(name) ? "every signed-in caller" : name) + ": "
+                    + (part.entities().isEmpty() ? "no entities" : String.join(", ", part.entities().keySet())));
+            out.add("      tools: " + (part.tools().isEmpty() ? "none"
+                    : String.join(", ", part.tools().stream().map(ToolService.Tool::name).toList())));
+            List<String> without = tools.surface().tools().stream()
+                    .filter(t -> allowed.tools().contains(t.name()) && !t.missing(allowed.entities()).isEmpty())
+                    .map(t -> t.name() + " (needs " + String.join(", ", t.missing(allowed.entities())) + ")").toList();
+            if (!without.isEmpty()) {
+                out.add("      not:   " + String.join(", ", without));
+            }
+        });
+        return out;
     }
 
     /** The connection pool settings in force, for startup output. */

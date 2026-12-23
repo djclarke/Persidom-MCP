@@ -21,6 +21,7 @@ import java.util.Set;
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.expressions.Expression;
 
+import io.github.djclarke.persidom.json.EntityJson;
 import io.github.djclarke.persidom.tools.ToolException;
 
 /**
@@ -97,15 +98,15 @@ public final class Filters {
      * only be tested for null, since any other test would let its value be found by guessing. Call it before
      * {@link #toExpression}, which reports a malformed filter and names types in its messages.
      */
-    public static void checkVisible(Object node, ClassDescriptor root) {
+    public static void checkVisible(Object node, ClassDescriptor root, EntityJson.View view) {
         if (node instanceof Collection<?> list) {
-            list.forEach(n -> checkVisible(n, root));
+            list.forEach(n -> checkVisible(n, root, view));
         } else if (node instanceof Map<?, ?> map) {
             for (String nested : List.of("and", "or", "not")) {
-                checkVisible(map.get(nested), root);
+                checkVisible(map.get(nested), root, view);
             }
             if (map.get("path") instanceof String text) {
-                Visibility v = Visibility.of(AttributePath.resolveVisible(root, text).last());
+                Visibility v = Visibility.of(AttributePath.resolveVisible(root, text, view).last());
                 if (v.isMasked() && !"isNull".equals(map.get("op")) && !"isNotNull".equals(map.get("op"))) {
                     throw invalid("'" + text + "' is masked, so it can only be tested with isNull or isNotNull");
                 }

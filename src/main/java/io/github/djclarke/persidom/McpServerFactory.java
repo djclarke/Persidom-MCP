@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.function.Predicate;
 
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 
@@ -95,14 +94,13 @@ public final class McpServerFactory {
 
     /**
      * A stateless server for the streamable HTTP transport (spec 5.4.1): the same tools and resources as
-     * {@link #create}, served per request with no MCP session. Write tools are listed and callable only for a
-     * caller that {@code mayWrite} accepts (5.4.3); every call is audited with the caller {@code context} gives.
+     * {@link #create}, served per request with no MCP session. It serves what {@code tools} has, so callers with less
+     * access get a server with fewer tools ({@link ToolService#forCaller}). Every call is audited with the caller
+     * {@code context} gives.
      */
     public static McpStatelessSyncServer createStateless(ModelRuntime model, ToolService tools,
-            McpStatelessServerTransport transport, Predicate<McpTransportContext> mayWrite,
-            Function<McpTransportContext, CallContext> context) {
+            McpStatelessServerTransport transport, Function<McpTransportContext, CallContext> context) {
         Descriptor.Server info = model.definition().descriptor().server();
-        Set<String> writeTools = writeToolNames(tools);
 
         List<McpStatelessServerFeatures.SyncToolSpecification> toolSpecs = new ArrayList<>();
         for (ToolService.Tool t : tools.tools()) {
@@ -115,17 +113,9 @@ public final class McpServerFactory {
                     .annotations(annotations(t.kind()))
                     .meta(tools.hasView(t.name()) ? ResultViews.toolMeta() : null)
                     .build();
-            boolean write = writeTools.contains(t.name());
             toolSpecs.add(McpStatelessServerFeatures.SyncToolSpecification.builder()
                     .tool(tool)
-                    .callHandler((ctx, request) -> {
-                        if (write && !mayWrite.test(ctx)) {
-                            // The HTTP layer refuses these with 403 first; this is the second line of defence.
-                            return McpSchema.CallToolResult.builder().isError(true)
-                                    .addTextContent("FORBIDDEN: your access token does not allow changes").build();
-                        }
-                        return call(tools, request, context.apply(ctx));
-                    })
+                    .callHandler((ctx, request) -> call(tools, request, context.apply(ctx)))
                     .build());
         }
 
@@ -143,23 +133,15 @@ public final class McpServerFactory {
                 .immediateExecution(true)
                 .jsonSchemaValidator(new InputsOnly(toolSpecs.stream().map(s -> s.tool().outputSchema()).toList()))
                 .serverInfo(new McpSchema.Implementation(info.name(), info.title(), versionOf(info)))
-                .instructions(instructions(model, tools) + (writeTools.isEmpty() ? ""
-                        : "\nWrite tools are listed only for callers whose access allows changes."))
+                .instructions(instructions(model, tools))
                 .capabilities(McpSchema.ServerCapabilities.builder()
                         .tools(false)
                         .resources(false, false)
                         .extensions(tools.views() ? ResultViews.capability() : null)
                         .build())
-                .addToolFilter((ctx, tool) -> !writeTools.contains(tool.name()) || mayWrite.test(ctx))
                 .tools(toolSpecs)
                 .resources(resources)
                 .build();
-    }
-
-    /** The names of the write tools a tool service exposes. */
-    public static Set<String> writeToolNames(ToolService tools) {
-        return Set.copyOf(tools.tools().stream().filter(t -> t.kind() != ToolService.Kind.READ)
-                .map(ToolService.Tool::name).toList());
     }
 
     /** The model overview, and one resource per entity, report and named query (spec 4.4). */
@@ -167,7 +149,7 @@ public final class McpServerFactory {
         List<McpServerFeatures.SyncResourceSpecification> resources = new ArrayList<>();
         resources.add(resource(MODEL_URI, "model", "Data model overview", "text/markdown",
                 "Entities, relationships and reports available on this server", () -> overview(model, tools)));
-        for (ClassDescriptor d : model.entities().values()) {
+        for (ClassDescriptor d : tools.entities().values()) {
             resources.add(resource("persidom://entity/" + d.getAlias(), "entity-" + d.getAlias(),
                     d.getAlias(), "application/json", "Description and JSON Schema of " + d.getAlias(),
                     () -> Json.writePretty(tools.describe(d))));
@@ -195,7 +177,7 @@ public final class McpServerFactory {
                             "description", String.valueOf(q.definition().description()),
                             "root", q.root().getAlias(),
                             "inputSchema", q.inputSchema(model.definition().descriptor().limits().maxPageSize()),
-                            "graph", q.graphPaths()))));
+                            "graph", tools.graphPaths(q)))));
         }
         if (tools.views()) {
             resources.add(resource(ResultViews.RESULTS_URI, "results-view", "Results view", ResultViews.MIME_TYPE,
@@ -276,13 +258,23 @@ public final class McpServerFactory {
         if (info.instructions() != null) {
             sb.append(info.instructions().strip()).append("\n\n");
         }
+        if (tools.tools().isEmpty()) {
+            return sb.append("This server exposes a relational database, but the signed-in user may use none of its "
+                    + "tools or entities. Tell the user to ask the server's owner for access.").toString();
+        }
         List<String> writes = tools.exposedWrites().stream().map(w -> w.definition().toolName()).toList();
-        sb.append(writes.isEmpty() ? "This is a read-only server over a relational database, exposed as entities.\n"
+        boolean withheld = tools.restricted();
+        sb.append(writes.isEmpty() ? withheld
+                ? "This server exposes a relational database as entities. The signed-in user may read only.\n"
+                : "This is a read-only server over a relational database, exposed as entities.\n"
                 : "This server reads a relational database, exposed as entities, and can make the specific changes "
                 + "its write tools allow.\n");
+        if (withheld) {
+            sb.append("What is listed is what the signed-in user may use; the server may have more.\n");
+        }
         sb.append("Entities: ");
         List<String> names = new ArrayList<>();
-        for (ClassDescriptor d : model.entities().values()) {
+        for (ClassDescriptor d : tools.entities().values()) {
             String desc = ModelRuntime.description(d);
             names.add(d.getAlias() + (desc == null ? "" : " (" + desc + ")"));
         }
@@ -327,7 +319,7 @@ public final class McpServerFactory {
         StringBuilder sb = new StringBuilder("# ").append(model.definition().descriptor().server().title() == null
                 ? model.definition().descriptor().server().name() : model.definition().descriptor().server().title())
                 .append("\n\n## Entities\n\n");
-        for (ClassDescriptor d : model.entities().values()) {
+        for (ClassDescriptor d : tools.entities().values()) {
             Map<String, Object> desc = tools.describe(d);
             sb.append("### ").append(d.getAlias()).append("\n\n");
             if (desc.containsKey("description")) {
@@ -358,7 +350,8 @@ public final class McpServerFactory {
             for (NamedQuery q : tools.queries()) {
                 sb.append("- `").append(q.toolName()).append("`: ")
                         .append(String.valueOf(q.definition().description())).append(" Graph: ")
-                        .append(q.graphPaths().isEmpty() ? "default shape" : String.join(", ", q.graphPaths())).append('\n');
+                        .append(q.graphPaths().isEmpty() ? "default shape" : String.join(", ", tools.graphPaths(q)))
+                         .append('\n');
             }
         }
         return sb.toString();

@@ -13,12 +13,8 @@ No answer yet.
 
 ### Security model
 
-The security model (per-caller roles, row filters and field visibility, [requirements 5.1 to 5.6](requirements.md)) is
-deferred until after the POC. Until then one shared account applies ([Q13a](decisions.md#q13a-multi-caller-database-identity)).
-
-#### Q9. Policy format and location
-
-A single YAML file alongside the model config, or annotations/ORM XML?
+Tools and entities per caller are built ([S60](decisions.md#s60-access-per-tool-and-entity)). Row filters and field
+visibility per caller ([requirements 5.1 to 5.6](requirements.md)) come later. Until then one shared account applies ([Q13a](decisions.md#q13a-multi-caller-database-identity)).
 
 #### Q10. Row filters
 
@@ -46,14 +42,14 @@ project ([Q18](decisions.md#q18-repo-relationship)).
 ### S40. A policy engine for authorization
 
 *Proposed 2026-12-21 (roadmap [F3 and F4](roadmap.md#enterprise-integration), [#203](https://github.com/djclarke/Persidom-MCP/issues/203)).*
-F3 builds per-tool and per-entity access into the server with no new library, behind an `AccessPolicy` interface.
+F3 built per-tool and per-entity access into the server with no new library, behind an `AccessPolicy` interface
+([S60](decisions.md#s60-access-per-tool-and-entity)).
 Which external engine, if any, comes first in F4 is open, and needs Doug's yes before it is added. All three
 candidates are Apache-2.0 and none is an Eclipse project (the Eclipse option, Jakarta Authorization through Eclipse
 Exousia, covers servlet roles only): Open Policy Agent (Rego rules, a separate service called over HTTP, so no
 library in the JAR), Cedar (in-process and fast, but its Java library ships a native library per platform, which
 matters for the bundled JRE packages) and OpenFGA (relationship-based, a separate service). Proposed: OPA first,
-called over HTTP with the JDK's client, so the runtime gains no dependency; the policy format question
-([Q9](#q9-policy-format-and-location)) is settled with F3.
+called over HTTP with the JDK's client, so the runtime gains no dependency.
 
 ### S36. Starting without the database
 

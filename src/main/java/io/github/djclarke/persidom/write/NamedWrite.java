@@ -80,6 +80,15 @@ public final class NamedWrite {
     public enum Action { CREATE, UPDATE, DELETE }
 
     /**
+     * How the caller of a write can read the entity again, for what a CONFLICT tells them.
+     *
+     * @param canFind whether they have find_entity
+     * @param view    the relationships they may follow
+     */
+    public record Reader(boolean canFind, EntityJson.View view) {
+    }
+
+    /**
      * An attribute the caller supplies.
      *
      * @param min smallest value allowed: a converted literal, or an {@link AttributePath} read from the entity
@@ -758,6 +767,19 @@ public final class NamedWrite {
     }
 
     /**
+     * The entities a caller must be able to read to use this operation: those it changes, and those whose key it
+     * compares with what the caller read (changed-attributes locking). An entity it only refers to, such as a new
+     * order's customer, is not among them: the caller gives its key.
+     */
+    public Set<String> entities() {
+        Set<String> out = new java.util.TreeSet<>();
+        changedEntities().keySet().forEach(d -> out.add(d.getAlias()));
+        expectedInputs.values().stream().filter(DatabaseMapping::isForeignReferenceMapping)
+                .forEach(m -> out.add(m.getReferenceDescriptor().getAlias()));
+        return out;
+    }
+
+    /**
      * A right the operation needs on a table, besides reading it.
      *
      * @param table a mapped {@code DatabaseTable}, or the name of a history table
@@ -1259,15 +1281,15 @@ public final class NamedWrite {
      * Runs the operation in its own transaction.
      *
      * @param dryRun flush (so the database checks constraints and versions), then roll back
-     * @param canFind whether find_entity is exposed, so a CONFLICT can name it as the way to read again
+     * @param reads how the caller can read again after a CONFLICT
      */
     public Map<String, Object> run(EntityManager em, Map<String, Object> args, EntityJson json, boolean dryRun,
-            boolean canFind) {
-        return run(em, args, json, dryRun, canFind, (e, c) -> { });
+            Reader reads) {
+        return run(em, args, json, dryRun, reads, (e, c) -> { });
     }
 
-    /** JSON Schema of the tool's result, in the shape {@link #run} returns (spec 4.2.2). */
-    public Map<String, Object> outputSchema() {
+    /** JSON Schema of the tool's result, in the shape {@link #run} returns (spec 4.2.2), as far as {@code view} shows it. */
+    public Map<String, Object> outputSchema(EntityJson.View view) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("operation", OutputSchemas.type("string"));
         out.put("action", OutputSchemas.type("string"));
@@ -1276,11 +1298,11 @@ public final class NamedWrite {
             out.put("id", EntityJson.keySchema(root));
             out.put("deleted", OutputSchemas.type("boolean"));
         } else {
-            out.put("item", EntityJson.schema(root, null));
+            out.put("item", EntityJson.schema(root, null, view));
         }
         if (action == Action.CREATE) {
             items.forEach(i -> out.put(i.name(),
-                    OutputSchemas.list(EntityJson.schema(i.part().descriptor(), null))));
+                    OutputSchemas.list(EntityJson.schema(i.part().descriptor(), null, view))));
         }
         if (lock != null && lock.through() != null) {
             ClassDescriptor holder = lock.holder();
@@ -1302,7 +1324,7 @@ public final class NamedWrite {
      * commits (or, in a dry run, rolls back), so a change record is written in the same transaction (spec 2.10).
      */
     public Map<String, Object> run(EntityManager em, Map<String, Object> args, EntityJson json, boolean dryRun,
-            boolean canFind, java.util.function.BiConsumer<EntityManager, Change> changes) {
+            Reader reads, java.util.function.BiConsumer<EntityManager, Change> changes) {
         checkArguments(args);
         em.getTransaction().begin();
         DynamicEntity holder = null;
@@ -1319,7 +1341,7 @@ public final class NamedWrite {
                     place(entity, args, false);
                     Map<ItemsPart, List<DynamicEntity>> created = createItems(em, entity, args);
                     holder = lockHolderOf(entity);
-                    checkVersion(em, holder, args, canFind);
+                    checkVersion(em, holder, args, reads);
                     Long before = lock != null && lock.through() != null ? versionOf(holder) : null;
                     recompute(em, entity, holder);
                     forceIncrement(em, holder);
@@ -1345,7 +1367,7 @@ public final class NamedWrite {
                 case UPDATE -> {
                     DynamicEntity entity = findLocked(em, args, false);
                     holder = lockHolderOf(entity);
-                    checkVersion(em, holder, args, canFind);
+                    checkVersion(em, holder, args, reads);
                     checkCondition(em, args.get("id"));
                     Long before = versionOf(holder);
                     Map<String, Object> old = auditValues(entity);
@@ -1366,7 +1388,7 @@ public final class NamedWrite {
                     DynamicEntity entity = findLocked(em, args,
                             lock != null && lock.changedAttributes());
                     holder = lockHolderOf(entity);
-                    checkVersion(em, holder, args, canFind);
+                    checkVersion(em, holder, args, reads);
                     checkCondition(em, args.get("id"));
                     Long before = versionOf(holder);
                     forceIncrement(em, holder);
@@ -1402,9 +1424,9 @@ public final class NamedWrite {
         } catch (PersistenceException | DatabaseException | OptimisticLockException e) {
             DatabaseFailure why = DatabaseFailure.of(e);
             if (committing && why != null && why.isOutage()) {
-                throw unknownOutcome(why, change, holder, canFind).causedBy(e);
+                throw unknownOutcome(why, change, holder, reads).causedBy(e);
             }
-            throw translate(e, holder, canFind);
+            throw translate(e, holder, reads);
         } finally {
             if (em.getTransaction().isActive()) {
                 try {
@@ -1734,12 +1756,12 @@ public final class NamedWrite {
     }
 
     /** Compares the caller's version with the lock holder's current one (spec 4.9 step 2). */
-    private void checkVersion(EntityManager em, DynamicEntity holder, Map<String, Object> args, boolean canFind) {
+    private void checkVersion(EntityManager em, DynamicEntity holder, Map<String, Object> args, Reader reads) {
         if (lock == null || holder == null || (action == Action.CREATE && lock.through() == null)) {
             return;
         }
         if (lock.changedAttributes()) {
-            checkExpected(em, holder, args, canFind);
+            checkExpected(em, holder, args, reads);
             return;
         }
         Object expected = Mappings.convert(args.get(lock.inputName()), lock.versionType(), lock.inputName());
@@ -1752,10 +1774,10 @@ public final class NamedWrite {
             details.put("id", id);
             details.put("expectedVersion", expected);
             details.put("currentVersion", current);
-            putRefresh(details, id, canFind);
+            putRefresh(details, id, reads);
             String message = entity + " " + id + " has changed since you read it (version " + current + ", you sent "
                     + expected + "). ";
-            throw conflict(em, holder, args, canFind, message, entity, id, details,
+            throw conflict(em, holder, args, reads, message, entity, id, details,
                     lock.inputName() + " " + current);
         }
     }
@@ -1765,7 +1787,7 @@ public final class NamedWrite {
      * value, read from the database in this transaction. A difference is CONFLICT naming the attributes, not
      * their values: the agent reads them with the refresh call.
      */
-    private void checkExpected(EntityManager em, DynamicEntity entity, Map<String, Object> args, boolean canFind) {
+    private void checkExpected(EntityManager em, DynamicEntity entity, Map<String, Object> args, Reader reads) {
         if (expectedInputs.isEmpty()) {
             return; // every attribute compared is hidden; the UPDATE still compares them with the row just read
         }
@@ -1788,16 +1810,16 @@ public final class NamedWrite {
         details.put("entity", alias);
         details.put("id", id);
         details.put("attributes", changed);
-        putRefresh(details, id, canFind);
+        putRefresh(details, id, reads);
         String message = alias + " " + id + " has changed since you read it: " + String.join(", ", changed)
                 + (changed.size() == 1 ? " no longer has" : " no longer have") + " the value you sent in '"
                 + Lock.EXPECTED + "'. ";
-        throw conflict(em, entity, args, canFind, message, alias, id, details,
+        throw conflict(em, entity, args, reads, message, alias, id, details,
                 "'" + Lock.EXPECTED + "' set to the values you read now");
     }
 
     /** The CONFLICT for a stale read: a logical conflict when the condition no longer holds, else guidance. */
-    private ToolException conflict(EntityManager em, DynamicEntity holder, Map<String, Object> args, boolean canFind,
+    private ToolException conflict(EntityManager em, DynamicEntity holder, Map<String, Object> args, Reader reads,
                                    String message, String entity, Object id, Map<String, Object> details,
                                    String retryWith) {
         if (Boolean.FALSE.equals(conditionHolds(em, holder, args))) {
@@ -1807,12 +1829,12 @@ public final class NamedWrite {
                     + "applies: " + entity + " " + id + " no longer meets this operation's condition "
                     + io.github.djclarke.persidom.tools.Json.write(definition.condition()) + ". This is a "
                     + "logical conflict, not a stale read: do not retry. "
-                    + (canFind ? "Call find_entity with " + io.github.djclarke.persidom.tools.Json.write(
-                            refreshArguments(id)) + " to see its current state, then tell" : "Tell")
+                    + (reads.canFind() ? "Call find_entity with " + io.github.djclarke.persidom.tools.Json.write(
+                            refreshArguments(id, reads)) + " to see its current state, then tell" : "Tell")
                     + " the user what changed and that their change was not made.", details);
         }
         return new ToolException(Code.CONFLICT, message + conflictGuidance(entity + " " + id,
-                canFind ? refreshArguments(id) : null, children(), retryWith), details);
+                reads.canFind() ? refreshArguments(id, reads) : null, children(reads), retryWith), details);
     }
 
     /** Whether an expected JSON value equals the attribute's current value; for a to-one, its target's key. */
@@ -1874,13 +1896,14 @@ public final class NamedWrite {
     }
 
     /** The holder's one-to-many relationships whose rows are locked through it (an order's lines). */
-    private List<String> children() {
+    private List<String> children(Reader reads) {
         List<String> out = new ArrayList<>();
         if (lock == null) {
             return out;
         }
         for (DatabaseMapping m : Mappings.of(lock.holder())) {
-            if (m.isCollectionMapping() && m.getReferenceDescriptor() != null) {
+            if (m.isCollectionMapping() && m.getReferenceDescriptor() != null
+                    && reads.view().shows(lock.holder(), m)) {
                 Lock child = Lock.of(m.getReferenceDescriptor());
                 if (child != null && child.through() != null && child.holder() == lock.holder()) {
                     out.add(m.getAttributeName());
@@ -1894,16 +1917,16 @@ public final class NamedWrite {
      * find_entity arguments that read the holder fresh from the database: its attributes and to-one references,
      * and, when rows are locked through it, all of those rows, so the agent sees what other writers added.
      */
-    private Map<String, Object> refreshArguments(Object id) {
+    private Map<String, Object> refreshArguments(Object id, Reader reads) {
         ClassDescriptor d = lock == null ? root : lock.holder();
         Map<String, Object> a = new LinkedHashMap<>();
         a.put("entity", d.getAlias());
         a.put("id", id);
-        List<String> children = children();
+        List<String> children = children(reads);
         if (!children.isEmpty()) {
             List<String> select = new ArrayList<>();
             for (DatabaseMapping m : Mappings.of(d)) {
-                if (!Visibility.of(m).isHidden()
+                if (!Visibility.of(m).isHidden() && reads.view().shows(d, m)
                         && (!m.isCollectionMapping() || children.contains(m.getAttributeName()))) {
                     select.add(m.getAttributeName());
                 }
@@ -1974,9 +1997,9 @@ public final class NamedWrite {
     }
 
     /** {@code details.refresh}: the exact read call to make before deciding whether to retry. */
-    private void putRefresh(Map<String, Object> details, Object id, boolean canFind) {
-        if (canFind && id != null) {
-            details.put("refresh", Map.of("tool", "find_entity", "arguments", refreshArguments(id)));
+    private void putRefresh(Map<String, Object> details, Object id, Reader reads) {
+        if (reads.canFind() && id != null) {
+            details.put("refresh", Map.of("tool", "find_entity", "arguments", refreshArguments(id, reads)));
         }
     }
 
@@ -2188,7 +2211,7 @@ public final class NamedWrite {
      * agent must look before it does anything else, as after a CONFLICT. A create has no version to stop a second
      * one, so it is named by the key it was given.
      */
-    private ToolException unknownOutcome(DatabaseFailure why, Change change, DynamicEntity holder, boolean canFind) {
+    private ToolException unknownOutcome(DatabaseFailure why, Change change, DynamicEntity holder, Reader reads) {
         ClassDescriptor d = lock == null ? root : lock.holder();
         Object readId = holder != null ? Mappings.keyValue(d, holder) : d == root ? change.key() : null;
         String row = root.getAlias() + " " + change.key();
@@ -2197,10 +2220,10 @@ public final class NamedWrite {
         details.put("outcome", "unknown");
         details.put("entity", root.getAlias());
         details.put("id", change.key());
-        putRefresh(details, readId, canFind);
+        putRefresh(details, readId, reads);
 
-        String read = readId == null ? "read " + row + " again" : canFind
-                ? "call find_entity with " + io.github.djclarke.persidom.tools.Json.write(refreshArguments(readId))
+        String read = readId == null ? "read " + row + " again" : reads.canFind()
+                ? "call find_entity with " + io.github.djclarke.persidom.tools.Json.write(refreshArguments(readId, reads))
                 : "read " + d.getAlias() + " " + readId + " again";
         String within = d == root ? "" : " in " + d.getAlias() + " " + readId;
         String look = switch (action) {
@@ -2225,7 +2248,7 @@ public final class NamedWrite {
      * Database failures as agent-facing codes, without SQL (spec 4.9). Those about the database rather than the change
      * go to the caller, which knows its state, and unknown ones to DATABASE_ERROR.
      */
-    private RuntimeException translate(RuntimeException e, DynamicEntity holder, boolean canFind) {
+    private RuntimeException translate(RuntimeException e, DynamicEntity holder, Reader reads) {
         for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
             if (t instanceof OptimisticLockException || t instanceof jakarta.persistence.OptimisticLockException) {
                 ClassDescriptor d = lock == null ? root : lock.holder();
@@ -2236,13 +2259,13 @@ public final class NamedWrite {
                 if (id != null) {
                     details.put("id", id);
                 }
-                putRefresh(details, id, canFind);
+                putRefresh(details, id, reads);
                 String retryWith = lock != null && lock.changedAttributes()
                         ? "'" + Lock.EXPECTED + "' set to the values you read then"
                         : "the " + (lock == null ? "version" : lock.inputName()) + " you read then";
                 return new ToolException(Code.CONFLICT, entity + (id == null ? "" : " " + id) + " was changed by "
                         + "another writer while this call ran. " + conflictGuidance(entity + (id == null ? "" : " " + id),
-                        canFind && id != null ? refreshArguments(id) : null, children(), retryWith), details);
+                        reads.canFind() && id != null ? refreshArguments(id, reads) : null, children(reads), retryWith), details);
             }
             if (t instanceof SQLException sql) {
                 String state = sql.getSQLState() == null ? "" : sql.getSQLState();

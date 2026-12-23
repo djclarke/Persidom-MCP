@@ -286,7 +286,7 @@ entities are never shared-cached ([requirements 4.11](requirements.md), [server-
 Why: data changed outside the server must not be served stale, and several server instances can write concurrently.
 
 How caching works with per-caller row filters is part of the security model, which is still open
-([Q9, Q10](open-questions.md#security-model)).
+([Q10](open-questions.md#q10-row-filters)).
 
 ### Q13. Connection pooling
 
@@ -446,6 +446,24 @@ next to the limit on calls at once (S37). Nothing is built yet.
 - **An optional share per caller,** so that one runaway agent can't use everyone's budget.
 - **Metrics show the time used and the calls refused,** so that a number can be chosen before it is enforced.
 - **Each instance counts on its own, and there are no daily quotas.** Why: those need a store shared by all instances.
+
+### S60. Access per tool and entity
+
+*Decided 2026-12-23, [#203](https://github.com/djclarke/Persidom-MCP/issues/203), [spec 5.4.8](server-definition.md#548-access-per-tool-and-entity-built-2026-12-23-roadmap-f3).
+Settles Q9 (policy format and location).* What each caller may use is a block in `persidom.yaml`, `access`, with grants
+named after a scope, group or role in the token. It is built in, with no new library.
+
+- **In the descriptor,** not a file of its own and not in the ORM XML. Why: it is reviewed with the definition and named by
+  the same fingerprint, and a grant spans entities, reports and writes, so no single mapping file owns it.
+- **Grants only add, and nothing is the default.** There is no deny rule. Why: a missing role or a typo then gives less, not
+  more, and what a caller has can be read off without an order of evaluation.
+- **A tool needs all the entities it uses.** Naming a tool in a grant without them is a startup error, not an implied right.
+  Why: a report on order totals per customer region would otherwise give away customers unnoticed.
+- **The write scope is still needed.** Why: the scope is what the user let the client do; the grant is what the user may do.
+- **Refused with `403`,** rather than answered as if the name did not exist. Why: probing has to show up as a security event.
+- **Without `access`, every signed-in caller still reads everything,** so existing definitions keep working.
+- **Another policy is a plugin** (`AccessPolicy`), and refuses when it fails. Which engine comes first is
+  [S40](open-questions.md#s40-a-policy-engine-for-authorization).
 
 ### S45. Secure by default
 

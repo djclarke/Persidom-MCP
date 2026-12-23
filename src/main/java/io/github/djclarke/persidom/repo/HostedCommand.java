@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.djclarke.persidom.access.GrantPolicy;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
 import io.github.djclarke.persidom.definition.Descriptor;
@@ -121,8 +122,13 @@ final class HostedCommand {
             if (!spring && !Files.exists(ignore)) {
                 Files.writeString(ignore, "# The database password for the local test, if kept here.\n.env\n");
             }
-            Files.writeString(realm, realm(name, url, writeScope, writes));
+            Files.writeString(realm, realm(name, url, writeScope, writes, descriptor.access()));
             report(dir, top, file, compose, realm, added, spring, writes, name, url);
+            if (!grants(descriptor.access()).isEmpty()) {
+                out.println("  They have the realm role of every grant under access (" + String.join(", ",
+                        grants(descriptor.access())) + "); take some away in Keycloak to see"
+                        + " what one grant gives.");
+            }
         } catch (IOException e) {
             throw new RepoException("Cannot write the hosted setup: " + e.getMessage());
         }
@@ -336,7 +342,8 @@ final class HostedCommand {
      * import drops Keycloak's built-in ones, so the ones MCP clients need are given here too: {@code basic}
      * (the {@code sub} claim) and {@code offline_access} (refresh tokens).
      */
-    static String realm(String name, String url, String writeScope, boolean writes) {
+    static String realm(String name, String url, String writeScope, boolean writes, Descriptor.Access access) {
+        List<String> grants = grants(access).stream().filter(g -> !g.equals(writeScope)).toList();
         Map<String, Object> basic = map("name", "basic", "protocol", "openid-connect",
                 "attributes", map("include.in.token.scope", "false"),
                 "protocolMappers", List.of(map("name", "sub", "protocol", "openid-connect",
@@ -348,13 +355,40 @@ final class HostedCommand {
         List<Object> scopes = new ArrayList<>(List.of(basic, offline));
         List<String> defaults = new ArrayList<>(List.of("basic"));
         String everyone = "default-roles-" + name.toLowerCase(java.util.Locale.ROOT); // holds offline_access
-        List<Object> users = new ArrayList<>(List.of(user("reader", List.of(everyone))));
+        List<Object> users = new ArrayList<>(List.of(user("reader", plus(everyone, grants))));
         if (writes) {
             scopes.add(map("name", writeScope, "description", "May use the write tools of " + name,
                     "protocol", "openid-connect", "attributes", map("include.in.token.scope", "true",
                             "display.on.consent.screen", "true")));
             defaults.add(writeScope);
-            users.add(user("writer", List.of(everyone, writeScope)));
+            users.add(user("writer", plus(everyone, grants, writeScope)));
+        }
+        List<Object> roles = new ArrayList<>();
+        List<Object> mappings = new ArrayList<>();
+        if (writes) {
+            roles.add(map("name", writeScope, "description", "Holders get the " + writeScope + " scope"));
+            mappings.add(map("clientScope", writeScope, "roles", List.of(writeScope)));
+        }
+        for (String grant : grants) {
+            roles.add(map("name", grant, "description", "Holders get the " + grant + " grant of " + name));
+        }
+        if (!grants.isEmpty() && "scope".equals(access.claim())) {
+            for (String grant : grants) {
+                scopes.add(map("name", grant, "description", "The " + grant + " grant of " + name,
+                        "protocol", "openid-connect", "attributes", map("include.in.token.scope", "true",
+                                "display.on.consent.screen", "true")));
+                defaults.add(grant);
+                mappings.add(map("clientScope", grant, "roles", List.of(grant)));
+            }
+        } else if (!grants.isEmpty()) {
+            // Dots nest in Keycloak's claim names as they do in access.claim.
+            scopes.add(map("name", "grants", "protocol", "openid-connect",
+                    "attributes", map("include.in.token.scope", "false"),
+                    "protocolMappers", List.of(map("name", "realm roles", "protocol", "openid-connect",
+                            "protocolMapper", "oidc-usermodel-realm-role-mapper",
+                            "config", map("claim.name", access.claim(), "jsonType.label", "String", "multivalued", "true",
+                                    "access.token.claim", "true", "introspection.token.claim", "true")))));
+            defaults.add("grants");
         }
         Map<String, Object> client = map("clientId", CLIENT_ID, "name", "MCP clients on this machine",
                 "enabled", true, "publicClient", true, "standardFlowEnabled", true,
@@ -368,17 +402,29 @@ final class HostedCommand {
                                 "id.token.claim", "false", "introspection.token.claim", "true"))));
         Map<String, Object> realm = map("realm", name, "displayName", name + " (Persidom MCP local test)",
                 "enabled", true, "sslRequired", "none", "registrationAllowed", false, "accessTokenLifespan", 3600);
-        if (writes) {
-            realm.put("roles", map("realm", List.of(map("name", writeScope,
-                    "description", "Holders get the " + writeScope + " scope"))));
+        if (!roles.isEmpty()) {
+            realm.put("roles", map("realm", roles));
         }
         realm.put("clientScopes", scopes);
-        if (writes) {
-            realm.put("scopeMappings", List.of(map("clientScope", writeScope, "roles", List.of(writeScope))));
+        if (!mappings.isEmpty()) {
+            realm.put("scopeMappings", mappings);
         }
         realm.put("clients", List.of(client));
         realm.put("users", users);
         return Json.writePretty(realm) + "\n";
+    }
+
+    /** The grants a caller must hold, which the local test's users are given: none for a plugin policy. */
+    private static List<String> grants(Descriptor.Access access) {
+        return access == null || access.grants() == null ? List.of()
+                : access.grants().keySet().stream().filter(g -> !GrantPolicy.ALL.equals(g)).toList();
+    }
+
+    private static List<String> plus(String first, List<String> grants, String... more) {
+        List<String> roles = new ArrayList<>(List.of(first));
+        roles.addAll(List.of(more));
+        roles.addAll(grants);
+        return roles;
     }
 
     private static Map<String, Object> user(String name, List<String> roles) {

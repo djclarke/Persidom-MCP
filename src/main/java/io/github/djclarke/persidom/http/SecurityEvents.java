@@ -130,7 +130,7 @@ final class SecurityEvents {
      * @param detail the message the client was sent, for the server log when audit lines are off
      */
     void refused(HttpServletRequest req, Refusal reason, Caller caller, String tool, String detail) {
-        refused(origin(req), reason, caller, tool, detail, 0);
+        refused(origin(req), reason, caller, tool, null, detail, 0);
     }
 
     /**
@@ -139,6 +139,12 @@ final class SecurityEvents {
      * @param retryAfter the seconds sent in {@code Retry-After} on a {@code 429}; 0 for none
      */
     void refused(Origin origin, Refusal reason, Caller caller, String tool, String detail, long retryAfter) {
+        refused(origin, reason, caller, tool, null, detail, retryAfter);
+    }
+
+    /** As above, naming the entity an {@code entity_not_allowed} is about. */
+    void refused(Origin origin, Refusal reason, Caller caller, String tool, String entity, String detail,
+                 long retryAfter) {
         telemetry.authRefusal(reason.code());
         FloodControl f = flood;
         if (f != null && !f.admit(origin.source(), reason.code())) {
@@ -149,6 +155,9 @@ final class SecurityEvents {
             return;
         }
         Map<String, Object> r = record(origin, reason, caller, tool);
+        if (entity != null) {
+            r.put("entity", entity);
+        }
         if (retryAfter > 0) {
             r.put("retryAfter", retryAfter);
         }

@@ -169,6 +169,9 @@ public final class DefinitionLoader {
 
         JsonNode tree = readTree(descriptorFile);
         checkNoLiteralPassword(tree);
+        if (tree.has("access")) {
+            checkNothingEmpty(tree.get("access"), "access");
+        }
         if (host) {
             dropHostSettings(tree);
         }
@@ -334,10 +337,32 @@ public final class DefinitionLoader {
                         + "it from each caller's token (HTTP)");
         require(tenancy.claim() == null, "tenancy.claim (the tenant from each caller's token) is not built yet "
                 + "(roadmap K4); use tenancy.tenant, one tenant per process");
+        Descriptor.Access access = d.access();
+        if (access != null) {
+            require(access.policy() == null || access.grants().isEmpty(), "access sets grants or policy, not both");
+            require(access.policy() != null || !access.grants().isEmpty(),
+                    "access needs grants: without one, no caller could use anything");
+            require(access.policy() != null || access.settings().isEmpty(),
+                    "access.settings are for an access.policy plugin; there is none");
+        }
         Descriptor.Limits l = d.limits();
         require(l.defaultPageSize() > 0 && l.defaultPageSize() <= l.maxPageSize(),
                 "limits.defaultPageSize must be between 1 and limits.maxPageSize");
         require(l.maxDepth() >= 0 && l.maxDepth() <= 5, "limits.maxDepth must be between 0 and 5");
+    }
+
+    /**
+     * {@code access} with a key left empty reads as if the key were not there, which would open what its author meant
+     * to restrict.
+     */
+    private static void checkNothingEmpty(JsonNode node, String where) {
+        require(!node.isNull(), where + " is empty: give it a value, or [] for a list of nothing, or remove it");
+        for (Map.Entry<String, JsonNode> e : node.properties()) {
+            checkNothingEmpty(e.getValue(), where + "." + e.getKey());
+        }
+        for (int i = 0; node.isArray() && i < node.size(); i++) {
+            checkNothingEmpty(node.get(i), where + "[" + i + "]");
+        }
     }
 
     /** A password must be a secret reference (or empty), never a literal in the file. */

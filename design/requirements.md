@@ -229,11 +229,11 @@ Consequences:
 
 ### 5.2 Which operations (tool level)
 
-- SR-3: Tools are registered or hidden per role. A read-only role never sees write tools; the JPQL tool is visible only to roles that are granted it.
+- SR-3: Tools are registered or hidden per role. A read-only role never sees write tools; the JPQL tool is visible only to roles that are granted it. *Built 2026-12-23* ([server-definition 5.4.8](server-definition.md)).
 
 ### 5.3 Which entities and rows
 
-- SR-4: Entities are visible per role (allow-list).
+- SR-4: Entities are visible per role (allow-list). *Built 2026-12-23* ([server-definition 5.4.8](server-definition.md)).
 - SR-5: Row filters per entity per role, applied to every query including relationship traversal, using `@AdditionalCriteria`-style expressions bound to per-request EntityManager properties (e.g. `this.region = :region`).
 - SR-6: Support EclipseLink multitenancy (`@Multitenant` single-table / table-per-tenant) for tenant isolation, per entity, with shared reference entities alongside (4.11, server-definition 2.9).
 - SR-7: Optional push-down to the database (Oracle VPD or equivalent) where available.
@@ -246,7 +246,7 @@ Consequences:
 ### 5.5 Request handling
 
 - SR-10: Each MCP request gets its own EntityManager created with the caller's properties. No shared EntityManager across callers. Shared cache use must respect row filters (isolated or partitioned cache where needed). Only reference entities, which are never multitenant, use the shared cache (4.11).
-- SR-11: Policy is declarative (one file, per entity and role), validated at startup, and fails closed on errors.
+- SR-11: Policy is declarative (one file, per entity and role), validated at startup, and fails closed on errors. *Built 2026-12-23* ([server-definition 5.4.8](server-definition.md)).
 - SR-12: Audit log for every tool call: caller, roles, tool, arguments, row count, duration, outcome, request id and the definition's fingerprint, as one JSON record per call (server-definition 5.5). Argument values are masked unless their attribute is marked loggable (`edit audit ... values`) or is a key, and never for attributes marked `confidential` (*decided 2026-12-10*: the stricter option). The generated query is not logged, since it carries the same values.
 - SR-13: Database credentials are never exposed to the agent; the server connects with a least-privilege database account that, in milestone 1, matches the MCP client's permissions (5.0).
 

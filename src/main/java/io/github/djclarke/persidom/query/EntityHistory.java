@@ -50,7 +50,8 @@ public final class EntityHistory {
     private EntityHistory() {
     }
 
-    public static Map<String, Object> read(EntityManager em, ClassDescriptor d, Object id, int offset, int pageSize) {
+    public static Map<String, Object> read(EntityManager em, ClassDescriptor d, Object id, int offset, int pageSize,
+                                           EntityJson.View view) {
         String table = RowHistory.tableOf(d);
         if (table == null) {
             throw new ToolException(ToolException.Code.INVALID_PARAMETER, d.getAlias() + " keeps no row history");
@@ -70,7 +71,8 @@ public final class EntityHistory {
             values.add(Mappings.convert(raw, Mappings.attributeType(m), k));
         }
         List<String> kept = RowHistory.columns(d);
-        String sql = "SELECT " + String.join(", ", RowHistory.columnsSql(d, platform)) + ", " + RowHistory.START + ", " + RowHistory.END + " FROM "
+        String sql = "SELECT " + String.join(", ", RowHistory.columnsSql(d, platform)) + ", " + RowHistory.START + ", "
+                + RowHistory.END + " FROM "
                 + table + " WHERE " + String.join(" AND ", where) + " ORDER BY " + RowHistory.START;
 
         List<Object> versions = new ArrayList<>();
@@ -96,7 +98,7 @@ public final class EntityHistory {
                         Map<String, Object> version = new LinkedHashMap<>();
                         version.put("rowStart", EntityJson.value(rs.getObject(RowHistory.START, OffsetDateTime.class)));
                         version.put("rowEnd", EntityJson.value(rs.getObject(RowHistory.END, OffsetDateTime.class)));
-                        version.put("item", item(rs, d, kept));
+                        version.put("item", item(rs, d, kept, view));
                         versions.add(version);
                     }
                 }
@@ -127,10 +129,11 @@ public final class EntityHistory {
      * One version in find_entity's depth-0 shape: basic attributes, and to-one references as the value the foreign key
      * held: the target's key, or its unique attribute that the foreign key refers to.
      */
-    private static Map<String, Object> item(ResultSet rs, ClassDescriptor d, List<String> kept) throws SQLException {
+    private static Map<String, Object> item(ResultSet rs, ClassDescriptor d, List<String> kept, EntityJson.View view)
+            throws SQLException {
         Map<String, Object> item = new LinkedHashMap<>();
         for (DatabaseMapping m : Mappings.of(d)) {
-            if (Visibility.of(m).isHidden()) {
+            if (Visibility.of(m).isHidden() || !view.shows(d, m)) {
                 continue;
             }
             if (m.isDirectToFieldMapping()) {

@@ -56,9 +56,21 @@ import io.github.djclarke.persidom.tools.OutputSchemas;
 public final class EntityJson {
 
     private final int maxCollection;
+    private final View reach;
 
     public EntityJson(int maxCollection) {
+        this(maxCollection, View.CURRENT);
+    }
+
+    /** @param reach what any rendering may show, such as only the relationships a caller may follow */
+    public EntityJson(int maxCollection, View reach) {
         this.maxCollection = maxCollection;
+        this.reach = reach;
+    }
+
+    /** What any rendering may show. */
+    public View reach() {
+        return reach;
     }
 
     /** A tree of selected attribute names. A leaf (no children) means "this attribute, default shape". */
@@ -71,14 +83,14 @@ public final class EntityJson {
             return paths;
         }
 
-        public static Selection parse(ClassDescriptor root, List<String> paths) {
+        public static Selection parse(ClassDescriptor root, List<String> paths, View view) {
             if (paths == null || paths.isEmpty()) {
                 return null;
             }
             Selection sel = new Selection();
             sel.paths = List.copyOf(paths);
             for (String p : paths) {
-                AttributePath.resolveVisible(root, p); // validates
+                AttributePath.resolveVisible(root, p, view); // validates
                 Selection node = sel;
                 for (String segment : p.split("\\.")) {
                     node = node.children.computeIfAbsent(segment, k -> new Selection());
@@ -90,7 +102,8 @@ public final class EntityJson {
 
     /**
      * What a rendering may show: every attribute and relationship for a read of the current state, or less for an
-     * as-of read (attributes history keeps, nesting only into entities with history).
+     * as-of read (attributes history keeps, nesting only into entities with history) or for a caller who may not read
+     * every entity.
      */
     public interface View {
         View CURRENT = new View() {
@@ -105,15 +118,35 @@ public final class EntityJson {
         default boolean nests(ClassDescriptor target) {
             return true;
         }
+
+        /** Shows and nests only what both views do. */
+        default View and(View other) {
+            if (this == CURRENT || other == CURRENT) {
+                return this == CURRENT ? other : this;
+            }
+            View first = this;
+            return new View() {
+                @Override
+                public boolean shows(ClassDescriptor d, DatabaseMapping m) {
+                    return first.shows(d, m) && other.shows(d, m);
+                }
+
+                @Override
+                public boolean nests(ClassDescriptor target) {
+                    return first.nests(target) && other.nests(target);
+                }
+            };
+        }
     }
 
     public Map<String, Object> render(DynamicEntity entity, ClassDescriptor descriptor, Selection selection,
                                       int depth) {
-        return render(entity, descriptor, selection, depth, View.CURRENT);
+        return render(entity, descriptor, selection, depth, reach);
     }
 
     public Map<String, Object> render(DynamicEntity entity, ClassDescriptor descriptor, Selection selection,
-                                      int depth, View view) {
+                                      int depth, View asked) {
+        View view = asked == reach ? reach : reach.and(asked);
         Map<String, Object> json = new LinkedHashMap<>();
         if (selection == null) {
             for (DatabaseMapping m : Mappings.of(descriptor)) {
@@ -145,6 +178,9 @@ public final class EntityJson {
         }
         for (Map.Entry<String, Selection> e : selection.children.entrySet()) {
             DatabaseMapping m = descriptor.getMappingForAttributeName(e.getKey());
+            if (!view.shows(descriptor, m)) {
+                continue;
+            }
             Selection child = e.getValue().children.isEmpty() ? null : e.getValue();
             if (m.isDirectToFieldMapping()) {
                 json.put(m.getAttributeName(), Visibility.json(m, get(entity, m)));
@@ -185,28 +221,29 @@ public final class EntityJson {
      * The relationships {@link #render} reads for this selection at depth 0, by path, parents first. The others are
      * not in the output, or are shown as a key that the parent row holds.
      */
-    public static List<String> relationships(ClassDescriptor root, Selection selection) {
+    public static List<String> relationships(ClassDescriptor root, Selection selection, View view) {
         List<String> out = new ArrayList<>();
-        collect(root, selection, "", out);
+        collect(root, selection, view, "", out);
         return out;
     }
 
-    private static void collect(ClassDescriptor d, Selection selection, String prefix, List<String> out) {
+    private static void collect(ClassDescriptor d, Selection selection, View view, String prefix,
+                                List<String> out) {
         if (selection == null) {
-            collect(d, 0, View.CURRENT, prefix, out);
+            collect(d, 0, view, prefix, out);
             return;
         }
         selection.children.forEach((name, s) -> {
             DatabaseMapping m = d.getMappingForAttributeName(name);
             Selection child = s.children.isEmpty() ? null : s;
-            if (m.isForeignReferenceMapping() && (m.isCollectionMapping() || !keyOnly(m, child))) {
+            if (m.isForeignReferenceMapping() && view.shows(d, m) && (m.isCollectionMapping() || !keyOnly(m, child))) {
                 out.add(prefix + name);
-                collect(m.getReferenceDescriptor(), child, prefix + name + ".", out);
+                collect(m.getReferenceDescriptor(), child, view, prefix + name + ".", out);
             }
         });
     }
 
-    /** As {@link #relationships(ClassDescriptor, Selection)}, for the default shape at {@code depth}. */
+    /** As {@link #relationships(ClassDescriptor, Selection, View)}, for the default shape at {@code depth}. */
     public static List<String> relationships(ClassDescriptor root, int depth, View view) {
         List<String> out = new ArrayList<>();
         collect(root, depth, view, "", out);
@@ -232,11 +269,11 @@ public final class EntityJson {
      * The output schema of what {@link #render} returns for this selection at depth 0: every attribute shown is
      * present, and any but a key may be null.
      */
-    public static Map<String, Object> schema(ClassDescriptor descriptor, Selection selection) {
+    public static Map<String, Object> schema(ClassDescriptor descriptor, Selection selection, View view) {
         Map<String, Object> properties = new LinkedHashMap<>();
         if (selection == null) {
             for (DatabaseMapping m : Mappings.of(descriptor)) {
-                if (Visibility.of(m).isHidden()) {
+                if (!view.shows(descriptor, m) || Visibility.of(m).isHidden()) {
                     continue;
                 }
                 if (m.isDirectToFieldMapping()) {
@@ -255,12 +292,15 @@ public final class EntityJson {
         }
         for (Map.Entry<String, Selection> e : selection.children.entrySet()) {
             DatabaseMapping m = descriptor.getMappingForAttributeName(e.getKey());
+            if (!view.shows(descriptor, m)) {
+                continue;
+            }
             if (m.isDirectToFieldMapping()) {
                 properties.put(m.getAttributeName(), valueSchema(descriptor, m));
                 continue;
             }
             Map<String, Object> target = schema(m.getReferenceDescriptor(),
-                    e.getValue().children.isEmpty() ? null : e.getValue());
+                    e.getValue().children.isEmpty() ? null : e.getValue(), view);
             properties.put(m.getAttributeName(), m.isCollectionMapping() ? OutputSchemas.list(target)
                     : OutputSchemas.nullable(target));
         }

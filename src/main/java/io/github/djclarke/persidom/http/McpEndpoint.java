@@ -20,7 +20,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -34,6 +33,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import io.github.djclarke.persidom.McpServerFactory;
 import io.github.djclarke.persidom.audit.Refusal;
 import io.github.djclarke.persidom.http.McpHttpServer.Settings;
@@ -43,7 +45,6 @@ import io.github.djclarke.persidom.tools.Json;
 import io.github.djclarke.persidom.tools.ToolService;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.json.McpJsonDefaults;
-import io.modelcontextprotocol.server.McpStatelessSyncServer;
 import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransport;
 
 /**
@@ -54,20 +55,21 @@ import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransp
  */
 public final class McpEndpoint implements AutoCloseable {
 
+    private static final Logger LOG = LoggerFactory.getLogger(McpHttpServer.class);
     static final String CALLER = "persidom.caller";
     private static final List<String> FORWARDING_HEADERS = List.of("Forwarded", "X-Forwarded-For",
             "X-Forwarded-Host", "X-Real-IP");
 
     private final HttpServlet servlet;
-    private final McpStatelessSyncServer mcp;
+    private final HttpServletStatelessServerTransport transport;
     private final SecurityEvents events;
     private final FloodControl flood;
     private final ScheduledExecutorService flusher;
 
-    private McpEndpoint(HttpServlet servlet, McpStatelessSyncServer mcp, SecurityEvents events, FloodControl flood,
-                        ScheduledExecutorService flusher) {
+    private McpEndpoint(HttpServlet servlet, HttpServletStatelessServerTransport transport, SecurityEvents events,
+                        FloodControl flood, ScheduledExecutorService flusher) {
         this.servlet = servlet;
-        this.mcp = mcp;
+        this.transport = transport;
         this.events = events;
         this.flood = flood;
         this.flusher = flusher;
@@ -80,16 +82,17 @@ public final class McpEndpoint implements AutoCloseable {
      */
     public static McpEndpoint create(ModelRuntime model, ToolService tools, Settings settings,
                                      Function<HttpServletRequest, Caller> hostCallers) {
-        Set<String> writeTools = McpServerFactory.writeToolNames(tools);
         HttpServletStatelessServerTransport transport = HttpServletStatelessServerTransport.builder()
                 .jsonMapper(McpJsonDefaults.getMapper())
                 .messageEndpoint(settings.path())
                 .maxRequestSize(settings.maxBodyBytes())
-                .contextExtractor(req -> McpTransportContext.create(Map.of(CALLER, req.getAttribute(CALLER))))
+                .contextExtractor(req -> McpTransportContext.create(Map.of(CALLER, req.getAttribute(CALLER),
+                        CallerAccess.VIEW, req.getAttribute(CallerAccess.VIEW))))
                 .build();
-        McpStatelessSyncServer mcp = McpServerFactory.createStateless(model, tools, transport,
-                ctx -> mayWrite(settings, (Caller) ctx.get(CALLER)),
-                ctx -> ctx.get(CALLER) instanceof Caller c ? c.context() : CallContext.LOCAL);
+        CallerAccess access = new CallerAccess(tools, caller -> mayWrite(settings, caller),
+                (part, handler) -> McpServerFactory.createStateless(model, part, handler,
+                        ctx -> ctx.get(CALLER) instanceof Caller c ? c.context() : CallContext.LOCAL));
+        transport.setMcpHandler(access);
         SecurityEvents events = new SecurityEvents(tools, model.telemetry(),
                 SecurityEvents.trustedProxies(settings.trustedProxies()));
         FloodControl flood = null;
@@ -106,10 +109,10 @@ public final class McpEndpoint implements AutoCloseable {
             long every = Math.max(1, Math.min(10, settings.refusalWindow().toSeconds() / 4));
             flusher.scheduleWithFixedDelay(flood::flush, every, every, TimeUnit.SECONDS);
         }
-        HttpServlet servlet = new Endpoint(settings, transport, writeTools, events,
+        HttpServlet servlet = new Endpoint(settings, transport, access, events,
                 settings.failedSignIns() == null ? null : new RateLimiter(settings.failedSignIns()),
                 settings.perCaller() == null ? null : new RateLimiter(settings.perCaller()), hostCallers);
-        return new McpEndpoint(servlet, mcp, events, flood, flusher);
+        return new McpEndpoint(servlet, transport, events, flood, flusher);
     }
 
     public HttpServlet servlet() {
@@ -126,7 +129,7 @@ public final class McpEndpoint implements AutoCloseable {
             flusher.shutdownNow();
             flood.close(); // the summaries of windows not yet ended
         }
-        mcp.close();
+        transport.close();
     }
 
     static boolean mayWrite(Settings settings, Caller caller) {
@@ -142,7 +145,7 @@ public final class McpEndpoint implements AutoCloseable {
         private static final long serialVersionUID = 1L;
         private final transient Settings settings;
         private final transient HttpServletStatelessServerTransport transport;
-        private final transient Set<String> writeTools;
+        private final transient CallerAccess access;
         private final transient SecurityEvents events;
         private final transient RateLimiter signIns;
         private final transient RateLimiter callers;
@@ -153,12 +156,12 @@ public final class McpEndpoint implements AutoCloseable {
          * @param callers requests per caller; null for no limit
          * @param hostCallers the caller an embedding host authenticated; null when this server checks tokens itself
          */
-        Endpoint(Settings settings, HttpServletStatelessServerTransport transport, Set<String> writeTools,
+        Endpoint(Settings settings, HttpServletStatelessServerTransport transport, CallerAccess access,
                  SecurityEvents events, RateLimiter signIns, RateLimiter callers,
                  Function<HttpServletRequest, Caller> hostCallers) {
             this.settings = settings;
             this.transport = transport;
-            this.writeTools = writeTools;
+            this.access = access;
             this.events = events;
             this.signIns = signIns;
             this.callers = callers;
@@ -201,20 +204,44 @@ public final class McpEndpoint implements AutoCloseable {
                 }
             }
             req.setAttribute(CALLER, caller);
+            CallerAccess.View view;
+            try {
+                view = access.of(caller);
+            } catch (RuntimeException e) {
+                LOG.warn("The access policy could not decide what a caller may use, so the request was refused", e);
+                events.refused(req, Refusal.ACCESS_UNDECIDED, caller, null, "the access policy failed");
+                error(res, 503, "access_undecided", "The server can't tell what you may use right now. Nothing was "
+                        + "read or changed; try again later");
+                return;
+            }
+            req.setAttribute(CallerAccess.VIEW, view);
             HttpServletRequest request = req;
-            if ("POST".equals(req.getMethod()) && !writeTools.isEmpty() && !mayWrite(caller)) {
+            if ("POST".equals(req.getMethod()) && view.tools().restricted()) {
                 byte[] body = req.getInputStream().readNBytes(settings.maxBodyBytes() + 1);
-                String tool = calledTool(body);
-                if (tool != null && writeTools.contains(tool)) {
-                    events.refused(req, Refusal.WRITE_NOT_ALLOWED, caller, tool, "write tool " + tool
-                            + " without " + settings.writeScope());
-                    insufficientScope(res, settings.writeScope(), "Changing data needs " + settings.writeScope()
-                            + " in the access token's " + settings.writeClaim() + " claim");
+                CallerAccess.Refused refused = access.refusal(view, message(body));
+                if (refused != null) {
+                    refuse(req, res, caller, refused);
                     return;
                 }
                 request = new BufferedRequest(req, body);
             }
             transport.service(request, res);
+        }
+
+        private void refuse(HttpServletRequest req, HttpServletResponse res, Caller caller,
+                            CallerAccess.Refused refused) throws IOException {
+            String what = refused.entity() != null ? "entity " + refused.entity() : "tool " + refused.tool();
+            if (refused.reason() == Refusal.WRITE_NOT_ALLOWED) {
+                events.refused(req, refused.reason(), caller, refused.tool(), "write " + what + " without "
+                        + settings.writeScope());
+                insufficientScope(res, settings.writeScope(), "Changing data needs " + settings.writeScope()
+                        + " in the access token's " + settings.writeClaim() + " claim");
+                return;
+            }
+            events.refused(events.origin(req), refused.reason(), caller, refused.tool(), refused.entity(),
+                    what + " is not in the caller's access", 0);
+            // No scope is named: another sign-in would not help a user whose access does not include it.
+            insufficientScope(res, null, "Your access does not include the " + what);
         }
 
         /** The caller of a bearer token this server checks itself, or null when it refused the request. */
@@ -286,10 +313,6 @@ public final class McpEndpoint implements AutoCloseable {
             return McpHttpServer.isLoopback(req.getRemoteAddr()) && McpHttpServer.isLocalName(req.getServerName());
         }
 
-        private boolean mayWrite(Caller caller) {
-            return McpEndpoint.mayWrite(settings, caller);
-        }
-
         /** The caller a limit counts for: the token's subject, or its client for a token with no subject. */
         static String callerKey(Caller caller) {
             return caller.subject() != null ? "sub:" + caller.subject() : "client:" + caller.clientId();
@@ -301,25 +324,21 @@ public final class McpEndpoint implements AutoCloseable {
         }
 
         private void insufficientScope(HttpServletResponse res, String scope, String message) throws IOException {
-            res.setHeader("WWW-Authenticate", "Bearer error=\"insufficient_scope\", scope=\"" + quote(scope)
-                    + "\"" + (settings.publicUrl() == null ? ""
+            res.setHeader("WWW-Authenticate", "Bearer error=\"insufficient_scope\""
+                    + (scope == null ? "" : ", scope=\"" + quote(scope) + "\"") + (settings.publicUrl() == null ? ""
                             : ", resource_metadata=\"" + settings.metadataUrl() + "\"")
                     + ", error_description=\"" + quote(message) + "\"");
             error(res, 403, "insufficient_scope", message);
         }
 
-        /** The tool named by a tools/call request, or null for any other message. */
-        static String calledTool(byte[] body) {
+        /** The request's JSON-RPC message; empty for anything but one JSON object, which the transport rejects. */
+        static Map<String, Object> message(byte[] body) {
             try {
                 Map<String, Object> message = Json.read(new String(body, StandardCharsets.UTF_8));
-                if ("tools/call".equals(message.get("method")) && message.get("params") instanceof Map<?, ?> p
-                        && p.get("name") != null) {
-                    return p.get("name").toString();
-                }
+                return message == null ? Map.of() : message;
             } catch (RuntimeException e) {
-                // not a single JSON object: the transport rejects it
+                return Map.of();
             }
-            return null;
         }
     }
 

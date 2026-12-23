@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  *
  * <p>{@code runtime} is the Persidom MCP release the definition was built and tested with (3.6.2), or null when the
  * definition names none; see {@link RuntimeVersion}. {@code target} is where the definition is served, {@link #STANDALONE}
- * or {@link #SPRING_BOOT}.
+ * or {@link #SPRING_BOOT}. {@code access} is null when every signed-in caller may read everything.
  */
 public record Descriptor(
         String apiVersion,
@@ -38,7 +38,8 @@ public record Descriptor(
         Monitoring monitoring,
         Tenancy tenancy,
         String runtime,
-        String target) {
+        String target,
+        Access access) {
 
     public static final String API_VERSION = "persidom/v1";
 
@@ -56,6 +57,14 @@ public record Descriptor(
         monitoring = monitoring == null ? new Monitoring(null, null, null, null) : monitoring;
         tenancy = tenancy == null ? new Tenancy(null, null) : tenancy;
         target = target == null ? STANDALONE : target;
+    }
+
+    /** Without {@code access}. */
+    public Descriptor(String apiVersion, Server server, Connection connection, Model model, Tools tools,
+                      Limits limits, Transport transport, Logging logging, Audit audit, Monitoring monitoring,
+                      Tenancy tenancy, String runtime, String target) {
+        this(apiVersion, server, connection, model, tools, limits, transport, logging, audit, monitoring, tenancy,
+                runtime, target, null);
     }
 
     /** Without a runtime pin (3.6.2). */
@@ -438,6 +447,42 @@ public record Descriptor(
         /** True when the descriptor names a tenant source. */
         public boolean configured() {
             return tenant != null || claim != null;
+        }
+    }
+
+    /**
+     * Which tools and entities each signed-in caller may use over HTTP (design/server-definition.md 5.4.8). Set either
+     * {@code grants} or {@code policy}.
+     *
+     * @param claim    the claim whose values name the caller's grants; default scope. A dotted path reaches a nested
+     *                 claim, such as realm_access.roles
+     * @param grants   what the holders of each scope, role or group may use; {@code "*"} is every signed-in caller
+     * @param policy   the name of an {@link io.github.djclarke.persidom.access.AccessPolicy} plugin that decides instead
+     * @param settings the plugin's settings
+     */
+    public record Access(String claim, Map<String, Grant> grants, String policy, Map<String, String> settings) {
+        public Access {
+            claim = claim == null || claim.isBlank() ? "scope" : claim.strip();
+            grants = grants == null ? Map.of()
+                    : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(grants));
+            policy = blankToNull(policy);
+            settings = settings == null ? Map.of() : Map.copyOf(settings);
+        }
+    }
+
+    /**
+     * What one grant gives. A name can be {@code "*"} for all, and a tool's can end in {@code *}, as in
+     * {@code "report_*"}.
+     *
+     * @param entities entities its holders may read; default none
+     * @param tools    read tools they may call; default every one whose entities they may read
+     * @param writes   write tools they may call, for which they also need the write scope; default none
+     */
+    public record Grant(List<String> entities, List<String> tools, List<String> writes) {
+        public Grant {
+            entities = entities == null ? List.of() : List.copyOf(entities);
+            tools = tools == null ? List.of("*") : List.copyOf(tools);
+            writes = writes == null ? List.of() : List.copyOf(writes);
         }
     }
 }
