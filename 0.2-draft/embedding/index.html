@@ -1517,7 +1517,8 @@ half of HikariCP's default pool of 10. Keep it well below your pool's maximum, s
 connections your application needs. Calls over the limit wait, then get <a href="../connections-and-monitoring/#connection-pool"><code>BUSY</code></a>.
 Calls run in their own transactions, never in your application's.</p>
 <h2 id="health-and-other-settings">Health and other settings<a class="headerlink" href="#health-and-other-settings" title="Permanent link">&para;</a></h2>
-<p><code>server.health()</code> checks the database and reports the pool's use, for your application's own health endpoint. The body
+<p><code>server.health()</code> checks the database and reports the pool's use, for your application's own health endpoint. It
+answers within about 3 seconds, also when the database hangs, and never throws. The body
 size limit, allowed origins, per-caller <a href="../remote-http-oauth/#request-limits">request limit</a>, paging limits, audit lines
 and metrics come from the definition. The address, TLS, and limits per source address or on failed sign-ins are your
 application's to set.</p>

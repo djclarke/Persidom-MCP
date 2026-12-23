@@ -1909,10 +1909,12 @@ actions its write operations change otherwise. Any caller can read whatever this
 <li><strong>Size the pool to the database, not to the number of users.</strong> Total connections are instances × <code>max</code>. For
   example, PostgreSQL's default of 100 connections serves about nine HTTP instances at <code>max: 10</code>. The startup line
   and <code>--validate</code> print the pool settings as a reminder.</li>
-<li>If the database restarts, fails over or a firewall drops idle connections, the first call on each dead pooled
-  connection fails with <code>DATABASE_ERROR</code>, and the next call gets a fresh connection. A write that fails this way
-  isn't retried. Before retrying a write, read the row again: optimistic locking makes a retried update safe, but a
-  create has no version, so check whether the row is already there. Clearer answers for outages are planned
+<li>If the database restarts, fails over or a firewall drops idle connections, the pool is left with dead connections.
+  The server replaces them, and a read that found one runs again on a new connection, so the agent sees a normal
+  answer once the database is back. A write isn't run again. The first one after a restart can fail with
+  <code>DATABASE_ERROR</code>; the pool then replaces its dead connections before the next call. Before retrying a write, read the
+  row again: optimistic locking makes a retried update safe, but a create has no version, so check whether the row is
+  already there. Clearer answers while the database is down are planned
   (<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56">roadmap</a>).</li>
 </ul>
 <h3 id="busy">BUSY<a class="headerlink" href="#busy" title="Permanent link">&para;</a></h3>
@@ -1944,8 +1946,8 @@ sessions) or add instances when <code>BUSY</code> shows up in normal use; raise 
 <ul>
 <li>Over HTTP, <code>GET /health/live</code> and <code>GET /health/ready</code> report the process and the database connection, with the
   pool's <code>max</code>, <code>inUse</code>, <code>waiting</code> and <code>queue</code> (<a href="../remote-http-oauth/#health-checks">Remote HTTP</a>). They answer at
-  once even under overload: readiness never waits for a connection. On stdio, <code>--validate</code>
-  does the same job.</li>
+  once even under overload: readiness never waits for a connection. When the database is down or doesn't answer,
+  readiness is <code>503</code> within about 3 seconds. On stdio, <code>--validate</code> does the same job.</li>
 <li>Logs and <a href="../audit/">audit lines</a> are JSON lines on stderr. <code>logging.level</code> sets the level.</li>
 </ul>
 <h2 id="metrics-with-opentelemetry">Metrics with OpenTelemetry<a class="headerlink" href="#metrics-with-opentelemetry" title="Permanent link">&para;</a></h2>

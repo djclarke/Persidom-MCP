@@ -1638,7 +1638,11 @@ address, for your SIEM.</p>
 <p>When every connection is busy with tool calls, readiness still answers <code>200</code>, with <code>"busy": true</code>, so a load
 balancer doesn't drop a busy instance and push its load onto the others. It answers at once: it never waits for a
 connection or queues behind tool calls, so a probe with a one-second timeout works even when the server is
-overloaded and refusing calls with <code>BUSY</code>. See
+overloaded and refusing calls with <code>BUSY</code>.</p>
+<p>When the database is down, readiness answers <code>503</code> with <code>"status": "DOWN"</code>, always in JSON and without the database's
+error text. A database that accepts connections but never answers counts as down after 3 seconds, so give the probe a
+timeout of 4 seconds or more if you want the JSON answer; a shorter timeout fails the probe just the same. After a
+database restart, readiness replaces the dead connections it finds and answers <code>200</code>. See
 <a href="../connections-and-monitoring/">Connections, pool and monitoring</a>.</p>
 <h2 id="setting-up-keycloak">Setting up Keycloak<a class="headerlink" href="#setting-up-keycloak" title="Permanent link">&para;</a></h2>
 <p>For your own definition, <code>repo hosted</code> writes a realm and a Compose file that runs it beside your server
