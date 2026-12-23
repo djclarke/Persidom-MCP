@@ -1195,7 +1195,7 @@ them.
 Why: Eclipse trademark policy (section 4.6) does not allow an Eclipse project name in a third-party product name, so
 "EclipseLink MCP" could not stay; "built on EclipseLink™" in a sub-header, with a trademark notice, is the allowed form.
 
-### S57. A new definition starts with the short path
+### S58. A new definition starts with the short path
 
 *Built 2026-12-23 (roadmap SK4, [#243](https://github.com/djclarke/Persidom-MCP/issues/243)).* For a new definition, the
 skill asks what only the user knows, builds the whole read-only model with safe defaults, and shows it once to accept or
