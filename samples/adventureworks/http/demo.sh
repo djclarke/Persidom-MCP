@@ -33,6 +33,10 @@ done
 bold=$'\e[1m'; dim=$'\e[2m'; green=$'\e[32m'; red=$'\e[31m'; reset=$'\e[0m'
 step() { echo; echo "${bold}== $*${reset}"; }
 say() { echo "${dim}$*${reset}"; }
+fail() { echo "${red}The demo stopped: $*${reset}" >&2; trap - ERR; exit 1; }
+trap 'fail "the step above failed"' ERR
+# want <expected> <actual> <what>: stops the demo when a step did not do what it shows
+want() { [[ "$2" == "$1" ]] || fail "$3 should be $1, not ${2:-empty}"; }
 pause() { if $PAUSE; then read -r -p "${dim}(Enter to continue)${reset} " _; fi; }
 
 # token <user>: an access token for a demo user, through the password grant (demo only: real clients sign in
@@ -90,17 +94,22 @@ step "3. Same server, different tools and entities per caller (access in ../defi
 for who in analyst orderdesk colleague; do
   case $who in analyst) t=$ANALYST ;; orderdesk) t=$ORDERDESK ;; *) t=$COLLEAGUE ;; esac
   r=$(mcp "$t" tools/list)
-  echo "${bold}${who}${reset}: $(body "$r" | jq -r '[.result.tools[].name] | length') tools; write tools: $(body "$r" \
-    | jq -r '[.result.tools[] | select(.annotations.readOnlyHint != true) | .name] | if length == 0 then "none" else join(", ") end')"
-  echo "  reports and queries: $(body "$r" \
-    | jq -r '[.result.tools[].name | select(startswith("report_") or startswith("query_")) | select(. != "query_entities")] | join(", ")')"
-  echo "  entities: $(call "$t" list_entities '{}' | jq -r '[.entities[].name] | join(", ")')"
+  # Each value is read before it is printed: a failure inside echo "$(...)" would not stop the script.
+  count=$(body "$r" | jq -r '[.result.tools[].name] | length')
+  writes=$(body "$r" \
+    | jq -r '[.result.tools[] | select(.annotations.readOnlyHint != true) | .name] | if length == 0 then "none" else join(", ") end')
+  reads=$(body "$r" \
+    | jq -r '[.result.tools[].name | select(startswith("report_") or startswith("query_")) | select(. != "query_entities")] | join(", ")')
+  entities=$(call "$t" list_entities '{}' | jq -r '[.entities[].name] | join(", ")')
+  echo "${bold}${who}${reset}: $count tools; write tools: $writes"
+  echo "  reports and queries: $reads"
+  echo "  entities: $entities"
 done
 pause
 
 step "4. The analyst reads: sales by territory for the last year of data"
 call "$ANALYST" report_sales_by_territory '{"fromDate":"2024-07-01T00:00:00","toDate":"2025-07-01T00:00:00"}' \
-  | jq -c '.rows[]?' | head -10
+  | jq -c '.rows[:10] | .[]'
 pause
 
 step "5. The same order, read by two people: each sees only what it relates to that they may read"
@@ -116,29 +125,34 @@ for who in analyst orderdesk; do
   if [[ $who == analyst ]]; then t=$ANALYST; else t=$ORDERDESK; fi
   # Built first: bash 3.2 (macOS) splits JSON with a comma that is written inside a quoted $(...).
   args=$(jq -cn --argjson id "$id" '{entity: "SalesOrderHeader", id: $id}')
-  echo "${bold}${who}${reset}: order $id with its $(call "$t" find_entity "$args" \
-    | jq -r '[.item | to_entries[] | select(.value | type == "object" or type == "array") | .key] | join(", ")')"
+  related=$(call "$t" find_entity "$args" \
+    | jq -r '[.item | to_entries[] | select(.value | type == "object" or type == "array") | .key] | join(", ")')
+  echo "${bold}${who}${reset}: order $id with its $related"
 done
 r=$(mcp "$ORDERDESK" tools/call '{"name":"query_entities","arguments":{"entity":"SalesPerson"}}')
+want 403 "$(status "$r")" "the order desk's HTTP status"
 echo "The order desk asks for the sales people themselves: HTTP $(status "$r") ${red}$(body "$r" | jq -r .error_description)${reset}"
 pause
 
 step "6. The analyst tries to approve it: refused with 403 before the database is touched"
 r=$(mcp "$ANALYST" tools/call "{\"name\":\"update_sales_order\",\"arguments\":{\"id\":$id,\"revisionNumber\":$rev,\"status\":2}}")
+want 403 "$(status "$r")" "the analyst's HTTP status"
 echo "HTTP $(status "$r") ${red}$(body "$r" | jq -r .error_description)${reset}"
 pause
 
 step "7. The order desk approves it, with the revision it read"
-call "$ORDERDESK" update_sales_order "{\"id\":$id,\"revisionNumber\":$rev,\"status\":2}" \
-  | jq -c '.item | {salesOrderId, status, revisionNumber}'
+r=$(call "$ORDERDESK" update_sales_order "{\"id\":$id,\"revisionNumber\":$rev,\"status\":2}")
+jq -c '.item // . | {salesOrderId, status, revisionNumber, error} | with_entries(select(.value != null))' <<< "$r"
+want $((rev + 1)) "$(jq -r .item.revisionNumber <<< "$r")" "the approved order's revisionNumber"
 echo "${green}Approved: revisionNumber went up by one.${reset}"
 pause
 
 step "8. A second, stale write of the same order (revision $rev) gets CONFLICT, not a lost update"
-call "$ORDERDESK" update_sales_order "{\"id\":$id,\"revisionNumber\":$rev,\"status\":6}" \
-  | jq '{code: .error.code, currentVersion: .error.details.currentVersion,
+r=$(call "$ORDERDESK" update_sales_order "{\"id\":$id,\"revisionNumber\":$rev,\"status\":6}")
+jq '{code: .error.code, currentVersion: .error.details.currentVersion,
          refresh: {tool: .error.details.refresh.tool, entity: .error.details.refresh.arguments.entity,
-                   id: .error.details.refresh.arguments.id, refresh: .error.details.refresh.arguments.refresh}}'
+                   id: .error.details.refresh.arguments.id, refresh: .error.details.refresh.arguments.refresh}}' <<< "$r"
+want CONFLICT "$(jq -r .error.code <<< "$r")" "the stale write's code"
 say "The agent must re-read (details.refresh bypasses the cache) and decide with the user. Nothing was changed."
 pause
 
@@ -153,6 +167,7 @@ step "10. Refused requests are security events: a forged token, after the 403s f
 head=${ANALYST%.*}; sig=${ANALYST##*.}
 if [[ ${sig:0:1} == A ]]; then forged="$head.B${sig:1}"; else forged="$head.A${sig:1}"; fi
 r=$(mcp "$forged" tools/list)
+want 401 "$(status "$r")" "the forged token's HTTP status"
 echo "HTTP $(status "$r") ${red}$(body "$r" | jq -r .error_description)${reset}"
 if command -v docker > /dev/null && docker compose ps mcp > /dev/null 2>&1; then
   docker compose logs mcp 2>/dev/null | grep -E '"event":"(auth_failure|access_denied)"' | tail -3 \
@@ -170,6 +185,7 @@ for _ in $(seq 1 11); do
   codes+=("$(status "$r")")
 done
 echo "HTTP ${codes[*]}"
+want 429 "${codes[10]}" "the last HTTP status"
 r=$(curl -s -o /dev/null -D - -X POST "$MCP_URL" -H "Authorization: Bearer $ANALYST" \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | tr -d '\r')

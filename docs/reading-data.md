@@ -122,7 +122,7 @@ Every server uses one fixed format for values. There are no options to change it
 | binary | base64 string | |
 
 - Decimals are strings so no client turns them into a binary double and loses digits. Inputs accept a string or
-  a number.
+  a number. A report's `columns` mark them `"type": "string", "format": "decimal"`, and charts use them as numbers.
 - Times always show seconds. Zones are never invented or converted: a `TIMESTAMP` without a zone means whatever
   the database means by it, and `describe_entity` says so.
 - A UUID in a filter or a key may use either case. It must be the whole value: `like` does not apply to it.
