@@ -113,6 +113,7 @@ no title, so add one that says what the data is ([the descriptor](building-a-def
 | A password encrypted with EclipseLink's own tool was decrypted | It is not. Give the password itself, through a [reference](connections-and-monitoring.md#credentials) |
 | A `${file:...}` secret that its group or other users could read was accepted | It is refused, on Linux and macOS. Run `chmod 600` on the file ([Secret file permissions](connections-and-monitoring.md#secret-file-permissions)) |
 | The server started with a mapped table or column missing or unreadable, and only calls that used it failed | It doesn't start, and lists each one. Run `--validate` against the database before you deploy |
+| `--validate` passed with an account that lacks a right the write tools need | On PostgreSQL it fails, and names each missing right. Use the account the server runs with. To validate with a read-only account, add `--writes none` ([what it checks](getting-started.md#check-that-a-database-fits-the-definition)) |
 | An HTTP server whose database was down when it started exited | It starts, isn't ready, and connects when the database is back. Set `connection.startup: fail` to keep the old behaviour ([Starting while the database is down](connections-and-monitoring.md#starting-while-the-database-is-down)) |
 
 Desktop bundles and clients that start the server over stdio need no change for the first three. See
@@ -124,20 +125,48 @@ These changes affect programs and agents that call the tools:
   are JSON in the second text block ([Errors](reading-data.md#errors)).
 - A database outage is now `UNAVAILABLE`. In 0.1.0 it was `DATABASE_ERROR`, or `PERMISSION_DENIED` for a
   database in read-only mode ([Database outages](connections-and-monitoring.md#database-outages)).
-- A create tool requires a value for each `NOT NULL` column, unless the definition fills it or says `required: false`
-  ([Writing an operation](writes-and-locking.md#writing-an-operation)).
+- A create tool requires a value for each column the definition marks `NOT NULL`, unless the definition fills it or says
+  `required: false` ([Writing an operation](writes-and-locking.md#writing-an-operation)).
 - An unknown key in `orderBy`, such as `direction` for `dir`, is refused. In 0.1.0 it was ignored, so rows came back in the
   wrong order. `call` and definition tests also refuse unknown arguments on the built-in read tools, so a test that has one
   fails until you correct it.
 
 Also check these on an existing definition:
 
+- Mark what is `NOT NULL` in the database ([below](#mark-what-every-row-has)).
 - Run `edit sensitive` to review columns that may hold passwords, tokens or keys. Only `init` hides them by itself
   ([Sensitive columns](sensitive-columns.md)).
 - Over HTTP the server now keeps all `pool.max` connections open, unless you set `min`
   ([Connection pool](connections-and-monitoring.md#connection-pool)).
 - A stopping server finishes its running calls, for up to 25 seconds. With Docker, allow 30 seconds to stop
   ([Stopping and restarting](remote-http-oauth.md#stopping-and-restarting)).
+
+### Mark what every row has
+
+From 0.2.0, `init` marks every `NOT NULL` column and foreign key in the mappings, and the server relies on the marks.
+`upgrade` doesn't add them to an existing definition:
+
+- **Foreign keys** are not marked in any definition made before 0.2.0. Such a definition works, but reads the related row
+  with an outer join where an inner join would do.
+- **Other columns** are not marked in a definition first made with a pre-release of 0.1.0. `describe_entity` then tells
+  agents `"nullable": true` for a column such as `customer.email` that is never empty, and create tools don't ask for it.
+
+On PostgreSQL, MySQL, MariaDB and H2 this lists the columns, primary keys included. Use your own schema's name:
+
+```sql
+SELECT table_name, column_name FROM information_schema.columns
+WHERE is_nullable = 'NO' AND table_schema = 'public' ORDER BY table_name, ordinal_position;
+```
+
+For each one that is mapped and is not a key or the lock version, name the attribute, or the relationship for a foreign key:
+
+```sh
+persidom edit --definition mcp/sales required Customer.email
+persidom edit --definition mcp/sales required Order.customer
+```
+
+A create tool then requires the attribute. If the database fills the column itself, with a default or a trigger, add
+`required: false` to it in the write.
 
 A build file written by 0.1.0 packages only the JAR, and `upgrade` changes only its pin. To build the desktop bundle
 (`.mcpb`) on every `mvn package` as well, run `repo build-file` again after upgrading. It rewrites the whole file, so

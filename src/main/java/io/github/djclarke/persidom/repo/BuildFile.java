@@ -81,7 +81,7 @@ final class BuildFile {
                                             </arguments>
                                         </configuration>
                                     </execution>
-""";
+                """;
 
     private final Function<String, String> environment;
     private final PrintStream out;
@@ -509,7 +509,8 @@ final class BuildFile {
                                             </arguments>
                                         </configuration>
                                     </execution>
-@IMAGE@                                    <execution>
+                @IMAGE@
+                                    <execution>
                                         <id>package-desktop-bundle</id>
                                         <phase>package</phase>
                                         <goals>
@@ -537,7 +538,7 @@ final class BuildFile {
                         </plugins>
                     </build>
                 </project>
-                """.replace("@IMAGE@", hosted ? IMAGE_STEP : ""));
+                """.replace("@IMAGE@\n", hosted ? IMAGE_STEP : ""));
         return x.toString();
     }
 }

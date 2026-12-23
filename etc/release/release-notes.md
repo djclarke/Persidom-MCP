@@ -41,7 +41,8 @@ In Code Mode the model writes a small program that calls the tools, and reads on
 - HTTP needs OAuth and `https://`. To try a server on your own machine, add `--no-auth`.
 - A password inside `connection.url`, or in a secret file that other users can read, is refused.
 - The server doesn't start when a mapped table or column is missing.
-- Failed calls no longer have `structuredContent`, and create tools require a value for each `NOT NULL` column that the definition doesn't fill.
+- On PostgreSQL, `--validate` fails when the account lacks a right that a write tool needs.
+- Failed calls no longer have `structuredContent`, and create tools require a value for each column that the definition marks `NOT NULL` and doesn't fill.
 
 [Upgrading from 0.1.0](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/upgrading.md#from-010) has every change and the steps for an existing definition.
 
@@ -50,6 +51,7 @@ In Code Mode the model writes a small program that calls the tools, and reads on
 | File | What it is |
 |---|---|
 | `persidom-mcp-server-@VERSION@.jar` | The runtime: one JAR with all its dependencies. Needs Java 21 or later; tested on @JAVA_TESTED@ (Eclipse Temurin). |
+| `persidom-mcp-server-@VERSION@-embedded.jar`, `persidom-mcp-server-@VERSION@.pom` | Only for applications that [embed](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/embedding.md#the-dependency) the runtime: its classes without the libraries, and the Maven POM that names them. |
 | `persidom-mcp-skills-@VERSION@.zip` | The design-time skills in [Agent Skills](https://agentskills.io) format, one folder per skill. Unzip into your agent's skills folder, for example `.agents/skills/` or `.claude/skills/`. |
 | `persidom-mcp-server-@VERSION@.cdx.json` | The runtime's software bill of materials (SBOM), in CycloneDX JSON. |
 | `LICENSE.md`, `NOTICE.md` | The licenses (EPL-2.0 OR BSD-3-Clause) and the notices for what the runtime bundles. |

@@ -13,6 +13,7 @@ A release is a **GitHub Release** on this repository, tagged `v<version>`, with 
 | File | What it is |
 |---|---|
 | `persidom-mcp-server-<version>.jar` | The runtime: the shaded JAR from `mvn verify`, with all its dependencies. Its manifest carries `Implementation-Version: <version>`. |
+| `persidom-mcp-server-<version>-embedded.jar`, `persidom-mcp-server-<version>.pom` | The runtime's own classes without its libraries, and the Maven POM that names those libraries, for applications that [embed](docs/embedding.md) it, such as the Spring Boot starter. Releases after `0.2.0-alpha.2` have them. |
 | `persidom-mcp-skills-<version>.zip` | The contents of `skills/`, one folder per skill, in [Agent Skills](https://agentskills.io) format ([decision N](design/decisions.md#n-agent-neutral-by-default)), to unzip into an agent's skills folder. The build writes the release's version into each skill's `runtime-version` file, so the skill downloads the runtime JAR of the same release. |
 | `persidom-mcp-server-<version>.cdx.json` | The runtime's software bill of materials (SBOM): every library in the JAR, in [CycloneDX](https://cyclonedx.org) JSON, written by the CycloneDX Maven plugin from the dependencies the build puts in the JAR. |
 | `LICENSE.md`, `NOTICE.md` | The licenses and the notices for what the runtime bundles. `NOTICE.md` covers only what ships; sample notices stay in `samples/NOTICE.md`. |
@@ -250,10 +251,28 @@ starter depends on it.
 ## Using a release from Maven
 
 A final release or release candidate, from 0.2.0 on, comes from Maven Central by its coordinates. An alpha, a beta or
-an older release is not in any Maven repository: put the downloaded JAR into the local one once, and then pin the
+an older release is not in any Maven repository: put the downloaded files into the local one once, and then pin the
 version as usual.
 
+An application that [embeds](docs/embedding.md) the runtime, and the Spring Boot starter, need the `embedded` JAR and
+the POM, with the version you downloaded:
+
 ```sh
-mvn install:install-file -Dfile=persidom-mcp-server-0.1.0-alpha.2.jar \
-    -DgroupId=io.github.djclarke -DartifactId=persidom-mcp-server -Dversion=0.1.0-alpha.2 -Dpackaging=jar
+mvn install:install-file -Dfile=persidom-mcp-server-<version>-embedded.jar \
+    -DpomFile=persidom-mcp-server-<version>.pom -Dclassifier=embedded
+```
+
+`0.2.0-alpha.2` and earlier releases don't have those two files. Build one of them from its tag instead:
+
+```sh
+git clone --branch v0.2.0-alpha.2 https://github.com/djclarke/Persidom-MCP && cd Persidom-MCP
+mvn org.codehaus.mojo:versions-maven-plugin:2.26.0:set -DnewVersion=0.2.0-alpha.2 -DgenerateBackupPoms=false
+mvn install -DskipTests
+```
+
+A build that only runs the server needs the runnable JAR:
+
+```sh
+mvn install:install-file -Dfile=persidom-mcp-server-<version>.jar \
+    -DgroupId=io.github.djclarke -DartifactId=persidom-mcp-server -Dversion=<version> -Dpackaging=jar
 ```
