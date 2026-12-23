@@ -211,6 +211,7 @@ Done in the POC: `${env:...}` and `${file:...}` references, the `SecretResolver`
 | C13 | ⏳ | Short-lived database logins from OpenBao's database secrets engine: a fresh PostgreSQL user per server start, revoked when its lease ends | Later | Needs the token provider hook (C8) to renew without a restart. |
 | C14 | ⏳ | More `openbao` logins: Kubernetes service account, JWT/OIDC (for example a Keycloak client credentials token), TLS client certificate | On request | AppRole and token cover Compose and most VMs. |
 | C15 | ⏳ | HashiCorp Vault as a tested target of the `openbao` resolver: a documented setup and a compatibility check | On request | Works through the same API ([decision S28](decisions.md#s28-wallet-openbao-reached-through-vaults-api)); not tested in CI, since Vault's BSL licence keeps its image out of our samples. |
+| C16 | ✅ | ~~Pass the database password on as plain text, so that one made of 32 or more hexadecimal characters works ([#298](https://github.com/djclarke/Persidom-MCP/issues/298))~~ | Next, 0.2.0 | **Done** (2026-12-23). EclipseLink took such a password for one it had encrypted, and the server didn't start. EclipseLink-encrypted passwords are not supported ([decision C16](decisions.md#c16-the-database-password-is-plain-text-to-eclipselink)). `DatabasePasswordTest`. |
 
 ## Packaging (spec: [server-definition 3.5](server-definition.md#35-building-packages-package))
 

@@ -18,6 +18,8 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 - **Database passwords.** A password inside `connection.url` is refused; use `connection.password`. A `${file:...}`
   secret that the file's group or other users can read is refused too; make it readable by the server's account only
   ([Secret file permissions](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connections-and-monitoring.md#secret-file-permissions)).
+  A password encrypted with EclipseLink's own tool no longer works; give the password itself. Passwords of 32 or more
+  hexadecimal characters, which stopped the server from starting, now work.
 - **The database must fit the model.** The server refuses to start when a mapped table or column is missing or
   unreadable, and lists every one. In 0.1.0 it started, and only calls that used them failed.
 - **Error results.** A failed call no longer has `structuredContent`. Its text still starts with the code and message,

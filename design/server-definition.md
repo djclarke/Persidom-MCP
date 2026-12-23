@@ -1429,6 +1429,7 @@ A resolver implements `SecretResolver` (`scheme()`, `resolve(reference, definiti
 
 - Secrets never appear in logs, errors or MCP output. No tool or resource exposes connection settings. `DATABASE_ERROR` messages are sanitized (built).
 - The descriptor's `toString` masks the password, so a printed or logged definition cannot leak it (built). Resolver errors name the reference, never the value (built).
+- The password is passed on as plain text (built 2026-12-23, roadmap C16, [decision C16](decisions.md#c16-the-database-password-is-plain-text-to-eclipselink)). EclipseLink would otherwise try to decrypt one that looks like hexadecimal.
 - Secrets are resolved once at startup, and are held only in the connection settings passed to EclipseLink. Rotation needs a restart until the token provider hook exists.
 - *Proposed:* warn at startup when a `file` secret can be read by other users.
 - The database account should be read-only and limited to the mapped tables. The runtime opens connections read-only where the driver supports it.

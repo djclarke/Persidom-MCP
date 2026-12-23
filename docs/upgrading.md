@@ -110,6 +110,7 @@ no title, so add one that says what the data is ([the descriptor](building-a-def
 | Without OAuth, the write tools were on | With `--no-auth` they are off, unless you add `--writes definition` |
 | `http://` was accepted in `publicUrl`, `issuer` and `jwksUri` | Only for localhost. Use `https://`, or set `allowPlainHttp: true` on a private container network |
 | A password inside `connection.url` was accepted | It is refused. Move it to `connection.password` as a [reference](connections-and-monitoring.md) |
+| A password encrypted with EclipseLink's own tool was decrypted | It is not. Give the password itself, through a [reference](connections-and-monitoring.md#credentials) |
 | A `${file:...}` secret that its group or other users could read was accepted | It is refused, on Linux and macOS. Run `chmod 600` on the file ([Secret file permissions](connections-and-monitoring.md#secret-file-permissions)) |
 | The server started with a mapped table or column missing or unreadable, and only calls that used it failed | It doesn't start, and lists each one. Run `--validate` against the database before you deploy |
 
