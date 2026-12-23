@@ -101,6 +101,8 @@ class ConnectionPoolTest {
                     .getDefaultConnectionPool();
             assertEquals(10, pool.getMaxNumberOfConnections());
             assertEquals(10, pool.getMinNumberOfConnections());
+            // The instructions name how many calls to run at once, from the pool in force.
+            assertTrue(McpServerFactory.instructions(m, new ToolService(m)).contains("run at most 3 calls at a time"));
         }
     }
 

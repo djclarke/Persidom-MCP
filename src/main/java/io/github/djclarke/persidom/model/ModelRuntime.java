@@ -185,7 +185,7 @@ public final class ModelRuntime implements AutoCloseable {
             props.put(PersistenceUnitProperties.NON_JTA_DATASOURCE, hostDataSource);
         } else {
             url = offline ? "jdbc:h2:mem:offline-" + java.util.UUID.randomUUID() : d.connection().url();
-            props.put(PersistenceUnitProperties.JDBC_URL, url);
+            props.put(PersistenceUnitProperties.JDBC_URL, SessionTag.named(url, d.server().name()));
             props.put(PersistenceUnitProperties.JDBC_USER, offline ? "sa" : nullToEmpty(d.connection().user()));
             props.put(PersistenceUnitProperties.JDBC_PASSWORD,
                     offline ? "" : nullToEmpty(d.connection().password()));
@@ -220,10 +220,16 @@ public final class ModelRuntime implements AutoCloseable {
         SessionCustomizer kinds = EntityKind.customizer(KindXml.read(definition.mappingFiles()), kindsApplied);
         SessionCustomizer history = RowHistory.customizer();
         SessionCustomizer ordered = OrderedCollections.customizer();
+        boolean postgres = url.startsWith("jdbc:postgresql:");
+        SessionTag tag = new SessionTag(SessionTag.Mode.valueOf(d.audit().session().toUpperCase(java.util.Locale.ROOT)),
+                hostDataSource != null);
         props.put(PersistenceUnitProperties.SESSION_CUSTOMIZER, (SessionCustomizer) session -> {
             kinds.customize(session);
             history.customize(session);
             ordered.customize(session);
+            if (postgres) {
+                session.getEventManager().addListener(tag);
+            }
             ConnectionHealth.checkOnError(session);
         });
 
@@ -302,6 +308,7 @@ public final class ModelRuntime implements AutoCloseable {
         ModelRuntime model = new ModelRuntime(definition, drivers, resourceLoader, emf,
                 Collections.unmodifiableMap(entities), gate, telemetry, offline);
         model.kindsApplied = List.copyOf(kindsApplied);
+        model.sessionTag = postgres ? tag : null;
         model.databaseCheck = hostDataSource != null ? DatabaseCheck.of(gate, hostDataSource)
                 : DatabaseCheck.of(gate, session.getDefaultConnectionPool());
         return model;
@@ -335,6 +342,27 @@ public final class ModelRuntime implements AutoCloseable {
     /** True in a host application that names each caller's tenant ({@link #startInHost}). */
     public boolean tenantPerCaller() {
         return tenantPerCaller;
+    }
+
+    private SessionTag sessionTag; // null unless PostgreSQL
+
+    /** Where to find the tool call running on the current thread, to show it in the database session (5.5.4). */
+    public void activeCalls(java.util.function.Supplier<? extends ActiveCall> source) {
+        if (sessionTag != null) {
+            sessionTag.calls(source);
+        }
+    }
+
+    /** Shows the running call on a connection it did not take from the pool: a definition test's (3.7). */
+    public void showCall(java.sql.Connection connection) {
+        if (sessionTag != null) {
+            sessionTag.show(connection);
+        }
+    }
+
+    /** True when the database's sessions can show the calls ({@code audit.session}): PostgreSQL's. */
+    public boolean showsCalls() {
+        return sessionTag != null;
     }
 
     private List<String> kindsApplied = List.of();

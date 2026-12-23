@@ -407,6 +407,26 @@ first, nothing changes on the way, as for the URL and the user. Considered and n
 *Decided for now, 2026-11-23.* One shared database account; any authenticated user can read whatever that account can
 access ([requirements 5.0](requirements.md)). Per-caller identity or policy is deferred to the security model.
 
+### S39. Caller identity in the database session
+
+*Doug asked for it on the condition that it does not slow calls and helps with database failures and logs, 2026-12-23
+([#202](https://github.com/djclarke/Persidom-MCP/issues/202), roadmap F1). The default was chosen while building; Doug confirms it with the pull request. Spec 5.5.4.*
+By default nothing is written into the session. The audit record and the error line name the PostgreSQL session by its
+process id, which the driver already has and PostgreSQL's default log prefix prints. `audit.session: request` writes the
+request id into `application_name`, and `caller` also writes the caller, client and tenant as `persidom.*` settings.
+
+Why: any write into the session is one more round trip per call, whatever its form. Measured (tool calls without HTTP, 4
+CPUs shared with PostgreSQL): 0.27 to 0.31 ms for a lookup by key, 1.4 to 2.2 ms with 0.5 ms of network delay, and 14 to
+27% fewer small calls per second at full speed. The process id already ties a failed query to its call, for nothing. What it
+can't do is name the call while a query runs, or let row security see the caller, so those are settings.
+
+Considered and not chosen: a comment in each statement with the request id (no round trip, but every call's SQL would be
+new text, so PostgreSQL could never reuse a prepared statement); transaction-local settings (safe behind a pooler in
+transaction mode, but they put every read in a transaction, for at least one more round trip); clearing after each call
+in the server's own pool (a second round trip, and the next use overwrites the values anyway). The subject is not
+written by default, since it can be personal data in database logs. Other databases wait for a request: JDBC client
+info means something different in each driver.
+
 ### Q19. Database-specific features
 
 *Decided 2026-12-12.* The first releases use only features that work on every supported database, and samples use
