@@ -39,6 +39,9 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 - **Steadier under load.** An overloaded server answers `BUSY` at once and keeps answering health checks. Over HTTP it
   now keeps all `pool.max` connections open, unless you set `min`
   ([Connection pool](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connections-and-monitoring.md#connection-pool)).
+- **Recovers from a database restart.** Dead connections are replaced and reads run again on a new one; in 0.1.0 the first
+  call on each failed. `/health/ready` now answers within about 3 seconds, always in JSON, also when the database is down
+  or hangs ([Health checks](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/remote-http-oauth.md#health-checks)).
 - **JVM settings.** Desktop bundles and container images come with memory settings, and
   [Running the JVM](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/running-the-jvm.md) helps you size your own.
 - **Fixed:** a container image packaged with `metrics: none` could not start.
