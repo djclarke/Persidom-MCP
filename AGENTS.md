@@ -32,7 +32,9 @@ stay the full reference. Settled design decisions and their reasons are in
   [CONTRIBUTING.md](CONTRIBUTING.md#documentation).
 - **Release notes in the same PR.** Every new capability, and any change a user would notice, adds a short entry to
   "What's new" in [`etc/release/release-notes.md`](etc/release/release-notes.md), the notes of the release in progress,
-  with a link to its user guide page.
+  with a link to its user guide page. Keep the notes to key items: fixes and details go in the guide, and what an existing
+  definition must change goes in [`docs/upgrading.md`](docs/upgrading.md). Write each paragraph or bullet on one line,
+  because GitHub shows every line break in a release's notes.
 - **Decisions.** Settled decisions go in `design/decisions.md`, dated, with the reason. Open ones go in
   `design/open-questions.md`.
 - **Roadmap and issues.** Each "Next" item in `design/roadmap.md` has a linked GitHub issue, and the PR that does
