@@ -15,7 +15,7 @@
 # and reach it without the host's port forwarding. Built from the load/ folder:
 #   docker build -t persidom-mcp/load load
 # The AdventureWorks HTTP sample builds it with its `load` profile (load-test.sh --in-network).
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /src
 COPY pom.xml .
 COPY src src
