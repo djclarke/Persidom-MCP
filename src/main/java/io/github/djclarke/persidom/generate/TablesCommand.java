@@ -277,7 +277,7 @@ public final class TablesCommand {
         }
         facts.add(links.key().isEmpty() ? "no key" : "key " + String.join(", ", links.key()));
         if (!e.usable()) {
-            facts.add("can't be served: a dot or a quote in its name");
+            facts.add("can't be mapped: a dot or a quote in its name");
         }
         List<String> others = schemas.stream().filter(s -> s != null && !s.equals(e.schema())).distinct().toList();
         if (!others.isEmpty()) {

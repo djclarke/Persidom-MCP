@@ -235,8 +235,7 @@ mapped to the right one, even when both have a table of the same name. With `--s
 schema, so the definition doesn't depend on the connection's. On MariaDB and MySQL, name another database of the server
 the same way. A tablespace never has to be named, because the database finds a table without it.
 
-A table can't be mapped when its name, or its schema's, contains a dot or a double quote. `init` skips it with a
-warning.
+A table whose name, or whose schema's name, contains a dot or a double quote is not mapped, and `init` warns about it.
 
 `--max-tables` (default 200) fails rather than generating a huge model.
 
