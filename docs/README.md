@@ -71,7 +71,7 @@ At run time a server sits between any MCP client and your database, and reports 
 These are specified or proposed but not available. Don't rely on them yet:
 
 - **Prompts and completions:** `prompts/*.md` and the built-in `explore_data` prompt ([spec 4.5](../design/server-definition.md#45-prompts)).
-- **The tenant from each caller's token** (`tenancy.claim`, roadmap K4); [multitenancy](multitenancy.md) with one tenant per process is built, and so is a tenant per caller in an [embedded server](embedding.md#tenants).
+- **The tenant from each caller's token** (`tenancy.claim`, roadmap K4), after 1.0; [multitenancy](multitenancy.md) with one tenant per process is built, and so is a tenant per caller in an [embedded server](embedding.md#tenants).
 - **Packaging extras:** a runtime linked with a JDK's `jlink` (`--jdk`), a subset of writes (`--writes Order:update`)
   The `package` command itself is built ([packaging](packaging.md)), and the runtime JAR is released
   ([From a release](getting-started.md#from-a-release)).

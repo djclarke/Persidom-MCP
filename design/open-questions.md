@@ -17,13 +17,6 @@ Tools and entities per caller are built ([S60](decisions.md#s60-access-per-tool-
 same rows and attributes through one shared account ([S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10)). Row
 filters and field visibility per caller come after 1.0 ([roadmap](roadmap.md#rows-by-caller-after-10)).
 
-#### K4. The tenant from the token
-
-Does `tenancy.claim` (roadmap [K4](roadmap.md#entity-kinds-and-multitenancy-spec-server-definition-28-and-29)) come in 1.0,
-or after it? It gives callers of one server different rows, one tenant's each, so it is an exception to
-[S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10). An embedded server and the Spring Boot starter
-already have it. Raised 2026-12-23.
-
 #### Q10. Row filters
 
 *For after 1.0* ([S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10)).
@@ -159,7 +152,7 @@ entities and `lowerCamel` attributes, no singularization; the design-time skill 
 single table or table per tenant (no VPD); the tenant fixed per process for stdio or read from a token claim for HTTP;
 shared entities never refer to tenant entities ([server-definition 2.8, 2.9](server-definition.md)). That shared
 entities are read-only in a multitenant definition is decided ([S12](decisions.md#s12-part-shared-entities-in-a-multitenant-definition)). Kinds were built as proposed in K1 and K2, and
-multitenancy with one tenant per process in K3 (2026-12-12); the token claim waits for K4.
+multitenancy with one tenant per process in K3 (2026-12-12); the token claim (K4) comes after 1.0 ([S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10)).
 
 ### S19. Where the skill puts a definition
 

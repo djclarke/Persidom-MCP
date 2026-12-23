@@ -187,7 +187,7 @@ Proposed (2026-11-25, from Doug's direction): the design-time skill classifies e
 - FR-58: Per-entity multitenancy. The skill asks once whether the database is multitenant; if it is not, it asks nothing more about tenancy. If it is, it asks once which mechanism the database uses, and for each entity whether its rows belong to a tenant. Mechanisms: a tenant column in a shared table (EclipseLink `SINGLE_TABLE`) or a table per tenant by schema, prefix or suffix (`TABLE_PER_TENANT`). Oracle VPD is not offered for now. Entities without multitenancy are shared across tenants.
 - FR-59: Shared reference data. Tenant entities may refer to shared entities (an order line to a product, a customer to a country). Shared entities may not refer to tenant entities. In a multitenant definition, shared entities are read-only to agents (*decided 2026-11-25*), since a change would reach every tenant.
 - FR-60: Invisible tenant. The tenant is never an attribute, JSON field or tool input. Every query (relationship loads and reports included) and every write is scoped to the call's tenant by EclipseLink.
-- FR-61: Tenant source. A stdio deployment serves one tenant, set in the descriptor (usually from the environment). An HTTP deployment reads the tenant from a claim in each caller's validated token (5.1, SR-2), and refuses tokens without it.
+- FR-61: Tenant source. A stdio deployment serves one tenant, set in the descriptor (usually from the environment). An HTTP deployment reads the tenant from a claim in each caller's validated token (5.1, SR-2), and refuses tokens without it. The standalone server gets this after 1.0 (K4, [S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10)); an embedded server has it.
 
 The formats and rules are in server-definition 2.8 and 2.9.
 
@@ -208,7 +208,7 @@ Access control must not depend on the model behaving. The agent should never rec
 
 **Phasing (decided 2026-11-23):** a security model is required, but it comes after the initial POC. The POC relies on the starting assumption in 5.0 (database permissions on one shared account). Sections 5.1 to 5.6 are the target for the milestone after the POC and will be revisited then.
 
-**Scope of 1.0 (decided 2026-12-23, [S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10)):** one database account and one connection pool per deployment, and every caller reads the same rows and attributes. OAuth configuration decides who connects, who writes, and which tools and entities each caller gets (SR-1, SR-3, SR-4). Row filters (SR-5), push-down to the database (SR-7) and field visibility per role (SR-8) come after 1.0.
+**Scope of 1.0 (decided 2026-12-23, [S62](decisions.md#s62-every-caller-reads-the-same-rows-in-10)):** one database account and one connection pool per deployment, and every caller reads the same rows and attributes. OAuth configuration decides who connects, who writes, and which tools and entities each caller gets (SR-1, SR-3, SR-4). Row filters (SR-5), push-down to the database (SR-7), field visibility per role (SR-8) and the tenant from the token in the standalone server (FR-61) come after 1.0.
 
 ### 5.0 Starting assumption (milestone 1)
 
