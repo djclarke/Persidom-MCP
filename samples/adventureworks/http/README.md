@@ -368,6 +368,53 @@ What changed:
 
 Repeat it on the Mac with `./load-test.sh --in-network` to see the same on Compose with OAuth.
 
+### Several instances (2026-12-23)
+
+Roadmap W7: one to three servers behind the harness's round robin balancer, in a cloud session with 4 CPUs shared by
+PostgreSQL 16, the servers, the balancer and the harness. Tokens came from a small stand-in for Keycloak. The harness ran
+200 agents, 40 of them writing to the same 20 orders. Run it on Compose with `./load-test.sh --instances 3 --in-network`;
+the guide is [Running several instances](../../../docs/clustered-deployment.md).
+
+**The servers as the limit.** Each server was held to half a CPU, after a warm-up. 96 sessions per second, 15 s:
+
+| Servers | Calls/s offered and answered | Of those `BUSY` | Calls/s run | p95 ms without BUSY |
+|---:|---:|---:|---:|---:|
+| 1 | 344 | 60% | 136 | 817 |
+| 2 | 331 | 15% | 280 | 677 |
+| 3 | 352 | 3% | 343 | 469 |
+
+One server again after the others gave the same picture (62% `BUSY`), so the gain isn't Java warming up.
+
+**The database as the limit.** PostgreSQL was held to 0.3 CPU, the servers to nothing. The same rate:
+
+| Servers | Calls/s offered and answered | Of those `BUSY` | Calls/s run | p95 ms without BUSY |
+|---:|---:|---:|---:|---:|
+| 1 | 339 | 63% | 126 | 810 |
+| 3 | 280 | 59% | 116 | 2502 |
+
+**Stopping servers under load.** Three servers, each stopped and started again in turn, at 40 sessions per second. Two
+of the three stops fell in the measured 55 s (about 8,800 calls):
+
+| How each server stopped | Failed calls |
+|---|---:|
+| Taken out of the balancer, then stopped 3 s later | 0, and none in the warm-up either |
+| Stopped (`SIGTERM`) while the balancer still used it | 15 (`502` or `503`) |
+| Killed (`SIGKILL`) | 27 (`502` or `503`) |
+
+What else it showed:
+
+- **No write was lost.** The orders' revisions rose by the number of lines that agents were told they had added, about
+  1,800 lines in the runs with two or three servers. When servers were killed, 8 writes got no clear answer, and one of
+  them had been saved: read the order again before retrying such a write.
+- **Cached data differs between servers.** `ProductCategory` is `reference` without a time to live. After a change made
+  in SQL, two servers that had read the row kept the old name and a third gave the new one. `refresh: true` on the first
+  corrected only the first.
+- **A server that can't get its connections doesn't start.** With room for 35 connections, a fourth server with a pool of
+  10 exited with `too many connections`. The other three kept their 30.
+- **A page can continue on another server.** A cursor from the first server gave the next page on the second.
+- **Cold servers are slower.** Three freshly started servers without a CPU limit answered a third of the calls with `BUSY`
+  at a rate where, once warm, they managed with half a CPU each and 3% `BUSY`.
+
 ## Connect an MCP client
 
 Get a token (it lasts an hour; use `analyst` for the read-only view):

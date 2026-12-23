@@ -86,7 +86,9 @@ without your sign-in asks you to create the repository yourself.
 
 ## 3. One commit per step
 
-Each step you accept is one commit: `init`, each `edit`, the entity kinds, queries, reports and writes. `repo commit`
+Each step you accept is one commit: `init`, each `edit`, the entity kinds, queries, reports and writes. On the skill's
+[short path](building-a-definition.md#the-short-path-to-a-first-server) the first commit holds the whole first server, and
+its body lists what was left at a default without asking you. `repo commit`
 first validates the whole definition against the database, as `--validate` does, then runs its
 [tests](testing-a-definition.md), as `--test` does, and commits only if both pass, so every commit in the history is
 a working definition. A right that only a write needs doesn't stop a commit, because the account you design with often

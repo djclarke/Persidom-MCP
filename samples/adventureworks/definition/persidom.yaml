@@ -86,6 +86,10 @@ transport:
     port: ${env:AW_HTTP_PORT:-8080}
     # http:// is for localhost only, unless this is true: the Compose demo fetches keys over its own network.
     allowPlainHttp: ${env:AW_ALLOW_PLAIN_HTTP:-false}
+    # The load balancer's address or range, when several instances run behind one (http/compose.cluster.yaml): only
+    # then is X-Forwarded-For believed, so request limits and security events see each client's own address.
+    trustedProxies:
+      - ${env:AW_TRUSTED_PROXY:-}       # default none
     allowedOrigins:
       - ${env:AW_ALLOWED_ORIGIN:-}      # browser origins allowed to call; default none
     auth:

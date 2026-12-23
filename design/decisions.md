@@ -402,6 +402,19 @@ declares maintenance in a control file that the running server reads.
 - **A server can start while its database is down** (M22, [#287](https://github.com/djclarke/Persidom-MCP/issues/287)), in the same release. Why: servers are often
   restarted during maintenance, and would otherwise fail to start.
 
+### S58. Several instances share nothing but the database
+
+*Decided 2026-12-23 (Doug), [#301](https://github.com/djclarke/Persidom-MCP/issues/301).* Running several HTTP instances
+behind a load balancer is documented and tested for 0.2.0 as the server is: independent instances with no channel between
+them. The cache shared across instances stays on the roadmap (H9).
+
+Why: calls are stateless, writable entities are not cached and the database checks the lock version, so load and restarts
+need nothing more. The load test confirmed it. What stays per instance (pool, request limits, cached `reference` data) is
+documented, with a time to live as the answer to stale data.
+
+The test's balancer is a small class in the load harness, on libraries the harness already has. NGINX, HAProxy and Eclipse
+Jetty's proxy module would each be a new dependency for a test tool.
+
 ### S57. Settings from a vault
 
 *Decided 2026-12-23 (Doug), for 0.3.0, [#297](https://github.com/djclarke/Persidom-MCP/issues/297), [spec 5.10](server-definition.md#510-settings-from-a-vault-proposed-2026-12-23-roadmap-m27).* A server
@@ -1198,6 +1211,25 @@ them.
 
 Why: Eclipse trademark policy (section 4.6) does not allow an Eclipse project name in a third-party product name, so
 "EclipseLink MCP" could not stay; "built on EclipseLink™" in a sub-header, with a trademark notice, is the allowed form.
+
+### S58. A new definition starts with the short path
+
+*Built 2026-12-23 (roadmap SK4, [#243](https://github.com/djclarke/Persidom-MCP/issues/243)).* For a new definition, the
+skill asks what only the user knows, builds the whole read-only model with safe defaults, and shows it once to accept or
+correct. The walk through one entity at a time stays, for users who ask for it, for later changes, and for every write.
+
+- **Always asked or said, never defaulted:** whether the database is multitenant; what identifies a row in a table without a
+  primary key; how personal and payment data is shown; every column that is not mapped, and the creates that rules out.
+- **Left at the default and recorded so in the commit:** every entity `external`, ownership as `init` mapped it, and what a
+  code or status means. The first write on an entity settles its defaults first.
+- **Built before it is shown.** The proposal is a definition that already passed validation, so it can name the real
+  warnings. Nothing is committed, and no row is read by a sample call, before the user accepts it.
+- **How people will reach the server is asked after the first answer,** still recommending the hosted server
+  ([decision H](#h-hosted-first-direct-as-the-fallback)), because the definition is the same either way. The exception is a
+  Spring Boot application, which decides where the definition goes, so the first questions ask about it.
+
+Why: on Chinook's nine sales tables the full walk asks about 45 things before the server is finished. The short path asks 9
+before the first answer, and a user can judge a working server better than a list of questions about one.
 
 ### C. The skill is named create-mcp-for-database
 

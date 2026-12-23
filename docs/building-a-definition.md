@@ -26,9 +26,9 @@ The loop is:
 [Watch the conversation](https://github.com/user-attachments/assets/6c63fc26-521a-4503-87ec-b8636354c66b) (video, 3:49): what you say, what the skill asks and runs, and an agent using the result.
 
 The skill [`skills/create-mcp-for-database`](../skills/create-mcp-for-database/SKILL.md) walks you
-through the whole loop in conversation. It asks what the server is for, picks tables, runs `init`, proposes
-simplifications one at a time, asks who changes each table, writes queries and reports, and only enables writes you
-ask for. It shows you the agent's JSON after each change.
+through the whole loop in conversation. It starts with a [short path](#the-short-path-to-a-first-server) to a first
+read-only server, then refines it with you in small steps: simplifications, who changes each table, queries and reports,
+and only the writes you ask for. It shows you the agent's JSON after each change.
 
 You don't need a clone of this repository. Install the skill (below), open your coding agent in your own folder,
 ideally the git repository where the definition will live, and ask it to "create an MCP server for my
@@ -47,6 +47,25 @@ Java is for Persidom MCP only: it isn't added to your `PATH`, and any Java you h
 the server from the JAR needs its full path in place of `java`. If you prefer to install Java yourself, say no and
 install any Java 21 or later. The Maven build in [your own repository](your-repository.md) also runs on the downloaded
 Java, through `JAVA_HOME`.
+
+### The short path to a first server
+
+For a new definition, the skill asks a few things only you know: which database to design against and with which account,
+whether its rows are real, what the data is with some example questions, whether it holds several tenants, and where the
+result should go. Then it builds the whole model and shows it to you once, to accept or correct:
+
+- the tables it chose, what it named them, their descriptions, and which lists it shows inside a record;
+- every column and table that is **not mapped**, and what that rules out later;
+- any table without a primary key, for you to say what identifies a row;
+- the [sensitive columns](sensitive-columns.md): which are hidden, and which personal data you want shown, hidden or masked.
+
+After your yes you have a working read-only server, and the skill answers one of your questions through it. What it left at a
+safe default, it lists for you to refine next, in any order: every entity is [`external`](entity-kinds.md) (read from the
+database on each call), and there are no named queries, reports or writes. In a git repository, the first server is one
+commit, which records those defaults as defaults and not as your decisions.
+
+If you prefer to go through the model table by table from the start, say so. Writes always get the full steps, one entity at
+a time.
 
 ### Install the skill
 

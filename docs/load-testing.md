@@ -33,6 +33,18 @@ The order entry agents add lines to the seeded open orders, so the run changes d
 `docker compose up -d --force-recreate db mcp`, which also restores the server without its GC log. With the
 `monitoring` profile up, Grafana shows the run as it happens.
 
+### Several instances
+
+```sh
+./load-test.sh --instances 3 --in-network       # three servers behind a balancer
+```
+
+This adds `compose.cluster.yaml`, which starts the given number of servers behind a small round robin balancer on port
+8080. The balancer is part of the harness, for tests only: it sends each call to the next server that answers
+`/health/ready`. The summary has no heap or GC columns, since each server has a log of its own. Go back to one server
+with `docker compose up -d --remove-orphans mcp`. What to expect is in
+[Running several instances](clustered-deployment.md#what-we-tested).
+
 ## Run the harness by hand
 
 ```sh
@@ -92,6 +104,11 @@ with the rate, because more writes land on each order during an agent's think ti
 
 ## Reading the summary
 
+**Writes** checks that no write was lost. Each order line raises its order's revision by one, so the revisions must have
+risen by as many as the lines that agents were told they added. The line starts with `none lost`, or with
+`DO NOT ADD UP`. Writes without a clear answer, such as a dropped connection, are counted apart, because they may have
+been made.
+
 The summary has one row per step, then one row per tool for the whole run.
 
 | Column | Meaning |
@@ -115,6 +132,6 @@ gives a noisy slope.
 
 ## Not built yet
 
-Results kept per release with a compare step that flags a slowdown, a short smoke run in CI, soak tests, hostile
-traffic and several instances behind a load balancer are on the [roadmap](https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#load-testing)
-(W3 to W7).
+Results kept per release with a compare step that flags a slowdown, a short smoke run in CI, soak tests and hostile
+traffic are on the [roadmap](https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#load-testing)
+(W3 to W6).
