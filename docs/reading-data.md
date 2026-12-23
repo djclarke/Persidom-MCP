@@ -132,7 +132,8 @@ The full table is in [spec 4.2.1](../design/server-definition.md#421-numbers-dat
 
 ## Output schemas
 
-Every tool declares an `outputSchema`, so a client knows what a call returns before making it. Reports list their
+Every tool declares an `outputSchema`, so a client knows what a call returns before making it.
+This is what lets a [Code Mode](code-mode.md) client write a program that calls the tools. Reports list their
 columns, named queries the shape of their graph, and write tools the item they return. `find_entity` and
 `query_entities` return what you select, so their schema leaves the attributes open and `describe_entity` lists them.
 Any attribute but a key may be `null`. The rules are in

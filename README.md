@@ -16,6 +16,8 @@ Persidom MCP is both a factory and a runtime for [MCP](https://modelcontextproto
 
 It is agent-neutral: the server speaks standard MCP over stdio or streamable HTTP, so any MCP client can use it (Claude Desktop and Claude Code, VS Code, the Eclipse Theia IDE, MCP Inspector, or an agent you write with an MCP library such as LangChain4j). The design-time skill is in the open [Agent Skills](https://agentskills.io) format, and the commands it runs work by hand too. Claude is the worked example in these docs. See [Connecting agents and clients](docs/connecting-clients.md).
 
+It also works with **Code Mode**, in which the model writes a program that calls the tools and reads only what the program returns. Every tool declares what it returns, so the program can be written up front. In our Chinook example, checking 412 invoices against their lines took 171 tokens instead of 40,873. See [Code Mode](docs/code-mode.md) for examples, measurements and when it doesn't pay.
+
 Each deployment is a configuration: a database connection and account, a model (generated from the schema as dynamic entities, with no code), named reports and tool settings. The runtime turns that into an MCP server that exposes the model as JSON through MOXy, with typed, relationship-aware tools such as list, describe, find and query.
 
 It is delivered as a **generated, codeless standalone server**: point the runtime at a database and a generated server definition, and you get an MCP server with no code to write. A Spring Boot application can also serve a definition from inside itself ([Spring Boot](docs/spring-boot.md)).

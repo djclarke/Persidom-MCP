@@ -266,39 +266,9 @@ stdio transport with the same command as a client config. For a quick look witho
 
 ## Clients that write code (Code Mode)
 
-Some clients and gateways let the model write a small program that calls the tools, instead of calling them one at a
-time. Only what the program returns goes back to the model, which saves tokens when a question takes many calls or
-large results. This is often called *Code Mode*. It works with a Persidom MCP server as it is: the client runs the
-program, and each call it makes is an ordinary tool call with the same sign-in, limits and audit line. Every tool
-declares what it returns ([output schemas](reading-data.md#output-schemas)), so the model can write the program without
-trying each tool first.
-
-| Client | How to turn it on | Tried |
-|---|---|---|
-| [OpenCode](https://opencode.ai) | Start it with `OPENCODE_EXPERIMENTAL_CODE_MODE=true` | Yes, version 1.19.6 with the Chinook sample over HTTP: paging, a report and an error from one program. The program was ours, not a model's |
-| Cloudflare's [`@cloudflare/codemode`](https://www.npmjs.com/package/@cloudflare/codemode) and MCP server portals | In your Cloudflare agent or portal | In part: its generator gives every Chinook tool a typed result. Not tried on Cloudflare |
-
-For OpenCode, add the server to `opencode.json`:
-
-```json
-{ "mcp": { "chinook": { "type": "remote", "url": "http://localhost:8080/mcp", "oauth": false } } }
-```
-
-`"oauth": false` is for a server on your own machine started with `--no-auth`; leave it out for a hosted one.
-
-What helps such a program, and what the server's instructions tell the agent:
-
-- **Ask for related rows in the same call.** To get customers with their invoices, select `invoices.total` on
-  `Customer`, or use a [named query](queries-and-reports.md). The server reads them efficiently on its own. A
-  program that calls once per customer is slower, and in parallel it can fill the connection pool and get
-  [`BUSY`](connections-and-monitoring.md#busy).
-- **Make few calls at once** when they can't be combined: at most three, and wait before retrying after `BUSY`.
-- **Prefer reports for totals** over adding up rows in the program.
-- **Never retry a `CONFLICT` in the program.** Return it, so the agent can compare and ask
-  ([Writes](writes-and-locking.md#when-a-write-conflicts)).
-
-With few tools and short questions, calling the tools directly takes fewer tokens: the typed descriptions of all the
-tools are longer than their plain definitions.
+Some clients and gateways, such as OpenCode, Claude Code and Cloudflare's, let the model write a program that calls the
+tools, which saves tokens when a question takes many calls or reads many rows. This works with a Persidom MCP server as
+it is. [Code Mode](code-mode.md) has the clients and how to turn it on, examples, and the savings we measured.
 
 ## Several servers at once
 

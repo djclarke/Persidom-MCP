@@ -7,6 +7,22 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 
 [Upgrading from 0.1.0](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/upgrading.md#from-010) has the steps for an existing definition.
 
+### Highlight: Code Mode
+
+In Code Mode the model writes a small program that calls the tools, and reads only what the program returns. Persidom MCP
+works with it as it is, with nothing to turn on in the server
+([#255](https://github.com/djclarke/Persidom-MCP/issues/255), [#256](https://github.com/djclarke/Persidom-MCP/issues/256)).
+
+- **Every tool now declares what it returns**, so the model can write the program without trying each tool first.
+- **It can save most of the tokens.** On the Chinook sample, checking 412 invoices against their lines took 171 tokens
+  instead of 40,873, and finding the customers who bought nothing in a year took 290 instead of 3,074. A short question
+  saves little, and the typed tool descriptions are longer.
+- **The same rules apply** to every call a program makes: sign-in, access, limits, optimistic locking and audit.
+- **Fewer calls.** The server tells agents to read related rows, such as customers with their invoices, in one call.
+
+[Code Mode](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/code-mode.md) has the programs, how we measured, and how to turn it on in OpenCode, Claude Code, goose and
+Cloudflare. We have run it in OpenCode, and checked the types that Cloudflare's library generates.
+
 ### Breaking changes
 
 - **HTTP requires OAuth.** The server refuses to start on HTTP without `publicUrl` and an issuer. To try it on your own
@@ -113,10 +129,6 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 - **Tools say whose data they serve.** Every tool's description starts with the server's title, which helps when several
   servers are connected. A definition made with 0.1.0 has no title, so add one.
 - **Required values.** `describe_entity` lists every `NOT NULL` attribute as required.
-- **Code Mode clients** ([#255](https://github.com/djclarke/Persidom-MCP/issues/255), [#256](https://github.com/djclarke/Persidom-MCP/issues/256)). Every tool now declares what it returns, so clients in which the model
-  writes a program that calls the tools can use the results
-  ([Clients that write code](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connecting-clients.md#clients-that-write-code-code-mode)). The server also tells
-  agents to read related rows, such as customers with their invoices, in one call.
 - **Fewer SQL statements** ([#257](https://github.com/djclarke/Persidom-MCP/issues/257)). When a result shows a to-one target, such as an order's customer, the server
   reads it with a join: an inner join when the foreign key is `NOT NULL`, an outer join otherwise. New definitions
   record which it is. For an existing one, `edit required <Entity>.<relationship>` does; without it the server uses
