@@ -28,7 +28,7 @@ import re
 REPO = "https://github.com/djclarke/Persidom-MCP"
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LINK = re.compile(r"(\]\()([^)\s#]+)(#[^)\s]*)?(\))")
-RUNTIME_VERSION = os.path.join(ROOT, "skills", "configure-server-from-schema", "runtime-version")
+RUNTIME_VERSION = os.path.join(ROOT, "skills", "create-mcp-for-database", "runtime-version")
 
 
 def release():

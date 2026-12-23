@@ -1917,7 +1917,7 @@ java -jar persidom-mcp-server.jar call --definition <dir> query_order_details '{
 
 For a write tool, `call` is a **dry run** by default: it runs the operation in a transaction, flushes it so the database checks constraints and versions, prints the result with `"dryRun": true`, and rolls back. `--commit` applies it, and needs `tools.writes` to allow the operation's action on its entity. A dry run works before that, so the skill can preview an operation before the user enables writes on its entity. The design-time skill only ever uses the dry run.
 
-The skill itself is in `skills/configure-server-from-schema/SKILL.md`.
+The skill itself is in `skills/create-mcp-for-database/SKILL.md`.
 
 ## 8. Open decisions in this spec
 

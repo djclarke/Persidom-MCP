@@ -25,6 +25,9 @@ Persidom MCP @VERSION@, built from @COMMIT@.
   ([Errors](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/reading-data.md#errors)).
 - **Required values on create.** A value for a `NOT NULL` column is now required in a create tool's input, unless the
   definition fills it or says `required: false`.
+- **The skill has a new name.** `configure-server-from-schema` is now `create-mcp-for-database`. If you unzipped the old one
+  into a skills folder, delete its folder
+  ([Install the skill](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/building-a-definition.md#install-the-skill)).
 
 ### Hosting a server
 
