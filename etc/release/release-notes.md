@@ -70,6 +70,9 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 
 - **The Claude Code plugin works again.** The 0.1.0 plugin couldn't start its skill. This is fixed from
   0.2.0: run `/plugin update persidom-mcp@persidom`. Pre-releases don't change the plugin.
+- **No Java to install first.** The skill looks for Java 21 or later before anything else. If you have none, it offers to
+  download an Eclipse Temurin JRE for its own use, and leaves any Java you have as it is
+  ([What the skill does](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/what-the-skill-does.md#what-is-downloaded)).
 - **Tests for your tools.** `--test` runs the tests in a definition and rolls back their writes. The skill writes one
   for each query, report and write you accept ([Testing a definition](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/testing-a-definition.md)).
 - **Runtime pin and `upgrade`.** A definition names the release it was built with, and `upgrade` moves it to a newer one

@@ -36,9 +36,17 @@ database". In a repository it works on its own branch and commits each step you 
 ([Your own repository](your-repository.md)). The skill fetches the runtime JAR for you: its script, `scripts/persidom-runtime.sh`, downloads the
 runtime release the skill was shipped with from [GitHub Releases](https://github.com/djclarke/Persidom-MCP/releases)
 once, into `~/.persidom-mcp/runtime/`, and checks it against the release's `SHA256SUMS`. It fetches a JDBC driver from
-Maven Central the same way, checked against Central's checksum. You need Java 21 or later, `curl` or `wget`, and
+Maven Central the same way, checked against Central's checksum. You need `curl` or `wget`, and
 `sha256sum` or `shasum` (macOS and Linux have them; on Windows, use WSL or Git Bash). In a clone, the skill uses the
 JAR the clone built instead.
+
+**You don't need to install Java first.** The skill looks for Java 21 or later before it downloads anything. When you
+have none, or only an older one, it says what it found and offers to download the
+[Eclipse Temurin](https://adoptium.net) JRE 21 into `~/.persidom-mcp/java/`, checked against its published SHA-256. That
+Java is for Persidom MCP only: it isn't added to your `PATH`, and any Java you have stays as it is. A client that starts
+the server from the JAR needs its full path in place of `java`. If you prefer to install Java yourself, say no and
+install any Java 21 or later. The Maven build in [your own repository](your-repository.md) also runs on the downloaded
+Java, through `JAVA_HOME`.
 
 ### Install the skill
 
@@ -91,7 +99,7 @@ The skill picks the runtime JAR in this order: `PERSIDOM_MCP_JAR`, if you set it
 yourself; the release in `PERSIDOM_MCP_VERSION`, if you set it; the JAR built in a clone, when the skill is in one;
 otherwise the release in the skill's `runtime-version` file. If that release is older than the skill, the script warns
 that some of the skill's commands may be missing. `PERSIDOM_MCP_HOME` moves the download cache
-(default `~/.persidom-mcp`). With `PERSIDOM_MCP_ATTESTATION=require`, the script also verifies
+(default `~/.persidom-mcp`), and `PERSIDOM_ADOPTIUM_API` names a mirror to get Java from. With `PERSIDOM_MCP_ATTESTATION=require`, the script also verifies
 [where the release's JAR was built](getting-started.md#check-where-a-download-was-built), and refuses it otherwise. Run `sh scripts/persidom-runtime.sh --help` in the skill's folder for
 the details.
 

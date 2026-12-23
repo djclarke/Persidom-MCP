@@ -83,8 +83,8 @@ Current state, a POC: a working MCP server over streamable HTTP with OAuth or ov
 
 The skill [`create-mcp-for-database`](skills/create-mcp-for-database/SKILL.md) builds the server with you in
 conversation: it finds the tables, generates the server definition, simplifies it with you, and adds the queries,
-reports and writes you ask for. You need Java 21 or later and a coding agent that supports
-[Agent Skills](https://agentskills.io), but no clone and no build.
+reports and writes you ask for. You need a coding agent that supports [Agent Skills](https://agentskills.io), but no
+clone and no build. If you have no Java 21 or later, the skill offers to download one.
 
 1. **Install the skill.** Download `persidom-mcp-skills-<version>.zip` from the
    [latest release](https://github.com/djclarke/Persidom-MCP/releases/latest) and unzip it into your agent's skills folder,
