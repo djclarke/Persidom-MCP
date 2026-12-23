@@ -9,7 +9,7 @@ release candidate, on at least one database the skill has not met before, and it
 
 ## Results: round 1, 2026-12-22
 
-Of 31 checks, **20 pass, 10 fail and 1 was not tried** (8 and 22 before SK12, SK13, SK14, SK15, SK16, SK17, SK18 and SK19 were fixed). The runtime holds up well on large, untidy schemas, and refuses bad
+Of 31 checks, **21 pass, 9 fail and 1 was not tried** (8 and 22 before SK5, SK12, SK13, SK14, SK15, SK16, SK17, SK18 and SK19 were fixed). The runtime holds up well on large, untidy schemas, and refuses bad
 changes cleanly. The failures are of two kinds: databases that `init` can't serve at all or serves incompletely
 (D3), and a first use that asks too much of someone new (F1 to F5).
 
@@ -81,7 +81,7 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 
 | # | Check | | What was found | To do |
 |---|---|:-:|---|---|
-| X1 | The skill starts for the requests it is for, and stays quiet for others | ❌ | The description matched few of the words a user would type. Rewritten 2026-12-23, with the skill's new name. Still to be measured with the [sample requests](#sample-requests). | [SK5](https://github.com/djclarke/Persidom-MCP/issues/246) |
+| X1 | The skill starts for the requests it is for, and stays quiet for others | ✅ | Failed at first: the description matched few of the words a user would type. Rewritten, with the skill's new name ([SK5](https://github.com/djclarke/Persidom-MCP/issues/246)). All 20 [sample requests](#sample-requests) then gave the right result in Claude Code; other agents are not tried yet. |  |
 | X2 | It says when Persidom MCP is the wrong tool | ✅ | Failed at first: it never did. The skill, its description and the user guide now say so ([SK18](https://github.com/djclarke/Persidom-MCP/issues/268)). |  |
 
 ✅ passes, ❌ fails, ➖ not tried.
@@ -90,6 +90,9 @@ changes cleanly. The failures are of two kinds: databases that `init` can't serv
 
 For check X1. Type each one in a new session of an agent that has only this skill installed, in an empty folder, and note
 whether the skill starts. X1 passes when all of the first list start it and none of the second do.
+
+*Result, 2026-12-23:* all 20 right, in Claude Code 2.1.355 with Claude Opus 5.6 on macOS. Each request ran once, for at most
+three turns, so this doesn't show how much the result varies. Three of the second list were still working at that limit.
 
 | Should start the skill | Should not |
 |---|---|
