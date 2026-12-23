@@ -51,6 +51,10 @@ Key generation (how a create gets its key; change it with `edit key <Entity> ide
 | PlaylistTrack | caller: composite key (playlist_id, track_id), so the caller supplies every part on create |
 | Track | identity: the driver reports public.track.track_id as auto-increment |
 
+Personal or payment data, by name, which agents see. Remove what they don't need with `edit remove-attribute <Entity> <attribute>`:
+
+- Employee.birthDate (public.employee.birth_date)
+
 Optimistic lock versions: Album.version (public.album.version), Artist.version (public.artist.version), Customer.version (public.customer.version), Playlist.version (public.playlist.version), Track.version (public.track.version). The server is read-only; write operations need a version on the entity they change, or a lock through a relationship (spec 4.9).
 
 Environment: `CHINOOK_DB_URL` and `CHINOOK_DB_USER` override the defaults in the descriptor. The password comes from `CHINOOK_DB_PASSWORD`.
