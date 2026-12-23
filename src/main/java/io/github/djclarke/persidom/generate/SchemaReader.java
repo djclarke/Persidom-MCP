@@ -39,10 +39,17 @@ import io.github.djclarke.persidom.definition.DefinitionException;
  */
 public final class SchemaReader {
 
+    private static final String LIST_TABLES = "The tables command lists what there is: tables --url ... [<word>]";
+
     private final DatabaseMetaData meta;
     private final TableSelection selection;
-    /** The catalog to search; the connection's own where a database has catalogs and no schemas (MySQL, MariaDB). */
-    private final String catalog;
+    /**
+     * True where the databases of a server take the place of schemas (MySQL, MariaDB), as JDBC catalogs. Everything
+     * here then calls a database a schema: {@code SHOP.ORDERS} names a table in another one, and the mapping says so.
+     */
+    private final boolean databases;
+    /** The schema a table is in when its name has none: "" on such a server when the connection names no database. */
+    private final String current;
     private final String escape;
     private final Identifiers identifiers;
     private final List<String> warnings = new ArrayList<>();
@@ -65,7 +72,9 @@ public final class SchemaReader {
     public SchemaReader(Connection connection, TableSelection selection) throws SQLException {
         this.meta = connection.getMetaData();
         this.selection = selection;
-        this.catalog = selection.catalog() != null ? selection.catalog() : catalogOf(connection);
+        this.databases = connection.getSchema() == null && meta.supportsCatalogsInTableDefinitions();
+        this.current = !databases ? connection.getSchema()
+                : connection.getCatalog() == null ? "" : connection.getCatalog();
         this.escape = meta.getSearchStringEscape();
         this.identifiers = Identifiers.of(meta);
         if (selection.isEmpty()) {
@@ -73,8 +82,19 @@ public final class SchemaReader {
                     + "for every table in the selected schemas); the generator never scans a whole database "
                     + "by default");
         }
+        if (!databases && selection.catalog() != null && connection.getCatalog() != null
+                && !selection.catalog().equalsIgnoreCase(connection.getCatalog())) {
+            // The mapping names a schema only, so the server would read the connection's table of the same name.
+            throw new DefinitionException("The connection is to " + connection.getCatalog() + ", and tables of "
+                    + selection.catalog() + " can't be mapped from there. Name " + selection.catalog()
+                    + " in the JDBC URL instead of --catalog");
+        }
         // No schemas given: the connection's current schema (or any schema, for drivers without one).
-        this.schemas = selection.schemas().isEmpty() ? currentSchema(connection) : schemas(selection.schemas());
+        List<String> given = databases && selection.catalog() != null ? List.of(selection.catalog())
+                : selection.schemas();
+        this.schemas = given.isEmpty()
+                ? java.util.Collections.singletonList(current == null || current.isEmpty() ? null : current)
+                : schemas(given);
     }
 
     private final List<String> schemas;
@@ -85,11 +105,12 @@ public final class SchemaReader {
 
     public SchemaModel read() throws SQLException {
         Map<Key, Found> selected = new LinkedHashMap<>();
-        // 1. Explicit tables: exact lookups.
+        // 1. Explicit tables: exact lookups. Every name that is not found is reported at once.
+        List<String> missing = new ArrayList<>();
         for (String t : selection.tables()) {
             String schema = null;
             String name = t;
-            int dot = t.indexOf('.', t.startsWith("\"") ? Math.max(0, t.indexOf('"', 1)) : 0);
+            int dot = Identifiers.schemaEnd(t);
             if (dot > 0) {
                 schema = schemas(List.of(t.substring(0, dot))).get(0);
                 name = t.substring(dot + 1);
@@ -99,10 +120,16 @@ public final class SchemaReader {
                 found.addAll(named(s, name));
             }
             if (found.isEmpty()) {
-                throw new DefinitionException("Table " + t + " not found in schema(s) " + schemaText()
-                        + " (or the account cannot see it)");
+                List<String> searched = schema != null ? java.util.Collections.singletonList(schema) : schemas;
+                missing.add("Table " + t + " not found in schema(s) "
+                        + (searched.contains(null) ? "(any)" : String.join(", ", searched))
+                        + " (or the account cannot see it)."
+                        + new TableCatalog(meta.getConnection(), selection.catalog()).suggest(t, searched));
             }
             found.forEach(f -> selected.putIfAbsent(f.key(), f));
+        }
+        if (!missing.isEmpty()) {
+            throw new DefinitionException(String.join("\n", missing) + "\n" + LIST_TABLES);
         }
         // 2. Include patterns: LIKE for globs, names-only listing for regexes; excludes apply.
         for (String p : selection.include()) {
@@ -117,6 +144,9 @@ public final class SchemaReader {
             }
         }
         // 3. Foreign key expansion from the seeds, breadth first, to the configured depth.
+        // They are followed within the schemas searched, and those of the tables named with their own.
+        Set<String> followed = new HashSet<>(schemas);
+        selected.keySet().forEach(k -> followed.add(k.schema()));
         Map<Key, List<SchemaModel.ForeignKey>> imported = new TreeMap<>(
                 (a, b) -> a.toString().compareTo(b.toString()));
         int depth = selection.followForeignKeys().depth();
@@ -134,7 +164,7 @@ public final class SchemaReader {
                 }
                 for (Key r : related) {
                     if (selected.containsKey(r) || excluded(r.name())
-                            || (r.schema() != null && !schemas.contains(null) && !schemas.contains(r.schema()))) {
+                            || (r.schema() != null && !schemas.contains(null) && !followed.contains(r.schema()))) {
                         continue;
                     }
                     for (Found rf : lookup(r.schema(), r.name(), true)) {
@@ -150,7 +180,8 @@ public final class SchemaReader {
                     + selection.maxTables() + "; narrow it or raise maxTables");
         }
         if (selected.isEmpty()) {
-            throw new DefinitionException("The selection matched no tables in schema(s) " + schemaText());
+            throw new DefinitionException("The selection matched no tables in schema(s) " + schemaText() + ". "
+                    + LIST_TABLES);
         }
 
         selected.values().removeIf(f -> {
@@ -183,7 +214,7 @@ public final class SchemaReader {
             }
         }
         return new SchemaModel(List.copyOf(tables), sequences(), List.copyOf(warnings), identifiers,
-                meta.getConnection().getSchema());
+                current);
     }
 
     /** True when these unique columns can be a key: never null, of a type a key can have, and no credential. */
@@ -221,9 +252,9 @@ public final class SchemaReader {
     /** The schemas a user named, with the case they have in the database. */
     private List<String> schemas(List<String> given) throws SQLException {
         List<String> all = new ArrayList<>();
-        try (ResultSet rs = meta.getSchemas()) {
+        try (ResultSet rs = databases ? meta.getCatalogs() : meta.getSchemas()) {
             while (rs.next()) {
-                all.add(rs.getString("TABLE_SCHEM"));
+                all.add(rs.getString(databases ? "TABLE_CAT" : "TABLE_SCHEM"));
             }
         }
         List<String> out = new ArrayList<>();
@@ -248,18 +279,19 @@ public final class SchemaReader {
      * @param schema the schema (or, on MySQL and MariaDB, the database), or null for the connection's own
      */
     public SchemaModel.Table find(String schema, String name) throws SQLException {
-        String in = catalog != null && schema != null ? schema : catalog;
-        List<String> where = new ArrayList<>(catalog == null && schema != null ? variants(schema) : schemas);
-        if (schema == null && !where.contains(null)) {
+        List<String> where = new ArrayList<>(schema != null ? variants(schema) : schemas);
+        if (schema == null && !databases && !where.contains(null)) {
             where.add(null); // found by the database in another schema, as with a search path
         }
         for (String s : where) {
             for (String n : variants(name)) {
-                try (ResultSet rs = meta.getTables(in, s == null ? null : escapeLike(s), escapeLike(n), null)) {
+                try (ResultSet rs = meta.getTables(databases ? s : null,
+                        databases || s == null ? null : escapeLike(s), escapeLike(n), null)) {
                     while (rs.next()) {
+                        String in = rs.getString(databases ? "TABLE_CAT" : "TABLE_SCHEM");
                         if (n.equals(rs.getString("TABLE_NAME"))
-                                && (s == null || s.equals(rs.getString("TABLE_SCHEM")))) {
-                            Found f = new Found(rs.getString("TABLE_CAT"), rs.getString("TABLE_SCHEM"), n,
+                                && (s == null || s.equals(in))) {
+                            Found f = new Found(rs.getString("TABLE_CAT"), in, n,
                                     rs.getString("TABLE_TYPE"), rs.getString("REMARKS"));
                             List<SchemaModel.Column> columns = columns(f);
                             return new SchemaModel.Table(f.catalog(), f.schema(), f.name(), f.type(),
@@ -285,11 +317,12 @@ public final class SchemaReader {
         tableLookups++;
         String pattern = exact ? escapeLike(namePattern) : namePattern;
         List<Found> out = new ArrayList<>();
-        try (ResultSet rs = meta.getTables(catalog, schema == null ? null : escapeLike(schema), pattern,
+        try (ResultSet rs = meta.getTables(databases ? schema : selection.catalog(),
+                databases || schema == null ? null : escapeLike(schema), pattern,
                 selection.types().toArray(String[]::new))) {
             while (rs.next()) {
                 String name = rs.getString("TABLE_NAME");
-                String s = rs.getString("TABLE_SCHEM");
+                String s = rs.getString(databases ? "TABLE_CAT" : "TABLE_SCHEM");
                 if (exact && !name.equals(namePattern) || schema != null && !Objects.equals(s, schema)) {
                     continue; // LIKE may match more than the exact name
                 }
@@ -302,7 +335,7 @@ public final class SchemaReader {
 
     private List<SchemaModel.Column> columns(Found f) throws SQLException {
         List<SchemaModel.Column> out = new ArrayList<>();
-        try (ResultSet rs = meta.getColumns(f.catalog(), escapeLike(f.schema()), escapeLike(f.name()), "%")) {
+        try (ResultSet rs = meta.getColumns(f.catalog(), databases ? null : escapeLike(f.schema()), escapeLike(f.name()), "%")) {
             while (rs.next()) {
                 if (!f.name().equals(rs.getString("TABLE_NAME"))) {
                     continue;
@@ -425,7 +458,7 @@ public final class SchemaReader {
             return List.copyOf(key);
         }
         TreeMap<Short, String> byPosition = new TreeMap<>();
-        try (ResultSet rs = meta.getPrimaryKeys(f.catalog(), f.schema(), f.name())) {
+        try (ResultSet rs = meta.getPrimaryKeys(f.catalog(), databases ? null : f.schema(), f.name())) {
             while (rs.next()) {
                 byPosition.put(rs.getShort("KEY_SEQ"), rs.getString("COLUMN_NAME"));
             }
@@ -442,7 +475,7 @@ public final class SchemaReader {
     private List<List<String>> uniqueKeys(Found f) {
         Map<String, TreeMap<Short, String>> byIndex = new LinkedHashMap<>();
         Set<String> partial = new java.util.HashSet<>();
-        try (ResultSet rs = meta.getIndexInfo(f.catalog(), f.schema(), f.name(), true, true)) {
+        try (ResultSet rs = meta.getIndexInfo(f.catalog(), databases ? null : f.schema(), f.name(), true, true)) {
             while (rs.next()) {
                 String index = rs.getString("INDEX_NAME");
                 String column = rs.getString("COLUMN_NAME");
@@ -471,17 +504,17 @@ public final class SchemaReader {
     }
 
     private List<SchemaModel.ForeignKey> importedKeys(Found f) throws SQLException {
-        try (ResultSet rs = meta.getImportedKeys(f.catalog(), f.schema(), f.name())) {
-            return foreignKeys(rs, f.catalog());
+        try (ResultSet rs = meta.getImportedKeys(f.catalog(), databases ? null : f.schema(), f.name())) {
+            return foreignKeys(rs);
         }
     }
 
     /** Tables with a foreign key to {@code f}. */
     private List<Key> exportedTo(Found f) throws SQLException {
         List<Key> out = new ArrayList<>();
-        try (ResultSet rs = meta.getExportedKeys(f.catalog(), f.schema(), f.name())) {
+        try (ResultSet rs = meta.getExportedKeys(f.catalog(), databases ? null : f.schema(), f.name())) {
             while (rs.next()) {
-                Key k = new Key(rs.getString("FKTABLE_SCHEM"), rs.getString("FKTABLE_NAME"));
+                Key k = new Key(rs.getString(databases ? "FKTABLE_CAT" : "FKTABLE_SCHEM"), rs.getString("FKTABLE_NAME"));
                 if (!out.contains(k)) {
                     out.add(k);
                 }
@@ -490,17 +523,15 @@ public final class SchemaReader {
         return out;
     }
 
-    private static List<SchemaModel.ForeignKey> foreignKeys(ResultSet rs, String catalog) throws SQLException {
+    private List<SchemaModel.ForeignKey> foreignKeys(ResultSet rs) throws SQLException {
         Map<String, List<String[]>> byName = new LinkedHashMap<>();
         while (rs.next()) {
-            if (rs.getString("PKTABLE_SCHEM") == null && catalog != null && !catalog.equals(rs.getString("PKTABLE_CAT"))) {
-                continue; // into another database of a MySQL or MariaDB server: its table is not one selected here
-            }
+            String schema = rs.getString(databases ? "PKTABLE_CAT" : "PKTABLE_SCHEM");
             String name = rs.getString("FK_NAME");
-            String id = (name == null ? "" : name) + "|" + rs.getString("PKTABLE_SCHEM") + "|" + rs.getString("PKTABLE_NAME");
+            String id = (name == null ? "" : name) + "|" + schema + "|" + rs.getString("PKTABLE_NAME");
             byName.computeIfAbsent(id, k -> new ArrayList<>()).add(new String[] {
                     String.valueOf(rs.getShort("KEY_SEQ")), rs.getString("FKCOLUMN_NAME"), rs.getString("PKCOLUMN_NAME"),
-                    rs.getString("PKTABLE_SCHEM"), rs.getString("PKTABLE_NAME"), name});
+                    schema, rs.getString("PKTABLE_NAME"), name});
         }
         List<SchemaModel.ForeignKey> out = new ArrayList<>();
         Set<List<Object>> seen = new HashSet<>(); // a foreign key may be declared twice, under two names
@@ -520,20 +551,6 @@ public final class SchemaReader {
             return s;
         }
         return s.replace(escape, escape + escape).replace("%", escape + "%").replace("_", escape + "_");
-    }
-
-    /**
-     * The catalog that metadata lookups must name: the connection's, on a database that has catalogs and no schemas
-     * (MySQL and MariaDB, where they are the databases of a server). Without it their drivers search every database
-     * the account can see, and a table of the same name in another one may be read instead. Null elsewhere.
-     */
-    public static String catalogOf(Connection c) throws SQLException {
-        return c.getSchema() == null ? c.getCatalog() : null;
-    }
-
-    private static List<String> currentSchema(Connection c) throws SQLException {
-        String s = c.getSchema();
-        return java.util.Collections.singletonList(s);
     }
 
     private String schemaText() {

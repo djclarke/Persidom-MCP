@@ -84,6 +84,11 @@ class MySqlMariaDbTest {
             s.execute("CREATE DATABASE a_persidom_it_other");
             s.execute("CREATE TABLE a_persidom_it_other.reading (id INT PRIMARY KEY, elsewhere INT)");
             s.execute("CREATE TABLE a_persidom_it_other.site (id INT PRIMARY KEY)");
+            s.execute("INSERT INTO a_persidom_it_other.site VALUES (77)");
+            s.execute("DROP DATABASE IF EXISTS `a-persidom-it`"); // a name that needs quotes
+            s.execute("CREATE DATABASE `a-persidom-it`");
+            s.execute("CREATE TABLE `a-persidom-it`.site (id INT PRIMARY KEY)");
+            s.execute("INSERT INTO `a-persidom-it`.site VALUES (88)");
             s.execute("DROP TABLE IF EXISTS reading");
             s.execute("DROP TABLE IF EXISTS site");
             s.execute("CREATE TABLE device (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, name VARCHAR(30) NOT NULL, "
@@ -187,6 +192,22 @@ class MySqlMariaDbTest {
         }
     }
 
+    /** The databases of a server take the place of schemas: a table in another one is mapped with its database. */
+    @Test
+    void tablesOfOtherDatabasesAreMappedAsThemselves() throws Exception {
+        Path definition = init("--table", "device,site,a_persidom_it_other.site,\"a-persidom-it\".site");
+        assertTrue(Files.readString(definition.resolve("model/Site.xml")).contains("<table name=\"site\"/>"));
+        assertTrue(Files.readString(definition.resolve("model/Device.xml")).contains(
+                "target-entity=\"definition.SiteAPersidomItOther\""), "the foreign key's own target, not the site here");
+        try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(ENV).load(definition))) {
+            ToolService tools = new ToolService(model);
+            assertEquals(List.of(), tools.validate());
+            assertEquals(2, ((List<?>) tools.call("query_entities", Map.of("entity", "Site")).get("items")).size());
+            assertEquals(77, find(tools, "SiteAPersidomItOther", 77).get("id"));
+            assertEquals(88, find(tools, "SiteAPersidomIt", 88).get("id"));
+        }
+    }
+
     @Test
     void validateWarnsAboutADefinitionMadeBeforeUnsignedTypesWereRead() throws Exception {
         Path definition = init();
@@ -201,10 +222,25 @@ class MySqlMariaDbTest {
     }
 
     private Path init() {
+        return init("--include", "*");
+    }
+
+    /** The review looks each mapped table up in the database it is in: the connection's own, or another by name. */
+    @Test
+    void aReviewOfSensitiveColumnsFindsTheTablesOfBothDatabases() throws Exception {
+        Path definition = init("--table", "site,a_persidom_it_other.reading");
+        edit(definition, "sensitive", "--sensitive", "*.name=masked", "--sensitive", "*.elsewhere=hidden", "--apply");
+        String site = Files.readString(definition.resolve("model/Site.xml"));
+        assertTrue(site.contains("value=\"masked"), site);
+        String reading = Files.readString(definition.resolve("model/Reading.xml"));
+        assertTrue(reading.contains("name=\"elsewhere\"") && reading.contains("value=\"hidden\""), reading);
+    }
+
+    private Path init(String select, String tables) {
         Path out = dir.resolve("definition");
         ByteArrayOutputStream log = new ByteArrayOutputStream();
         int code = InitCommand.run(new String[] {"--url", URL, "--user", USER, "--password-env", "IT_PASSWORD",
-                "--drivers", DRIVERS, "--include", "*", "--out", out.toString()}, Map.of("IT_PASSWORD", PASSWORD),
+                "--drivers", DRIVERS, select, tables, "--out", out.toString()}, Map.of("IT_PASSWORD", PASSWORD),
                 new PrintStream(log, true, StandardCharsets.UTF_8));
         assertEquals(0, code, log.toString(StandardCharsets.UTF_8));
         return out;

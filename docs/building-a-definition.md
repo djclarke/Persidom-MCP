@@ -121,6 +121,46 @@ The skill follows a few rules you can rely on:
 
 The commands below are what the skill runs, so you can also use them by hand.
 
+## See what is there: `tables`
+
+When you don't know the table names, list them before you generate anything:
+
+```sh
+java -jar persidom-mcp-server.jar tables \
+  --url "jdbc:postgresql://localhost:5432/sales" --user mcp_reader --password-from keychain:sales-db \
+  --drivers ~/jdbc/postgresql invoice customer
+```
+
+```
+2 of 170 tables and views:
+
+Schema public, 2:
+  ar: ~48210 rows; key id; 2 foreign keys to customer, employee; 1 foreign key from payment
+      Sales invoices, one row each
+  customer: ~912 rows; key id; 3 foreign keys from ar, contact, orders
+```
+
+The password options are the same as for [`init`](#generate-a-starter-definition-init). The list shows each table's comment, estimated rows, key, and the tables its foreign keys lead to and come from. `tables`
+reads names and other metadata only, over a read-only connection. It never reads or counts a table's rows: the counts
+are the estimates the database keeps for itself, so they can be out of date, and `rows unknown` means it has none yet.
+
+| To list | Use | Example |
+|---|---|---|
+| Tables about something | One or more words: part of the name or of the comment, singular or plural. A word of up to three letters has to stand alone there | `tables invoice customer` |
+| A family of tables | A glob, or a regex with `re:`, for the whole name, as in `init --include` | `tables 'SALES_*'` |
+| One schema | `--schema` (default: every schema but the database's own) | `tables --schema hr` |
+| One tablespace | `--tablespace`, a name or pattern (PostgreSQL) | `tables --tablespace archive` |
+| Not these | `--exclude` | `--exclude '*_AUDIT'` |
+
+The list stays short on a large database, so it doesn't fill an agent's context. Up to 40 tables are described. When more
+match, they are only named, with their estimated rows, and past 400 they are counted by how their names start
+(`gl_* 24`). Narrow the list with a word, a pattern, a schema or a tablespace to see more about fewer tables, or raise `--limit`.
+
+When a PostgreSQL database has more than one tablespace, the list names them and shows each table's. Other databases'
+tablespaces, such as Oracle's and Db2's, aren't read yet but could be:
+[open an issue](https://github.com/djclarke/Persidom-MCP/issues) if you need them. `init` selects by name, pattern
+and schema, so pass it the tables you found with `--table`.
+
 ## Generate a starter definition: `init`
 
 ```sh
@@ -181,14 +221,21 @@ Nothing is scanned unless you select it. You can select tables in these ways:
 | Views as well | `--type` | `--type TABLE --type VIEW` |
 | Every table | `--include '*'` | Only for small databases |
 
+[`tables`](#see-what-is-there-tables) lists the names to choose from. When a table you name isn't found, `init` says
+where that name does exist (another schema, or a view that needs `--type`), or else suggests the nearest names.
+
 Type names as you know them: case matters only when two names differ in nothing else. `--table blogpost` finds
 PostgreSQL's `"BlogPost"`. If there is a `"BLOGPOST"` too, `init` asks for the exact name in double quotes:
 `--table '"BlogPost"'`. The same goes for `--schema`, `SCHEMA.TABLE`, and the tables and columns under `keys:`.
 
 The mapping uses the plain name wherever that is enough: a table in the connection's own schema is written without the
-schema, and a name without quotes. A table elsewhere (`--table orders,archive.orders`) is written with its schema, and
-foreign keys between the two are mapped to the right one, even when both have a table of the same name. With
-`--schema`, every table is written with its schema, so the definition doesn't depend on the connection's.
+schema, and a name without quotes. For a table elsewhere, name its schema: `--table orders,archive.orders` makes the
+entities `Orders` and `OrdersArchive`, and the second is written with its schema. Foreign keys between the two are
+mapped to the right one, even when both have a table of the same name. With `--schema`, every table is written with its
+schema, so the definition doesn't depend on the connection's. On MariaDB and MySQL, name another database of the server
+the same way. A tablespace never has to be named, because the database finds a table without it.
+
+A table whose name, or whose schema's name, contains a dot or a double quote is not mapped, and `init` warns about it.
 
 `--max-tables` (default 200) fails rather than generating a huge model.
 
