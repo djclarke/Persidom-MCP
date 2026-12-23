@@ -84,7 +84,7 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
   Code Mode clients ([below](#code-mode), added 2026-12-22):
   ~~[CM1](#code-mode) ([#255](https://github.com/djclarke/Persidom-MCP/issues/255), output schemas) and
   [CM2](#code-mode) ([#256](https://github.com/djclarke/Persidom-MCP/issues/256), clients tried and documented)~~ (done:
-  [Clients that write code](../docs/connecting-clients.md#clients-that-write-code-code-mode)),
+  [Code Mode](../docs/code-mode.md)),
   ~~[R10](#relationships-and-ownership-spec-server-definition-211) ([#257](https://github.com/djclarke/Persidom-MCP/issues/257), to-one targets read with a join, added 2026-12-22)~~ (done),
   and database access at design time ([below](#database-access-at-design-time), proposed 2026-12-22):
   [Z1](#database-access-at-design-time) ([#234](https://github.com/djclarke/Persidom-MCP/issues/234), which database to design against),
