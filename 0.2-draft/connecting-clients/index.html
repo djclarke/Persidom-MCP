@@ -1093,6 +1093,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#chatgpt-and-codex" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ChatGPT and Codex
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#claude-desktop" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1496,6 +1507,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#chatgpt-and-codex" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ChatGPT and Codex
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#claude-desktop" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1638,7 +1660,7 @@
 
 <h1 id="connecting-agents-and-clients">Connecting agents and clients<a class="headerlink" href="#connecting-agents-and-clients" title="Permanent link">&para;</a></h1>
 <p>A Persidom MCP server speaks the Model Context Protocol, so any MCP client can use it: an IDE such as the
-Eclipse Theia IDE or VS Code, Claude Desktop, Claude Code, Claude on the web, MCP Inspector, or an agent you write
+Eclipse Theia IDE or VS Code, Claude Desktop, Claude Code, Claude on the web, ChatGPT, MCP Inspector, or an agent you write
 yourself. Nothing in the server is specific to one client or model. This page explains the ways a client can reach a
 server, which <a href="../packaging/">package</a> fits each way, and what works today. Claude gets the most detail because it is
 the client we test with; the same commands, arguments and URLs work in the others.</p>
@@ -1699,7 +1721,7 @@ can connect to a database anywhere the laptop can reach.</p>
 <td>Client config with a JAR</td>
 <td>stdio</td>
 <td>The bundled JAR (<code>package --as jar</code>), or the runtime JAR plus a definition folder</td>
-<td>Eclipse Theia, VS Code, Claude Code, Claude Desktop, MCP Inspector, your own agent, any stdio client</td>
+<td>Eclipse Theia, VS Code, Claude Code, Claude Desktop, the ChatGPT desktop app, MCP Inspector, your own agent, any stdio client</td>
 <td>Works. Needs Java 21 on the user's machine</td>
 </tr>
 <tr>
@@ -1744,6 +1766,31 @@ config. Over HTTP, VS Code can sign in through the browser: register the redirec
 &lt;token&gt;</code> header. VS Code can prompt for a password or token and keep it
 in its secret storage instead of the config file. VS Code's <a href="https://code.visualstudio.com/docs/agents/reference/mcp-configuration">MCP configuration reference</a>
 has the file formats. This has not been tried with Persidom MCP yet (<a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#agent-neutral">roadmap N3</a>).</p>
+<h2 id="chatgpt-and-codex">ChatGPT and Codex<a class="headerlink" href="#chatgpt-and-codex" title="Permanent link">&para;</a></h2>
+<p><strong>ChatGPT desktop app.</strong> The app, which includes Codex, starts a server on your machine over stdio. Add it under
+<strong>Settings → MCP servers → Add server</strong>, or in <code>~/.codex/config.toml</code>, the file the app shares with the Codex command
+line:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[mcp_servers.sales]</span>
+<span class="n">command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"java"</span>
+<span class="n">args</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"-jar"</span><span class="p">,</span><span class="w"> </span><span class="s2">"/path/to/sales-1.0.0.jar"</span><span class="p">,</span><span class="w"> </span><span class="s2">"--writes"</span><span class="p">,</span><span class="w"> </span><span class="s2">"none"</span><span class="p">]</span>
+
+<span class="k">[mcp_servers.sales.env]</span>
+<span class="n">DB_URL</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"jdbc:postgresql://db:5432/sales"</span>
+<span class="n">DB_USER</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"mcp_reader"</span>
+<span class="n">DB_PASSWORD</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"..."</span>
+</code></pre></div>
+<p>Give the full path to <code>java</code> if the app doesn't find it, and restart the app after a change. <code>/mcp</code> in the message box
+lists the connected servers. <code>--writes none</code> gives a read-only view of a definition that has writes; leave it out to
+allow them. The password stays in that file unless the descriptor reads it from your computer's keychain with
+<code>${keychain:...}</code> or from a <code>${file:...}</code> secret (<a href="../connections-and-monitoring/#credentials">Credentials</a>). This was
+tried on a Mac with the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/chinook/README.md">Chinook sample</a> (2026-12-23), including its
+<a href="../interactive-results/">interactive results</a>. OpenAI's <a href="https://learn.chatgpt.com/docs/extend/mcp">MCP page</a> has the
+other settings.</p>
+<p><strong>ChatGPT on the web.</strong> ChatGPT calls servers from OpenAI's side, so it needs a hosted server with a public HTTPS
+address, or OpenAI's <a href="https://developers.openai.com/api/docs/guides/secure-mcp-tunnels">Secure MCP Tunnel</a>. Which plans
+allow a custom server, and whether they allow writes, is on OpenAI's
+<a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt">help page</a>. This has not been
+tried with Persidom MCP yet.</p>
 <h2 id="claude-desktop">Claude Desktop<a class="headerlink" href="#claude-desktop" title="Permanent link">&para;</a></h2>
 <p><strong>Desktop bundle, installed as an extension.</strong> Claude Desktop installs a <code>.mcpb</code> as a desktop extension. In
 <strong>Settings → Extensions</strong> (in newer versions, <strong>Settings → Desktop app</strong>, then <strong>Manage</strong> next to <strong>Extensions</strong>),
