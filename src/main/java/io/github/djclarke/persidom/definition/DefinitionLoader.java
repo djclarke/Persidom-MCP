@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -43,9 +42,6 @@ public final class DefinitionLoader {
 
     public static final String DESCRIPTOR_FILE = "persidom.yaml";
 
-    /** {@code ${definition.dir}}, or {@code ${scheme:reference}} with an optional {@code :-default}. */
-    private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{(definition\\.dir|([a-z][a-z0-9-]*):([^}]*))}");
-    private static final Pattern SECRET_REFERENCE = Pattern.compile("\\$\\{[a-z][a-z0-9-]*:[^}]+}");
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9_]{0,40}");
 
     private final YAMLMapper mapper = YAMLMapper.builder()
@@ -349,7 +345,7 @@ public final class DefinitionLoader {
         JsonNode password = tree.path("connection").path("password");
         if (password.isString()) {
             String raw = password.asString();
-            if (!raw.isEmpty() && !SECRET_REFERENCE.matcher(raw.trim()).matches()) {
+            if (!raw.isEmpty() && !isReference(raw.trim())) {
                 throw new DefinitionException("connection.password must be a secret reference such as "
                         + "${env:DB_PASSWORD} or ${file:/run/secrets/db-password}, not a literal");
             }
@@ -360,6 +356,13 @@ public final class DefinitionLoader {
                     + "connection.password to a secret reference such as ${env:DB_PASSWORD} or "
                     + "${file:/run/secrets/db-password}");
         }
+    }
+
+    /** Whether {@code value} is one {@code ${scheme:name}} reference and nothing else. */
+    private static boolean isReference(String value) {
+        List<Reference> found = Reference.in(value);
+        return found.size() == 1 && found.get(0).start() == 0 && found.get(0).end() == value.length()
+                && !(found.get(0).name().isEmpty() && found.get(0).defaultValue() == null);
     }
 
     /** {@code ?password=x} and {@code ;PASSWORD=x}, also {@code sslpassword} and the like, but not a reference. */
@@ -402,41 +405,51 @@ public final class DefinitionLoader {
         resolvers.done();
     }
 
+    /**
+     * Replaces {@code ${definition.dir}} and every reference in {@code value}. A default is used only when the
+     * reference resolves to nothing, and is resolved in the same way.
+     */
     public String resolve(String value, Path dir) {
-        Matcher m = PLACEHOLDER.matcher(value);
         StringBuilder out = new StringBuilder();
-        while (m.find()) {
-            String replacement;
-            if (m.group(1).equals("definition.dir")) {
-                replacement = dir.toString().replace('\\', '/');
-            } else {
-                String scheme = m.group(2);
-                String reference = m.group(3);
-                String dflt = null;
-                int d = reference.indexOf(":-");
-                if (d >= 0) {
-                    dflt = reference.substring(d + 2);
-                    reference = reference.substring(0, d);
-                }
-                replacement = offline ? null : resolvers.get(scheme).resolve(reference, dir);
-                if (replacement == null && offline) {
-                    replacement = dflt != null ? dflt : OFFLINE_VALUE;
-                } else if (replacement == null) {
-                    if (dflt == null) {
-                        throw new DefinitionException(missing(scheme, reference, dir));
-                    }
-                    replacement = dflt;
-                }
-            }
-            m.appendReplacement(out, Matcher.quoteReplacement(replacement));
+        int from = 0;
+        for (Reference r : Reference.in(value)) {
+            out.append(withDirectory(value.substring(from, r.start()), dir)).append(resolve(r, dir));
+            from = r.end();
         }
-        m.appendTail(out);
-        return out.toString();
+        return out.append(withDirectory(value.substring(from), dir)).toString();
+    }
+
+    private String resolve(Reference r, Path dir) {
+        String secret = offline ? null : resolvers.get(r.scheme()).resolve(r.name(), dir);
+        if (secret != null) {
+            return secret;
+        }
+        if (r.defaultValue() == null) {
+            if (offline) {
+                return OFFLINE_VALUE;
+            }
+            throw new DefinitionException(missing(r.scheme(), r.name(), dir));
+        }
+        try {
+            return resolve(r.defaultValue(), dir);
+        } catch (DefinitionException e) {
+            // Both places are named: on a server it is the first that should be set, not the fallback.
+            throw new DefinitionException(missing(r.scheme(), r.name(), dir) + "; its fallback gives nothing either: "
+                    + e.getMessage(), e);
+        }
+    }
+
+    private static String withDirectory(String text, Path dir) {
+        return text.replace("${definition.dir}", dir.toString().replace('\\', '/'));
+    }
+
+    static String notSet(String variable) {
+        return "Environment variable " + variable + " is not set";
     }
 
     private static String missing(String scheme, String reference, Path dir) {
         return switch (scheme) {
-            case "env" -> "Environment variable " + reference + " is not set";
+            case "env" -> notSet(reference);
             case "file" -> "Secret file not found: " + dir.resolve(reference).normalize();
             case "keychain" -> "No keychain entry '" + reference + "' (service " + OsKeychain.SERVICE
                     + "); store it with: persidom secret set keychain:" + reference;

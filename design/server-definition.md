@@ -1364,6 +1364,8 @@ connection:
 | `openbao` | OpenBao, or HashiCorp Vault through the same API (5.3.2) | Built in (0.2.0) |
 | `aws-sm`, `azure-kv`, `gcp-sm`, `oci-vault` | AWS Secrets Manager, Azure Key Vault, GCP Secret Manager, OCI Vault | Planned: cloud packaging, as plugins |
 
+A reference may have a default, `${env:NAME:-value}`, used when it resolves to nothing. *Built 2026-12-22 (roadmap SK19):* the default may hold references of its own, `${env:SALES_DB_PASSWORD:-${keychain:sales-db}}`, read only when needed. When neither resolves, the message names both. A package (3.5.4) treats such a variable as one with no default, so it asks for it.
+
 A resolver implements `SecretResolver` (`scheme()`, `resolve(reference, definitionDir)`). Plugins are found with Java's `ServiceLoader`, so each cloud provider is a separate optional JAR and the core runtime has no cloud SDK. An unknown scheme fails startup and lists the available ones. *Proposed:* plugins load from a `plugins/` folder (and `--plugins <dir>`) through a child classloader, as JDBC drivers do (3.3). The POC finds plugins on the runtime classpath only.
 
 **Where each fits.**
@@ -1700,11 +1702,11 @@ The design-time skill (requirements 4.8) does not write mappings freehand. It ca
 ### 7.1 Command
 
 ```
-java -jar persidom-mcp-server.jar init --url <jdbc-url> --user <name> --password-env <VAR> \
+java -jar persidom-mcp-server.jar init --url <jdbc-url> --user <name> --password-env <VAR> | --password-from <ref> \
      --out <dir> [--name <server>] [--title <text>] [--selection selection.yaml] [selection flags] [--drivers <dir|jar>] [--force]
 ```
 
-The password is read from the environment variable named by `--password-env`, never from an argument, so it stays out of process listings and shell history. The connection is set read-only. With `--drivers`, the driver JARs are copied into `<out>/drivers/` (3.3) and the generated `README.md` says so. After writing, `init` loads the new definition, with the copied drivers, and starts it against the same database, so it only reports success for a definition that runs. A table or column the server can't find or read makes `init` fail and name the tables to leave out (the files stay, for a look); a missing right to read is a warning.
+The password is read from the environment variable named by `--password-env`, or from the place `--password-from` refers to, never from an argument, so it stays out of process listings and shell history. `--password-from` (roadmap SK19) takes any reference of 5.3 without a default, bare or in `${...}` (`keychain:sales-db`, `file:/path`); a file path is made absolute. Anything else is refused without repeating it, in case it is a password. `check` takes the same two options. The connection is set read-only. With `--drivers`, the driver JARs are copied into `<out>/drivers/` (3.3) and the generated `README.md` says so. After writing, `init` loads the new definition, with the copied drivers, and starts it against the same database, so it only reports success for a definition that runs. A table or column the server can't find or read makes `init` fail and name the tables to leave out (the files stay, for a look); a missing right to read is a warning.
 
 ### 7.2 Choosing tables
 
@@ -1762,7 +1764,7 @@ Column, key and foreign key metadata is never read for tables outside the select
 
 ```
 <out>/
-├── persidom.yaml     # url and user as ${env:<NAME>_DB_URL:-...} defaults; password ${env:<VAR>}
+├── persidom.yaml     # url and user as ${env:<NAME>_DB_URL:-...} defaults; password ${env:<VAR>}, or ${env:<NAME>_DB_PASSWORD:-<ref>} with --password-from
 ├── model/<Entity>.xml       # one ORM XML file per entity
 ├── selection.yaml           # the selection used, so the definition can be regenerated (FR-32)
 └── README.md                # tables, relationships, environment variables, warnings
