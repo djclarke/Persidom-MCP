@@ -77,22 +77,6 @@ writes CycloneDX SBOMs, including from a running JVM, but is not a Maven plugin;
 step. Alternatives to attestations: Sigstore `cosign` signatures (Apache-2.0) or the SLSA GitHub generator
 (Apache-2.0). Open: whether the SBOM is CycloneDX only or also SPDX (proposed: CycloneDX only).
 
-### S34. UNAVAILABLE as its own error code
-
-*Proposed (2026-12-21, roadmap [M18](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56)):*
-connection failures and timeouts get a new code, `UNAVAILABLE`, rather than `DATABASE_ERROR` with a
-`details.reason`, because the agent's action differs: tell the user and retry at most once later, instead of fixing
-its own query. The cost is one more code for clients that switch on codes. Open: whether `retryAfterSeconds` should
-grow while the database stays down.
-
-### S35. A read-only database or a read-only account
-
-*Proposed (2026-12-21, roadmap [M20](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56)):*
-SQLState 25006 means either the database is read-only for now (maintenance, a hot standby after failover) or the
-server's account or session is read-only for good. Telling them apart needs vendor SQL, such as PostgreSQL's
-`pg_is_in_recovery()`. Proposed: one portable message that names both causes; a platform check could be added later
-on request.
-
 ### S36. Starting without the database
 
 *Proposed (2026-12-21, roadmap [M22](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56)):*

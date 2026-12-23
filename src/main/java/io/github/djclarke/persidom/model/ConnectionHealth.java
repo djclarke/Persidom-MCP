@@ -37,16 +37,19 @@ final class ConnectionHealth extends ServerPlatformBase {
     /** How long a connection may take to prove that it is alive. */
     static final int VALID_SECONDS = 2;
 
-    private ConnectionHealth(DatabaseSession session) {
+    private final DatabaseOutage outage;
+
+    private ConnectionHealth(DatabaseSession session, DatabaseOutage outage) {
         super(session);
+        this.outage = outage;
         disableRuntimeServices(); // as EclipseLink's NoServerPlatform, the default outside an application server
         disableJTA();
     }
 
     /** Turns the check on. Called before the session logs in. */
-    static void checkOnError(org.eclipse.persistence.sessions.Session session) {
+    static void checkOnError(org.eclipse.persistence.sessions.Session session, DatabaseOutage outage) {
         Server server = (Server) session;
-        server.setServerPlatform(new ConnectionHealth(server));
+        server.setServerPlatform(new ConnectionHealth(server, outage));
         server.getLogin().setConnectionHealthValidatedOnError(true);
     }
 
@@ -54,7 +57,15 @@ final class ConnectionHealth extends ServerPlatformBase {
     public boolean wasFailureCommunicationBased(SQLException exception, Accessor connection,
                                                 AbstractSession sessionForProfile) {
         java.sql.Connection jdbc = connection.getConnection();
-        return jdbc != null && !isValid(jdbc);
+        if (jdbc == null) {
+            return false;
+        }
+        if (exception != null && DatabaseFailure.of(exception) == DatabaseFailure.TIMEOUT) {
+            outage.hung();
+            return true;
+        }
+        // While the database hangs, each of the pool's other connections would take VALID_SECONDS to fail its check.
+        return exception == null && outage.justHung() || !isValid(jdbc);
     }
 
     static boolean isValid(java.sql.Connection connection) {

@@ -55,6 +55,7 @@ import io.github.djclarke.persidom.audit.RowHistory;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.WriteDefinition;
 import io.github.djclarke.persidom.json.EntityJson;
+import io.github.djclarke.persidom.model.DatabaseFailure;
 import io.github.djclarke.persidom.model.KeyGeneration;
 import io.github.djclarke.persidom.model.ModelRuntime;
 import io.github.djclarke.persidom.model.OrderedCollections;
@@ -1305,12 +1306,13 @@ public final class NamedWrite {
         checkArguments(args);
         em.getTransaction().begin();
         DynamicEntity holder = null;
+        Change change = null;
+        boolean committing = false;
         try {
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("operation", definition.name());
             out.put("action", action.name().toLowerCase(java.util.Locale.ROOT));
             out.put("entity", root.getAlias());
-            Change change;
             switch (action) {
                 case CREATE -> {
                     DynamicEntity entity = create(em, args);
@@ -1393,14 +1395,24 @@ public final class NamedWrite {
                 out.put("dryRun", true);
                 em.getTransaction().rollback();
             } else {
+                committing = true;
                 em.getTransaction().commit();
             }
             return out;
         } catch (PersistenceException | DatabaseException | OptimisticLockException e) {
+            DatabaseFailure why = DatabaseFailure.of(e);
+            if (committing && why != null && why.isOutage()) {
+                throw unknownOutcome(why, change, holder, canFind).causedBy(e);
+            }
             throw translate(e, holder, canFind);
         } finally {
             if (em.getTransaction().isActive()) {
-                em.getTransaction().rollback();
+                try {
+                    em.getTransaction().rollback();
+                } catch (PersistenceException | DatabaseException e) {
+                    // The connection is gone, and the database rolls back without it. The first error is the one to
+                    // report.
+                }
             }
         }
     }
@@ -2171,7 +2183,48 @@ public final class NamedWrite {
                 d.getJavaClass(), d);
     }
 
-    /** Database failures as agent-facing codes, without SQL (spec 4.9). Unknown ones go to DATABASE_ERROR. */
+    /**
+     * The connection was lost after the commit was sent (spec 4.9): the change may or may not have been made. The
+     * agent must look before it does anything else, as after a CONFLICT. A create has no version to stop a second
+     * one, so it is named by the key it was given.
+     */
+    private ToolException unknownOutcome(DatabaseFailure why, Change change, DynamicEntity holder, boolean canFind) {
+        ClassDescriptor d = lock == null ? root : lock.holder();
+        Object readId = holder != null ? Mappings.keyValue(d, holder) : d == root ? change.key() : null;
+        String row = root.getAlias() + " " + change.key();
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("reason", why == DatabaseFailure.TIMEOUT ? "timeout" : "unreachable");
+        details.put("outcome", "unknown");
+        details.put("entity", root.getAlias());
+        details.put("id", change.key());
+        putRefresh(details, readId, canFind);
+
+        String read = readId == null ? "read " + row + " again" : canFind
+                ? "call find_entity with " + io.github.djclarke.persidom.tools.Json.write(refreshArguments(readId))
+                : "read " + d.getAlias() + " " + readId + " again";
+        String within = d == root ? "" : " in " + d.getAlias() + " " + readId;
+        String look = switch (action) {
+            case CREATE -> "This create would have made " + row + ". If it is there" + within + " with the values you "
+                    + "sent, the create worked: do not create it again. If it is not, look for the values you sent "
+                    + "under another key too, before you conclude that nothing was created";
+            case UPDATE -> "If " + row + " has the values you sent, the update worked: do not repeat it. "
+                    + (lock != null && !lock.changedAttributes() ? "If " + d.getAlias() + " " + readId + " still has the "
+                            + lock.inputName() + " you sent, nothing was changed. "
+                            : "If it has the values from before, nothing was changed. ")
+                    + "Otherwise another user changed it since";
+            case DELETE -> "If " + row + " is gone" + (d == root ? " (NOT_FOUND)" : within) + ", the delete worked. If "
+                    + "it is still there, nothing was deleted";
+        };
+        return new ToolException(Code.UNAVAILABLE, "The connection to the database was lost while this change was "
+                + "being saved, so it may or may not have been made. Do not repeat the call. Tell the user, and once "
+                + "the database answers again, " + read + " to see what happened. " + look + ". Tell the user what "
+                + "you found, and ask before you make the change again.", details);
+    }
+
+    /**
+     * Database failures as agent-facing codes, without SQL (spec 4.9). Those about the database rather than the change
+     * go to the caller, which knows its state, and unknown ones to DATABASE_ERROR.
+     */
     private RuntimeException translate(RuntimeException e, DynamicEntity holder, boolean canFind) {
         for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
             if (t instanceof OptimisticLockException || t instanceof jakarta.persistence.OptimisticLockException) {
@@ -2196,12 +2249,6 @@ public final class NamedWrite {
                 if (state.equals("42501") || sql.getErrorCode() == 90096) {
                     return new ToolException(Code.PERMISSION_DENIED, "The server's database account is not allowed "
                             + "to make this change; the data owner must grant it");
-                }
-                // A read-only account or session (PostgreSQL default_transaction_read_only; H2 ACCESS_MODE_DATA=r)
-                if (state.equals("25006") || sql.getErrorCode() == 90097) {
-                    return new ToolException(Code.PERMISSION_DENIED, "The server's database account is read-only, "
-                            + "so it cannot make this change; the data owner must run the server with an account "
-                            + "allowed to make it");
                 }
                 if (state.startsWith("23")) {
                     return new ToolException(Code.CONSTRAINT_VIOLATION, "The database refused the change: it breaks "

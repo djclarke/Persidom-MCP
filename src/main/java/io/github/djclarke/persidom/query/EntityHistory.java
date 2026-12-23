@@ -25,6 +25,7 @@ import java.util.Map;
 import jakarta.persistence.EntityManager;
 
 import org.eclipse.persistence.descriptors.ClassDescriptor;
+import org.eclipse.persistence.exceptions.DatabaseException;
 import org.eclipse.persistence.expressions.ExpressionBuilder;
 import org.eclipse.persistence.internal.databaseaccess.DatabasePlatform;
 import org.eclipse.persistence.internal.helper.ConversionManager;
@@ -35,6 +36,7 @@ import org.eclipse.persistence.mappings.OneToOneMapping;
 
 import io.github.djclarke.persidom.audit.RowHistory;
 import io.github.djclarke.persidom.json.EntityJson;
+import io.github.djclarke.persidom.model.DatabaseFailure;
 import io.github.djclarke.persidom.tools.ToolException;
 
 /**
@@ -100,6 +102,9 @@ public final class EntityHistory {
                 }
             }
         } catch (SQLException e) {
+            if (DatabaseFailure.of(e) != null) {
+                throw DatabaseException.sqlException(e); // about the database, not the history table
+            }
             throw new ToolException(ToolException.Code.DATABASE_ERROR, "Could not read the history of " + d.getAlias()
                     + " (" + String.valueOf(e.getMessage()).lines().findFirst().orElse("") + ")");
         } finally {

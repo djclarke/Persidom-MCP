@@ -244,11 +244,9 @@ connection:
   and `--validate` print the pool settings as a reminder.
 - If the database restarts, fails over or a firewall drops idle connections, the pool is left with dead connections.
   The server replaces them, and a read that found one runs again on a new connection, so the agent sees a normal
-  answer once the database is back. A write isn't run again. The first one after a restart can fail with
-  `DATABASE_ERROR`; the pool then replaces its dead connections before the next call. Before retrying a write, read the
-  row again: optimistic locking makes a retried update safe, but a create has no version, so check whether the row is
-  already there. Clearer answers while the database is down are planned
-  ([roadmap](https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56)).
+  answer once the database is back. A write isn't run again: the first one after a restart can fail with
+  [`UNAVAILABLE`](#database-outages), with nothing changed, and the pool replaces its dead connections before the next
+  call.
 
 ### BUSY
 
@@ -284,12 +282,49 @@ Under overload, a prompt `BUSY` for the calls past the limit keeps the calls it 
 took a p95 of 57 ms, and the server ran as many calls per second as before. Raise `max` (if the database has the
 sessions) or add instances when `BUSY` shows up in normal use; raise `queue` only to ride out short bursts.
 
+### Database outages
+
+While the database is down, or doesn't answer, a call fails with `UNAVAILABLE`, so the agent knows that its call isn't
+at fault and can tell the user:
+
+```text
+UNAVAILABLE: The database can't be reached. Nothing was read or changed, and nothing is wrong with your call. Tell the user that the database is unavailable. Retry the same call at most once, after 5 seconds or when the user asks
+```
+
+```json
+{ "error": { "code": "UNAVAILABLE",
+    "details": { "reason": "unreachable", "retryAfterSeconds": 5, "requestId": "8c1f..." } } }
+```
+
+| `reason` | Meaning |
+|---|---|
+| `unreachable` | The database refused the connection, or closed it |
+| `timeout` | The database stopped answering, for example behind a broken network |
+| `read_only` | It accepts no changes now. Only writes get this ([Writes](writes-and-locking.md#errors)) |
+
+- **Calls fail fast.** Once a call finds the database down, the next ones are refused at once. At most once a second,
+  one of them first checks whether the database is back, so calls work again as soon as it is.
+- **`retryAfterSeconds` grows** with the outage, from 5 to 60 seconds, so agents ask less often during a long one.
+- **`list_entities` and `describe_entity` still work.** They need no database.
+- **A database that hangs can't hold a call for ever.** A call waits for an answer for `limits.queryTimeoutSeconds` plus
+  5 seconds, 35 by default. PostgreSQL's driver can add to that while it closes the connection: expect about 40 seconds,
+  or about 70 over TLS. Until the first call gives up, hung calls hold their connections, and others can get `BUSY`.
+  Setting `queryTimeoutSeconds: 0` turns this limit off too. Opening a connection may take 10 seconds, or 60 while the
+  server starts.
+- **A slow query isn't an outage.** When the database answers but a statement takes longer than
+  `limits.queryTimeoutSeconds`, the call gets `TIMEOUT`.
+- **A write cut off as it commits** has an unknown outcome, and [its own answer](writes-and-locking.md#when-a-writes-outcome-is-unknown).
+
+The network limit uses JDBC's `setNetworkTimeout`, which the PostgreSQL, MySQL and MariaDB drivers support; H2 ignores it.
+In a [host application](embedding.md), it is set on your `DataSource`'s connections while a call uses them, and put back
+afterwards. How long opening a connection may take is your pool's setting.
+
 ## Health and logs
 
 - Over HTTP, `GET /health/live` and `GET /health/ready` report the process and the database connection, with the
   pool's `max`, `inUse`, `waiting` and `queue` ([Remote HTTP](remote-http-oauth.md#health-checks)). They answer at
   once even under overload: readiness never waits for a connection. When the database is down or doesn't answer,
-  readiness is `503` within about 3 seconds. On stdio, `--validate` does the same job.
+  readiness is `503` within about 3 seconds, also when calls that hang hold every connection. On stdio, `--validate` does the same job.
 - Logs and [audit lines](audit.md) are JSON lines on stderr. `logging.level` sets the level.
 
 ## Metrics with OpenTelemetry

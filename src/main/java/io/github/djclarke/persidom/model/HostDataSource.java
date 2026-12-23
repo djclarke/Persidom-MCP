@@ -13,6 +13,8 @@
 package io.github.djclarke.persidom.model;
 
 import java.io.PrintWriter;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
@@ -23,21 +25,60 @@ import javax.sql.DataSource;
 /**
  * A host application's DataSource, whose every failure to connect is an {@link SQLException}. Some pools throw
  * runtime exceptions instead, for example once they are closed, which would reach an agent or a health check as an
- * internal error rather than a database one.
+ * internal error rather than a database one. While the server uses a connection, every wait for the database's answer
+ * is limited, as on the server's own connections ({@link BoundedConnector}); how long connecting may take is the host's
+ * to set.
+ *
+ * @param networkMillis the longest wait for an answer on a connection; 0 for no limit
  */
-record HostDataSource(DataSource host) implements DataSource {
+record HostDataSource(DataSource host, int networkMillis) implements DataSource {
 
     @FunctionalInterface
     private interface Source {
         Connection get() throws SQLException;
     }
 
-    private static Connection connect(Source source) throws SQLException {
+    private Connection connect(Source source) throws SQLException {
         try {
-            return source.get();
+            return limited(source.get());
         } catch (RuntimeException e) {
             throw new SQLException(e.getMessage() == null ? e.toString() : e.getMessage(), e);
         }
+    }
+
+    /** The connection with its waits limited, which goes back to the host with the network timeout it came with. */
+    private Connection limited(Connection c) throws SQLException {
+        if (networkMillis <= 0) {
+            return c;
+        }
+        int before;
+        try {
+            before = c.getNetworkTimeout();
+        } catch (SQLException | RuntimeException | AbstractMethodError e) {
+            return c; // its driver has no network timeouts
+        }
+        if (before > 0 && before <= networkMillis) {
+            return c;
+        }
+        BoundedConnector.limitWaits(c, networkMillis);
+        return (Connection) Proxy.newProxyInstance(HostDataSource.class.getClassLoader(),
+                new Class<?>[] {Connection.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("close") && !c.isClosed()) {
+                        try {
+                            c.setNetworkTimeout(Runnable::run, before);
+                        } catch (SQLException | RuntimeException e) {
+                            // the connection broke; closing it tells the host's pool
+                        }
+                    }
+                    if (method.getName().equals("equals")) {
+                        return proxy == args[0];
+                    }
+                    try {
+                        return method.invoke(c, args);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
     }
 
     @Override

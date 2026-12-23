@@ -402,6 +402,25 @@ alone would fail in the container, the CI build and production, so the hosted pa
 first, nothing changes on the way, as for the URL and the user. Considered and not chosen: the keychain reference alone
 (breaks hosting), and a separate local settings file (one more file to explain, and to keep out of git).
 
+### S34. UNAVAILABLE is its own error code
+
+*Built as proposed 2026-12-23 (roadmap [M18](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56), [#193](https://github.com/djclarke/Persidom-MCP/issues/193)), when Doug asked for the outage work.*
+A database that is down, hangs or accepts no changes gives `UNAVAILABLE`, not `DATABASE_ERROR` with a reason, and
+`retryAfterSeconds` grows with the outage, from 5 to 60 seconds.
+
+Why: the agent's action differs. It should tell the user and retry at most once later, instead of fixing its own query.
+The cost is one more code for clients that switch on codes. A fixed wait would have agents ask as often in the second
+hour of an outage as in its first minute.
+
+### S35. One answer for a read-only database or account
+
+*Built as proposed 2026-12-23 (roadmap [M20](roadmap.md#database-outages-and-maintenance-spec-server-definition-42-49-56), [#195](https://github.com/djclarke/Persidom-MCP/issues/195)), when Doug asked for the outage work.*
+A write refused because the database or the account is read-only gives `UNAVAILABLE` with `reason: read_only`, and one
+message that names both causes.
+
+Why: the database reports both with the same SQLState, 25006. Telling them apart needs SQL of each vendor, such as
+PostgreSQL's `pg_is_in_recovery()`. A check per platform can be added on request.
+
 ### Q13a. Multi-caller database identity
 
 *Decided for now, 2026-11-23.* One shared database account; any authenticated user can read whatever that account can

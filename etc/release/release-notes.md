@@ -45,6 +45,11 @@ Persidom MCP @VERSION@, built from @COMMIT@.
 - **Recovers from a database restart.** Dead connections are replaced and reads run again on a new one; in 0.1.0 the first
   call on each failed. `/health/ready` now answers within about 3 seconds, always in JSON, also when the database is down
   or hangs ([Health checks](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/remote-http-oauth.md#health-checks)).
+- **Clear answers during an outage.** While the database is down, hangs or is read-only, calls fail with `UNAVAILABLE`,
+  which tells the agent to inform the user, not to change its query. Later calls fail at once, and a database that hangs no
+  longer holds calls for ever. A write cut off as it commits says that its outcome is unknown and how to find out. In 0.1.0
+  these were all `DATABASE_ERROR`, and a read-only account was `PERMISSION_DENIED`, so change a program that relies on that
+  ([Database outages](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connections-and-monitoring.md#database-outages)).
 - **JVM settings.** Desktop bundles and container images come with memory settings, and
   [Running the JVM](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/running-the-jvm.md) helps you size your own.
 - **Fixed:** a container image packaged with `metrics: none` could not start.

@@ -35,7 +35,9 @@ public class ToolException extends RuntimeException {
         /** Write tools: the server's database account lacks the grant. */
         PERMISSION_DENIED,
         /** Every pooled database connection stayed in use for pool.waitSeconds; nothing ran (spec 5.6). */
-        BUSY
+        BUSY,
+        /** The database can't be reached, does not answer, or accepts no changes now (spec 4.2). */
+        UNAVAILABLE
     }
 
     private final Code code;
@@ -49,6 +51,12 @@ public class ToolException extends RuntimeException {
         super(message);
         this.code = code;
         this.details = details;
+    }
+
+    /** The same exception, with the failure behind it for the server's log. The agent never sees it. */
+    public ToolException causedBy(Throwable cause) {
+        initCause(cause);
+        return this;
     }
 
     public Code code() {
