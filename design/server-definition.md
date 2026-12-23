@@ -1833,7 +1833,8 @@ In a hurry, `maintenance: true` is enough.
 | Key | Rules |
 |---|---|
 | `maintenance` | `true`, `false` or the keys below. Wins when both sections are in force |
-| `throttle` | `maxCalls` is required |
+| `throttle` | `maxCalls`, `databaseTime` or both |
+| `databaseTime` | A lower budget of database time, for all callers and per caller (5.11) |
 | `from`, `until` | ISO-8601 with an offset or `Z`. A time without an offset is refused, because containers usually run in UTC. `until` must be after `from`. Compared with the server's own clock |
 | `block` | `all` refuses every call that uses the database. `writes` refuses only the write tools |
 | `message` | One line of plain text, at most 300 characters |
@@ -1891,7 +1892,7 @@ Mount the folder, never the single file. Kubernetes does not update a `subPath` 
 - **`from` and `until` are checked on every call,** so they take effect on time, not at the next read.
 - **On its own thread.** A network volume that hangs delays the next change, never a call.
 - **How long it takes.** About 5 seconds for a local file, plus the volume's own caching on a network volume. A ConfigMap is slower, often a minute or more: Kubernetes copies it to each pod [on the kubelet's periodic sync](https://kubernetes.io/docs/concepts/configuration/configmap/#mounted-configmaps-are-updated-automatically).
-- **Several instances.** Each reads its own path, so all must see the same file: one ConfigMap, or one shared folder. They don't change at the same moment: seconds apart with a shared folder, up to a minute or so with a ConfigMap. `maxCalls` is per instance, like `pool.max`: 4 instances at 2 allow 8 calls.
+- **Several instances.** Each reads its own path, so all must see the same file: one ConfigMap, or one shared folder. They don't change at the same moment: seconds apart with a shared folder, up to a minute or so with a ConfigMap. `maxCalls` and `databaseTime` are per instance, like `pool.max`: 4 instances at 2 allow 8 calls.
 
 #### 5.9.4 What changes
 
@@ -1907,7 +1908,7 @@ With `block: writes`, only write tools are refused. Reads, connections and the h
 
 **Throttle:** at most `maxCalls` calls use the database at once. The others wait as they do for a full pool (5.6), then get `BUSY` with `reason: throttled`. The waiting line shrinks to 4 for each allowed call, if `pool.queue` is higher. When the limit drops, running calls finish and no new one starts until the count is under it. `/health/ready` shows `maxCalls`.
 
-A throttle limits how many calls run at once, not how many run in a minute, so many fast calls can still add up. Slow queries are the usual cause of load, and this limits those.
+`maxCalls` limits how many calls run at once, not how many run in a minute, so many fast calls can still add up. `throttle.databaseTime` limits the total, as database time per minute (5.11).
 
 #### 5.9.5 When something is wrong
 
@@ -2014,6 +2015,71 @@ An acquired version above the applied one means that a change is waiting or was 
 **A live vault token.** Today the server revokes its token after startup, so none stays in memory (5.3.2). A server that polls needs a token it can renew, or an AppRole secret ID it can use more than once. The policy should allow reading that server's three paths and nothing else ([decision S57](decisions.md#s57-settings-from-a-vault)). A server that doesn't poll keeps today's behavior.
 
 **An embedded server** (5.8) takes only maintenance and throttling from the vault, because its host owns the pool and the login.
+
+### 5.11 Database time budget (*proposed 2026-12-23*, roadmap M28)
+
+A server can be given a budget of database time, such as 30 seconds in each minute. `pool.max` and `throttle.maxCalls` limit how many calls use the database at once, but thousands of fast calls can still follow each other. A limit on the number of calls would treat a 2 ms lookup like a 20 second report. Time covers both. Nothing here is built. What is settled is in [decision S61](decisions.md#s61-a-budget-of-database-time), and what is still open in [S61](open-questions.md#s61-details-of-the-database-time-budget).
+
+#### 5.11.1 Setting it
+
+The normal budget is in the definition, and is off unless set:
+
+```yaml
+limits:
+  databaseTime:
+    secondsPerMinute: 30              # for all callers together, in each instance
+    perCaller: 10                     # optional: the most one caller can use, in seconds per minute
+```
+
+The control file, or the vault's maintenance item (5.10), can lower it on a running server:
+
+```yaml
+throttle:
+  maxCalls: 2
+  databaseTime:
+    secondsPerMinute: 10
+    perCaller: 3
+  until: 2026-12-23T18:00:00-05:00
+```
+
+- **An operator can lower either number, or set one that the definition leaves off.** A number above the definition's has no effect, with a warning. Time already used still counts after a change.
+- **Set either number or both,** each more than 0. A `perCaller` above `secondsPerMinute` has no effect. To stop all calls, use maintenance.
+- **What the number means.** 60 seconds per minute is one connection busy all the time, on average. So a budget of `pool.max` x 60 or more never applies, and the server warns about it.
+- **The vault's config item can't set it.** That item can raise values, and this one is only ever lowered at run time.
+
+#### 5.11.2 What counts
+
+- **Counted:** running a statement, fetching its rows, and starting and committing a transaction, for reads and writes. It is measured in the server, so it includes the network and any wait for a lock. It is close to the load on the database, not equal to it.
+- **Not counted:** waiting for a connection, building the JSON, `list_entities` and `describe_entity`, an entity answered from the cache, and the server's own health checks.
+
+The times come from EclipseLink's profiling hook (`SessionProfiler`: its `StatementExecute`, `RowFetch` and `Transaction` timers). The query times in the metrics (5.5.1) can't be used: a query's time includes the queries inside it, so related rows would count twice. The hook does not see the few statements the runtime sends over JDBC itself, such as row history and change records, so those need their own timer. The hook needs no OpenTelemetry library, so a budget also works with `monitoring.metrics: none`.
+
+#### 5.11.3 When it runs out
+
+- **The budget refills steadily,** up to one minute's worth. At 30 seconds per minute, half a second comes back each second. After a quiet minute, a burst can use 30 seconds at once.
+- **A call starts while any budget is left,** because its cost isn't known until it has run. Its time is taken off as each statement ends, and running calls always finish. So the budget can go below zero, and new calls then wait for it to recover. The average holds, but one minute can go over.
+- **A call that can't start gets `BUSY` at once,** with `reason: time_budget`, or `caller_time_budget` for the caller's own share, and `retryAfterSeconds`, the time until there is budget again. The message says that nothing was read or changed. Such calls don't join the waiting line, where they would hold server threads.
+- **Checked again after waiting for a connection,** since others may have used the budget meanwhile. Maintenance is checked first.
+- **`/health/ready` stays `UP`.** The database is fine, and taking the instance away would move its load to the others.
+
+**Long queries.** With 10 seconds per minute, a report that takes 25 seconds runs, and then nobody can start a call for about 90 seconds. So keep `limits.queryTimeoutSeconds` well below the budget. `--validate` warns when it is higher. That timeout is per statement, so a call that runs several can take longer.
+
+**A share per caller.** `perCaller` stops one runaway agent before it uses everyone's budget. The caller is the one in the audit log: the token's subject, or its client id. Agents that share a service account share one share. Over stdio there is one caller, so set only `secondsPerMinute`. It differs from `rateLimits.perCaller` (5.4.6), which counts requests of any cost and answers `429`. As there, at most 100,000 callers are tracked, and past that a new caller has only the common budget.
+
+#### 5.11.4 Seeing it, and choosing a number
+
+- **Audit:** each `tool_call` line gets `dbMs`, its database time. The sum per `caller` or `tool` shows who is causing the load. A change from the control file is a `control_change` line (5.9.6).
+- **Metrics** (names proposed): `persidom.database.time`, the seconds used, by tool; `persidom.database.time.budget`, the limit in force; `persidom.database.time.available`, what is left, below zero after an overrun; and `BUSY` refusals by reason. None carries the caller, which would make a series per user.
+- **`/health/ready`** shows the budget and what is left of it.
+
+To choose a number, run without a budget first. Take the seconds used in the busiest normal minute, from the metric or from `dbMs`, and set the budget to about twice that. `dbMs` and the metric are there with or without a budget.
+
+#### 5.11.5 What it doesn't do
+
+- **Each instance counts on its own,** like every limit here. For a total of 60 seconds over 3 instances, set 20 on each. With uneven traffic, one can run out while another has budget left.
+- **A restart starts a full budget.**
+- **No daily or monthly quotas.** They need a store that all instances share and that survives a restart ([H9](roadmap.md#http-and-oauth-spec-server-definition-54)).
+- **It limits this server only.** For a hard limit on the database account, use what the database offers, such as a connection limit.
 
 ## 6. Validation at startup
 
