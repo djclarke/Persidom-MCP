@@ -1342,8 +1342,8 @@ before the first answer, and a user can judge a working server better than a lis
   agents should answer, and tenants. The answer is the go-ahead.
 - **No longer asked:** whether the rows are real (the message says who sees them, and that a test copy is best), where the
   files go, the title, each entity's kind, each collection and its owner, and what a test should pin.
-- **Personal and payment data is masked by the skill,** with `--personal-handling masked`, and named. *Proposed, waiting for
-  Doug.* `init` itself still shows it ([S54](#s54-sensitive-columns-are-mapped-and-hidden-by-default)). Why: showing it was
+- **Personal and payment data is masked by the skill,** with `--personal-handling masked`, and named (decided by
+  Doug, 2026-12-24). `init` itself still shows it ([S54](#s54-sensitive-columns-are-mapped-and-hidden-by-default)). Why: showing it was
   safe only while the skill insisted on an answer, and a wrong guess should hide a value rather than expose one.
 - **A write is one plan for one yes,** already tried as a dry run, instead of agreeing on each step for each entity.
 - **Still asked, on purpose:** multitenancy, once; the key of a table without one; whether other applications increase the
