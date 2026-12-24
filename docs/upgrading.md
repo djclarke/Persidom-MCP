@@ -135,6 +135,9 @@ These changes affect programs and agents that call the tools:
 
 Also check these on an existing definition:
 
+- `init` now leaves a repeated table prefix out of entity names, so generating again from a `selection.yaml` can name an
+  entity `Customer` that was `CrmCustomer`. The definition you have keeps its names
+  ([Table name prefixes](building-a-definition.md#table-name-prefixes)).
 - Mark what is `NOT NULL` in the database ([below](#mark-what-every-row-has)).
 - Run `edit sensitive` to review columns that may hold passwords, tokens or keys. Only `init` hides them by itself
   ([Sensitive columns](sensitive-columns.md)).

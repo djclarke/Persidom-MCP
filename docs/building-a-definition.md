@@ -343,6 +343,8 @@ defs/sales/
 - One entity per table, each in its own mapping file, `model/<Entity>.xml`. `ORDER_LINE` becomes `OrderLine` in
   `model/OrderLine.xml`, and columns become `lowerCamel` attributes. Names are not singularized, so `ORDERS` becomes
   `Orders` until you rename it. See [The model folder](#the-model-folder).
+- A prefix that the table names repeat, such as `CRM_` or `tbl`, is not in the entity names. See
+  [Table name prefixes](#table-name-prefixes).
 - A name the database finds only in quotes (`"BlogPost"` on PostgreSQL, `max-access`, a reserved word such as `order`)
   is quoted in the mapping, and works like any other. A name with a dot or a quote inside it can't be mapped: that
   column or table is not mapped, with a warning.
@@ -364,6 +366,32 @@ defs/sales/
   [Passwords, tokens and personal data](#passwords-tokens-and-personal-data).
 - On MariaDB and MySQL, unsigned integers get a type that holds every value. See
   [MariaDB and MySQL](connections-and-monitoring.md#mariadb-and-mysql).
+
+### Table name prefixes
+
+Many databases start their table names with the acronym of an application. It doesn't say what a table holds, so when
+two or more of the selected tables share one, `init` leaves it out of the entity names. The mapping keeps the real table
+name, and the `init` output and the README say which prefixes were left out.
+
+| Tables | Entities |
+|---|---|
+| `CRM_CUSTOMER`, `CRM_ORDER_LINE` | `Customer`, `OrderLine` |
+| `tblCustomer`, `tblOrder` | `Customer`, `Order` |
+| `crm_customer`, `crm_contact`, `hr_employee`, `hr_job`, `product` | `Customer`, `Contact`, `Employee`, `Job`, `Product` |
+
+An entity keeps the prefix when:
+
+- **Leaving it out would make a duplicate.** `ap_invoice` and `ar_invoice` become `ApInvoice` and `ArInvoice`, while
+  `ap_supplier` still becomes `Supplier`.
+- **The prefix is a word**, as in `order_line` and `order_status`, or `job_title` and `job_history`. `init` takes a prefix for
+  an acronym when it has up to four letters (five without a vowel, such as `QRTZ`) and is not in its list of short words.
+- **The prefix names something itself.** There is a table with that name (`cdef` beside `cdef_items`), or one of its tables is a
+  header or a link (`po_header`, `eca_to_contact`).
+- **The rest is not a usable name:** a single character, one that starts with a digit (`crm_2024_sales`), only `line` or
+  `detail`, or a word JPQL can't read as an entity, such as `set` or `union`.
+
+To change a name, use `edit rename-entity`: `rename-entity Customer CrmCustomer`. A longer prefix, such as a product's
+name in `icinga_host`, stays until you rename the entity.
 
 ### Tables without a primary key
 

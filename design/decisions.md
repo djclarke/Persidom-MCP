@@ -1314,7 +1314,7 @@ Why: Eclipse trademark policy (section 4.6) does not allow an Eclipse project na
 
 ### S58. A new definition starts with the short path
 
-*What is asked and defaulted changed on 2026-12-24, in [S63](#s63-the-skill-decides-by-default-and-asks-little).*
+*What is asked and defaulted changed on 2026-12-24, in [S64](#s64-the-skill-decides-by-default-and-asks-little).*
 
 *Built 2026-12-23 (roadmap SK4, [#243](https://github.com/djclarke/Persidom-MCP/issues/243)).* For a new definition, the
 skill asks what only the user knows, builds the whole read-only model with safe defaults, and shows it once to accept or
@@ -1333,7 +1333,7 @@ correct. The walk through one entity at a time stays, for users who ask for it, 
 Why: on Chinook's nine sales tables the full walk asks about 45 things before the server is finished. The short path asks 9
 before the first answer, and a user can judge a working server better than a list of questions about one.
 
-### S63. The skill decides by default, and asks little
+### S64. The skill decides by default, and asks little
 
 *Asked for by Doug, 2026-12-24: do as much as possible with defaults, and let the user customize.* It extends
 [the short path](#s58-a-new-definition-starts-with-the-short-path) to everything the skill does.
@@ -1367,6 +1367,25 @@ sample sales database from SQL files in the runtime JAR, and the skill offers it
 
 Why: someone who installs only the skill needed a database, an account and a driver before anything worked. Shipping a
 finished sample definition instead would show a running server, but not what the skill does.
+
+### S63. Entity names leave out a repeated table prefix
+
+*Decided and built 2026-12-24, asked for by Doug.* When two or more selected tables start with the same acronym
+(`CRM_CUSTOMER`, `CRM_ORDER`), `init` leaves it out of the entity names, without asking. A table whose shorter name would
+be a duplicate keeps its prefix. The mapping always holds the real table name, and `edit rename-entity` changes any name.
+The [user guide](../docs/building-a-definition.md#table-name-prefixes) has the rules.
+
+Choices within it:
+
+- **Only the tables that collide keep the prefix,** not every table that has it: `ApInvoice` and `ArInvoice`, but `Supplier`.
+- **Words stay.** `order_line` and `order_status` are about orders. No rule tells `crm` from `job`, so the generator has a
+  list of short words, and a word of five letters or more counts as one. A wrong guess costs one `rename-entity`.
+- **A longer name used as a prefix stays** (`icinga_host`), because it can't be told from `customer_note`.
+- **One prefix per table.** `ACT_RU_TASK` becomes `RuTask`.
+- **Columns are not changed.** Some schemas start every column with an abbreviation of its table (`rev_id` and
+  `rev_timestamp` in MediaWiki's `revision`). That is a separate question.
+
+Why: the prefix names the application, not the data, and agents and people read the entity name in every tool.
 
 ### C. The skill is named create-mcp-for-database
 

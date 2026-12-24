@@ -4,7 +4,7 @@ Simplify the model yourself, then show the result once. Start with the columns t
 
 | Situation | Operation |
 |---|---|
-| Plural or cryptic table names (`Orders`, `TblCust`) | `rename-entity Orders Order` (also updates the JPQL of named queries and renames write files) |
+| Plural or cryptic entity names (`Orders`, `Cust`). `init` already left out acronym prefixes that tables share (`CRM_`, `tbl`), so don't ask about those | `rename-entity Orders Order` (also updates the JPQL of named queries and renames write files) |
 | Column names agents will not understand | `rename-attribute Customer custNm name` |
 | A collection agents need with its parent, that `init` did not map (a customer's orders) | `add-inverse Order customer` (see `references/relationships.md`) |
 | A collection that turns out not to be needed | `remove-attribute Order orderLines` |

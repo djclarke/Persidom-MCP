@@ -210,6 +210,9 @@ public final class InitCommand {
                 }
                 out.println("Wrote " + dir);
                 out.println("  entities: " + String.join(", ", model.entities().keySet()));
+                if (!result.droppedPrefixes().isEmpty()) {
+                    out.println("  table prefixes not in entity names: " + String.join(", ", result.droppedPrefixes()));
+                }
                 out.println("  relationships: " + result.relationships().size());
                 out.println("  tools: " + tools.tools().size());
                 out.println("  key generation (how a create gets each key; check before enabling creates):");
