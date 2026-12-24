@@ -160,7 +160,7 @@ class GeneratorTest {
                 "the definition records its selection");
 
         try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(n -> null).load(out))) {
-            assertEquals(Set.of("AChild", "AParent", "BOther", "Link", "VSummary"), model.entities().keySet());
+            assertEquals(Set.of("Child", "Parent", "BOther", "Link", "VSummary"), model.entities().keySet());
             ToolService tools = new ToolService(model);
             Map<?, ?> link = (Map<?, ?>) tools.call("find_entity", Map.of("entity", "Link",
                     "id", Map.of("aId", 2, "bId", 100), "depth", 1)).get("item");
@@ -170,7 +170,7 @@ class GeneratorTest {
             assertFalse(orm.contains("<one-to-many"), orm);
             assertTrue(Files.readString(out.resolve("README.md")).contains("Association tables, mapped as entities "
                     + "with a to-one relationship for each foreign key: Link (PUBLIC.LINK, also holds NOTE)"));
-            List<?> children = (List<?>) tools.call("query_entities", Map.of("entity", "AChild",
+            List<?> children = (List<?>) tools.call("query_entities", Map.of("entity", "Child",
                     "filter", Map.of("path", "parent.name", "op", "eq", "value", "p1"))).get("items");
             assertEquals(2, children.size());
             List<?> summary = (List<?>) tools.call("query_entities", Map.of("entity", "VSummary",
@@ -232,6 +232,22 @@ class GeneratorTest {
     }
 
     @Test
+    void aRepeatedTablePrefixIsNotInTheEntityNames() throws Exception {
+        String url = unique("prefixes", "CREATE TABLE CRM_ORDER (ID INT PRIMARY KEY); CREATE TABLE CRM_ORDER_LINE "
+                + "(ID INT PRIMARY KEY, CRM_ORDER_ID INT NOT NULL REFERENCES CRM_ORDER(ID)); INSERT INTO CRM_ORDER VALUES (1);"
+                + "INSERT INTO CRM_ORDER_LINE VALUES (2, 1);");
+        Path out = dir.resolve("prefixes");
+        assertEquals(0, init("--url", url, "--user", "sa", "--out", out.toString(), "--include", "CRM_*"));
+        assertTrue(Files.readString(out.resolve("model/OrderLine.xml")).contains("<table name=\"CRM_ORDER_LINE\"/>"));
+        assertTrue(Files.readString(out.resolve("README.md")).contains("a prefix that the table names repeat: CRM (2 tables)."));
+        edit(out, "add-query", "Order", "all_orders", "select o from Order o join fetch o.orderLines");
+        try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(Map.<String, String>of()::get).load(out))) {
+            assertEquals(1, ((List<?>) new ToolService(model).call("query_entities", Map.of("entity", "Order",
+                    "select", List.of("id", "orderLines.id"))).get("items")).size());
+        }
+    }
+
+    @Test
     void versionColumnsNamedInTheSelection() throws Exception {
         Path sel = dir.resolve("versions.yaml");
         Files.writeString(sel, """
@@ -243,7 +259,7 @@ class GeneratorTest {
         String orm = TestModels.read(out);
         assertTrue(orm.matches("(?s).*<version attribute-type=\"Integer\" name=\"v\"><column name=\"V\"( nullable=\"false\")?/>"
                 + "</version>.*"), orm);
-        assertTrue(Files.readString(out.resolve("README.md")).contains("Optimistic lock versions: AChild.v"));
+        assertTrue(Files.readString(out.resolve("README.md")).contains("Optimistic lock versions: Child.v"));
 
         Files.writeString(sel, "tables: [A_PARENT, A_CHILD]\nversions: { A_CHILD: NAME_MISSING }\n");
         assertEquals(1, init("--url", MEM, "--user", "sa", "--out", dir.resolve("bad").toString(),
@@ -525,49 +541,49 @@ class GeneratorTest {
         String readme = Files.readString(out.resolve("README.md"));
         assertFalse(readme.contains("Warnings:"), readme);
         assertEquals(Map.of(), TableSelection.load(out.resolve(TableSelection.FILE)).keys());
-        String party = Files.readString(out.resolve("model/UqParty.xml"));
+        String party = Files.readString(out.resolve("model/Party.xml"));
         assertTrue(party.matches("(?s).*<id [^>]*name=\"code\".*"), party);
 
-        edit(out, "add-query", "UqParty", "parties", "select p from UqParty p", "--graph", "name,uqPhones");
+        edit(out, "add-query", "Party", "parties", "select p from Party p", "--graph", "name,phones");
 
         // Writes take the foreign key's value from the row that the key names.
-        edit(out, "set-kind", "UqInvoice,UqCard,UqPhone", "writable");
-        for (String e : List.of("UqInvoice", "UqCard", "UqPhone")) {
+        edit(out, "set-kind", "Invoice,Card,Phone", "writable");
+        for (String e : List.of("Invoice", "Card", "Phone")) {
             edit(out, "lock-changed", e);
         }
-        Files.writeString(out.resolve("model/UqInvoice.move_write.yaml"), """
+        Files.writeString(out.resolve("model/Invoice.move_write.yaml"), """
                 name: move_invoice
                 description: Changes who an invoice is for
                 action: update
                 set: { party: {}, payer: {} }
                 """);
-        Files.writeString(out.resolve("model/UqCard.move_write.yaml"), """
+        Files.writeString(out.resolve("model/Card.move_write.yaml"), """
                 name: move_card
                 description: Changes a card's account
                 action: update
                 set: { account: {} }
                 """);
-        Files.writeString(out.resolve("model/UqPhone.add_write.yaml"), """
+        Files.writeString(out.resolve("model/Phone.add_write.yaml"), """
                 name: add_phone
                 description: Adds a phone
                 action: create
                 set: { num: {} }
                 """);
         Files.writeString(out.resolve("persidom.yaml"), Files.readString(out.resolve("persidom.yaml"))
-                + "tools:\n  writes: { UqInvoice: [update], UqCard: [update], UqPhone: [create] }\n");
+                + "tools:\n  writes: { Invoice: [update], Card: [update], Phone: [create] }\n");
         try (Connection c = DriverManager.getConnection(url, "sa", ""); Statement s = c.createStatement()) {
             s.execute("INSERT INTO UQ_PARTY(CODE, ID, NAME) VALUES ('BETA', 8, 'Beta')");
             s.execute("INSERT INTO UQ_ACCOUNT VALUES (5, 8)");
             try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(n -> null).load(out))) {
                 ToolService tools = new ToolService(model);
-                assertEquals("Acme", nested(tools, "UqInvoice", 1, "party").get("name"));
-                assertEquals("Acme", nested(tools, "UqAlias", 1, "partyCode").get("name"));
-                assertEquals(3, ((Number) nested(tools, "UqCard", 4, "account").get("id")).intValue());
-                Map<?, ?> shallow = (Map<?, ?>) tools.call("find_entity", Map.of("entity", "UqInvoice", "id", 1,
+                assertEquals("Acme", nested(tools, "Invoice", 1, "party").get("name"));
+                assertEquals("Acme", nested(tools, "Alias", 1, "partyCode").get("name"));
+                assertEquals(3, ((Number) nested(tools, "Card", 4, "account").get("id")).intValue());
+                Map<?, ?> shallow = (Map<?, ?>) tools.call("find_entity", Map.of("entity", "Invoice", "id", 1,
                         "depth", 0)).get("item");
                 assertEquals(Map.of("code", "ACME"), shallow.get("party"), "a reference is the target's key");
                 assertTrue(tools.call("query_parties", Map.of()).toString().contains("num=555"), "its collection");
-                assertEquals(1, ((List<?>) tools.call("query_entities", Map.of("entity", "UqInvoice", "filter",
+                assertEquals(1, ((List<?>) tools.call("query_entities", Map.of("entity", "Invoice", "filter",
                         Map.of("path", "party.code", "op", "eq", "value", "ACME"))).get("items")).size());
 
                 Map<String, Object> change = new java.util.HashMap<>(Map.of("id", 1, "party", "BETA", "payer", "ACME"));
@@ -590,10 +606,10 @@ class GeneratorTest {
 
         // The column a relationship refers to stays; unlinking gives the foreign key that column's type.
         DefinitionException refused = assertThrows(DefinitionException.class,
-                () -> ModelEditor.read(out.resolve("model")).removeAttribute("UqParty", "id", false));
-        assertTrue(refused.getMessage().contains("refers to UqParty.id"), refused.getMessage());
-        edit(out, "unlink", "UqAlias", "old");
-        String alias = Files.readString(out.resolve("model/UqAlias.xml"));
+                () -> ModelEditor.read(out.resolve("model")).removeAttribute("Party", "id", false));
+        assertTrue(refused.getMessage().contains("refers to Party.id"), refused.getMessage());
+        edit(out, "unlink", "Alias", "old");
+        String alias = Files.readString(out.resolve("model/Alias.xml"));
         assertTrue(alias.contains("name=\"oldId\"") && alias.contains("attribute-type=\"Integer\" name=\"oldId\""), alias);
     }
 
@@ -610,13 +626,13 @@ class GeneratorTest {
         assertTrue(readme.contains("PUBLIC.UQ_NOKEY (BASE TABLE) has no primary key; not mapped. To map it, name the column or "
                 + "columns that identify a row under 'keys' in the selection (unique and never null: ID)"), readme);
         assertTrue(readme.contains("-> UQ_NOKEY is to a table that is not mapped"), readme);
-        assertFalse(Files.exists(out.resolve("model/UqNokey.xml")));
+        assertFalse(Files.exists(out.resolve("model/Nokey.xml")));
 
         Path sel = dir.resolve("named.yaml");
         Files.writeString(sel, "include: ['*']\nkeys: { uq_nokey: [id] }\n");
         assertEquals(0, init("--url", url, "--user", "sa", "--out", out.toString(), "--force", "--selection",
                 sel.toString()));
-        assertTrue(Files.readString(out.resolve("model/UqChild.xml")).contains("referenced-column-name=\"ID\""));
+        assertTrue(Files.readString(out.resolve("model/Child.xml")).contains("referenced-column-name=\"ID\""));
     }
 
     @Test
@@ -626,7 +642,7 @@ class GeneratorTest {
                 + "LOGIN VARCHAR(40) REFERENCES UQ_LOGIN(ACCESS_TOKEN));");
         Path out = dir.resolve("token");
         assertEquals(0, init("--url", url, "--user", "sa", "--out", out.toString(), "--include", "UQ_*"));
-        String visit = Files.readString(out.resolve("model/UqVisit.xml"));
+        String visit = Files.readString(out.resolve("model/Visit.xml"));
         assertFalse(visit.contains("many-to-one"));
         // It holds the token itself, so it is handled like the token, whatever its own name is.
         assertTrue(visit.matches("(?s).*name=\"login\"><column name=\"LOGIN\"/>\\s*<property name=\"mcp.visibility\" "
@@ -637,8 +653,8 @@ class GeneratorTest {
         Path without = dir.resolve("token-not-mapped");
         assertEquals(0, init("--url", url, "--user", "sa", "--out", without.toString(), "--include", "UQ_*",
                 "--sensitive-handling", "not-mapped"));
-        assertFalse(Files.readString(without.resolve("model/UqLogin.xml")).contains("TOKEN"));
-        assertFalse(Files.readString(without.resolve("model/UqVisit.xml")).contains("LOGIN\"/>"));
+        assertFalse(Files.readString(without.resolve("model/Login.xml")).contains("TOKEN"));
+        assertFalse(Files.readString(without.resolve("model/Visit.xml")).contains("LOGIN\"/>"));
     }
 
     /** EclipseLink refuses a one-column foreign key to an entity with a key of several columns. */
@@ -658,7 +674,7 @@ class GeneratorTest {
         assertEquals(Map.of(), TableSelection.load(out.resolve(TableSelection.FILE)).keys());
         try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(n -> null).load(out))) {
             Map<?, ?> bill = (Map<?, ?>) new ToolService(model).call("find_entity",
-                    Map.of("entity", "UqBill", "id", 1, "depth", 1)).get("item");
+                    Map.of("entity", "Bill", "id", 1, "depth", 1)).get("item");
             assertEquals(10, ((Number) bill.get("entityId")).intValue(), bill.toString());
             assertEquals(List.of("B"), bill.values().stream().filter(Map.class::isInstance)
                     .map(e -> ((Map<?, ?>) e).get("name")).map(String::valueOf).sorted().toList(), bill.toString());
@@ -669,7 +685,7 @@ class GeneratorTest {
         Files.writeString(sel, "include: ['*']\nkeys: { UQ_ENTITY: [ID] }\n");
         assertEquals(0, init("--url", url, "--user", "sa", "--out", out.toString(), "--force", "--selection",
                 sel.toString()));
-        assertTrue(Files.readString(out.resolve("model/UqBill.xml")).contains("referenced-column-name=\"ID\""));
+        assertTrue(Files.readString(out.resolve("model/Bill.xml")).contains("referenced-column-name=\"ID\""));
     }
 
     @Test

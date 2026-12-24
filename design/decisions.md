@@ -1347,6 +1347,25 @@ sample sales database from SQL files in the runtime JAR, and the skill offers it
 Why: someone who installs only the skill needed a database, an account and a driver before anything worked. Shipping a
 finished sample definition instead would show a running server, but not what the skill does.
 
+### S63. Entity names leave out a repeated table prefix
+
+*Decided and built 2026-12-24, asked for by Doug.* When two or more selected tables start with the same acronym
+(`CRM_CUSTOMER`, `CRM_ORDER`), `init` leaves it out of the entity names, without asking. A table whose shorter name would
+be a duplicate keeps its prefix. The mapping always holds the real table name, and `edit rename-entity` changes any name.
+The [user guide](../docs/building-a-definition.md#table-name-prefixes) has the rules.
+
+Choices within it:
+
+- **Only the tables that collide keep the prefix,** not every table that has it: `ApInvoice` and `ArInvoice`, but `Supplier`.
+- **Words stay.** `order_line` and `order_status` are about orders. No rule tells `crm` from `job`, so the generator has a
+  list of short words, and a word of five letters or more counts as one. A wrong guess costs one `rename-entity`.
+- **A longer name used as a prefix stays** (`icinga_host`), because it can't be told from `customer_note`.
+- **One prefix per table.** `ACT_RU_TASK` becomes `RuTask`.
+- **Columns are not changed.** Some schemas start every column with an abbreviation of its table (`rev_id` and
+  `rev_timestamp` in MediaWiki's `revision`). That is a separate question.
+
+Why: the prefix names the application, not the data, and agents and people read the entity name in every tool.
+
 ### C. The skill is named create-mcp-for-database
 
 *Decided 2026-12-23 (Doug), [#246](https://github.com/djclarke/Persidom-MCP/issues/246).* The design-time skill is
