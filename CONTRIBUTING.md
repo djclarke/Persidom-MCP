@@ -107,6 +107,9 @@ folder on the `gh-pages` branch, with a version picker on every page.
 The site opens on `latest` once a release exists, and on the draft until then. Nothing on `gh-pages` is edited by
 hand.
 
+Pages carry a Google Analytics tag (`extra.analytics` in `mkdocs.yml`), which counts page views and searches. The tag is
+built into each version, so a version published before it was added has none until it is republished.
+
 ### Publishing a version (committers)
 
 Publishing the docs is automatic: the tag `v<version>` that publishing a release creates starts the docs workflow,

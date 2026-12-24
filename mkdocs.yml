@@ -52,6 +52,9 @@ hooks:
   - etc/docs/hooks.py
 
 extra:
+  analytics:                          # page views and searches on the published site, in Google Analytics
+    provider: google
+    property: G-QVMP544CV6            # shared with dcdconsulting.ca; filter by hostname djclarke.github.io
   draft: !ENV [DOCS_DRAFT, false]     # true for the build of main, which shows a draft banner
   version:
     provider: mike
