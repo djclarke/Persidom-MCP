@@ -1607,6 +1607,9 @@ no title, so add one that says what the data is (<a href="../building-a-definiti
 </ul>
 <p>Also check these on an existing definition:</p>
 <ul>
+<li><code>init</code> now leaves a repeated table prefix out of entity names, so generating again from a <code>selection.yaml</code> can name an
+  entity <code>Customer</code> that was <code>CrmCustomer</code>. The definition you have keeps its names
+  (<a href="../building-a-definition/#table-name-prefixes">Table name prefixes</a>).</li>
 <li>Mark what is <code>NOT NULL</code> in the database (<a href="#mark-what-every-row-has">below</a>).</li>
 <li>Run <code>edit sensitive</code> to review columns that may hold passwords, tokens or keys. Only <code>init</code> hides them by itself
   (<a href="../sensitive-columns/">Sensitive columns</a>).</li>

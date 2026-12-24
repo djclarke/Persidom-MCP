@@ -638,6 +638,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#table-name-prefixes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Table name prefixes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#tables-without-a-primary-key" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1724,6 +1735,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#table-name-prefixes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Table name prefixes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#tables-without-a-primary-key" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2305,6 +2327,8 @@ later.</p>
 <li>One entity per table, each in its own mapping file, <code>model/&lt;Entity&gt;.xml</code>. <code>ORDER_LINE</code> becomes <code>OrderLine</code> in
   <code>model/OrderLine.xml</code>, and columns become <code>lowerCamel</code> attributes. Names are not singularized, so <code>ORDERS</code> becomes
   <code>Orders</code> until you rename it. See <a href="#the-model-folder">The model folder</a>.</li>
+<li>A prefix that the table names repeat, such as <code>CRM_</code> or <code>tbl</code>, is not in the entity names. See
+  <a href="#table-name-prefixes">Table name prefixes</a>.</li>
 <li>A name the database finds only in quotes (<code>"BlogPost"</code> on PostgreSQL, <code>max-access</code>, a reserved word such as <code>order</code>)
   is quoted in the mapping, and works like any other. A name with a dot or a quote inside it can't be mapped: that
   column or table is not mapped, with a warning.</li>
@@ -2327,6 +2351,45 @@ later.</p>
 <li>On MariaDB and MySQL, unsigned integers get a type that holds every value. See
   <a href="../connections-and-monitoring/#mariadb-and-mysql">MariaDB and MySQL</a>.</li>
 </ul>
+<h3 id="table-name-prefixes">Table name prefixes<a class="headerlink" href="#table-name-prefixes" title="Permanent link">&para;</a></h3>
+<p>Many databases start their table names with the acronym of an application. It doesn't say what a table holds, so when
+two or more of the selected tables share one, <code>init</code> leaves it out of the entity names. The mapping keeps the real table
+name, and the <code>init</code> output and the README say which prefixes were left out.</p>
+<table>
+<thead>
+<tr>
+<th>Tables</th>
+<th>Entities</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CRM_CUSTOMER</code>, <code>CRM_ORDER_LINE</code></td>
+<td><code>Customer</code>, <code>OrderLine</code></td>
+</tr>
+<tr>
+<td><code>tblCustomer</code>, <code>tblOrder</code></td>
+<td><code>Customer</code>, <code>Order</code></td>
+</tr>
+<tr>
+<td><code>crm_customer</code>, <code>crm_contact</code>, <code>hr_employee</code>, <code>hr_job</code>, <code>product</code></td>
+<td><code>Customer</code>, <code>Contact</code>, <code>Employee</code>, <code>Job</code>, <code>Product</code></td>
+</tr>
+</tbody>
+</table>
+<p>An entity keeps the prefix when:</p>
+<ul>
+<li><strong>Leaving it out would make a duplicate.</strong> <code>ap_invoice</code> and <code>ar_invoice</code> become <code>ApInvoice</code> and <code>ArInvoice</code>, while
+  <code>ap_supplier</code> still becomes <code>Supplier</code>.</li>
+<li><strong>The prefix is a word</strong>, as in <code>order_line</code> and <code>order_status</code>, or <code>job_title</code> and <code>job_history</code>. <code>init</code> takes a prefix for
+  an acronym when it has up to four letters (five without a vowel, such as <code>QRTZ</code>) and is not in its list of short words.</li>
+<li><strong>The prefix names something itself.</strong> There is a table with that name (<code>cdef</code> beside <code>cdef_items</code>), or one of its tables is a
+  header or a link (<code>po_header</code>, <code>eca_to_contact</code>).</li>
+<li><strong>The rest is not a usable name:</strong> a single character, one that starts with a digit (<code>crm_2024_sales</code>), only <code>line</code> or
+  <code>detail</code>, or a word JPQL can't read as an entity, such as <code>set</code> or <code>union</code>.</li>
+</ul>
+<p>To change a name, use <code>edit rename-entity</code>: <code>rename-entity Customer CrmCustomer</code>. A longer prefix, such as a product's
+name in <code>icinga_host</code>, stays until you rename the entity.</p>
 <h3 id="tables-without-a-primary-key">Tables without a primary key<a class="headerlink" href="#tables-without-a-primary-key" title="Permanent link">&para;</a></h3>
 <p>Every entity needs a unique identifier, and only you can say what identifies a row when the database doesn't. So <code>init</code>
 doesn't map a table or view that declares no primary key. It warns, and lists the columns that are unique and never
