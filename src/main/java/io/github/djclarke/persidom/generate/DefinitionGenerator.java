@@ -63,11 +63,12 @@ public final class DefinitionGenerator {
      * @param notMapped sensitive columns and tables that are not mapped
      * @param personal mapped attributes that look like personal or payment data
      * @param noCreates entities agents can't create, each with the unmapped columns that need a value
+     * @param droppedPrefixes table name prefixes that the entity names leave out, each with its number of tables
      */
     public record Result(Path directory, Map<String, String> entities, List<String> relationships,
                          Map<String, String> keys, List<String> warnings,
                          List<String> protectedAttributes, List<String> notMapped, List<String> personal,
-                         Map<String, List<String>> noCreates) {
+                         Map<String, List<String>> noCreates, List<String> droppedPrefixes) {
     }
 
     private final SchemaModel schema;
@@ -80,6 +81,8 @@ public final class DefinitionGenerator {
     private final List<String> oneWay = new ArrayList<>();
     /** Tables whose key is made of foreign keys only, such as PLAYLIST_TRACK. */
     private final List<String> associations = new ArrayList<>();
+    /** Table name prefixes that the entity names leave out, each with its number of tables. */
+    private final List<String> droppedPrefixes = new ArrayList<>();
     /** Entity to how its key is generated and why, for the README and the command's summary (G1). */
     private final Map<String, String> keyNotes = new LinkedHashMap<>();
 
@@ -127,7 +130,8 @@ public final class DefinitionGenerator {
                     + "Re-run init with --selection " + TableSelection.FILE + " to regenerate.\n" + selection.toYaml());
             Files.writeString(dir.resolve("README.md"), readme(mapping));
             return new Result(dir, mapping.entityTables(), mapping.relationships(), keyNotes, List.copyOf(warnings),
-                    List.copyOf(protectedAttributes), List.copyOf(notMapped), List.copyOf(personal), noCreates);
+                    List.copyOf(protectedAttributes), List.copyOf(notMapped), List.copyOf(personal), noCreates,
+                    List.copyOf(droppedPrefixes));
         } catch (IOException e) {
             throw new DefinitionException("Cannot write " + dir + ": " + e.getMessage(), e);
         }
@@ -238,8 +242,7 @@ public final class DefinitionGenerator {
     private Mapping map() {
         checkRules();
         String pkg = javaPackage(options.name());
-        Map<String, EntityPlan> byTable = new LinkedHashMap<>();
-        Set<String> entityNames = new HashSet<>();
+        List<SchemaModel.Table> mapped = new ArrayList<>();
         for (SchemaModel.Table t : schema.tables()) {
             if (t.primaryKey().isEmpty()) {
                 continue; // warned by the reader
@@ -257,8 +260,14 @@ public final class DefinitionGenerator {
                 warnings.add(unmappable);
                 continue;
             }
-            String entity = unique(upperCamel(t.name()), entityNames, t.schema() == null ? "2" : upperCamel(t.schema()));
-            byTable.put(t.qualifiedName(), new EntityPlan(t, entity, new HashSet<>(), new ArrayList<>()));
+            mapped.add(t);
+        }
+        EntityNames.Result entityNames = EntityNames.of(schema.tables(), mapped);
+        entityNames.dropped().forEach((prefix, n) -> droppedPrefixes.add(prefix + " (" + n + (n == 1 ? " table)" : " tables)")));
+        Map<String, EntityPlan> byTable = new LinkedHashMap<>();
+        for (SchemaModel.Table t : mapped) {
+            byTable.put(t.qualifiedName(), new EntityPlan(t, entityNames.byTable().get(t.qualifiedName()), new HashSet<>(),
+                    new ArrayList<>()));
         }
 
         // Relationships first, so foreign key columns that become relationships are not also basic attributes.
@@ -843,6 +852,10 @@ public final class DefinitionGenerator {
                 .append(" tables (see `selection.yaml`). Review the mappings in `model/` (one file per entity) before use.\n\n");
         r.append("| Entity | Table |\n|---|---|\n");
         m.entityTables().forEach((e, t) -> r.append("| ").append(e).append(" | ").append(t).append(" |\n"));
+        if (!droppedPrefixes.isEmpty()) {
+            r.append("\nEntity names leave out a prefix that the table names repeat: ")
+                    .append(String.join(", ", droppedPrefixes)).append(".\n");
+        }
         if (!m.relationships().isEmpty()) {
             r.append("\nRelationships from foreign keys:\n\n");
             m.relationships().forEach(rel -> r.append("- ").append(rel).append('\n'));
@@ -949,7 +962,7 @@ public final class DefinitionGenerator {
     }
 
     /** {@code name}, or {@code name + suffix}, {@code name + suffix + 2}, ... whichever is free; reserves it. */
-    private static String unique(String name, Set<String> taken, String suffix) {
+    static String unique(String name, Set<String> taken, String suffix) {
         String n = name;
         for (int i = 1; !taken.add(n); i++) {
             n = name + suffix + (i == 1 ? "" : String.valueOf(i));

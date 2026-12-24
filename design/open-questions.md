@@ -123,7 +123,8 @@ A `plugins/` folder like `drivers/` ([server-definition 5.3](server-definition.m
 ### Q8 and S8. Naming
 
 How to derive entity and attribute names from table and column names. *Proposed, and as built in `init`:* `UpperCamel`
-entities and `lowerCamel` attributes, no singularization; the design-time skill proposes renames
+entities, without a repeated table prefix ([S63](decisions.md#s63-entity-names-leave-out-a-repeated-table-prefix)), and
+`lowerCamel` attributes, no singularization; the design-time skill proposes renames
 ([server-definition 7.4](server-definition.md)).
 
 ### S12. Entity kinds and multitenancy
