@@ -1,6 +1,6 @@
 # Step 4. Simplify the model
 
-Walk the user through the model one entity at a time, and propose simplifications, each with your recommendation and its reason, so that a yes is enough. Start each entity with its columns that are not mapped, if any, and whether they rule out creates (step 3). Typical ones:
+Simplify the model yourself, then show the result once. Start with the columns that are not mapped, if any, and whether they rule out creates (step 3). Make the changes that only make names and meaning clearer (rename, describe, hide a credential), and those the user's questions need, without asking. Propose the ones that take something away (`remove-attribute`, `remove-entity`, `unlink`) together in one message, with your recommendation, only when they matter: clutter does no harm. Go one entity at a time only when the user asks for that. Typical changes:
 
 | Situation | Operation |
 |---|---|
@@ -19,6 +19,6 @@ Walk the user through the model one entity at a time, and propose simplification
 
 Descriptions matter. They flow into tool descriptions and JSON Schema, which is how agents learn what the data means.
 
-After each edit, show the command's output, and when the shape changed, a `call` result. If an edit is refused, explain the message. For example, an inverse must go first, or a report uses the attribute you tried to rename. Then propose the right order.
+After a group of edits, say what changed in a line or two, and when the shape changed, show one `call` result. If an edit is refused, read the message and correct it yourself: for example, an inverse must go first, or a report uses the attribute you tried to rename. Tell the user only when it changes what they get.
 
 Do the model edits before writing queries, reports and writes. Renames carry through to named queries, but a write that uses an attribute blocks renaming or removing it until you update the write's YAML.

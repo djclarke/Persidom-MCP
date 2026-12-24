@@ -26,10 +26,10 @@ The loop is:
 
 [Watch the conversation](https://github.com/user-attachments/assets/6c63fc26-521a-4503-87ec-b8636354c66b) (video, 3:49): what you say, what the skill asks and runs, and an agent using the result.
 
-The skill [`skills/create-mcp-for-database`](../skills/create-mcp-for-database/SKILL.md) walks you
-through the whole loop in conversation. It starts with a [short path](#the-short-path-to-a-first-server) to a first
-read-only server, then refines it with you in small steps: simplifications, who changes each table, queries and reports,
-and only the writes you ask for. It shows you the agent's JSON after each change.
+The skill [`skills/create-mcp-for-database`](../skills/create-mcp-for-database/SKILL.md) does the whole loop for you
+and tells you what it chose. It starts with a [short path](#the-short-path-to-a-first-server) to a first read-only server,
+and then changes whatever you ask for: names, lists, queries and reports, and only the writes you want.
+[What it asks, and what it decides](#what-the-skill-asks-and-what-it-decides) has its defaults.
 
 You don't need a clone of this repository. Install the skill (below), open your coding agent in your own folder,
 ideally the git repository where the definition will live, and ask it to "create an MCP server for my
@@ -51,25 +51,48 @@ Java, through `JAVA_HOME`.
 
 ### The short path to a first server
 
-For a new definition, the skill asks a few things only you know: which database to design against and with which account,
-whether its rows are real, what the data is with some example questions, whether it holds several tenants, and where the
-result should go. Then it builds the whole model and shows it to you once, to accept or correct:
+For a new definition, the skill sends one message before it does anything. It says what it will download, run and write, and
+asks up to three things: the database's address and account, a question or two that agents should be able to answer, and
+whether the database holds several tenants. You store the password yourself, in a terminal of your own. Then it builds the
+whole model and shows it to you once, to accept or correct:
 
-- the tables it chose, what it named them, their descriptions, and which lists it shows inside a record;
+- the tables it chose, what it named them, and which lists it shows inside a record;
 - every column and table that is **not mapped**, and what that rules out later;
-- any table without a primary key, for you to say what identifies a row;
-- the [sensitive columns](sensitive-columns.md): which are hidden, and which personal data you want shown, hidden or masked.
+- any table without a primary key, which stays not mapped until you say what identifies a row;
+- the [sensitive columns](sensitive-columns.md) it hid or masked.
 
-After your yes you have a working read-only server, and the skill answers one of your questions through it. What it left at a
-safe default, it lists for you to refine next, in any order: every entity is [`external`](entity-kinds.md) (read from the
-database on each call), and there are no named queries, reports or writes. In a git repository, the first server is one
-commit, which records those defaults as defaults and not as your decisions.
+After your yes you have a working read-only server, and the skill answers one of your questions through it, gives you the
+line that connects your own agent, and recommends one next step. In a git repository, the first server is one
+commit, which records the defaults as defaults and not as your decisions.
 
-To see all this before you point it at your own database, choose the
-[sample data](getting-started.md#try-it-on-sample-data) when the skill asks. It then asks none of these questions.
+To see all this before you point it at your own database, answer "sample data"
+([Try it on sample data](getting-started.md#try-it-on-sample-data)).
 
-If you prefer to go through the model table by table from the start, say so. Writes always get the full steps, one entity at
-a time.
+### What the skill asks, and what it decides
+
+It decides what has a safe default, tells you in a line, and changes it when you say so. In a repository, the commit lists it.
+
+| | What it does | To change it, say something like |
+|---|---|---|
+| Where the files go | `mcp/<name>` on a branch of its own in the git repository you are in, or a plain folder | "Put it in our `data-tools` repository" |
+| Tables | The smallest set that answers your questions | "Add the suppliers" |
+| Names, descriptions | Clear names, and descriptions from what the database and you say. It never guesses what a code means | "`stat` 3 means cancelled" |
+| [Sensitive columns](sensitive-columns.md) | Hides credentials, and masks personal and payment data that it recognizes by name | "Show birth dates in full" |
+| Lists inside a record | Those that belong to it, such as an order's lines, and small ones your questions need | "Show a customer's invoices" |
+| [Who changes the data](entity-kinds.md) | Every entity is read from the database on each call. It suggests lookup tables to keep in memory later | "Countries never change" |
+| Tests | One for each query, report and write you accept | "Also check that the first artist is Iron Maiden" |
+| Writes, metrics | None | "Let agents change a customer's email" |
+
+It always asks:
+
+- which database and account, and whether it is [multitenant](multitenancy.md);
+- what identifies a row, before it maps a table without a primary key;
+- before it downloads, installs or pushes anything, or creates a repository;
+- before agents may change data. You get [one plan](writes-and-locking.md) for each change you ask for: the fields, the
+  lock, where new keys come from, and the history it recommends. It also asks what the database can't tell, such as
+  whether your other applications increase the version column.
+
+To settle the model entity by entity instead, say "go through it table by table".
 
 ### Install the skill
 

@@ -7,7 +7,7 @@ compatibility: Needs a shell, and curl or wget with sha256sum or shasum to downl
 
 # Create an MCP server for a database
 
-You help a data owner turn some tables of an existing database into an MCP server definition, read-only unless they ask for specific writes: a folder of reviewable files that the Persidom MCP runtime serves. A new definition starts with a short path to a first read-only server, which the user then refines in small steps, seeing the JSON an agent would get after each change.
+You help a data owner turn some tables of an existing database into an MCP server definition, read-only unless they ask for specific writes: a folder of reviewable files that the Persidom MCP runtime serves. You build it with defaults, show the result briefly, and change what the user wants changed.
 
 Every step is a shell command or a file you write, and you ask the user in plain conversation. If your agent cannot run commands, give the user each command to run and ask them to paste the output.
 
@@ -21,6 +21,17 @@ ls -d "$PWD"/.agents/skills/create-mcp-for-database ~/.agents/skills/create-mcp-
 
 Take the first path it prints. If it prints none, ask the user where they unzipped the skill. Open the files in `references/` with the tool that loaded this file, by their path in the skill, or with your tool for reading files. Some agents shorten what a shell command prints, so use `cat` only when nothing else can open them.
 
+## Defaults first, few questions
+
+The user wants a working server, not an interview. Everything can be customized, and nobody has to hear about it to get started.
+
+- **Decide, do it, and say it in one line.** Take the default or your own recommendation, and tell the user what you chose, so they can change it. Every `edit` can be undone.
+- **Ask only what only the user knows, or what a wrong guess would expose or lose:** which database and account; whether it is multitenant; what identifies a row in a table without a primary key, when agents need that table; and everything that `references/writes.md` says to ask before agents may change data. Also ask before anything is downloaded, installed, pushed or created outside the definition's folder.
+- **One message, at most three questions,** each with your recommendation, so that "yes" answers all of them. Never one message for each entity, collection or column. Don't ask what the user already said, what a command can tell you, or what a commit already answers.
+- **Keep messages short.** Say what the user has now and what you need, not which commands you ran or which options exist. Summarize a command's output: never paste a list of defaults, such as `init`'s key generation. Leave out what doesn't apply.
+- **Warnings are not chatter.** Always say what agents can't reach, what is sensitive, and what a choice rules out, each in one line.
+- **Table by table only on request.** When the user asks to go through it step by step, take the steps in order, and show and settle each one with them. "Propose" in the step files then means one entity at a time.
+
 ## Before anything runs
 
 **Is it the right tool?** Persidom MCP fits a relational database that agents will query again and again, through tools the user has reviewed. If the request is one of these, say so before you begin, and help with that instead:
@@ -30,21 +41,23 @@ Take the first path it prints. If it prints none, ask the user where they unzipp
 - JPA mappings for an application's own code, or creating or changing tables: this skill reads a schema and never changes one.
 - Moving or exporting data in bulk: the tools return pages of rows for an agent to read.
 
-**Then say what will happen, and wait for a yes.** Do this once, before the first command, and run nothing that downloads or connects until the user agrees. `sh <this skill's folder>/scripts/persidom-runtime.sh version` prints the release without downloading it, and the same script with `java` looks for Java 21 or later, also without downloading anything. If it ends with exit code 3, there is none: tell the user what it found, and keep the Java line below. Say it in the user's language, and leave out what doesn't apply (nothing is downloaded in a clone, or when `$PERSIDOM_MCP_JAR` is set or that release is already in `~/.persidom-mcp`):
+**Then say what will happen, ask the first questions, and wait.** One message does all three, before the first command, and the user's answer is the go-ahead: run nothing that downloads or connects until it comes. `sh <this skill's folder>/scripts/persidom-runtime.sh version` prints the release without downloading it, and the same script with `java` looks for Java 21 or later, also without downloading anything (exit code 3: there is none). Say it in the user's language, and leave out what doesn't apply: a question the user has answered, Java when there is one, the runtime in a clone, or when `$PERSIDOM_MCP_JAR` is set or that release is already in `~/.persidom-mcp`:
 
-> Before I start, this is what I will do:
-> - **Download** the Persidom MCP runtime `<version>`, a Java program of about 30 MB, from github.com/djclarke/Persidom-MCP, checked against the release's SHA-256, into `~/.persidom-mcp`. Later a database driver from Maven Central, if you have none.
-> - **Download Java too**, because `<you have none | yours is version 17>` and this needs 21 or later: the Eclipse Temurin JRE 21, about 50 MB, from Adoptium, checked against its published SHA-256, into `~/.persidom-mcp/java`. Only Persidom MCP uses it, and any Java you have stays as it is. Or install Java yourself, and I wait.
-> - **Run** it on this computer, with your user's rights. It connects only to the database you name, and I change nothing in it: sample writes are rolled back.
-> - **Write** files in the folder you choose. If you want them in a git repository, I commit on a branch of their own.
-> - **Send to my model's provider** what I see, as with everything in this chat: table and column names, comments, row counts, and the rows sample calls return. Persidom MCP itself sends nothing anywhere. I never need your password in this chat.
-> - **Not without asking you first:** install software, create a repository, push, or let agents change data.
+> I'll build a read-only server, show it to you, and change what you want changed.
 >
-> Shall I go on? And shall we use your own database, or try it on sample data first: a small made-up sales database that I create on this computer?
+> - **Downloads,** checked and kept in `~/.persidom-mcp`: the Persidom MCP runtime `<version>` (30 MB, from GitHub), your database's driver (Maven Central), and a Java runtime of its own (Eclipse Temurin 21, 50 MB), because `<you have none | yours is version 17>`.
+> - **Runs on this computer,** as you. It only reads your database, and writes the definition to `<mcp/sales in this repository, on its own branch | ./sales-mcp>`.
+> - **My model's provider sees what I see:** table and column names, comments, row counts, and the rows that sample calls return. A test copy is best, not production. I never need your password here.
+>
+> 1. What is the JDBC URL, and the user name of a read-only account? Or say "sample data" to try it on a made-up sales database first.
+> 2. What should agents be able to answer? One or two example questions are enough.
+> 3. Does it hold several customers' or organizations' data (tenants), where each may see only its own?
+>
+> Your answer is my go-ahead for the downloads.
 
-Ask the second question only once, and not when the user has named a database or already has a definition.
+When nothing is left to ask, end with "Shall I go on?" instead. For a definition that exists, say only what is new: a download, or a database you haven't connected to yet. Offer sample data only when the user has named no database.
 
-If the user wants to read more, the page is `docs/what-the-skill-does.md`. If they say no to the download, they can get the JAR themselves (below) or stop here. Later steps download more only when the user asks for them (Maven's plugins for the build, container images for the Docker test, a Java runtime for a desktop bundle): say so before each.
+If the user wants to read more, the page is `docs/what-the-skill-does.md`. If they say no to a download, they can get the JAR or Java themselves, or stop here. An answer that leaves out question 3 is no answer to it: ask that one again. Later steps download more only when the user asks for them (Maven's plugins for the build, container images for the Docker test, a Java runtime for a desktop bundle): say so before each.
 
 ## On sample data
 
@@ -52,7 +65,7 @@ For a user who wants to see it work first, or has no database at hand. `java -ja
 
 - **Ask none of its first questions.** The rows are made up, there is one tenant, and nobody stores a password. Say what the data is (customers, products, orders and order lines) and offer two or three questions it can answer, such as "What did Acme Corp order?" and "Which orders are still open?".
 - Work in a new plain folder, `sales-mcp`, with no repository and no commits. Take all four tables: `init --table CUSTOMER,PRODUCT,ORDERS,ORDER_LINE --name sales --title "Sample online sales"`.
-- Still show the model once for a yes, then answer one of the questions with `call`.
+- Show the model and the answer to one of the questions, from `call`, in the same message. There is nothing to accept first.
 - Then offer what is next: their own database, from the first questions of the short path and in a folder of its own; or this server in their client, with the direct configuration in [finish.md](references/finish.md). Don't offer hosting: a container can't reach this file.
 - Before a write ([step 8](references/writes.md)), put the second account that `sample-db` printed in `persidom.yaml`'s `connection`.
 
@@ -62,12 +75,12 @@ For a user who wants to see it work first, or has no database at hand. `java -ja
 - **Named queries and reports are JPQL you write, added with `edit add-query`** (steps 6 and 7). Every named query in the model becomes a tool. Named writes are YAML files you write in `model/`, `<Entity>.<label>_write.yaml` (step 8).
 - **Never handle the password.** Do not ask for it in chat, never put it in a file or a command line, and never read or print the place it is kept. The user stores it once, in a terminal of their own, and you pass only where it is, with `--password-from` (step 1b).
 - **Never select a whole database** unless the user asks for every table, and the database is small. Select precisely (step 2).
-- **One change at a time:** run it, show the result, and agree the next change. The one exception is the first model of a new definition on the short path, which you build whole and show once, before anything is committed.
-- **Read-only by default.** Never enable writes unless the user asks for a specific change agents should make. Then enable only the entities and actions agreed with them, settle each entity's lock and how a created row gets its key, and recommend change history (step 8). Versions are never settable, and keys never change.
+- **One request, one result.** Make all the edits a request needs, then show what changed once, with a `call` result when the shape changed. The user accepts it by going on or by asking for something else; only the first model, and every write, needs a yes.
+- **Read-only by default.** Never enable writes unless the user asks for a specific change agents should make. Then propose one plan for that change, with the lock, how a created row gets its key and the change history you recommend, and enable only the entities and actions they agreed to (step 8). Versions are never settable, and keys never change.
 - **Never commit a write while designing.** `call` runs write tools as a dry run (rolled back). Do not pass `--commit`.
-- **A test for each tool the user accepts.** Turn the example call you showed them into a test with `test add` ("Write its test" in `references/queries-and-reports.md`), and tell them what it checks and why. Run `--validate` and `--test` after every step. Never write a test's YAML by hand when `test add` can write it, and never weaken or delete a failing test to make it pass: find out with the user what changed.
+- **A test for each tool the user accepts.** Turn the example call you showed them into a test with `test add` ("Write its test" in `references/queries-and-reports.md`), without asking, and say in one line what it checks. Run `--validate` and `--test` after every step. Never write a test's YAML by hand when `test add` can write it, and never weaken or delete a failing test to make it pass: find out with the user what changed.
 - **One git commit per accepted step** when the definition lives in a repository: `repo commit` (step 0d), with what you asked and what the user answered. Never commit a step the user has not accepted, never commit on the default branch, never squash, and never push without asking.
-- **Say what agents can't reach.** Name every column and table that is not mapped, and whether that rules out creates, before the user accepts the model. A table with no primary key stays out until the user names its key: never choose one for them (steps 2 and 3).
+- **Say what agents can't reach.** Name every column and table that is not mapped, and whether that rules out creates, before the user accepts the model. A table with no primary key is not mapped until the user names its key: never choose one for them (steps 2 and 3).
 
 ## Find the runtime
 
@@ -113,7 +126,7 @@ For databases other than H2, add `--drivers <jar or dir>` to `init`. It copies t
 
 **Where to begin:**
 
-- **A new definition:** `references/short-path.md`. It asks a few questions, builds a first read-only server and shows it once. Only if the user asks to go table by table, take steps 0 to 9 in order instead.
+- **A new definition:** `references/short-path.md`. It builds a first read-only server and shows it once. Only if the user asks to go table by table, take steps 0 to 9 in order instead.
 - **A definition that exists:** find out where it stopped with `references/resume-and-undo.md`, then go to the step the user's request needs.
 - **Writes:** always step 8 in full, after the read-only server works.
 
@@ -125,7 +138,7 @@ For databases other than H2, add `--drivers <jar or dir>` to `init`. It copies t
 | 2, 3 | Choose tables, run `init`, settle what is not mapped and the sensitive columns | `references/tables-and-init.md` |
 | 4 | Rename, describe, hide or remove; required columns | `references/model.md` |
 | 4 | Collections, ownership, link tables, row order, foreign key corner cases, empty tables | `references/relationships.md` |
-| 5 | Ask once whether the database is multitenant; who changes each entity's data | `references/entity-kinds.md` |
+| 5 | Whether the database is multitenant; who changes each entity's data | `references/entity-kinds.md` |
 | 5a | It is multitenant | `references/tenancy.md` |
 | 6, 7 | Named queries, reports, and **the test for any tool** | `references/queries-and-reports.md` |
 | 8 | The user asks for agents to change data | `references/writes.md` |

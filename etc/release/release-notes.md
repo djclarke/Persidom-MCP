@@ -25,6 +25,7 @@ In Code Mode the model writes a small program that calls the tools, and reads on
 ### Building a definition
 
 - **An easier start.** The skill, now named `create-mcp-for-database`, takes [a short path to a first server](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/building-a-definition.md#the-short-path-to-a-first-server), offers to download Java if you have none, and can begin with [sample data](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/getting-started.md#try-it-on-sample-data). The Claude Code plugin, which couldn't start its skill in 0.1.0, is fixed from 0.2.0.
+- **Few questions.** The skill builds a first server from [safe defaults](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/building-a-definition.md#what-the-skill-asks-and-what-it-decides), says in a line what it chose, and changes what you ask for. For a write it shows one plan, for one yes.
 - **Sensitive columns are hidden or masked.** Columns that look like passwords, tokens or keys are [hidden from agents](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/sensitive-columns.md) by default.
 - **Tests and upgrades.** `--test` runs a definition's [own tests](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/testing-a-definition.md), `--validate` checks it against the real database, and [`upgrade`](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/upgrading.md) moves it to a newer release.
 - **Passwords from a keychain or OpenBao**, by [reference](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connections-and-monitoring.md#credentials).

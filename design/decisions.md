@@ -1314,6 +1314,8 @@ Why: Eclipse trademark policy (section 4.6) does not allow an Eclipse project na
 
 ### S58. A new definition starts with the short path
 
+*What is asked and defaulted changed on 2026-12-24, in [S63](#s63-the-skill-decides-by-default-and-asks-little).*
+
 *Built 2026-12-23 (roadmap SK4, [#243](https://github.com/djclarke/Persidom-MCP/issues/243)).* For a new definition, the
 skill asks what only the user knows, builds the whole read-only model with safe defaults, and shows it once to accept or
 correct. The walk through one entity at a time stays, for users who ask for it, for later changes, and for every write.
@@ -1330,6 +1332,25 @@ correct. The walk through one entity at a time stays, for users who ask for it, 
 
 Why: on Chinook's nine sales tables the full walk asks about 45 things before the server is finished. The short path asks 9
 before the first answer, and a user can judge a working server better than a list of questions about one.
+
+### S63. The skill decides by default, and asks little
+
+*Asked for by Doug, 2026-12-24: do as much as possible with defaults, and let the user customize.* It extends
+[the short path](#s58-a-new-definition-starts-with-the-short-path) to everything the skill does.
+
+- **One opening message** has what will be downloaded and run, and at most three questions: the database and account, what
+  agents should answer, and tenants. The answer is the go-ahead.
+- **No longer asked:** whether the rows are real (the message says who sees them, and that a test copy is best), where the
+  files go, the title, each entity's kind, each collection and its owner, and what a test should pin.
+- **Personal and payment data is masked by the skill,** with `--personal-handling masked`, and named. *Proposed, waiting for
+  Doug.* `init` itself still shows it ([S54](#s54-sensitive-columns-are-mapped-and-hidden-by-default)). Why: showing it was
+  safe only while the skill insisted on an answer, and a wrong guess should hide a value rather than expose one.
+- **A write is one plan for one yes,** already tried as a dry run, instead of agreeing on each step for each entity.
+- **Still asked, on purpose:** multitenancy, once; the key of a table without one; whether other applications increase the
+  version column; where a numeric key comes from when the database doesn't say; anything that installs, pushes or lets
+  agents change data. A wrong guess there shows a tenant another's rows, or loses a change.
+- **Still said, never dropped to be brief:** what is not mapped, and the creates it rules out.
+- The walk through one entity at a time stays, for users who ask for it.
 
 ### S59. The sample database comes from the runtime
 
