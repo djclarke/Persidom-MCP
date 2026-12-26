@@ -90,8 +90,8 @@ server on it. Then ask a question about the data ([how it works](docs/getting-st
 ### Create an MCP server for your own database
 
 The skill [`create-mcp-for-database`](skills/create-mcp-for-database/SKILL.md) builds the server with you in
-conversation: it asks a few questions, shows you a first read-only server to accept or correct, and then refines it with
-you and adds the queries, reports and writes you ask for. You need a coding agent that supports
+conversation: it asks up to four questions, builds a first read-only server, in one go from safe defaults or one table
+at a time as you choose, and then adds the queries, reports and writes you ask for. You need a coding agent that supports
 [Agent Skills](https://agentskills.io), but no clone and no build. If you have no Java 21 or later, the skill offers to
 download one.
 

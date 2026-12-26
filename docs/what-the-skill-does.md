@@ -82,6 +82,8 @@ can read, so give the skill an account that may do no more than it needs: read-o
 ## What waits for your yes
 
 - the first download, a download of Java, and connecting to your database;
-- each change to the model, before it is committed;
+- the first model, before it is committed. After that, it makes the changes you ask for and shows you the result;
 - installing anything, creating a repository, and pushing;
 - any tool that lets agents change data. A new definition has none.
+
+Everything else it [decides by default](building-a-definition.md#what-the-skill-asks-and-what-it-decides) and tells you.

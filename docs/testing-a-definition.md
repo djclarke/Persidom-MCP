@@ -168,7 +168,8 @@ The [build file](your-repository.md#4-test-and-package-with-maven) that `repo bu
 
 When you build a definition with the design-time skill, it shows you an example call for each query, report and write
 you add. Once you accept the tool, the skill turns that example into a test with `test add`, so you approve the
-expected result once, and commits it together with the tool. The command works the same by hand:
+expected result once, and commits it together with the tool. It tells you in a line what the test checks. To pin a value that
+must never change, tell the skill which one. The command works the same by hand:
 
 ```sh
 java -jar persidom-mcp-server.jar test add --definition my-server \

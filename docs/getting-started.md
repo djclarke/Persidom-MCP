@@ -22,7 +22,7 @@ database, no driver and no clone. If you have no Java 21 or later, the skill off
 
 1. [Install the skill](building-a-definition.md#install-the-skill).
 2. Open your agent in an empty folder and ask it to "create an MCP server on the sample data". It first says what it
-   will download and run, and waits for your yes. Then it shows you the model it built, to accept or correct.
+   will download and run, and waits for your yes. Then it shows you the server it built and a first answer from it.
 3. Ask a question about the data, such as "What did Acme Corp order?" or "Which orders are still open?".
 
 The next step is a server on [your own database](building-a-definition.md#use-the-skill), which the skill offers when you
