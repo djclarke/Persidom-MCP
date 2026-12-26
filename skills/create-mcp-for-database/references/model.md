@@ -1,6 +1,6 @@
 # Step 4. Simplify the model
 
-Simplify the model yourself, then show the result once. Start with the columns that are not mapped, if any, and whether they rule out creates (step 3). Make the changes that only make names and meaning clearer (rename, describe, hide a credential), and those the user's questions need, without asking. Propose the ones that take something away (`remove-attribute`, `remove-entity`, `unlink`) together in one message, with your recommendation, only when they matter: clutter does no harm. Go one entity at a time only when the user asks for that. Typical changes:
+This is for a model built in one go; one table at a time, settle each entity with the user instead (`SKILL.md`, "Defaults first"). Simplify the model yourself, then show the result once. Start with the columns that are not mapped, if any, and whether they rule out creates (step 3). Make the changes that only make names and meaning clearer (rename, describe, hide a credential), and those the user's questions need, without asking. Propose the ones that take something away (`remove-attribute`, `remove-entity`, `unlink`) together in one message, with your recommendation, only when they matter: clutter does no harm. Go one entity at a time only when the user asks for that. Typical changes:
 
 | Situation | Operation |
 |---|---|

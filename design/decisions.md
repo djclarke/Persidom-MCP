@@ -1338,8 +1338,8 @@ before the first answer, and a user can judge a working server better than a lis
 *Asked for by Doug, 2026-12-24: do as much as possible with defaults, and let the user customize.* It extends
 [the short path](#s58-a-new-definition-starts-with-the-short-path) to everything the skill does.
 
-- **One opening message** has what will be downloaded and run, and at most three questions: the database and account, what
-  agents should answer, and tenants. The answer is the go-ahead.
+- **One opening message** has what will be downloaded and run, and at most four questions: the database and account, what
+  agents should answer, tenants, and the way of working. The answer is the go-ahead.
 - **No longer asked:** whether the rows are real (the message says who sees them, and that a test copy is best), where the
   files go, the title, each entity's kind, each collection and its owner, and what a test should pin.
 - **Personal and payment data is masked by the skill,** with `--personal-handling masked`, and named (decided by
@@ -1350,7 +1350,8 @@ before the first answer, and a user can judge a working server better than a lis
   version column; where a numeric key comes from when the database doesn't say; anything that installs, pushes or lets
   agents change data. A wrong guess there shows a tenant another's rows, or loses a change.
 - **Still said, never dropped to be brief:** what is not mapped, and the creates it rules out.
-- The walk through one entity at a time stays, for users who ask for it.
+- **The user picks the way of working** (Doug, 2026-12-26): the opening message always asks whether to build the whole model
+  in one go, which is recommended, or one table at a time. Nothing is built before the answer.
 
 ### S59. The sample database comes from the runtime
 

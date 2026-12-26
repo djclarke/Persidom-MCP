@@ -89,7 +89,7 @@ in PostgreSQL. It's at `jdbc:postgresql://localhost:5432/chinook`, the account i
 `CHINOOK_DB_PASSWORD`, and the driver is in `target/chinook/drivers`. Put the definition in
 `target/chinook/from-scratch/support-desk`. Go through it with me table by table."
 
-The last sentence matters. Without it the skill takes its
+The last sentence matters. Without it the skill asks whether to work in one go or one table at a time. In one go, it takes its
 [short path](../../../docs/building-a-definition.md#the-short-path-to-a-first-server): it builds acts 2 to 4 in one go and
 shows you the result once, which is quicker but leaves less to point out.
 

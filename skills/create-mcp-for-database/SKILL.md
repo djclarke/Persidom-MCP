@@ -26,11 +26,11 @@ Take the first path it prints. If it prints none, ask the user where they unzipp
 The user wants a working server, not an interview. Everything can be customized, and nobody has to hear about it to get started.
 
 - **Decide, do it, and say it in one line.** Take the default or your own recommendation, and tell the user what you chose, so they can change it. Every `edit` can be undone.
-- **Ask only what only the user knows, or what a wrong guess would expose or lose:** which database and account; whether it is multitenant; what identifies a row in a table without a primary key, when agents need that table; and everything that `references/writes.md` says to ask before agents may change data. Also ask before anything is downloaded, installed, pushed or created outside the definition's folder.
-- **One message, at most three questions,** each with your recommendation, so that "yes" answers all of them. Never one message for each entity, collection or column. Don't ask what the user already said, what a command can tell you, or what a commit already answers.
+- **Ask only what only the user knows, or what a wrong guess would expose or lose:** which database and account; whether it is multitenant; what identifies a row in a table without a primary key, when agents need that table; for a new definition, whether to build it in one go or one table at a time; and everything that `references/writes.md` says to ask before agents may change data. Also ask before anything is downloaded, installed, pushed or created outside the definition's folder.
+- **One message, at most three questions** (four in the opening message), each with your recommendation, so that "yes" answers all of them. Never one message for each entity, collection or column. Don't ask what the user already said, what a command can tell you, or what a commit already answers.
 - **Keep messages short.** Say what the user has now and what you need, not which commands you ran or which options exist. Summarize a command's output: never paste a list of defaults, such as `init`'s key generation. Leave out what doesn't apply.
 - **Warnings are not chatter.** Always say what agents can't reach, what is sensitive, and what a choice rules out, each in one line.
-- **Table by table only on request.** When the user asks to go through it step by step, take the steps in order, and show and settle each one with them. "Propose" in the step files then means one entity at a time.
+- **The user picks the way of working.** The opening message of a new definition always asks: the whole model in one go (recommended), or one table at a time. Don't assume the first because it is the default. In one go, follow all of the above. One table at a time, take the steps in order: for each entity, show its names, fields, links, lists, sensitive columns and who changes its data in one message, with your recommendation, and settle it before the next. "Propose" in the step files then means for that entity. The user can switch at any time.
 
 ## Before anything runs
 
@@ -52,12 +52,13 @@ The user wants a working server, not an interview. Everything can be customized,
 > 1. What is the JDBC URL, and the user name of a read-only account? Or say "sample data" to try it on a made-up sales database first.
 > 2. What should agents be able to answer? One or two example questions are enough.
 > 3. Does it hold several customers' or organizations' data (tenants), where each may see only its own?
+> 4. How shall we work? **All in one go** (recommended): I build the whole model with safe defaults and show it once for you to correct. Or **one table at a time**: you settle each one as we go, which takes longer.
 >
 > Your answer is my go-ahead for the downloads.
 
-When nothing is left to ask, end with "Shall I go on?" instead. For a definition that exists, say only what is new: a download, or a database you haven't connected to yet. Offer sample data only when the user has named no database.
+Leave out question 4 only when the user has already said how they want to work. When it is the only one left, it takes the place of "Shall I go on?", and a plain yes means all in one go. For an existing definition with nothing left to ask, end with "Shall I go on?". For a definition that exists, say only what is new: a download, or a database you haven't connected to yet. Offer sample data only when the user has named no database.
 
-If the user wants to read more, the page is `docs/what-the-skill-does.md`. If they say no to a download, they can get the JAR or Java themselves, or stop here. An answer that leaves out question 3 is no answer to it: ask that one again. Later steps download more only when the user asks for them (Maven's plugins for the build, container images for the Docker test, a Java runtime for a desktop bundle): say so before each.
+If the user wants to read more, the page is `docs/what-the-skill-does.md`. If they say no to a download, they can get the JAR or Java themselves, or stop here. An answer that leaves out question 3 or 4 is no answer to it: ask it again, in your next message and before you build anything. Later steps download more only when the user asks for them (Maven's plugins for the build, container images for the Docker test, a Java runtime for a desktop bundle): say so before each.
 
 ## On sample data
 
@@ -65,6 +66,7 @@ For a user who wants to see it work first, or has no database at hand. `java -ja
 
 - **Ask none of its first questions.** The rows are made up, there is one tenant, and nobody stores a password. Say what the data is (customers, products, orders and order lines) and offer two or three questions it can answer, such as "What did Acme Corp order?" and "Which orders are still open?".
 - Work in a new plain folder, `sales-mcp`, with no repository and no commits. Take all four tables: `init --table CUSTOMER,PRODUCT,ORDERS,ORDER_LINE --name sales --title "Sample online sales"`.
+- Build it in one go, unless the user asked for one table at a time.
 - Show the model and the answer to one of the questions, from `call`, in the same message. There is nothing to accept first.
 - Then offer what is next: their own database, from the first questions of the short path and in a folder of its own; or this server in their client, with the direct configuration in [finish.md](references/finish.md). Don't offer hosting: a container can't reach this file.
 - Before a write ([step 8](references/writes.md)), put the second account that `sample-db` printed in `persidom.yaml`'s `connection`.
@@ -126,7 +128,7 @@ For databases other than H2, add `--drivers <jar or dir>` to `init`. It copies t
 
 **Where to begin:**
 
-- **A new definition:** `references/short-path.md`. It builds a first read-only server and shows it once. Only if the user asks to go table by table, take steps 0 to 9 in order instead.
+- **A new definition:** `references/short-path.md`. When the user chose all in one go: it builds a first read-only server and shows it once. When they chose one table at a time, take steps 0 to 9 in order instead.
 - **A definition that exists:** find out where it stopped with `references/resume-and-undo.md`, then go to the step the user's request needs.
 - **Writes:** always step 8 in full, after the read-only server works.
 

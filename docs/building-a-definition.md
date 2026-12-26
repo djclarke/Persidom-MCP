@@ -52,8 +52,13 @@ Java, through `JAVA_HOME`.
 ### The short path to a first server
 
 For a new definition, the skill sends one message before it does anything. It says what it will download, run and write, and
-asks up to three things: the database's address and account, a question or two that agents should be able to answer, and
-whether the database holds several tenants. You store the password yourself, in a terminal of your own. Then it builds the
+asks up to four things: the database's address and account, a question or two that agents should be able to answer,
+whether the database holds several tenants, and how you want to work:
+
+- **All in one go** (recommended): it builds the whole model with safe defaults, and you correct the result.
+- **One table at a time**: you settle each table's names, fields, links and sensitive columns before the next. It takes longer.
+
+The rest of this section is about the first. You store the password yourself, in a terminal of your own. Then it builds the
 whole model and shows it to you once, to accept or correct:
 
 - the tables it chose, what it named them, and which lists it shows inside a record;
@@ -85,6 +90,7 @@ It decides what has a safe default, tells you in a line, and changes it when you
 
 It always asks:
 
+- whether to build a new model in one go or one table at a time;
 - which database and account, and whether it is [multitenant](multitenancy.md);
 - what identifies a row, before it maps a table without a primary key;
 - before it downloads, installs or pushes anything, or creates a repository;
@@ -92,7 +98,7 @@ It always asks:
   lock, where new keys come from, and the history it recommends. It also asks what the database can't tell, such as
   whether your other applications increase the version column.
 
-To settle the model entity by entity instead, say "go through it table by table".
+You can switch between the two ways of working at any time: say "go through it table by table" or "do the rest in one go".
 
 ### Install the skill
 

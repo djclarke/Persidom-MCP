@@ -1,6 +1,6 @@
 # The short path: a first read-only server
 
-Use this for a new definition, unless the user asks to go through the tables one by one. You ask once at the start, build the whole model with safe defaults, and show it once, for one yes or corrections. The numbered steps have the details, one reference file each, listed in `SKILL.md`: read them for the commands, for later changes, and **always for writes** (step 8). If the user asked for writes, build the read-only server this way first, then do step 8.
+Use this for a new definition when the user chose to have it built in one go. If they haven't been asked yet, ask first (question 4 of the opening message in `SKILL.md`). You ask once at the start, build the whole model with safe defaults, and show it once, for one yes or corrections. The numbered steps have the details, one reference file each, listed in `SKILL.md`: read them for the commands, for later changes, and **always for writes** (step 8). If the user asked for writes, build the read-only server this way first, then do step 8.
 
 **Words to use with the user.** Explain a word of ours the first time you need it, or use the plain one:
 
@@ -14,7 +14,7 @@ Use this for a new definition, unless the user asks to go through the tables one
 | mapped, not mapped | agents can reach it, or they can't |
 | `reference`, `external` | kept in memory because it hardly ever changes, or read from the database each time |
 
-**1. The opening message** is in `SKILL.md`, under "Before anything runs": the database and account, what agents should answer, and tenants. Ask nothing more now. Work out the rest:
+**1. The opening message** is in `SKILL.md`, under "Before anything runs": the database and account, what agents should answer, tenants, and whether to build it in one go or one table at a time. Ask nothing more now. Work out the rest:
 
 | | Default | Say or ask more only when |
 |---|---|---|
@@ -60,6 +60,8 @@ java -jar $JAR repo commit --definition <dir> --step init --subject "First read-
 Answer: what a customer ordered, and what is still open.
 Asked: does the database hold several tenants?
 Answer: no.
+Asked: all in one go, or one table at a time?
+Answer: all in one go.
 Asked: is the proposed model right?
 Answer: yes, with Customer.birthDate hidden instead of masked.
 Applied: init --table ORDERS --follow-fks 1; edit rename-entity, describe, visibility
