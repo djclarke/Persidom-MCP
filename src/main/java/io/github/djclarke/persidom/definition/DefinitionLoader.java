@@ -297,7 +297,8 @@ public final class DefinitionLoader {
         require(d.model().schema() == null,
                 "model.schema is not supported yet in this POC; qualify tables in the mappings instead");
         require(d.model().bindings() == null,
-                "model.bindings (MOXy overrides) is not supported yet in this POC; remove it");
+                "model.bindings is not supported; remove it. JSON follows the mappings: to change a name, rename the "
+                        + "attribute there");
         require("stdio".equals(d.transport().type()) || "http".equals(d.transport().type()),
                 "transport.type must be stdio or http, found '" + d.transport().type() + "'");
         Descriptor.Http http = d.transport().http();

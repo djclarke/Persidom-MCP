@@ -26,7 +26,7 @@ One instance per database account also gives one instance per trust boundary: ca
 Each instance:
 
 1. Builds an object model from an existing schema with EclipseLink, without generating or compiling entity classes.
-2. Exposes that model to agents as MCP tools and resources, with JSON payloads and JSON Schema derived from the mappings via MOXy. XML output is deferred (4.6).
+2. Exposes that model to agents as MCP tools and resources, with JSON payloads and JSON Schema derived from the mappings. XML output is deferred (4.6).
 3. Enforces role-based access to entities, rows, fields and operations for every request, in the persistence layer. *Deferred until after the initial POC; see 5.*
 
 ### Non-goals (first version)
@@ -58,8 +58,8 @@ Each instance:
 
 **JSON only for now (decided 2026-12-10).** MCP clients consume JSON, so tool inputs and outputs are JSON and JSON Schema. XML output is a later milestone (4.6).
 
-- FR-6: Bind the same dynamic model with MOXy (`DynamicJAXBContext`, JSON binding) so entities serialize to JSON consistently across every tool.
-- FR-7: Generate JSON Schema per entity (MOXy JSON Schema generation) for tool input/output descriptions.
+- FR-6: Render entities to JSON from the same EclipseLink mappings that read them, with one renderer, so they look the same in every tool. *Changed 2026-12-26:* this was to be MOXy ([decision S6](decisions.md#s6-json-comes-from-the-mappings-without-moxy)).
+- FR-7: Generate JSON Schema per entity from the same mappings for tool input/output descriptions.
 - FR-8: Control relationship depth and cycles in output (references by id beyond a configured depth).
 - FR-9: Support projections (selected attributes only) to keep responses small.
 
@@ -108,7 +108,7 @@ Decided (2026-11-23): report queries are **named reports only**. MCP callers can
 - **Composite definitions:** one model spanning several databases through EclipseLink composite persistence units (SessionBroker), with relationships between member units. Constraints: a single query cannot join across databases, so `query_entities` and named reports run against one member, or results are merged in memory with strict limits; writes across members would need JTA two-phase commit. Read-only use fits first.
 - Writes beyond 4.10: generic per-entity write tools, conditions on create, approval through MCP elicitation, and per-role write permission (SR-3).
 - Change notifications as MCP resource subscriptions.
-- **XML output:** serialize the same MOXy-bound model to XML (and XML Schema) for clients that need it. Deferred because MCP clients use JSON (decided 2026-12-10, see 4.2); the MOXy binding keeps it a small addition.
+- **XML output:** serialize the same model to XML (and XML Schema) for clients that need it. Deferred because MCP clients use JSON (decided 2026-12-10, see 4.2). MOXy would be the first option to look at for it.
 - **Credential sources:** OS keychain, cloud secret managers (AWS, Azure, GCP, OCI, HashiCorp Vault) and token-based database login, as optional resolver plugins (server-definition 5.3, [roadmap](roadmap.md)).
 
 ### 4.7 Design-time skills
@@ -128,12 +128,11 @@ The repo ships its own skills for working with the factory, in the open [Agent S
 
 The work splits into **design time** and **run time**. At design time, the skills (4.7) drive an iterative session in which the agent and the user connect to the database, explore the schema, choose the tables of interest and shape the mappings. At run time, the server only loads the result.
 
-- FR-27: Live working context. During the session, EclipseLink dynamic persistence plus default MOXy JSON bindings give a working JPA context over the chosen tables, which can run queries and convert results to JSON before any config is final.
+- FR-27: Live working context. During the session, EclipseLink dynamic persistence plus the server's JSON renderer give a working JPA context over the chosen tables, which can run queries and convert results to JSON before any config is final.
 - FR-28: Iterate with feedback. After each change (adding a table, renaming an attribute, fixing a relationship, defining a report), the skill runs a sample query and shows the JSON that agents would receive, so the user sees the effect immediately.
-- FR-29: Defaults first, overrides second. The session starts from default mappings and default JSON bindings, and records overrides only where the user wants a different name, shape or relationship. Overrides are kept minimal so the config stays readable.
+- FR-29: Defaults first, overrides second. The session starts from default mappings, which also give the JSON, and records overrides only where the user wants a different name, shape or relationship. Overrides are kept minimal so the config stays readable.
 - FR-30: Save the outcome as files. The session writes reviewable files that are versioned in git and loaded by the runtime, so the same files always produce the same server:
-  - `eclipselink-orm.xml` for the dynamic entities and their mappings;
-  - MOXy bindings (`eclipselink-oxm.xml`, MOXy's external bindings format) for the JSON shape;
+  - `eclipselink-orm.xml` for the dynamic entities and their mappings, which also set the JSON shape;
   - the named report definitions (4.5) and named query definitions (4.9);
   - a small deployment config naming the connection, the files above and tool settings.
 
@@ -154,7 +153,7 @@ Agents often need an entity with some of its related data: an order with its cus
 - FR-34: The graph is the load plan. Every relationship in it is batch read, so a page costs one statement for the roots plus one per relationship level, independent of page size. The same applies to `select` paths and `depth` on the generic entity tools.
 - FR-35: The graph is also the JSON shape. Several use cases can return different shapes of the same entities without changing the model: one ORM mapping and one persistence unit, many read-only shapes.
 - FR-36: To-one relationships outside the graph are returned as references read from the foreign key, never by a lazy load.
-- FR-37: Per-use-case MOXy shapes are read-only. Object graphs over the shared bindings are the default; a separate binding set per query is an opt-in for shapes that need renaming or flattening (server-definition 4.8).
+- FR-37: Per-use-case shapes are read-only, and each comes from the query's graph over the one set of mappings (server-definition 4.8). Renaming or flattening attributes for one query only is on request ([decision S6](decisions.md#s6-json-comes-from-the-mappings-without-moxy), roadmap J7).
 
 ### 4.10 Writes: opt-in named write operations
 
@@ -242,7 +241,7 @@ Consequences:
 
 ### 5.4 Which fields
 
-- SR-8 (after 1.0): Field visibility per entity per role, enforced both in what is fetched (JPA fetch groups) and in what is serialized (MOXy object graphs). Hidden fields do not appear in `describe_entity` or JSON Schema either.
+- SR-8 (after 1.0): Field visibility per entity per role, enforced both in what is fetched (JPA fetch groups) and in what is serialized (the JSON renderer). Hidden fields do not appear in `describe_entity` or JSON Schema either.
 - SR-9: Optional masking (e.g. last four digits) for sensitive fields. *Built (2026-12-23):* an attribute is shown, hidden or masked, the same for every caller ([server-definition 4.3.1](server-definition.md#431-hidden-and-masked-attributes)). Per role (SR-8) is still open.
 
 ### 5.5 Request handling

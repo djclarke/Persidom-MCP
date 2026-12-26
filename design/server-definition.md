@@ -9,7 +9,7 @@ This spec defines the output of the design-time workflow (requirements 4.8): the
 | Term | Meaning |
 |---|---|
 | **Runtime** | The generic Persidom MCP server JAR. Same for every deployment. |
-| **Server definition** | A directory of versioned files describing one MCP server: connection, model, JSON bindings, reports, prompts and tool settings. Produced by the design-time skills, reviewed in git. |
+| **Server definition** | A directory of versioned files describing one MCP server: connection, model, reports, prompts and tool settings. Produced by the design-time skills, reviewed in git. |
 | **Deployment** | A runtime plus one server definition plus secrets from the environment. One deployment is one MCP server instance, one database account, one trust boundary. |
 
 The definition contains no code and no secrets. The runtime contains no deployment-specific settings.
@@ -23,7 +23,6 @@ sales-db/                          # one server definition
 │   ├── Customer.xml               # one EclipseLink ORM XML file per entity
 │   ├── Order.xml
 │   └── ...
-├── eclipselink-oxm.xml            # MOXy JSON bindings: overrides only (optional)
 ├── reports/
 │   ├── sales-by-region.yaml       # one named report per file (optional)
 │   └── open-orders-by-customer.yaml
@@ -71,7 +70,6 @@ connection:
 
 model:
   mappings: model                            # the folder of mapping files (or one ORM XML file)
-  bindings: eclipselink-oxm.xml             # optional
   schema: SALES                              # optional default schema
 
 tools:
@@ -131,15 +129,11 @@ Rules:
 
 Standard EclipseLink ORM XML with `<entity ... access="VIRTUAL">` dynamic entities, written by the design-time session, one file per entity (decision M). Each file is a complete `<entity-mappings>` with its `<package>` and one `<entity>`. `model.mappings` names the folder; every `*.xml` file directly in it is a mapping file of the persistence unit, read in name order, so the descriptor lists none. Shared metadata (sequence generators, converters) can sit in a file of its own in the folder. A `model.mappings` that names a single ORM XML file holding every entity is also accepted. Only the chosen tables appear. Each entity and attribute may carry a description (an EclipseLink property `mcp.description`) that flows into tool descriptions, JSON Schema `description` fields and resources.
 
-### 2.3 JSON bindings: `eclipselink-oxm.xml`
+### 2.3 JSON shape
 
-*Proposed location:* beside `persidom.yaml`, not in `model/`, where every `.xml` file is an ORM mapping file (2.2).
+*Decided 2026-12-26 ([S6](decisions.md#s6-json-comes-from-the-mappings-without-moxy)): there is no JSON bindings file. This section used to describe one, `eclipselink-oxm.xml` in MOXy's format, which was never built. A `model.bindings` key is rejected.*
 
-MOXy external bindings holding **overrides only** (requirements FR-29). With no file, every entity uses default JSON binding: attribute names as mapped, relationships beyond `maxDepth` rendered as `{ "id": ... }` references.
-
-This file is the **base** shape shared by every tool. A named query (2.5) narrows it per use case with its graph, and can add its own read-only bindings where the base shape does not fit (4.8).
-
-*Proposed:* XML for the OXM file, since MOXy's XML bindings format is the most complete; JSON bindings can be accepted later. This is only the file format of the binding overrides: tool payloads are JSON only (requirements 4.2).
+JSON follows the mappings: attribute names as mapped, and to-one relationships beyond the depth asked for as references holding the target's key (`{ "id": ... }`). To change a name, rename the attribute (`edit rename-attribute`, 7.5), which changes it in every tool. A named query (2.12) picks what appears for its use case with its graph (4.8).
 
 ### 2.4 Named reports: `reports/*.yaml`
 
@@ -1039,7 +1033,7 @@ steps:
 - Paging: input `pageSize` (default and max from `limits`) and `cursor` (opaque, from a previous result). Output `nextCursor` is present only when more rows exist.
 - Errors are tool results with `isError: true` and two text blocks in `content`: `CODE: message` for the model, then `{ "error": { "code": ..., "details": ... } }` for programs (`details` only when there are any). They have no `structuredContent`, because clients check it against the output schema ([decision S48](decisions.md#s48-code-mode-runs-in-the-client-not-in-the-server)). Arguments that fail the input schema give one text block, without a code. Codes: `UNKNOWN_ENTITY`, `UNKNOWN_ATTRIBUTE`, `INVALID_FILTER`, `INVALID_PARAMETER`, `NOT_FOUND`, `LIMIT_EXCEEDED`, `TIMEOUT`, `DATABASE_ERROR` (message sanitized; no SQL or credentials). Write tools add `CONFLICT`, `PRECONDITION_FAILED`, `ALREADY_EXISTS`, `CONSTRAINT_VIOLATION` and `PERMISSION_DENIED` (4.9). Any tool that reads the database can return `BUSY` when every pooled connection stayed in use for `pool.waitSeconds`, or at once when `pool.queue` calls are already waiting (5.6); nothing was read or changed, and `details` carries `retryAfterSeconds`, `poolMax` and `reason` (`wait_timeout` or `queue_full`).
 - `UNAVAILABLE` (*built 2026-12-23*, roadmap M18, [decision S34](decisions.md#s34-unavailable-is-its-own-error-code)): the database can't be reached, doesn't answer, or accepts no changes. `details` has `reason` (`unreachable`, `timeout` or `read_only`), `retryAfterSeconds` (not for `read_only`, where nobody knows) and `requestId`. Nothing was read or changed, except when `details.outcome` is `unknown` (4.9). `DatabaseFailure` tells these from the statement's own faults by standard SQLStates (class 08, 25006), JDBC exception types and a few vendor codes. A statement timeout (SQLState 57014, `SQLTimeoutException`) is `TIMEOUT`, and so is the database's own limit on waiting for a lock (55P03; 1205 on MySQL and MariaDB); before, EclipseLink's exception for it was not recognized and gave `DATABASE_ERROR`. `DATABASE_ERROR` carries `requestId` too, the id in the audit record.
-- Entity JSON is produced by MOXy from the model's bindings, so tool output and `describe_entity` schemas always agree.
+- Entity JSON and its schemas are produced by the server from the same mappings (2.3), so tool output and `describe_entity` schemas always agree.
 - Numbers, dates, times and UUIDs follow one fixed contract (4.2.1).
 
 #### 4.2.1 Numbers, dates, times and UUIDs
@@ -1100,7 +1094,7 @@ Output:
 #### `describe_entity`
 
 Input: `{ "entity": "Customer" }` (enum of entity names).
-Output: the entity's `kind` (2.8: `reference`, `external` or `writable`, so an agent knows whether a re-read can change), `keyGeneration` (7.4: `strategy` `identity`, `sequence`, `table`, `uuid` or `caller`, the sequence or table and `allocationSize` where there is one, the `basis`, and `onCreate`, which says whether a create leaves the key out or supplies it), attributes (name, type, nullable, key, description), relationships (name, target, cardinality), and `jsonSchema` (MOXy-generated JSON Schema of one entity as returned by `find_entity`).
+Output: the entity's `kind` (2.8: `reference`, `external` or `writable`, so an agent knows whether a re-read can change), `keyGeneration` (7.4: `strategy` `identity`, `sequence`, `table`, `uuid` or `caller`, the sequence or table and `allocationSize` where there is one, the `basis`, and `onCreate`, which says whether a create leaves the key out or supplies it), attributes (name, type, nullable, key, description), relationships (name, target, cardinality), and `jsonSchema` (JSON Schema of one entity, generated from its mappings, as returned by `find_entity`).
 
 #### `find_entity`
 
@@ -1319,20 +1313,17 @@ One shape is not reduced to this: when a `select` comes back to an entity alread
 
 **References.** A to-one relationship outside the graph is still returned as a reference holding the target's key (`"customer": { "id": 3 }`). The key is read from the foreign key in the row already fetched, so a reference never triggers a lazy load. To-many relationships outside the graph are omitted.
 
-**Several shapes over one model.** Different use cases need different amounts of the same entities. The model stays single (one ORM mapping of each table, one persistence unit and connection pool), and each use case is a named query with its own graph. Two ways to give each use case its own read-only MOXy shape were weighed:
+**Several shapes over one model.** Different use cases need different amounts of the same entities. The model stays single (one ORM mapping of each table, one persistence unit and connection pool), and each use case is a named query with its own graph. The graph chooses which attributes and relationships appear, and how deep. Names and types stay the same across tools, so `describe_entity` stays true everywhere.
 
-| | A. Object graphs over shared bindings (proposed default) | B. Separate binding set per use case |
-|---|---|---|
-| What | One base MOXy context over the dynamic entities (2.3). Each named query's graph becomes a MOXy object graph (`xml-named-object-graph`), passed per marshal call (`MarshallerProperties.OBJECT_GRAPH`). | A query names its own OXM file (`bindings: views/order-summary-oxm.xml`) and gets its own `DynamicJAXBContext` over the same entities. |
-| Can do | Choose which attributes and relationships appear, and how deep. | Also rename, flatten (`xml-path`: `customerName` from `customer/name`), reorder, change value formats. |
-| Cost | One context for the server; graphs are cheap. Names and types stay the same across tools, so `describe_entity` stays true everywhere. | One context per variant, more startup time and memory. Each variant needs its own JSON Schema, and the same entity looks different per tool. |
-| Fits | Most use cases: subsets of the same graph. | Integration-facing shapes that must match an existing contract. |
+One graph drives both the load plan and the JSON. That keeps what is loaded and what is rendered the same, so rendering never touches an unloaded relationship. The server's own renderer writes the JSON from the mappings, and shapes are read-only.
 
-*Proposed:* A by default, with B as an opt-in `bindings` key on a named query for when a use case needs a shape that A cannot express. Both are read-only: the server only marshals, never unmarshals, and mappings in per-query OXM files are marked `read-only`. A third option, a second ORM mapping of the same table (a read-only "view entity") or a database view, stays available to the data owner for a flat projection, but reports (2.4) usually cover that case without growing the model.
+A shape the graph cannot express, with attributes renamed or flattened, has these ways:
 
-In both options, one graph drives the JPA load plan and the MOXy object graph. That keeps what is loaded and what is serialized the same, so marshalling never touches an unloaded relationship.
+- **A report** (2.12) returns flat rows whose columns take the names its JPQL gives them. This covers most cases without growing the model.
+- **A second ORM mapping** of the same table (a read-only "view entity"), or a database view, is available to the data owner.
+- **Renaming within one named query** is not built (roadmap J7, on request).
 
-*As built in the POC:* named queries, graph-driven joins and IN batch loading, foreign-key references and read-only queries are implemented and tested, including the statement counts above. JSON is still rendered by the POC's descriptor-based renderer with the same semantics as option A. Rendering through a MOXy context built on the dynamic entity classes is the next step (EclipseLink's JPA-RS already builds MOXy contexts over JPA entities, which is the precedent to follow). Option B is not built.
+*Decided 2026-12-26 ([S6](decisions.md#s6-json-comes-from-the-mappings-without-moxy)).* An earlier version of this section proposed rendering through MOXy: a MOXy object graph per named query over shared bindings, with a separate binding set per query as an opt-in. Neither was built.
 
 ### 4.9 Optimistic locking
 
@@ -2090,9 +2081,9 @@ The runtime refuses to start, with a clear message, if any of these fail:
 1. Descriptor schema (`apiVersion`, unknown keys, literal secrets).
 2. Database connection with the configured account.
 3. ORM XML loads and every mapped table and column exists and is readable (*built 2026-12-22*, roadmap [Z2](roadmap.md#database-access-at-design-time)). Each table is asked for its mapped columns, join columns included, with `WHERE 1 = 0`, so no rows are read and every problem is listed at once. `edit` and `init` report a mismatch as a warning. A right an enabled write needs is a warning at startup and a failure of `--validate`, which also warns about types, lengths and nullability that differ ([decision S47](decisions.md#s47-the-database-must-fit-the-model)).
-4. OXM bindings refer only to mapped entities and attributes.
+4. `model.bindings` is not set: there is no bindings file (2.3).
 5. Every report: paths, joins, aggregates, parameter types and uses.
-5a. Every named query: graph and orderBy paths, filter, parameter types and uses; per-query bindings refer only to mapped attributes.
+5a. Every named query: graph and orderBy paths, filter, parameter types and uses.
 5b. Every write operation (2.7), whether or not `tools.writes` enables it; every entity in `tools.writes` exists, lists known actions, and is locked if it allows update or delete; and every entity's lock: version attributes are integers, `mcp.lock-through` names an owning to-one relationship to an entity with a version, only `CHANGED_COLUMNS` optimistic locking is used besides versions, and the attributes a write compares under it compare exactly (4.9).
 5c. Entity kinds and tenancy (2.8, 2.9): `tools.writes` lists only `writable` entities; `reference` entities refer only to `reference` entities and are not multitenant; shared entities do not refer to tenant entities; `tenancy` is set exactly when the model has tenant entities; for table per tenant with a fixed `tenant`, that tenant's tables exist.
 5d. Every access grant (5.4.8): its entities and tools exist, its `tools` only read and its `writes` only write, and each tool it names has all its entities in the grant or in `"*"`. For a plugin policy, the plugin is found and starts.
@@ -2206,7 +2197,7 @@ In `init`, column, key and foreign key metadata is never read for tables outside
 
   Create operations do not ask the caller for a generated key. `edit key` (7.5) changes the choice.
 - **Comments** (`REMARKS`) on tables and columns become `mcp.description` properties.
-- **JSON:** no OXM file. The default bindings apply until the user asks for overrides.
+- **JSON:** nothing to write. It follows the mappings (2.3).
 - **Composite keys:** written as several `<id>` attributes, and `find_entity` takes an `id` object.
 
 The round-trip test generates a definition from the sample database with `include: ["*"]` and starts it. It then checks that the generated server returns the same items as the hand-written sample for `query_entities`, `find_entity` and a select through a one-to-many.

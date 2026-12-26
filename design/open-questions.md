@@ -111,11 +111,6 @@ YAML and Markdown files (proposed) or embedded in the descriptor. *Reports and n
 [S24](decisions.md#s24-named-queries-and-reports-are-jpql-in-the-entitys-mapping-file): JPQL in the entity's mapping
 file.* Only the prompt format (`prompts/*.md`) is still open here.
 
-### S6. Per-use-case JSON shapes
-
-Object graphs over shared bindings by default, separate binding sets opt-in ([server-definition 4.8](server-definition.md)).
-*Proposed.* MOXy rendering is not built yet.
-
 ### S7. Secret resolver plugins
 
 A `plugins/` folder like `drivers/` ([server-definition 5.3](server-definition.md); roadmap C2). *Proposed.*

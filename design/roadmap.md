@@ -562,6 +562,7 @@ Doug (2026-12-18, [S24](decisions.md#s24-named-queries-and-reports-are-jpql-in-t
 | J6 | ✅ | Named writes move from `writes/` to `model/<Entity>.<label>_write.yaml`; root from the file name, tool name from `name`; `edit` renames them with the entity ([#129](https://github.com/djclarke/Persidom-MCP/issues/129), [S25](decisions.md#s25-named-writes-live-beside-their-entity-in-model)) | Next | Format unchanged. |
 | J4 | ✅ | `persidom migrate`: one-time command that converts a definition's YAML queries, reports and writes | Next | Built with J1, to convert the samples. |
 | J5 | ⏳ | A hint that keeps a named query out of the tool list (`mcp.tool` `false`), for a helper agents should not call | On request | Today every named query is a tool, by decision (S24). |
+| J7 | ⏳ | Output that differs from the mappings for one named query: attributes renamed or flattened, to match an existing contract | On request | [Decision S6](decisions.md#s6-json-comes-from-the-mappings-without-moxy): JSON comes from the mappings. EclipseLink MOXy bindings are one way to build this; the query would need its own output schema. Reports already give flat rows with their own column names. |
 
 ## Oracle-specific features (spec: [server-definition 2.9](server-definition.md#29-multitenancy))
 
@@ -708,4 +709,4 @@ each tool returns.
 
 ## Other later milestones
 
-See [requirements 4.6](requirements.md#46-later-milestones): writes beyond named write operations, multi-definition hosting, composite persistence units, HTTP transport, change notifications, and the security model (section 5). See [server-definition 4.8](server-definition.md#48-loading-related-data-and-json-shapes) for MOXy rendering of named query graphs, plus opt-in per-query binding sets. XML output (the same MOXy model serialized as XML) is deferred; payloads are JSON only for now (requirements [4.2](requirements.md#42-json-binding)).
+See [requirements 4.6](requirements.md#46-later-milestones): writes beyond named write operations, multi-definition hosting, composite persistence units, HTTP transport, change notifications, and the security model (section 5). XML output (the same model serialized as XML) is deferred; payloads are JSON only for now (requirements [4.2](requirements.md#42-json-binding)).

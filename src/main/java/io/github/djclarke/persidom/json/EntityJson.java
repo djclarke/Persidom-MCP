@@ -39,7 +39,7 @@ import io.github.djclarke.persidom.query.Visibility;
 import io.github.djclarke.persidom.tools.OutputSchemas;
 
 /**
- * Converts dynamic entities to JSON-ready maps using the model's mapping metadata (the default JSON binding).
+ * Converts dynamic entities to JSON-ready maps using the model's mapping metadata.
  *
  * <p>Rules (design/server-definition.md 4.3):
  * <ul>
@@ -50,8 +50,8 @@ import io.github.djclarke.persidom.tools.OutputSchemas;
  * <li>A hidden attribute is never in the output, and a masked one is there as its mask ({@link Visibility}).</li>
  * </ul>
  *
- * <p>POC note: this walks EclipseLink descriptors directly. Switching to MOXy bindings (so that OXM overrides
- * can rename or reshape output) is planned; the output shape here is the intended default.
+ * <p>This walks EclipseLink descriptors directly, by decision: the mappings are the one source of the JSON shape, with
+ * no separate bindings (design/decisions.md S6).
  */
 public final class EntityJson {
 
