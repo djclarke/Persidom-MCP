@@ -1564,7 +1564,8 @@ and sign in to with OAuth, so that only the server needs the database's account.
 <li><strong>Packaging extras:</strong> a runtime linked with a JDK's <code>jlink</code> (<code>--jdk</code>), a subset of writes (<code>--writes Order:update</code>)
   The <code>package</code> command itself is built (<a href="packaging/">packaging</a>), and the runtime JAR is released
   (<a href="getting-started/#from-a-release">From a release</a>).</li>
-<li><strong>MOXy JSON bindings:</strong> JSON follows the mappings' default shape, and <code>model.bindings</code> is rejected.</li>
+<li><strong>JSON that differs from the mappings:</strong> a file that renames or flattens attributes in the output only (roadmap J7, on request).
+  JSON follows the mappings; to change a name everywhere, use <a href="building-a-definition/"><code>edit rename-attribute</code></a>.</li>
 <li><strong>Oracle-specific features</strong> such as VPD multitenancy, Flashback as-of reads, change notification and RAC failover. EclipseLink
   supports them and Persidom MCP can, but they are not built yet. See the
   <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#oracle-specific-features-spec-server-definition-29">roadmap</a>, and <a href="https://github.com/djclarke/Persidom-MCP/issues">open an issue</a> to ask for one.</li>

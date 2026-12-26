@@ -1757,8 +1757,8 @@ stay the same. Review the diff and run <code>--validate</code>.</p>
 <li><code>asOf</code> on named queries and reports. They read current data only. Use <code>find_entity</code> or <code>query_entities</code> for
   <a href="../history-and-as-of/">as-of reads</a>.</li>
 <li>A hint to keep a named query out of the tool list (roadmap J5, on request).</li>
-<li>A per-query JSON binding file to rename or flatten attributes (option B in
-  <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#48-loading-related-data-and-json-shapes">spec 4.8</a>).</li>
+<li>Renaming or flattening attributes in one named query's output (roadmap J7, on request). A report already does this
+  for flat rows, because its columns take the names its JPQL gives them.</li>
 </ul>
 
 
