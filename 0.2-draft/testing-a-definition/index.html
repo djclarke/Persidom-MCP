@@ -1706,7 +1706,8 @@ real statements, and nothing can tell a production database apart. Test calls ar
 <h2 id="tests-the-skill-writes">Tests the skill writes<a class="headerlink" href="#tests-the-skill-writes" title="Permanent link">&para;</a></h2>
 <p>When you build a definition with the design-time skill, it shows you an example call for each query, report and write
 you add. Once you accept the tool, the skill turns that example into a test with <code>test add</code>, so you approve the
-expected result once, and commits it together with the tool. The command works the same by hand:</p>
+expected result once, and commits it together with the tool. It tells you in a line what the test checks. To pin a value that
+must never change, tell the skill which one. The command works the same by hand:</p>
 <div class="highlight"><pre><span></span><code>java<span class="w"> </span>-jar<span class="w"> </span>persidom-mcp-server.jar<span class="w"> </span><span class="nb">test</span><span class="w"> </span>add<span class="w"> </span>--definition<span class="w"> </span>my-server<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--field<span class="w"> </span><span class="s1">'rows[0].artist'</span><span class="w"> </span>report_top_artists<span class="w"> </span><span class="s1">'{"pageSize": 3}'</span>
 </code></pre></div>

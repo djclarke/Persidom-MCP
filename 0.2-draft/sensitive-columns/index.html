@@ -1648,6 +1648,8 @@ recognizes such columns, what agents see of them, and how you change both, at an
 <li>You can add your own naming patterns, replace the built-in ones, and choose what happens to the columns they match.</li>
 </ul>
 <p><code>init</code> names every column it treats this way, in its output and in the generated <code>README.md</code>.</p>
+<p>The <a href="../building-a-definition/#what-the-skill-asks-and-what-it-decides">skill</a> is stricter: it runs <code>init</code> with
+<code>--personal-handling masked</code>, so personal and payment data is masked until you ask to see it.</p>
 <h2 id="what-can-happen-to-a-column">What can happen to a column<a class="headerlink" href="#what-can-happen-to-a-column" title="Permanent link">&para;</a></h2>
 <p>First, a column is <strong>mapped</strong> (its entity has an attribute for it) or <strong>not mapped</strong>. Then, a mapped attribute is shown,
 hidden or masked in the JSON that agents get.</p>
