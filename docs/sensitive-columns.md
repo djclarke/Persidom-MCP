@@ -10,6 +10,9 @@ recognizes such columns, what agents see of them, and how you change both, at an
 
 `init` names every column it treats this way, in its output and in the generated `README.md`.
 
+The [skill](building-a-definition.md#what-the-skill-asks-and-what-it-decides) is stricter: it runs `init` with
+`--personal-handling masked`, so personal and payment data is masked until you ask to see it.
+
 ## What can happen to a column
 
 First, a column is **mapped** (its entity has an attribute for it) or **not mapped**. Then, a mapped attribute is shown,

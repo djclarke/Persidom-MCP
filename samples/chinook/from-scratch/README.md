@@ -89,7 +89,7 @@ in PostgreSQL. It's at `jdbc:postgresql://localhost:5432/chinook`, the account i
 `CHINOOK_DB_PASSWORD`, and the driver is in `target/chinook/drivers`. Put the definition in
 `target/chinook/from-scratch/support-desk`. Go through it with me table by table."
 
-The last sentence matters. Without it the skill takes its
+The last sentence matters. Without it the skill asks whether to work in one go or one table at a time. In one go, it takes its
 [short path](../../../docs/building-a-definition.md#the-short-path-to-a-first-server): it builds acts 2 to 4 in one go and
 shows you the result once, which is quicker but leaves less to point out.
 
@@ -174,7 +174,7 @@ JSON Schema, which is how agents learn what the data means.
 
 ### Act 5. Entity kinds and tenancy
 
-For each entity the skill asks who changes its rows. **Say:** genres and media types only change with a release;
+Table by table, the skill asks who changes each entity's rows. **Say:** genres and media types only change with a release;
 everything else is changed by the store's own applications, and agents only read it.
 
 ```sh
@@ -191,7 +191,8 @@ customers (Customer, external). ...
 
 A cached entity must not lead to data that changes. Keep employees `external`.
 
-When the skill asks whether the database serves several tenants, **say no**: Chinook is one store.
+The skill asks once, in its first message, whether the database serves several tenants. **Say no** there: Chinook is one
+store.
 
 **Point out:** `reference` entities sit in a shared cache, `external` ones are read from the database on every call,
 and when in doubt `external` is always correct.
