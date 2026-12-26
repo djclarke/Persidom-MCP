@@ -224,5 +224,5 @@ stay the same. Review the diff and run `--validate`.
 - `asOf` on named queries and reports. They read current data only. Use `find_entity` or `query_entities` for
   [as-of reads](history-and-as-of.md).
 - A hint to keep a named query out of the tool list (roadmap J5, on request).
-- A per-query JSON binding file to rename or flatten attributes (option B in
-  [spec 4.8](../design/server-definition.md#48-loading-related-data-and-json-shapes)).
+- Renaming or flattening attributes in one named query's output (roadmap J7, on request). A report already does this
+  for flat rows, because its columns take the names its JPQL gives them.

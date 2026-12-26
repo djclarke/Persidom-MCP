@@ -100,6 +100,31 @@ JSON overrides only. No separate YAML/JSON model config. The design-time skill c
 Why: the design-time session works with EclipseLink's own formats, so what the skill saves is exactly what the runtime
 loads, with nothing to translate.
 
+*Updated 2026-12-26.* The MOXy part is superseded by [S6](#s6-json-comes-from-the-mappings-without-moxy): there is no
+bindings file. The ORM XML part stands.
+
+### S6. JSON comes from the mappings, without MOXy
+
+*Decided 2026-12-26 (Doug: MOXy "only if it adds value").* This supersedes the MOXy part of
+[Q7](#q7-override-format) and settles S6, which proposed MOXy object graphs over shared bindings for the shape of each
+use case. The server's own renderer (`EntityJson`) stays the way entities become JSON. It walks the EclipseLink mappings,
+and it writes each tool's output schema from the same mappings. A named query's entity graph picks what appears
+([server-definition 4.8](server-definition.md#48-loading-related-data-and-json-shapes)). There is no
+`eclipselink-oxm.xml`, and `model.bindings` stays rejected.
+
+Why: the renderer has done this since the POC, and MOXy would add nothing a definition needs today.
+
+- **Names** are the attribute names in the mapping file, which `edit rename-attribute` changes for every tool.
+- **Flat rows with their own column names** are what reports give.
+- **What the renderer does beyond a plain binding** would have to be rebuilt around MOXy: a reference read from the row's
+  foreign key without SQL, the fixed type contract, hidden and masked attributes, access per caller, capped collections,
+  and as-of reads.
+- **It would be one more library,** and a second mapping of each entity to keep in step with the first.
+
+What MOXy could still add is output that differs from the mappings: names or nesting changed for one query only, to match
+an existing contract. That is on request (roadmap J7), and MOXy is one way to build it. MOXy could also write XML, which
+stays deferred ([Q16](#q16-xml-output)).
+
 ### S1. Descriptor format
 
 *Decided 2026-12-23 (Doug), as built.* The deployment descriptor is YAML: `persidom.yaml`
@@ -680,7 +705,7 @@ Decision: PowerShell now, so the runtime gains no dependency; FFM when the Java 
 
 ### Q16. XML output
 
-*Decided 2026-12-10.* JSON only for now. Bindings and tool output focus on JSON; XML output is deferred
+*Decided 2026-12-10.* JSON only for now. Tool input and output are JSON; XML output is deferred
 ([requirements 4.2](requirements.md)).
 
 Why: MCP clients work with JSON, and nothing built or planned needs XML yet.

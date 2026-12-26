@@ -37,7 +37,7 @@ import io.github.djclarke.persidom.query.Visibility;
 /**
  * Writes a starter server definition from a {@link SchemaModel} (design/server-definition.md 7.4): the descriptor,
  * {@code model/<Entity>.xml}, one ORM XML file per table with its VIRTUAL entity and relationships from foreign keys, the
- * {@code selection.yaml} it came from, and a README. JSON uses the default bindings, so no OXM file is written.
+ * {@code selection.yaml} it came from, and a README. JSON follows the mappings, so nothing is written for it.
  * The output is a starting point for the design-time session, which renames and trims.
  */
 public final class DefinitionGenerator {

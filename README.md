@@ -18,7 +18,7 @@ It is agent-neutral: the server speaks standard MCP over stdio or streamable HTT
 
 It also works with **Code Mode**, in which the model writes a program that calls the tools and reads only what the program returns. Every tool declares what it returns, so the program can be written up front. In our Chinook example, checking 412 invoices against their lines took 171 tokens instead of 40,873. See [Code Mode](docs/code-mode.md) for examples, measurements and when it doesn't pay.
 
-Each deployment is a configuration: a database connection and account, a model (generated from the schema as dynamic entities, with no code), named reports and tool settings. The runtime turns that into an MCP server that exposes the model as JSON through MOXy, with typed, relationship-aware tools such as list, describe, find and query.
+Each deployment is a configuration: a database connection and account, a model (generated from the schema as dynamic entities, with no code), named reports and tool settings. The runtime turns that into an MCP server that exposes the model as JSON, with typed, relationship-aware tools such as list, describe, find and query.
 
 It is delivered as a **generated, codeless standalone server**: point the runtime at a database and a generated server definition, and you get an MCP server with no code to write. A Spring Boot application can also serve a definition from inside itself ([Spring Boot](docs/spring-boot.md)).
 
@@ -54,7 +54,7 @@ The name comes from **persistent domain**: the Jakarta Persistence specification
 persistent domain object". Agents work with your domain model's entities, as EclipseLink maps them, rather than with
 raw tables or free-form SQL. That mapping layer is what makes the server useful and safe:
 
-- **One model, two bindings.** JPA maps the database; MOXy maps the same entities to JSON and JSON Schema for MCP tool inputs and outputs.
+- **One model for the database and the JSON.** The same mappings read the database and give the JSON and JSON Schema of MCP tool inputs and outputs, so the two always agree.
 - **Better grounding.** Relationships, keys and constraints give a model far more context than a list of tables.
 - **Business rules enforced by the persistence layer, not by prompts.** Agents get a constrained query surface over mapped entities, and EclipseLink enforces the model's rules:
   - **Caching** that follows each [entity kind](docs/entity-kinds.md): shared reference data is cached, while data that others change is always read fresh.
@@ -215,7 +215,7 @@ The sample definition ([samples/sales-db](samples/sales-db)) is a descriptor, an
 
 ### Not in the POC yet
 
-Compared with [the spec](design/server-definition.md): JSON is produced from the EclipseLink mappings directly, with the default shape, not yet through MOXy bindings (so `model.bindings` overrides are rejected); no prompts or completions; no `model.schema`; paging cursors are offsets; the HTTP transport has OAuth (JWT access tokens) but no TLS of its own, rate limits or dynamic client registration in the sample realm yet; only the first design-time skill (the sample ORM XML is hand-written; `init` generates a starter one).
+Compared with [the spec](design/server-definition.md): no prompts or completions; no `model.schema`; paging cursors are offsets; the HTTP transport has OAuth (JWT access tokens) but no TLS of its own, rate limits or dynamic client registration in the sample realm yet; only the first design-time skill (the sample ORM XML is hand-written; `init` generates a starter one).
 
 ## Stack
 
