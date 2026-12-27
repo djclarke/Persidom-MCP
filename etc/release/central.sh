@@ -18,7 +18,7 @@
 # (design/decisions.md S30). Run it on the release's own tag. The tests are not run again: the release build ran
 # them on the same commit.
 #
-# Needs a GPG key (with its passphrase in MAVEN_GPG_PASSPHRASE) and, in Maven's settings.xml, the server "central"
+# Needs jq, a GPG key (with its passphrase in MAVEN_GPG_PASSPHRASE) and, in Maven's settings.xml, the server "central"
 # with a Central user token. To see what would be uploaded without a token, pass -DskipUpload=true: the bundle is
 # target/central-publishing/central-bundle.zip.
 # Usage: etc/release/central.sh <version> [extra mvn arguments]

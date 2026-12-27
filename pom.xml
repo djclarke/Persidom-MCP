@@ -162,7 +162,7 @@
             <!-- Run by name, never by the build itself; the versions are here so that Dependabot updates them. -->
             <plugins>
                 <plugin>
-                    <!-- The SBOM: etc/release/build-release.sh and the vulnerabilities workflow -->
+                    <!-- The SBOM: etc/release/build-release.sh, the vulnerabilities workflow and the central profile -->
                     <groupId>org.cyclonedx</groupId>
                     <artifactId>cyclonedx-maven-plugin</artifactId>
                     <version>2.9.3</version>
@@ -338,7 +338,7 @@
         <profile>
             <!--
               Publishing to Maven Central (RELEASING.md, roadmap I4), used only by etc/release/central.sh: the source
-              and javadoc JARs Central requires, the signatures, and the upload. The upload is checked by Central and
+              and javadoc JARs Central requires, the SBOM, the signatures, and the upload. The upload is checked by Central and
               then waits there until a committer publishes it.
             -->
             <id>central</id>
@@ -367,6 +367,44 @@
                             <execution>
                                 <id>javadoc</id>
                                 <goals><goal>jar</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <!-- The SBOM, as in etc/release/build-release.sh. The goal attaches it with the classifier
+                             "cyclonedx", so it is signed and uploaded with the JARs. -->
+                        <groupId>org.cyclonedx</groupId>
+                        <artifactId>cyclonedx-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>sbom</id>
+                                <phase>package</phase>
+                                <goals><goal>makeBom</goal></goals>
+                                <configuration>
+                                    <projectType>application</projectType>
+                                    <outputFormat>json</outputFormat>
+                                    <outputName>${project.artifactId}-${project.version}.cdx</outputName>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <!-- Links the attached SBOM to the VEX file, before the signing in the next phase. -->
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>3.8.0</version>
+                        <executions>
+                            <execution>
+                                <id>link-vex</id>
+                                <phase>pre-integration-test</phase>
+                                <goals><goal>exec</goal></goals>
+                                <configuration>
+                                    <executable>sh</executable>
+                                    <arguments>
+                                        <argument>${project.basedir}/etc/release/link-vex.sh</argument>
+                                        <argument>${project.build.directory}/${project.artifactId}-${project.version}.cdx.json</argument>
+                                    </arguments>
+                                </configuration>
                             </execution>
                         </executions>
                     </plugin>
