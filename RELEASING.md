@@ -248,6 +248,10 @@ starter depends on it.
 | `CENTRAL_GPG_PRIVATE_KEY` | The output of `gpg --armor --export-secret-keys <key id>` |
 | `CENTRAL_GPG_PASSPHRASE` | The key's passphrase |
 
+5. Run the [central-check workflow](.github/workflows/central-check.yml) in both repositories (**Actions →
+   central-check → Run workflow**). It checks the secrets, the token and the key, and uploads nothing. It can't check that
+   the account may publish to the namespace, which only an upload shows.
+
 ## Using a release from Maven
 
 A final release or release candidate, from 0.2.0 on, comes from Maven Central by its coordinates. An alpha, a beta or
