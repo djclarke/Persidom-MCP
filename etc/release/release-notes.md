@@ -36,6 +36,10 @@ In Code Mode the model writes a small program that calls the tools, and reads on
 
 - **Tables and charts.** In clients that support MCP Apps, query and report results open as [a table or a chart](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/interactive-results.md).
 
+### Samples
+
+- **A Jakarta Agentic AI agent.** A new sample is a Java agent written with the Jakarta EE API for agents, which reads a PostgreSQL order database only through Persidom MCP over HTTP and writes a brief when an order becomes overdue. [Your own agent](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connecting-clients.md#your-own-agent) links it beside the two LangChain4j agents.
+
 ### Before you upgrade
 
 0.2.0 is stricter, so some 0.1.0 setups stop with a message until you change them:

@@ -77,6 +77,21 @@ settings can only narrow, and are off by default in a bundle ([server-definition
 
 ## Model
 
+### S65. The Jakarta agent sample runs on Payara Micro
+
+*Decided 2026-12-26 (roadmap S9, [#331](https://github.com/djclarke/Persidom-MCP/issues/331)).* The
+[Jakarta agent sample](../samples/jakarta-agent/README.md) runs on Payara Micro 7.2026.12 and compiles against Jakarta
+Agentic AI 1.0.0-M1, the level that release implements. The agent's code uses only standard APIs (Jakarta Agentic AI,
+CDI, Jakarta REST, JSON Binding, MicroProfile Config) and the MCP Java SDK. Only the model's settings are Payara's.
+
+Why: we default to Eclipse technologies, and the Eclipse implementation is Conatia, for GlassFish. On that date Conatia
+had no release, so a sample on it would have to build it from source. Payara Micro has a release with an
+implementation in it, on Maven Central, which lets `demo.sh` stay one command. It applies to this sample only: nothing
+of Payara's is in the runtime, and the sample downloads it rather than bundling it.
+
+Revisit when Conatia has a release, and when Jakarta Agentic AI 1.0 is final: move the sample to the final API, and to
+the Eclipse implementation if it runs the sample as it is.
+
 ### Q5. Sample database
 
 *Decided 2026-11-23.* A small Orders/Customers/Products/OrderLine schema on H2, created by the Maven test harness
