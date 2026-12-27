@@ -45,18 +45,17 @@ mvn -B -ntp -q org.codehaus.mojo:versions-maven-plugin:2.26.0:set \
 timestamp="$(git log -1 --format=%cI)"
 mvn -B -ntp clean verify -Dproject.build.outputTimestamp="$timestamp" "$@"
 # The SBOM lists the compile and runtime dependencies, which are what the shade plugin puts in the JAR.
-# It links to the project's VEX file on main, which says which vulnerabilities reported for those libraries don't affect
-# the runtime, and can change after the release. Releases keep this link for good, so never move the file.
+# The central profile in pom.xml makes the same file for Maven Central, so change both together.
 sbom="persidom-mcp-server-$version.cdx.json"
-vex=https://raw.githubusercontent.com/djclarke/Persidom-MCP/main/.vex/persidom-mcp-server.openvex.json
 mvn -B -ntp org.cyclonedx:cyclonedx-maven-plugin:makeBom -DprojectType=application -DoutputFormat=json \
     -DoutputName="${sbom%.json}" -Dproject.build.outputTimestamp="$timestamp" "$@"
+sh etc/release/link-vex.sh "target/$sbom"
 
 rm -rf "$out"
 mkdir -p "$out"
 cp "target/persidom-mcp-server-$version.jar" "target/embedded/persidom-mcp-server-$version-embedded.jar" "$out/"
 cp pom.xml "$out/persidom-mcp-server-$version.pom"
-jq --arg url "$vex" '.externalReferences = [{type: "exploitability-statement", url: $url}]' "target/$sbom" > "$out/$sbom"
+cp "target/$sbom" "$out/"
 # The skills zip carries this release's version in each skill's runtime-version file, so a skill unzipped from it
 # downloads the runtime JAR of the same release (scripts/persidom-runtime.sh).
 stage=target/release-skills

@@ -137,7 +137,8 @@ only sets the skill's runtime version.
 
 `persidom-mcp-server-<version>.cdx.json` is the runtime's software bill of materials (SBOM), in releases after
 `0.2.0-alpha.1`: every library in the JAR with its version, license and checksums, in
-[CycloneDX](https://cyclonedx.org) 1.6 JSON.
+[CycloneDX](https://cyclonedx.org) 1.6 JSON. After `0.2.0-rc.1`, final releases and release candidates also have it on
+Maven Central, beside the JAR, as `persidom-mcp-server-<version>-cyclonedx.json`.
 Vulnerability scanners and tools such as Dependency-Track read it. A library that another one has built into its own
 JAR is not listed separately: for example, Nimbus JOSE + JWT carries a copy of Gson. JDBC drivers you add yourself are
 not in it either.

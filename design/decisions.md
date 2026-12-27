@@ -1269,7 +1269,8 @@ checksum guards every download. Pinning to release tags gives plugin users the s
 *Decided 2026-12-23 (Doug, by merging [#282](https://github.com/djclarke/Persidom-MCP/pull/282)), roadmap F5.* Releases
 have a CycloneDX SBOM, written by the CycloneDX Maven plugin (Apache-2.0), and build provenance from GitHub's artifact
 attestations (`actions/attest`, MIT, with keyless Sigstore signing). The SBOM is CycloneDX only, not also SPDX. These are
-build tools; nothing ships in the JAR.
+build tools; nothing ships in the JAR. Versions on Maven Central have the SBOM there too, signed, from the one after
+`0.2.0-rc.1` (Doug, 2026-12-27).
 
 Why: both are free for a public repository, need no key to keep, and users check a file with one `gh` command. Eclipse
 options considered: Eclipse jbom (Apache-2.0, incubating) writes CycloneDX too, but is not a Maven plugin; Eclipse

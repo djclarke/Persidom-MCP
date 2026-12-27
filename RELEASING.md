@@ -208,8 +208,9 @@ Each release's SBOM links to it on `main`, so a statement also reaches releases 
 
 Only final releases and release candidates go to Maven Central, because a version there can never be changed or
 removed ([S30](design/decisions.md#s30-finals-and-release-candidates-go-to-maven-central)). Each has the runnable JAR,
-the `embedded` JAR (the runtime's classes without its libraries, for [embedding](docs/embedding.md)), the sources and
-the API documentation, all signed.
+the `embedded` JAR (the runtime's classes without its libraries, for [embedding](docs/embedding.md)), the sources, the
+API documentation and the SBOM, all signed. The SBOM is `persidom-mcp-server-<version>-cyclonedx.json` there, with the
+same content as the GitHub Release's `.cdx.json`. `0.2.0-rc.1` has it only on GitHub.
 
 Publishing the GitHub Release starts the [central workflow](.github/workflows/central.yml). It:
 
