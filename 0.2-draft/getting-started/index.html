@@ -1782,7 +1782,8 @@ only sets the skill's runtime version.</p>
 <h4 id="see-which-libraries-are-in-the-jar">See which libraries are in the JAR<a class="headerlink" href="#see-which-libraries-are-in-the-jar" title="Permanent link">&para;</a></h4>
 <p><code>persidom-mcp-server-&lt;version&gt;.cdx.json</code> is the runtime's software bill of materials (SBOM), in releases after
 <code>0.2.0-alpha.1</code>: every library in the JAR with its version, license and checksums, in
-<a href="https://cyclonedx.org">CycloneDX</a> 1.6 JSON.
+<a href="https://cyclonedx.org">CycloneDX</a> 1.6 JSON. After <code>0.2.0-rc.1</code>, final releases and release candidates also have it on
+Maven Central, beside the JAR, as <code>persidom-mcp-server-&lt;version&gt;-cyclonedx.json</code>.
 Vulnerability scanners and tools such as Dependency-Track read it. A library that another one has built into its own
 JAR is not listed separately: for example, Nimbus JOSE + JWT carries a copy of Gson. JDBC drivers you add yourself are
 not in it either.</p>
