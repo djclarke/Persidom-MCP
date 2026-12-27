@@ -33,7 +33,7 @@
         <jakartaee.version>11.0.0</jakartaee.version>
         <!-- The version Payara Micro implements. 1.0.0-RC1 renames @HandleException, which this sample does not use. -->
         <agentic-ai.version>1.0.0-M1</agentic-ai.version>
-        <microprofile-config.version>3.1</microprofile-config.version>
+        <microprofile-config.version>3.1.3</microprofile-config.version>
         <mcp.version>2.2.1</mcp.version>
         <junit.version>6.1.3</junit.version>
         <!-- JSON Binding and JSON Processing for the tests; the application server provides them at run time. -->
@@ -124,7 +124,7 @@
                 <!-- mvn dependency:copy@payara puts the application server in ../target/payara -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>
-                <version>3.9.0</version>
+                <version>3.11.0</version>
                 <executions>
                     <execution>
                         <id>payara</id>
