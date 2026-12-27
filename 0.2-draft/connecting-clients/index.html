@@ -1904,6 +1904,13 @@ beside its own server.</p>
 agent that nobody asks: a watcher calls named queries on a schedule, without the model, and starts the agent when a
 row starts matching, such as an order becoming overdue. It shows where each part runs: the server runs the queries
 and stays stateless, the watcher remembers what it has seen, and the agent runs only when something happened.</p>
+<p><strong>The Jakarta agent sample.</strong> <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/jakarta-agent/README.md">samples/jakarta-agent</a> is an agent written with
+<a href="https://jakarta.ee/specifications/agentic-ai/1.0/">Jakarta Agentic AI</a>, the Jakarta EE API for agents, and deployed
+as a WAR on Payara Micro. It connects to a Persidom MCP server that is already running, over streamable HTTP with
+the MCP Java SDK, so it is a template for an application on its own server that uses a shared Persidom MCP server.
+A decision phase asks the database whether an order is still overdue, without the model, and only then does the
+model choose which read tools to call. Jakarta Agentic AI 1.0 is not final, and has no tool calling of its own
+yet, so the sample's README says what will change.</p>
 <p><strong>A Spring AI application.</strong> See <a href="#spring-ai">Spring AI</a> below.</p>
 <p><strong>Any MCP client library.</strong> An agent in any language can start the server over stdio, or call a hosted server over
 streamable HTTP with a bearer token, using its language's MCP SDK. The server's generated instructions, sent when
