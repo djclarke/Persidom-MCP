@@ -20,6 +20,7 @@ updates:
       - /
       - /load
       - /samples/event-agent/agent
+      - /samples/jakarta-agent/agent
       - /samples/retrieval-agent/agent
     schedule:
       interval: weekly

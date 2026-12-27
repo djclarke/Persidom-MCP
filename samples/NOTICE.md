@@ -12,6 +12,7 @@ Docker image, the image carries the sample's notice.
 | [chinook](chinook) | Luis Rocha's Chinook database 1.4.5 | MIT | [chinook/db/NOTICE.md](chinook/db/NOTICE.md) |
 | [retrieval-agent](retrieval-agent) | The Qwen3 8B model, pulled through Ollama by `demo.sh`; LangChain4j and its dependencies, fetched by Maven into the agent's JAR | Apache-2.0; Apache-2.0 and others | [retrieval-agent/NOTICE.md](retrieval-agent/NOTICE.md) |
 | [event-agent](event-agent) | The Qwen3 8B model, pulled through Ollama by `demo.sh`; the PostgreSQL JDBC driver, fetched by Maven into `target/drivers/`; LangChain4j and its dependencies, fetched by Maven into the agent's JAR | Apache-2.0; BSD-2-Clause; Apache-2.0 and others | [event-agent/NOTICE.md](event-agent/NOTICE.md) |
+| [jakarta-agent](jakarta-agent) | The Qwen2.5 7B model, pulled through Ollama by `demo.sh`; Payara Micro Community and the PostgreSQL JDBC driver, fetched by Maven into `target/`; the MCP Java SDK and its dependencies, fetched by Maven into the agent's WAR | Apache-2.0; CDDL-1.1 or GPL-2.0 with the Classpath Exception; BSD-2-Clause; MIT and others | [jakarta-agent/NOTICE.md](jakarta-agent/NOTICE.md) |
 | sales-db, sales-db-generated, order-desk | None: the H2 database is built from this repository's own script | | |
 
 Samples built on these databases do commit material derived from them, such as table and column names in
