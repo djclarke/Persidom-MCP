@@ -79,6 +79,9 @@ thread stacks and buffers: about 85 MB for the small `sales-db` sample over stdi
 threads and more code compiled under load. That is why the image's default leaves a quarter of the container's memory
 outside the heap. Don't set `MaxRAMPercentage` above 80.
 
+**The desktop bundle** serves one agent with `pool.max` 4: 70 + 16 MB plus the `reference` cache, well inside 256 MB.
+A definition with a large `reference` cache, or a larger `maxResultBytes`, may need `-Xmx512m`.
+
 ### Calls that read far more than they return
 
 `limits.maxResultBytes` limits what a call returns. To get there the server reads whole rows, with every mapped column,
@@ -101,9 +104,6 @@ leave large text and binary columns not mapped in entities that agents list, and
 
 With both limits, a server with a 384 MB heap answered 40 calls at once of each kind above and kept running, with at most
 66 MB in use after a full collection. Without them, a single call could end it.
-
-**The desktop bundle** serves one agent with `pool.max` 4: 70 + 16 MB plus the `reference` cache, well inside 256 MB.
-A definition with a large `reference` cache, or a larger `maxResultBytes`, may need `-Xmx512m`.
 
 ## Which garbage collector
 

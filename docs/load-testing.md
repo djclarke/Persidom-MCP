@@ -144,7 +144,14 @@ jcmd <server pid> GC.class_histogram | tail -1    # every few minutes: runs a fu
 The live bytes should rise in the first minutes, while caches fill and code is compiled, and then stay level. Threads
 (`jcmd <pid> Thread.print | grep -c '^"'`) and database connections (`pg_stat_activity`) should stay level from the start.
 
-@SOAK@
+Orders grow during a run, because agents keep adding lines to the same few, and so do the calls that read them. Compare
+what each call allocates and how long it takes with the first step before you call it a leak.
+
+We ran 0.2.0-rc.1 for 40 minutes with a 384 MB heap: 192 calls a second from signed-in agents, plus 60 requests a second
+of odd queries, wrong arguments, bad tokens and dropped connections. No call failed that should have worked, and the 10
+database connections stayed open throughout. The live heap rose from 46 to 61 MB, which led to one fix: each named query
+held on to the rows of its last call. With it, after the same minute of load at 250 calls a second, the live heap is 20 MB
+instead of 47, at the same speed.
 
 ## Not built yet
 
