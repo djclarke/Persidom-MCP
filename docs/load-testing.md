@@ -151,7 +151,7 @@ We ran 0.2.0-rc.1 for 40 minutes with a 384 MB heap: 192 calls a second from sig
 of odd queries, wrong arguments, bad tokens and dropped connections. No call failed that should have worked, and the 10
 database connections stayed open throughout. The live heap rose from 46 to 61 MB, which led to one fix: each named query
 held on to the rows of its last call. With it, after the same minute of load at 250 calls a second, the live heap is 20 MB
-instead of 47, at the same speed.
+instead of 47, at the same speed. In 10 minutes of the first test's load it stayed level at 46 MB.
 
 ## Not built yet
 
