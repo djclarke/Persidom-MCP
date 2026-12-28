@@ -1257,6 +1257,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="How much heap">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#calls-that-read-far-more-than-they-return" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Calls that read far more than they return
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1414,6 +1431,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="How much heap">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#calls-that-read-far-more-than-they-return" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Calls that read far more than they return
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1575,6 +1609,8 @@ grows with load is the calls in flight: each one holds the rows it read and the 
 <li><strong><code>connection.pool.max</code></strong> bounds the calls at the database at once (<a href="../connections-and-monitoring/#connection-pool">Connection pool</a>).</li>
 <li><strong><code>limits.maxResultBytes</code></strong> (default 1 MB) caps the JSON one call returns. While the result is built, its entities
   and its JSON take a few times that; 4 is an estimate, not a measurement.</li>
+<li><strong>The PostgreSQL driver</strong> keeps up to 256 prepared statements for each connection, so the live heap grows by a few MB
+  before it levels off.</li>
 <li><strong>The <code>reference</code> cache</strong> is about the size of the rows it holds: a few thousand short rows are a few MB. Its
   <code>size</code> and <code>type</code> in the entity's mapping file bound it (<a href="../entity-kinds/#tuning-the-settings">Tuning the settings</a>).</li>
 </ul>
@@ -1613,9 +1649,8 @@ running often.</p>
 </tbody>
 </table>
 <p>So a heap of 256 MB holds a server below its limit with room to spare, and the image's default of 75% of a
-512 MB container (384 MB) fits a busy HTTP server. Past its limit a server queues calls inside the HTTP server before
-they reach the pool, and the queue takes heap too. Until that queue is bounded (roadmap M14), give a server that can
-be pushed past its limit 512 MB of heap or more, which is a container of about 768 MB.</p>
+512 MB container (384 MB) fits a busy HTTP server. The last row was measured before calls past the limit got
+<a href="../connections-and-monitoring/#busy"><code>BUSY</code></a> at once. They no longer queue inside the HTTP server.</p>
 <p>Each call also allocated 200 to 800 KB that the next collection freed: more as the load rose, and more as the results
 grew. That is work for the collector, not heap to reserve.</p>
 <p><strong>The rest of the process.</strong> Besides the heap, the JVM needs memory for its classes (metaspace), compiled code,
@@ -1624,6 +1659,26 @@ threads and more code compiled under load. That is why the image's default leave
 outside the heap. Don't set <code>MaxRAMPercentage</code> above 80.</p>
 <p><strong>The desktop bundle</strong> serves one agent with <code>pool.max</code> 4: 70 + 16 MB plus the <code>reference</code> cache, well inside 256 MB.
 A definition with a large <code>reference</code> cache, or a larger <code>maxResultBytes</code>, may need <code>-Xmx512m</code>.</p>
+<h3 id="calls-that-read-far-more-than-they-return">Calls that read far more than they return<a class="headerlink" href="#calls-that-read-far-more-than-they-return" title="Permanent link">&para;</a></h3>
+<p><code>limits.maxResultBytes</code> limits what a call returns. To get there the server reads whole rows, with every mapped column,
+and the whole of a collection. A page of 50 documents of 1 MB each, or a customer with a million events, would fill a
+384 MB heap for one short answer. Two more limits stop such a call with <code>LIMIT_EXCEEDED</code> before it does, and the agent
+is told to ask for less:</p>
+<ul>
+<li><strong>Rows of collections.</strong> A call reads at most 10,000 rows for all the collections in its result. The way around it
+  is a query on the entity in the collection, filtered by its parent, one page at a time.</li>
+<li><strong>Bytes of one statement's result, on PostgreSQL.</strong> The server sets its driver's
+  <a href="https://jdbc.postgresql.org/documentation/use/"><code>maxResultBuffer</code></a> to a fifth of the maximum heap divided by
+  <code>pool.max</code>, and never less than twice <code>maxResultBytes</code>. With 384 MB and 10 connections that is 7.7 MB. A larger heap
+  or a smaller pool raises it, and so does a <code>maxResultBuffer</code> of your own in <code>connection.url</code>.</li>
+</ul>
+<p>The second limit doesn't exist for other databases, nor for
+<a href="../embedding/#sharing-the-connection-pool">a server inside your application</a>, which uses your <code>DataSource</code>: set
+<code>maxResultBuffer</code> in that <code>DataSource</code>'s URL if it is PostgreSQL. Everywhere, the best protection is the model:
+leave large text and binary columns not mapped in entities that agents list, and don't map a
+<a href="../building-a-definition/#relationships">collection</a> that can grow without end.</p>
+<p>With both limits, a server with a 384 MB heap answered 40 calls at once of each kind above and kept running, with at most
+66 MB in use after a full collection. Without them, a single call could end it.</p>
 <h2 id="which-garbage-collector">Which garbage collector<a class="headerlink" href="#which-garbage-collector" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>G1</strong>, the JVM's default on a machine with 2 or more CPUs and 1,792 MB or more of memory. Use it for an HTTP
@@ -1680,7 +1735,7 @@ settings, including the database password. Treat it like a copy of the database.
   <code>jcmd &lt;pid&gt; VM.native_memory summary</code> shows the memory outside it. The server's own
   <a href="../connections-and-monitoring/#metrics-with-opentelemetry">metrics</a> don't include JVM metrics yet.</li>
 </ul>
-<p>If the live heap keeps growing at a steady load, it is a leak, not a sizing question: please
+<p>If the live heap keeps growing at a steady load (<a href="../load-testing/#soak-test">how to check</a>), it is a leak, not a sizing question: please
 <a href="https://github.com/djclarke/Persidom-MCP/issues">report it</a>.</p>
 
 

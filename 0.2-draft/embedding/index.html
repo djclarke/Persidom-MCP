@@ -1586,6 +1586,11 @@ through no proxy, and each can use every tool, write tools included. <code>start
 half of HikariCP's default pool of 10. Keep it well below your pool's maximum, so a burst of agent calls can't take the
 connections your application needs. Calls over the limit wait, then get <a href="../connections-and-monitoring/#connection-pool"><code>BUSY</code></a>.
 Calls run in their own transactions, never in your application's.</p>
+<p>A standalone server limits how much data one PostgreSQL statement may bring into memory. Here the connections are yours,
+so set that limit yourself if agents can reach tables with large text or binary columns: add <code>maxResultBuffer=10M</code>, or
+what fits your heap, to the <code>DataSource</code>'s URL. It then applies to your application's own statements too, unless Persidom
+has a <code>DataSource</code> of its own
+(<a href="../running-the-jvm/#calls-that-read-far-more-than-they-return">why</a>).</p>
 <h2 id="health-and-other-settings">Health and other settings<a class="headerlink" href="#health-and-other-settings" title="Permanent link">&para;</a></h2>
 <p><code>server.health()</code> checks the database and reports the pool's use, for your application's own health endpoint. It
 answers within about 3 seconds, also when the database hangs, and never throws. The body

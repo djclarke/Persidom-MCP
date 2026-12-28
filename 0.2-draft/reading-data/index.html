@@ -1810,8 +1810,12 @@ schema.</p>
 <td>No row with that key</td>
 </tr>
 <tr>
-<td><code>LIMIT_EXCEEDED</code>, <code>TIMEOUT</code></td>
-<td>Over a configured limit</td>
+<td><code>LIMIT_EXCEEDED</code></td>
+<td>The result is over <code>limits.maxResultBytes</code>, or the call would <a href="../running-the-jvm/#calls-that-read-far-more-than-they-return">read too much</a> to build it. The message says what to ask for instead</td>
+</tr>
+<tr>
+<td><code>TIMEOUT</code></td>
+<td>Over <code>limits.queryTimeoutSeconds</code></td>
 </tr>
 <tr>
 <td><code>BUSY</code></td>
