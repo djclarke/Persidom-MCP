@@ -130,8 +130,24 @@ server should carry at once ([Running the JVM](running-the-jvm.md#how-much-heap)
 It is an estimate: G1 leaves old garbage in the heap until a mixed collection, so a run with few calls in flight
 gives a noisy slope.
 
+## Soak test
+
+A leak shows only over time: something small that each call leaves behind. To look for one, hold one moderate rate for
+an hour or more, and watch what stays after a full collection:
+
+```sh
+java -jar load/target/persidom-mcp-load.jar --url http://localhost:8080/mcp --gc-log server-gc.log \
+  --rates 48,48,48,48 --step-seconds 900
+jcmd <server pid> GC.class_histogram | tail -1    # every few minutes: runs a full collection, then prints the live bytes
+```
+
+The live bytes should rise in the first minutes, while caches fill and code is compiled, and then stay level. Threads
+(`jcmd <pid> Thread.print | grep -c '^"'`) and database connections (`pg_stat_activity`) should stay level from the start.
+
+@SOAK@
+
 ## Not built yet
 
-Results kept per release with a compare step that flags a slowdown, a short smoke run in CI, soak tests and hostile
-traffic are on the [roadmap](https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#load-testing)
-(W3 to W6).
+Results kept per release with a compare step that flags a slowdown, a short smoke run in CI, and hostile traffic in the
+harness are on the [roadmap](https://github.com/djclarke/Persidom-MCP/blob/main/design/roadmap.md#load-testing)
+(W3, W4 and W6).

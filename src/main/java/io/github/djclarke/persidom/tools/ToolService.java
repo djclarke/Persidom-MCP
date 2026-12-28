@@ -65,6 +65,7 @@ import io.github.djclarke.persidom.model.DatabaseOutage;
 import io.github.djclarke.persidom.model.EntityKind;
 import io.github.djclarke.persidom.model.KeyGeneration;
 import io.github.djclarke.persidom.model.ModelRuntime;
+import io.github.djclarke.persidom.model.ReadLimits;
 import io.github.djclarke.persidom.model.Multitenancy;
 import io.github.djclarke.persidom.model.Ownership;
 import io.github.djclarke.persidom.model.SchemaCheck;
@@ -98,6 +99,7 @@ public final class ToolService {
         Change change;
         long waitedMillis;
         boolean commitUnknown;
+        private int collectionRows;
 
         Call(CallContext context) {
             this.context = context;
@@ -126,6 +128,11 @@ public final class ToolService {
         @Override
         public void usedSession(int id) {
             sessions.add(id);
+        }
+
+        @Override
+        public int readCollectionRows(int rows) {
+            return collectionRows += rows;
         }
     }
 
@@ -972,6 +979,11 @@ public final class ToolService {
      * or driver messages. The request id is the one in the audit record and the server's log.
      */
     private ToolException databaseError(String name, RuntimeException e, Call call) {
+        if (ReadLimits.tooManyBytes(e)) {
+            return new ToolException(ToolException.Code.LIMIT_EXCEEDED, "The rows this call reads hold more data than "
+                    + "the server reads at once. Nothing was changed. Use a smaller pageSize, or leave "
+                    + "collections out of 'select'; leaving out other attributes does not help, because whole rows are read");
+        }
         DatabaseFailure why = DatabaseFailure.of(e);
         if (why == null) {
             return new ToolException(ToolException.Code.DATABASE_ERROR, "The database reported an error",
@@ -1711,10 +1723,9 @@ public final class ToolService {
     }
 
     private Map<String, Object> checkSize(Map<String, Object> out) {
-        long size = Json.size(out);
-        if (size > limits.maxResultBytes()) {
-            throw new ToolException(ToolException.Code.LIMIT_EXCEEDED, "Result is " + size
-                    + " bytes, over the " + limits.maxResultBytes() + " byte limit; use a smaller pageSize or 'select'");
+        if (Json.exceeds(out, limits.maxResultBytes())) {
+            throw new ToolException(ToolException.Code.LIMIT_EXCEEDED, "The result is over the "
+                    + limits.maxResultBytes() + " byte limit; use a smaller pageSize or 'select'");
         }
         return out;
     }

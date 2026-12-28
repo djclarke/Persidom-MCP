@@ -75,6 +75,11 @@ public final class JpqlQuery {
     private final List<Parameters.Parameter> parameters;
     private final Set<String> entities;
     private final Consumer<DatabaseQuery> customizer;
+    /**
+     * Most variants kept. A query has one per combination of optional parameters, which callers choose: 1,024 with ten
+     * of them. Past this, a combination that is not kept is built for each call.
+     */
+    static final int MAX_VARIANTS = 64;
     private final ConcurrentMap<Set<String>, DatabaseQuery> variants = new ConcurrentHashMap<>();
 
     private JpqlQuery(NamedQueryDefinition definition, AbstractSession session, ClassLoader loader,
@@ -243,39 +248,51 @@ public final class JpqlQuery {
         return jpa.setFirstResult(offset).setMaxResults(limit);
     }
 
-    /** The query with the conditions on {@code absent} parameters dropped, built once per combination. */
+    /** The query with the conditions on {@code absent} parameters dropped, built once for each combination kept. */
     DatabaseQuery variant(Set<String> absent) {
-        return variants.computeIfAbsent(Set.copyOf(absent), a -> {
-            DatabaseQuery q = session.getQueryBuilder().buildQuery(definition.jpql(), session);
-            Map<String, Object> hints = new LinkedHashMap<>(definition.eclipseLinkHints());
-            if (!hints.isEmpty()) {
-                QueryHintsHandler.apply(hints, q, loader, session);
+        Set<String> key = Set.copyOf(absent);
+        DatabaseQuery kept = variants.get(key);
+        if (kept != null) {
+            return kept;
+        }
+        return variants.size() >= MAX_VARIANTS ? build(key) : variants.computeIfAbsent(key, this::build);
+    }
+
+    /** How many variants are kept. */
+    int variantsKept() {
+        return variants.size();
+    }
+
+    private DatabaseQuery build(Set<String> a) {
+        DatabaseQuery q = session.getQueryBuilder().buildQuery(definition.jpql(), session);
+        Map<String, Object> hints = new LinkedHashMap<>(definition.eclipseLinkHints());
+        if (!hints.isEmpty()) {
+            QueryHintsHandler.apply(hints, q, loader, session);
+        }
+        if (!a.isEmpty()) {
+            q.setSelectionCriteria(prune(q.getSelectionCriteria(), a));
+            if (q instanceof ReportQuery r && r.getHavingExpression() != null) {
+                r.setHavingExpression(prune(r.getHavingExpression(), a));
             }
-            if (!a.isEmpty()) {
-                q.setSelectionCriteria(prune(q.getSelectionCriteria(), a));
-                if (q instanceof ReportQuery r && r.getHavingExpression() != null) {
-                    r.setHavingExpression(prune(r.getHavingExpression(), a));
-                }
-                List<String> args = new ArrayList<>();
-                List<Class<?>> types = new ArrayList<>();
-                Set<String> still = new HashSet<>();
-                collect(q.getSelectionCriteria(), still);
-                if (q instanceof ReportQuery r) {
-                    collect(r.getHavingExpression(), still);
-                }
-                for (int i = 0; i < q.getArguments().size(); i++) {
-                    String name = q.getArguments().get(i);
-                    if (!a.contains(name) || still.contains(name)) {
-                        args.add(name);
-                        types.add(q.getArgumentTypes().get(i));
-                    }
-                }
-                q.setArguments(args);
-                q.setArgumentTypes(types);
+            List<String> args = new ArrayList<>();
+            List<Class<?>> types = new ArrayList<>();
+            Set<String> still = new HashSet<>();
+            collect(q.getSelectionCriteria(), still);
+            if (q instanceof ReportQuery r) {
+                collect(r.getHavingExpression(), still);
             }
-            customizer.accept(q);
-            return q;
-        });
+            for (int i = 0; i < q.getArguments().size(); i++) {
+                String name = q.getArguments().get(i);
+                if (!a.contains(name) || still.contains(name)) {
+                    args.add(name);
+                    types.add(q.getArgumentTypes().get(i));
+                }
+            }
+            q.setArguments(args);
+            q.setArgumentTypes(types);
+        }
+        customizer.accept(q);
+        return q;
     }
 
     /**

@@ -1303,6 +1303,21 @@ file. A statement of this form was tried with Trivy 0.77, from the file and thro
 run: it reads OpenVEX, but by its code (0.124) it takes no product name from a CycloneDX SBOM of an application, so it
 probably won't apply these statements to ours.
 
+### S66. A call that reads too much is refused
+
+*Decided 2026-12-28, proposed in the pull request that builds it.* One call may read at most 10,000 rows for the
+collections in its result, on any database, and on PostgreSQL one statement may return at most a share of the heap
+([spec 5.6](server-definition.md#56-scaling-and-availability)). Past either, the call gets `LIMIT_EXCEEDED` and advice
+on what to ask for instead. Neither is a setting of its own: the first is fixed, and the second follows the heap,
+`pool.max` and `maxResultBytes`, or a `maxResultBuffer` in the connection URL.
+
+Why: a load test of 0.2.0-rc.1 with a 384 MB heap, the container image's default in 512 MB, ran out of memory on a single
+read-only call: one for a parent with a million rows in its collection, and one for a page of 500 rows of 1 MB. The size
+limit on results came too late, after everything was read. With `ExitOnOutOfMemoryError` that ends the server for every
+caller. 10,000 rows is more than fits in 1 MB of JSON in most shapes, and ten calls at that limit fit in such a heap.
+Not chosen: cutting a collection short in silence, because an agent would then answer from part of the data; and reading
+through a cursor, because EclipseLink's batch reads don't work with one.
+
 ### S22. Docs draft version name
 
 *Decided 2026-12-16 (Doug).* The docs site's live draft from `main` is `0.1-draft`, not `1.0-draft`, matching the

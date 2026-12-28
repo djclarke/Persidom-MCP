@@ -27,4 +27,11 @@ public interface ActiveCall {
 
     /** Told each database session the call uses, by the database's own id for it (PostgreSQL's process id). */
     void usedSession(int id);
+
+    /**
+     * Told how many rows a statement read for a collection in the call's result.
+     *
+     * @return the call's total so far
+     */
+    int readCollectionRows(int rows);
 }

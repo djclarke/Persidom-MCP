@@ -276,7 +276,9 @@ public final class ModelRuntime implements AutoCloseable {
             props.put(PersistenceUnitProperties.NON_JTA_DATASOURCE, hostDataSource);
         } else {
             url = offline ? "jdbc:h2:mem:offline-" + java.util.UUID.randomUUID() : d.connection().url();
-            props.put(PersistenceUnitProperties.JDBC_URL, SessionTag.named(url, d.server().name()));
+            props.put(PersistenceUnitProperties.JDBC_URL, ReadLimits.bounded(SessionTag.named(url, d.server().name()),
+                    ReadLimits.statementBytes(Runtime.getRuntime().maxMemory(), pool.max(),
+                            d.limits().maxResultBytes())));
             props.put(PersistenceUnitProperties.JDBC_USER, offline ? "sa" : nullToEmpty(d.connection().user()));
             props.put(PersistenceUnitProperties.JDBC_PASSWORD,
                     offline ? "" : nullToEmpty(d.connection().password()));
@@ -368,6 +370,8 @@ public final class ModelRuntime implements AutoCloseable {
 
         Server session = JpaHelper.getServerSession(emf);
         LoadGraph.joinInBatches(session);
+        ReadLimits limits = new ReadLimits();
+        session.getEventManager().addListener(limits);
         sendNullUuidsUntyped(session);
         session.getSessionLog().setLevel(org.eclipse.persistence.logging.SessionLog.WARNING);
         Map<String, ClassDescriptor> entities = new TreeMap<>();
@@ -421,6 +425,7 @@ public final class ModelRuntime implements AutoCloseable {
             connector[0].started();
         }
         model.sessionTag = postgres ? tag : null;
+        model.readLimits = limits;
         model.databaseCheck = hostDataSource != null ? DatabaseCheck.of(gate, hostDataSource)
                 : DatabaseCheck.of(gate, session.getDefaultConnectionPool());
         return model;
@@ -457,9 +462,14 @@ public final class ModelRuntime implements AutoCloseable {
     }
 
     private SessionTag sessionTag; // null unless PostgreSQL
+    private ReadLimits readLimits;
 
-    /** Where to find the tool call running on the current thread, to show it in the database session (5.5.4). */
+    /**
+     * Where to find the tool call running on the current thread, to limit what it reads (5.6) and to show it in the
+     * database session (5.5.4).
+     */
     public void activeCalls(java.util.function.Supplier<? extends ActiveCall> source) {
+        readLimits.calls(source);
         if (sessionTag != null) {
             sessionTag.calls(source);
         }
