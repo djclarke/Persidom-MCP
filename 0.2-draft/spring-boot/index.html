@@ -1469,15 +1469,16 @@ folder. Then add the starter to <code>pom.xml</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">&lt;dependency&gt;</span>
 <span class="w">  </span><span class="nt">&lt;groupId&gt;</span>io.github.djclarke<span class="nt">&lt;/groupId&gt;</span>
 <span class="w">  </span><span class="nt">&lt;artifactId&gt;</span>persidom-spring-boot-starter<span class="nt">&lt;/artifactId&gt;</span>
-<span class="w">  </span><span class="nt">&lt;version&gt;</span>0.2.0-SNAPSHOT<span class="nt">&lt;/version&gt;</span>
+<span class="w">  </span><span class="nt">&lt;version&gt;</span>0.2.0-rc.1<span class="nt">&lt;/version&gt;</span>
 <span class="nt">&lt;/dependency&gt;</span>
 </code></pre></div>
 <p>and name the definition in <code>application.yml</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">persidom</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">definition</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">classpath:mcp/orders</span>
 </code></pre></div>
-<p>The application now answers MCP clients at <code>/mcp</code>. Release candidates and final releases
-of the starter, from 0.2.0 on, come from Maven Central. For any other version,
+<p>The application now answers MCP clients at <code>/mcp</code>. The starter comes from
+<a href="https://central.sonatype.com/artifact/io.github.djclarke/persidom-spring-boot-starter">Maven Central</a>, which lists its
+versions: release candidates and final releases, from 0.2.0 on. For any other version,
 <a href="https://github.com/djclarke/persidom-spring-boot#build">build it first</a>.</p>
 <h2 id="what-the-application-provides">What the application provides<a class="headerlink" href="#what-the-application-provides" title="Permanent link">&para;</a></h2>
 <table>
@@ -1528,7 +1529,7 @@ definition's mapping files describe the tables separately. For tables the applic
   of the definition.</li>
 </ul>
 <p>The <a href="https://github.com/djclarke/persidom-spring-boot/tree/main/samples/orders-app">orders sample</a> shows Hibernate and
-an agent changing the same order on PostgreSQL.</p>
+an agent changing the same order on PostgreSQL, with sign-in through Keycloak, and has a script that runs all of it.</p>
 
 
 
