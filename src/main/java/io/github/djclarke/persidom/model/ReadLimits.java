@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import org.eclipse.persistence.internal.databaseaccess.DatabaseCall;
+import org.eclipse.persistence.internal.sessions.IsolatedClientSession;
 import org.eclipse.persistence.queries.ComplexQueryResult;
 import org.eclipse.persistence.queries.DatabaseQuery;
 import org.eclipse.persistence.queries.ReadAllQuery;
@@ -35,6 +36,8 @@ import io.github.djclarke.persidom.tools.ToolException;
  * <li><b>Bytes of a statement's result.</b> PostgreSQL's driver holds a whole result before it hands over the first
  * row. Its {@code maxResultBuffer} setting stops it at {@link #statementBytes}, and the connection stays usable.</li>
  * </ul>
+ *
+ * It also lets go of what a call read once the call is over ({@link #postReleaseClientSession}).
  */
 public final class ReadLimits extends SessionEventAdapter {
 
@@ -102,6 +105,17 @@ public final class ReadLimits extends SessionEventAdapter {
     public void preExecuteCall(SessionEvent event) {
         if (event.getCall() instanceof DatabaseCall call && readsCollections(call.getQuery())) {
             call.setMaxRows(COLLECTION_ROWS + 1);
+        }
+    }
+
+    /**
+     * Empties a finished call's own cache. EclipseLink keeps the session of a query's last run in the query's expressions,
+     * and each named query and relationship keeps its query, so without this each would hold the rows of its last call.
+     */
+    @Override
+    public void postReleaseClientSession(SessionEvent event) {
+        if (event.getSession() instanceof IsolatedClientSession own) { // any other client session has the shared cache
+            own.getIdentityMapAccessorInstance().getIdentityMapManager().initializeIdentityMaps();
         }
     }
 

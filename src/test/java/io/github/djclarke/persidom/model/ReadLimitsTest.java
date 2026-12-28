@@ -27,11 +27,17 @@ import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 
+import org.eclipse.persistence.internal.identitymaps.IdentityMap;
+import org.eclipse.persistence.internal.sessions.AbstractSession;
+import org.eclipse.persistence.jpa.JpaHelper;
+import org.eclipse.persistence.sessions.SessionEvent;
+import org.eclipse.persistence.sessions.SessionEventAdapter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.djclarke.persidom.TestDatabase;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
 import io.github.djclarke.persidom.edit.EditCommand;
 import io.github.djclarke.persidom.generate.InitCommand;
@@ -103,6 +109,41 @@ class ReadLimitsTest {
                             "filter", Map.of("path", "id", "op", "ge", "value", 2)))).code());
             assertEquals(0, model.connections().inUse());
         }
+    }
+
+    /** EclipseLink's queries keep the session of their last run, so it must not keep the rows with it. */
+    @Test
+    void aFinishedCallLeavesNoRowsBehind() {
+        try (ModelRuntime model = ModelRuntime.start(new DefinitionLoader(TestDatabase.freshCopy("readLimitsRelease"))
+                .load(TestDatabase.ORDER_DESK_DEFINITION))) {
+            List<Integer> before = new java.util.ArrayList<>();
+            List<Integer> after = new java.util.ArrayList<>();
+            JpaHelper.getServerSession(model.entityManagerFactory()).getEventManager()
+                    .addListener(new SessionEventAdapter() {
+                        @Override
+                        public void preReleaseClientSession(SessionEvent event) {
+                            before.add(cached(event));
+                        }
+
+                        @Override
+                        public void postReleaseClientSession(SessionEvent event) {
+                            after.add(cached(event));
+                        }
+                    });
+            Map<String, Object> page = new ToolService(model).call("query_entities", Map.of("entity", "Order"));
+            int rows = ((List<?>) page.get("items")).size();
+            assertTrue(rows > 0);
+            assertTrue(before.stream().anyMatch(n -> n >= rows), before.toString());
+            assertEquals(before.size(), after.size());
+            assertTrue(after.stream().allMatch(n -> n == 0), after.toString());
+        }
+    }
+
+    private static int cached(SessionEvent event) {
+        AbstractSession session = (AbstractSession) event.getSession();
+        IdentityMap orders = session.getIdentityMapAccessorInstance().getIdentityMapManager()
+                .getIdentityMap(session.getDescriptorForAlias("Order"), true);
+        return orders == null ? 0 : orders.getSize();
     }
 
     @Test

@@ -50,8 +50,8 @@ A rough rule for the heap still in use after a collection (the live heap):
 - **`connection.pool.max`** bounds the calls at the database at once ([Connection pool](connections-and-monitoring.md#connection-pool)).
 - **`limits.maxResultBytes`** (default 1 MB) caps the JSON one call returns. While the result is built, its entities
   and its JSON take a few times that; 4 is an estimate, not a measurement.
-- **The PostgreSQL driver** keeps the statements it prepared, up to 256 for each connection, and frees none until then. In
-  our [soak test](load-testing.md#soak-test) that was most of what the live heap grew by, a few MB in all.
+- **The PostgreSQL driver** keeps up to 256 prepared statements for each connection, so the live heap grows by a few MB
+  before it levels off.
 - **The `reference` cache** is about the size of the rows it holds: a few thousand short rows are a few MB. Its
   `size` and `type` in the entity's mapping file bound it ([Tuning the settings](entity-kinds.md#tuning-the-settings)).
 
