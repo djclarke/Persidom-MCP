@@ -177,6 +177,16 @@ settle, or to add golden files on request.* Open points:
   nothing is listed without the user's step.
 - **The Chinook sample is not listed** until a real user asks, since the public registry is for servers people install.
 
+### S67. Details of the module split
+
+*Proposed 2026-12-28 (roadmap [P15](roadmap.md#packaging-spec-server-definition-35), [#341](https://github.com/djclarke/Persidom-MCP/issues/341)).* The
+three modules are settled ([decision S67](decisions.md#s67-one-repository-three-modules)). Details of
+[spec 3.8](server-definition.md#38-modules-and-jars-proposed-2026-12-28-roadmap-p15) still to confirm:
+
+- **Names.** Proposed: `persidom-mcp-runtime`, `persidom-mcp-server` (kept, so nothing changes for people who run one) and
+  `persidom-mcp-tools`. The guide often calls today's server JAR "the runtime", which has to change with it.
+- **The tools on Maven Central.** Proposed: no, until someone asks, because a version there can never be removed.
+
 ### S27. Security events for a SIEM
 
 *Partly decided 2026-12-20:* refused requests are security event lines on the audit stream, delivered by the

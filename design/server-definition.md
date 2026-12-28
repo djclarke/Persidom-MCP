@@ -1016,6 +1016,118 @@ steps:
   reference data, the presence of an error, and counts as `minCount` rather than exact totals. Exact numbers suit a
   fixed test database, rows the test creates itself, or entities with history read `asOf` a fixed time (2.10).
 
+### 3.8 Modules and JARs (*proposed 2026-12-28*, roadmap P15)
+
+*For 0.3.0, [#341](https://github.com/djclarke/Persidom-MCP/issues/341). The three modules, in
+one repository, are [decision S67](decisions.md#s67-one-repository-three-modules). The names and what goes to Maven Central are still
+to confirm ([S67](open-questions.md#s67-details-of-the-module-split)).*
+
+Up to 0.2.0 the design commands are compiled into the server's JAR, so every production server and every Spring Boot
+application that uses the starter carries them. They are about 40% of the code, and a server never runs them.
+
+#### 3.8.1 Three folders, three JARs
+
+| Folder | JAR | Holds | Who uses it |
+|---|---|---|---|
+| `runtime/` | `persidom-mcp-runtime`, 1 MB, its libraries as Maven dependencies | Everything that serves a definition: loading, the EclipseLink model, queries, writes, the MCP tools, the endpoint servlet and the embedding API (5.8) | Applications that embed a server, and the Spring Boot starter |
+| `server/` | `persidom-mcp-server`, 30 MB, everything inside | The runtime, its libraries, Eclipse Jetty, stdio, and the command line that runs a definition | Anyone who runs a definition; every package that `package` builds |
+| `tools/` | `persidom-mcp-tools`, under 1 MB, used beside the server JAR | The design commands | The skill, developers and CI |
+
+Each folder is a Maven module with its own `pom.xml`, `src/main` and `src/test`. The root `pom.xml` becomes their parent
+(`persidom-mcp-parent`), with the versions of every library and plugin. `tools` depends on `server`, and `server` on
+`runtime`, never the other way. `load/`, `samples/`, `skills/`, `docs/` and `design/` stay where they are. Java package
+names don't change, so code that embeds a server compiles as before.
+
+What goes where:
+
+- **`runtime/`**: `access`, `audit`, `definition`, `embed`, `http` (without Jetty, 3.8.4), `json`, `model`, `monitoring`,
+  `query`, `tools` (the MCP tools), `views`, `write` and `McpServerFactory`.
+- **`server/`**: `Main` for `--definition` and its options, `--validate` included; `ServerStartup`; `McpHttpServer`; the
+  `secret` command, because passwords are stored on the machine that runs the server; and the part of `pack` that unpacks a
+  bundled JAR when it starts. Also H2 and the logging library, which the starter has to exclude today.
+- **`tools/`**: `generate`, `edit`, `repo`, `pack`, `migrate`, `testing` and `sample`, and with them the commands `tables`,
+  `init`, `edit`, `relationships`, `call`, `test add`, `--test`, `package`, `migrate`, `upgrade`, `check`, `repo`,
+  `spring-boot` and `sample-db`.
+
+#### 3.8.2 The tools JAR runs beside the server JAR
+
+`persidom-mcp-tools-<version>.jar` holds only its own classes. Its manifest names `persidom-mcp-server-<version>.jar`, which
+must be in the same folder:
+
+```
+java -jar persidom-mcp-tools-0.3.0.jar init --url ... --out ./sales-db
+java -jar persidom-mcp-tools-0.3.0.jar --definition ./sales-db --validate   # the server's options work here too
+java -jar persidom-mcp-server-0.3.0.jar --definition ./sales-db
+```
+
+- **`package` copies the server JAR beside it**, where today it copies the JAR it runs from. So images, desktop bundles
+  and bundled JARs leave the design commands out, and start from the server JAR that was released, scanned and attested.
+- **The tools JAR takes every command**, so the skill and developers use one JAR while they design. Without the server JAR
+  beside it, it says which file is missing and where to get it, rather than failing with a missing class.
+- **The server JAR refuses a design command** with one line that names the tools JAR and exit code 2.
+- **The skill hides it.** `persidom-runtime.sh` downloads and checks both files into the same folder and prints the path of
+  the tools JAR. In a clone it finds both in the modules' `target/` folders.
+
+#### 3.8.3 What users notice
+
+| Who | What changes |
+|---|---|
+| Runs a server with `--definition` | Nothing |
+| Uses the skill | Nothing; it downloads two files |
+| Runs design commands by hand | Two downloads, and `persidom-mcp-tools` in the command |
+| Has a repository with the build file that `repo build-file` wrote | It runs `--test` and `package` with the server JAR. A repository pinned to 0.2.0 keeps working. `upgrade` to 0.3.0 has to rewrite how the file fetches and calls the JARs, not only the version (3.6.2) |
+| Uses the Spring Boot starter | Nothing; the starter's 0.3.0 depends on `persidom-mcp-runtime` |
+| Embeds a server directly | The dependency becomes `persidom-mcp-runtime`, with no `embedded` classifier and no exclusions. The classifier ends with 0.2.x |
+
+`docs/upgrading.md` says so for the last four.
+
+#### 3.8.4 What has to change in the code
+
+A trial on 2026-12-28 split 0.2.0's sources this way, outside the repository, and ran them: `sample-db`, `init`, `call` and
+`package --as jar` from the tools JAR, then `--validate` and a tool call over stdio from the packaged JAR, which held no design
+class. It did not run the test suite, HTTP, or an image or desktop bundle.
+
+- **Two methods move into the runtime**: which Java type a column maps to (`DefinitionGenerator.javaType`, used by
+  `SchemaCheck`) and whether a column is computed (`SchemaReader.isGenerated`, used by `KeyGeneration`). Nothing else in the
+  runtime uses the design packages.
+- **`Main` is divided** into the server's and the tools', and `EmbeddedPackage` and `Archives` move from `pack` to the server.
+- **Jetty leaves the runtime last.** `McpHttpServer.Settings`, `SecurityEvents` and `RateLimiter` mix Jetty's classes with
+  code that an embedded server also uses, so they are separated first. Until then the starter brings Jetty's
+  classes along, as it does today. Nimbus follows, since only the standalone server checks tokens itself.
+
+**Tests.** Each test goes to the lowest module that has everything it uses. By the classes they name, 40 of the 85 test
+files go to `runtime`, 4 to `server` and 41 to `tools`. Many of the 41 test the runtime, but build their definition with
+`init` or `edit`; they stay in `tools`, which can see all three modules, and move down only when someone changes them anyway. The
+sample sales database, which most tests use, becomes the runtime's test fixture, and `tools` takes the same scripts for
+`sample-db`, so there is one copy. Tests keep running from the repository's root folder, so their paths to `samples/` and
+`target/` don't change.
+
+#### 3.8.5 Building and releasing
+
+- `mvn verify` at the root still builds and tests everything. CI steps that run one test name its module
+  (`-pl tools -am`), and find the JARs in `server/target/` and `tools/target/`.
+- All three modules always have the same version and are released together, so there is no table of which version works
+  with which.
+- A GitHub Release holds the three JARs, the skills zip and `SHA256SUMS`, and drops the `embedded` JAR.
+- Maven Central gets the parent POM, `persidom-mcp-runtime` and `persidom-mcp-server`. The tools JAR stays on GitHub Releases, where
+  the skill and the build file fetch it, until someone asks for it on Central.
+- Each JAR has its own SBOM, and the VEX file names each product. The runtime's and the server's differ: an embedding
+  application no longer sees H2, Jetty or Nimbus in the list.
+- The `central` workflow compares every JAR it uploads with the released one, not only the server's.
+
+#### 3.8.6 Order of work
+
+First in 0.3.0, before the operator controls (5.9 to 5.11), because it moves almost every source file and would
+conflict with any other open pull request. Each step is a pull request that leaves `main` working:
+
+1. The two methods move, and a test fails when the runtime uses a design package.
+2. The files move into the three folders, with no change in behaviour, so that the history of each file stays readable. In this step
+   there is still one runnable JAR with every command under today's name, built by `tools/`.
+3. The tools get their own JAR and main class, with `package`, the build file, `upgrade`, the skill's script, the samples and
+   the user guide.
+4. The release and Maven Central workflows, the SBOMs and the VEX file, rehearsed with an alpha.
+5. Jetty and Nimbus leave the runtime, and the starter moves to `persidom-mcp-runtime`.
+
 ## 4. MCP surface
 
 ### 4.1 Server metadata
