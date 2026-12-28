@@ -10,6 +10,11 @@ To *call* a Persidom server from a Spring application, see [Spring AI](connectin
 other Java applications, see [Embedding a server](embedding.md), which the starter is built on. That page also helps
 you [choose between a standalone and an embedded server](embedding.md#which-one-to-use).
 
+The application can be one you already have, or a new one that only serves the definition, for teams that deploy, secure
+and monitor their services as Spring Boot applications. The
+[orders sample](https://github.com/djclarke/persidom-spring-boot/tree/main/samples/orders-app) is the second kind: the
+starter, a database connection, sign-in through Keycloak and a definition, with a script that runs all of it.
+
 ## What you need
 
 - Spring Boot 4.2 and Java 21, in a servlet application (Spring MVC, not WebFlux). Eclipse Jetty is the documented
@@ -98,6 +103,3 @@ definition's mapping files describe the tables separately. For tables the applic
   [conflict](writes-and-locking.md).
 - The validation and business logic in your services don't run on an agent's writes. If they must, leave the write out
   of the definition.
-
-The [orders sample](https://github.com/djclarke/persidom-spring-boot/tree/main/samples/orders-app) shows Hibernate and
-an agent changing the same order on PostgreSQL, with sign-in through Keycloak, and has a script that runs all of it.
