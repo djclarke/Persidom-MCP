@@ -95,6 +95,12 @@ half of HikariCP's default pool of 10. Keep it well below your pool's maximum, s
 connections your application needs. Calls over the limit wait, then get [`BUSY`](connections-and-monitoring.md#connection-pool).
 Calls run in their own transactions, never in your application's.
 
+A standalone server limits how much data one PostgreSQL statement may bring into memory. Here the connections are yours,
+so set that limit yourself if agents can reach tables with large text or binary columns: add `maxResultBuffer=10M`, or
+what fits your heap, to the `DataSource`'s URL. It then applies to your application's own statements too, unless Persidom
+has a `DataSource` of its own
+([why](running-the-jvm.md#calls-that-read-far-more-than-they-return)).
+
 ## Health and other settings
 
 `server.health()` checks the database and reports the pool's use, for your application's own health endpoint. It

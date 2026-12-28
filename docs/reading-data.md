@@ -157,7 +157,8 @@ schema.
 | `UNKNOWN_ENTITY`, `UNKNOWN_ATTRIBUTE` | A name that isn't in the model |
 | `INVALID_FILTER`, `INVALID_PARAMETER` | A filter, value or argument that doesn't fit |
 | `NOT_FOUND` | No row with that key |
-| `LIMIT_EXCEEDED`, `TIMEOUT` | Over a configured limit |
+| `LIMIT_EXCEEDED` | The result is over `limits.maxResultBytes`, or the call would [read too much](running-the-jvm.md#calls-that-read-far-more-than-they-return) to build it. The message says what to ask for instead |
+| `TIMEOUT` | Over `limits.queryTimeoutSeconds` |
 | `BUSY` | Every database connection stayed in use. Wait a few seconds and retry once ([Connections](connections-and-monitoring.md#busy)) |
 | `UNAVAILABLE` | The database is down or doesn't answer. The call isn't at fault: tell the user, and retry at most once, after `details.retryAfterSeconds` ([Database outages](connections-and-monitoring.md#database-outages)) |
 | `DATABASE_ERROR` | The database refused the query. The message never carries SQL or credentials. `details.requestId` finds the call in the [audit log](audit.md) |
