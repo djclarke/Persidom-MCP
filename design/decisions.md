@@ -1355,6 +1355,10 @@ caller. 10,000 rows is more than fits in 1 MB of JSON in most shapes, and ten ca
 Not chosen: cutting a collection short in silence, because an agent would then answer from part of the data; and reading
 through a cursor, because EclipseLink's batch reads don't work with one.
 
+*Added 2026-12-28 (Doug), for 0.3.0, [#345](https://github.com/djclarke/Persidom-MCP/issues/345).* The skill chooses row limits for each entity when it makes the definition, so
+that agents rarely meet these limits. They stay behind it, because tables grow after the skill has looked and a number of
+rows says nothing about bytes.
+
 ### S22. Docs draft version name
 
 *Decided 2026-12-16 (Doug).* The docs site's live draft from `main` is `0.1-draft`, not `1.0-draft`, matching the
