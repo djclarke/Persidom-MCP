@@ -321,6 +321,118 @@ class ChinookHistoryTest {
     }
 
     @Test
+    void agentsAreToldWhichEntitiesKeepHistory() {
+        withStore((tools, env) -> {
+            for (Object e : (List<?>) tools.call("list_entities", Map.of()).get("entities")) {
+                Map<?, ?> entity = (Map<?, ?>) e;
+                boolean kept = !List.of("Employee", "Genre", "MediaType").contains(entity.get("name"));
+                assertEquals(kept ? Boolean.TRUE : null, entity.get("history"), entity.toString());
+            }
+            assertEquals(true, tools.call("describe_entity", Map.of("entity", "Track")).get("history"));
+            assertNull(tools.call("describe_entity", Map.of("entity", "Genre")).get("history"));
+            return null;
+        });
+    }
+
+    @Test
+    void entityHistoryCanBeLimitedToAPeriod() {
+        withStore((tools, env) -> {
+            tools.call("update_track", Map.of("id", 1, "version", 1, "unitPrice", "1.29"));
+            tools.call("update_track", Map.of("id", 1, "version", 2, "unitPrice", "1.49"));
+            List<String> starts = ((List<?>) tools.call("entity_history", Map.of("entity", "Track", "id", 1))
+                    .get("versions")).stream().map(v -> (String) ((Map<?, ?>) v).get("rowStart")).toList();
+
+            assertEquals(List.of(1, 2), versions(tools, Map.of("to", starts.get(1))));
+            assertEquals(List.of(2, 3), versions(tools, Map.of("from", starts.get(1))),
+                    "the version current at 'from', and those after it");
+            assertEquals(List.of(2), versions(tools, Map.of("from", starts.get(1), "to", starts.get(1))));
+            ToolException before = assertThrows(ToolException.class,
+                    () -> versions(tools, Map.of("to", "2020-01-01T00:00:00Z")));
+            assertEquals(ToolException.Code.NOT_FOUND, before.code(), before.getMessage());
+            for (Map<String, String> bad : List.of(Map.of("from", "2026-12-01T00:00:00"),
+                    Map.of("from", starts.get(1), "to", starts.get(0)))) {
+                assertEquals(ToolException.Code.INVALID_PARAMETER,
+                        assertThrows(ToolException.class, () -> versions(tools, bad)).code());
+            }
+            return null;
+        });
+    }
+
+    private static List<Object> versions(ToolService tools, Map<String, String> period) {
+        Map<String, Object> args = new java.util.HashMap<>(Map.of("entity", "Track", "id", 1));
+        args.putAll(period);
+        return ((List<?>) tools.call("entity_history", args).get("versions")).stream()
+                .map(v -> (Object) ((Map<?, ?>) ((Map<?, ?>) v).get("item")).get("version")).toList();
+    }
+
+    @Test
+    void entityChangesShowsWhatWasCreatedUpdatedAndDeletedInAPeriod() {
+        withStore((tools, env) -> {
+            String before = lastTime(env, "track_hist");
+            String playlistsBefore = lastTime(env, "playlist_hist");
+            Map<?, ?> playlist = (Map<?, ?>) tools.call("create_playlist", Map.of("name", "Road trip")).get("item");
+            tools.call("update_track", Map.of("id", 1, "version", 1, "unitPrice", "1.29"));
+            tools.call("update_track", Map.of("id", 2, "version", 1, "composer", "AC/DC"));
+            tools.call("delete_playlist", Map.of("id", playlist.get("id"), "version", playlist.get("version")));
+
+            List<Map<?, ?>> tracks = changes(tools, "Track", Map.of("from", before));
+            assertEquals(List.of("updated", "updated"), tracks.stream().map(c -> c.get("change")).toList());
+            assertEquals(List.of(1, 2), tracks.stream().map(c -> c.get("id")).toList());
+            assertEquals(Map.of("unitPrice", Map.of("old", "0.99", "new", "1.29"), "version",
+                    Map.of("old", 1, "new", 2)), tracks.get(0).get("changed"), "only what changed");
+
+            List<Map<?, ?>> playlists = changes(tools, "Playlist", Map.of("from", playlistsBefore));
+            assertEquals(List.of("created", "deleted"), playlists.stream().map(c -> c.get("change")).toList());
+            assertEquals("Road trip", ((Map<?, ?>) playlists.get(1).get("item")).get("name"), "as it was when deleted");
+
+            // Periods that meet share no change: one includes its end, the next leaves it out.
+            String first = (String) tracks.get(0).get("at");
+            assertEquals(1, changes(tools, "Track", Map.of("from", before, "to", first)).size());
+            assertEquals(1, changes(tools, "Track", Map.of("from", first)).size());
+
+            Map<String, Object> page = tools.call("entity_changes", Map.of("entity", "Track", "from", before,
+                    "pageSize", 1));
+            assertEquals(1, ((List<?>) page.get("changes")).size());
+            Map<String, Object> rest = tools.call("entity_changes", Map.of("entity", "Track", "from", before,
+                    "pageSize", 1, "cursor", page.get("nextCursor")));
+            assertEquals(2, ((Map<?, ?>) ((List<?>) rest.get("changes")).get(0)).get("id"));
+            assertNull(rest.get("nextCursor"));
+
+            for (Map<String, Object> bad : List.<Map<String, Object>>of(Map.of("entity", "Track"),
+                    Map.of("entity", "Genre", "from", before))) {
+                assertEquals(ToolException.Code.INVALID_PARAMETER,
+                        assertThrows(ToolException.class, () -> tools.call("entity_changes", bad)).code());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void aCompositeKeyIsNamedInChanges() {
+        withStore((tools, env) -> {
+            String before = lastTime(env, "playlist_track_hist");
+            tools.call("add_playlist_track", Map.of("playlistId", 18, "trackId", 1, "playlistVersion", 1));
+            Map<?, ?> added = changes(tools, "PlaylistTrack", Map.of("from", before)).get(0);
+            assertEquals("created", added.get("change"));
+            assertEquals(java.util.Set.of("playlistId", "trackId"), ((Map<?, ?>) added.get("id")).keySet());
+            return null;
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<?, ?>> changes(ToolService tools, String entity, Map<String, String> period) {
+        Map<String, Object> args = new java.util.HashMap<>(Map.of("entity", entity));
+        args.putAll(period);
+        return (List<Map<?, ?>>) tools.call("entity_changes", args).get("changes");
+    }
+
+    /** The newest history time so far: every row's first version began then, when history was turned on. */
+    private static String lastTime(Function<String, String> env, String table) {
+        return ((java.time.OffsetDateTime) ChinookDatabase.query(env, "SELECT MAX(row_start) FROM audit." + table))
+                .toString();
+    }
+
+    @Test
     void entityHistoryShowsEveryAttribute() {
         withStore((tools, env) -> {
             Map<String, Object> history = tools.call("entity_history", Map.of("entity", "Customer", "id", 1));

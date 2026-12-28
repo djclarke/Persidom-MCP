@@ -110,7 +110,8 @@ Items agreed for later milestones, so they are not lost. Each one links to the s
   then operator controls:
   [M23 and M25](#database-outages-and-maintenance-spec-server-definition-42-49-56) ([#283](https://github.com/djclarke/Persidom-MCP/issues/283), a control file for maintenance and live throttling),
   [M28](#database-outages-and-maintenance-spec-server-definition-42-49-56) ([#314](https://github.com/djclarke/Persidom-MCP/issues/314), a budget of database time)
-  and [M27](#database-outages-and-maintenance-spec-server-definition-42-49-56) ([#297](https://github.com/djclarke/Persidom-MCP/issues/297), settings from a vault, after #283 and #287).
+  and [M27](#database-outages-and-maintenance-spec-server-definition-42-49-56) ([#297](https://github.com/djclarke/Persidom-MCP/issues/297), settings from a vault, after #283 and #287),
+  and ~~[E8 and E9](#change-history-and-evidence-spec-server-definition-210) ([#343](https://github.com/djclarke/Persidom-MCP/issues/343), what changed over a period, and one history time per unit of work)~~ (done).
 - [1.0.0](https://github.com/djclarke/Persidom-MCP/milestone/4), where the skill is first listed publicly ([decision W](decisions.md#w-public-listings-wait-for-10)):
   [SK8](#factory-skills-easier-to-use-and-to-find) ([#250](https://github.com/djclarke/Persidom-MCP/issues/250), trials with outside users) and
   [SK6](#factory-skills-easier-to-use-and-to-find) ([#247](https://github.com/djclarke/Persidom-MCP/issues/247), the listings).
@@ -366,6 +367,9 @@ Phases in order; sizes are rough working days.
 | A4 | ⏳ | Agent identity in the audit: record the calling agent apart from the human, the client id (`azp` or `client_id`) and, when an agent acts for a user, the RFC 8693 `act` claim, next to the token subject, in the audit record and the change table | Later | Proposed (2026-12-14). Vendor neutral, works with any identity provider. Lets evidence show which agent made a change for which person, including agents signed in through Okta Agent SSO or Cross App Access (H8). |
 | E5 | ✅ | ~~As-of reads: `asOf` on read tools through `AsOfClause`~~ | **Built** (2026-12-10) | `find_entity` and `query_entities` on a historical session; paths into entities without history refused. Named queries later. Chinook scenario 7. |
 | E7 | ✅ | ~~`entity_history` read tool: the versions of one row, with `row_start` and `row_end`, through the same type contract and audit masking~~ | **Built** (2026-12-10) | Lets an agent answer "what was it before, and when did it change" without SQL. Chinook scenario 6. |
+| E8 | ✅ | ~~Agents are told which entities keep history, and ask what changed or which versions existed over a period: `history` in `list_entities` and `describe_entity`, `from` and `to` on `entity_history`, and the `entity_changes` tool~~ ([#343](https://github.com/djclarke/Persidom-MCP/issues/343)) | 0.3.0 | **Built** (2026-12-28). Spec [4.3](server-definition.md#43-tools). |
+| E9 | ✅ | ~~One history time per unit of work, read after the change and close to its commit~~ ([#343](https://github.com/djclarke/Persidom-MCP/issues/343)) | 0.3.0 | **Built** (2026-12-28), [S68](decisions.md#s68-one-history-time-per-unit-of-work). |
+| E10 | ⏳ | `asOf` on named queries and reports whose entities keep history | Later | Proposed (2026-12-28). They read current data only today, so a report can't yet be run as of a time. |
 | E6 | ✅ | ~~Skill: require locks, recommend history and change records for each writable entity~~ | **Built** | Commands land with E1 and E2. |
 
 ## Samples (see [samples/README.md](../samples/README.md))

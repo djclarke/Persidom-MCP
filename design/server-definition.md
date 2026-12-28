@@ -390,7 +390,7 @@ The runtime checks at startup that the table and its columns exist and can be re
 
 **Same database, same transaction** (*decided 2026-12-04*). Both records are written by the write call's own connection, in the same local transaction as the change, so a change is never committed without its record and a rolled-back change leaves none. They may live in another schema of the same database (`audit.salesorderheader_hist`), which needs no distributed transaction. A separate database joined with XA is not supported: a JTA transaction manager needs a recovery log on disk, which a stateless server does not have, and two-phase commit adds failure modes (in-doubt transactions holding locks) to every write. A deployment that must keep evidence outside the database copies change records out after commit (the table is an outbox: rows are only ever inserted, with an increasing `id` an exporter can resume from), or captures them from the database log with its own change data capture.
 
-**Row history** (*built 2026-12-10*). `edit history Customer audit.customer_hist` adds the entity property `mcp.history` with the history table (without a table: `<TABLE>_HIST` beside the entity's table, lower case for a lower-case table). EclipseLink's history support is not in ORM XML, so the runtime applies a `HistoryPolicy` to the descriptor before login: each history row holds the entity's mapped columns plus `row_start` and `row_end` (`TIMESTAMP WITH TIME ZONE`), and the current version's row has no `row_end`. An update closes the open row and inserts the new version with the same time; a delete closes it. The times are the database's clock (`CURRENT_TIMESTAMP`, read on the write's connection), so several server instances agree on the order of changes. Entities mapped to one table without inheritance are supported.
+**Row history** (*built 2026-12-10*). `edit history Customer audit.customer_hist` adds the entity property `mcp.history` with the history table (without a table: `<TABLE>_HIST` beside the entity's table, lower case for a lower-case table). EclipseLink's history support is not in ORM XML, so the runtime applies a `HistoryPolicy` to the descriptor before login: each history row holds the entity's mapped columns plus `row_start` and `row_end` (`TIMESTAMP WITH TIME ZONE`), and the current version's row has no `row_end`. An update closes the open row and inserts the new version with the same time; a delete closes it. The times are the database's clock, read once per unit of work on the write's connection when it writes its first history row ([S68](decisions.md#s68-one-history-time-per-unit-of-work)), so several server instances agree on the order of changes. Entities mapped to one table without inheritance are supported.
 
 `edit history` does not create tables (the server's account has no DDL rights): while the table is missing it changes nothing and prints the statements for the DBA, and startup fails the same way. The statements copy the mapped columns' types (`CREATE TABLE ... AS SELECT ... WHERE 1 = 0`, for H2 and PostgreSQL), add the two times and a key of the entity's key plus `row_start`, insert a first version of every existing row (so the first change keeps the values from before), and grant the account its privileges. An entity locked through another (`OrderLine` through `Order`) needs history on the lock holder too, or startup fails, so an order and its lines can be read as of the same time. History of a multitenant entity is not supported yet (2.9).
 
@@ -1203,6 +1203,8 @@ Output:
     "relationships": ["orders"] } ] }
 ```
 
+An entity that keeps row history (2.10) also has `"history": true`, here and in `describe_entity`, and the server's instructions name these entities and the tools that read their past.
+
 #### `describe_entity`
 
 Input: `{ "entity": "Customer" }` (enum of entity names).
@@ -1267,6 +1269,24 @@ Output: every version of the row, oldest first:
 ```
 
 Items have `find_entity`'s depth-0 shape and type contract (4.2.1); to read related entities as they were at one version's time, pass its `rowStart` as `asOf` to `find_entity`; `rowEnd` is null for the current version and set on the last one of a deleted row. Who made each change is not returned: it is in the change records, for auditors. A row with no history is `NOT_FOUND`; an entity without history is `INVALID_PARAMETER`.
+
+`from` and `to` (optional, times as for `asOf`) keep only the versions current at some time in the period: `row_start` at or before `to`, and `row_end` after `from` or open. None in the period is `NOT_FOUND`.
+
+#### `entity_changes`
+
+*Built 2026-12-28 ([#343](https://github.com/djclarke/Persidom-MCP/issues/343)).* What happened to an entity's rows in a period. Offered with `query_entities`, because it reads many rows, when at least one entity keeps row history. Input: `{ "entity": "Track", "from": "2026-12-10T00:00:00Z", "to": "2026-12-11T00:00:00Z" }` (`to` optional), plus `pageSize` and `cursor`. Output, oldest change first, then by key:
+
+```json
+{ "entity": "Track",
+  "changes": [
+    { "change": "updated", "at": "2026-12-10T19:38:32.118204Z", "id": 1,
+      "changed": { "unitPrice": { "old": "0.99", "new": "1.29" }, "version": { "old": 1, "new": 2 } } },
+    { "change": "deleted", "at": "2026-12-10T19:52:10.004511Z", "id": 3504, "item": { "...": "..." } } ] }
+```
+
+- The period is after `from`, up to and including `to`. The changes are therefore exactly the difference between reads `asOf` each, and periods that meet share none.
+- A version that began when another of the same row ended is `updated`, with the old and new value of each attribute that differs as the caller sees it. One that began on its own is `created`, and one that ended with none after it `deleted`, both with the item in `entity_history`'s shape. Rows present when history was set up are `created` at that time.
+- Hidden attributes, and those the caller may not reach, are left out. A masked attribute is listed only when its masked form changed.
 
 #### `report_<name>` (one per named report)
 

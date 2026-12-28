@@ -36,6 +36,10 @@ In Code Mode the model writes a small program that calls the tools, and reads on
 
 - **Tables and charts.** In clients that support MCP Apps, query and report results open as [a table or a chart](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/interactive-results.md).
 
+### Asking about the past
+
+- **What changed, and when.** For entities that keep row history, agents can now ask [what was created, updated or deleted in a period](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/history-and-as-of.md#entity_changes), and which versions of a row there were in it. The server tells them which entities keep history.
+
 ### Samples
 
 - **A Jakarta Agentic AI agent.** A new sample is a Java agent written with the Jakarta EE API for agents, which reads a PostgreSQL order database only through Persidom MCP over HTTP and writes a brief when an order becomes overdue. [Your own agent](https://github.com/@REPOSITORY@/blob/v@VERSION@/docs/connecting-clients.md#your-own-agent) links it beside the two LangChain4j agents.
