@@ -61,6 +61,43 @@ interface) and use EclipseLink's `SEPersistenceUnitInfo`, which suits both. Road
 *As built for the POC.* One Maven module, with model building, JSON, query and tools in separate packages so a split
 stays easy.
 
+*Superseded for 0.3.0* by [S67](#s67-one-repository-three-modules).
+
+### S67. One repository, three modules
+
+*Decided 2026-12-28 (Doug), for 0.3.0, [#341](https://github.com/djclarke/Persidom-MCP/issues/341), roadmap P15.* The code is split into three Maven
+modules in this repository. Each is a root folder with its own source and test trees and builds one JAR, and each JAR has
+its own use ([spec 3.8](server-definition.md#38-modules-and-jars-proposed-2026-12-28-roadmap-p15)): `runtime/`, a library for
+applications that embed a server; `server/`, which runs a definition and goes into every package; and `tools/`, the design
+commands. Designing needs two files side by side, the tools JAR and the server JAR. Names and Maven Central are
+still to confirm ([S67](open-questions.md#s67-details-of-the-module-split)).
+
+Why: production servers and Spring Boot applications carry the design commands today, about 40% of the code, and never run
+them. Less code there is less to scan and review, applications get a plain Maven artifact to embed, and the build stops the
+runtime from depending on the generator. It waits for 0.3.0 because it changes the build, the release and the Maven Central
+artifacts, which 0.2.0-rc.1 has just proved.
+
+Not chosen: three repositories, because all three modules share the definition format, so most features would need paired pull
+requests and matching versions. Nor a runtime library, a design library and one command line JAR with both: it keeps a single
+download, but that JAR would be the only one that can run a server, so images and bundles would still carry the design
+commands.
+
+### S68. One history time per unit of work
+
+*Decided 2026-12-28 (Doug asked for a single timestamp based on the unit of work's commit; built,
+[#343](https://github.com/djclarke/Persidom-MCP/issues/343)).* Every version that a unit of work ends or begins gets one time from the
+database's clock. It is read when the unit of work writes its first history row, after the change itself, and on
+PostgreSQL with `clock_timestamp()`.
+
+Why: EclipseLink's `HistoryPolicy` asks for the time once per row, and on PostgreSQL it asks for `NOW()`, which is when the
+transaction began. That gave one time, but too early: when a write waited for a lock, an `asOf` read of a moment during the
+wait changed its answer after the commit. Reading the clock after the change shortens that window from the whole transaction to
+the time between the first history row and the commit. The commit's own time can't be used, because it isn't known until the
+rows are written. A database whose current time is per statement now also gives one time.
+
+Not chosen: PostgreSQL's `track_commit_timestamp`. It records the real commit time, but it is a server setting, exists on
+one database, and is not a column that `AsOfClause` can compare.
+
 ### S3. JDBC drivers shipped with the runtime
 
 *Decided 2026-11-23.* H2 only; other drivers come from a drivers directory

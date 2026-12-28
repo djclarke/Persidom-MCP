@@ -25,6 +25,7 @@ import org.eclipse.persistence.descriptors.ClassDescriptor;
 
 import io.github.djclarke.persidom.definition.Descriptor;
 import io.github.djclarke.persidom.model.ModelRuntime;
+import io.github.djclarke.persidom.query.AsOf;
 import io.github.djclarke.persidom.query.NamedQuery;
 import io.github.djclarke.persidom.query.NamedReport;
 import io.github.djclarke.persidom.tools.CallContext;
@@ -298,6 +299,12 @@ public final class McpServerFactory {
                     + "write returns the new version, so you can make a follow-up change without reading again. "
                     + "UNAVAILABLE with outcome unknown means a write may or may not have been made: never repeat it "
                     + "before you have read the data again and asked the user.\n");
+        }
+        List<String> history = AsOf.entities(tools.entities().values());
+        if (!history.isEmpty()) {
+            sb.append("These entities keep every version of their rows: ").append(String.join(", ", history))
+                    .append(". For how things were at a time, pass asOf to find_entity or query_entities; for what changed "
+                            + "in a period, use entity_changes; for one row's versions, entity_history.\n");
         }
         sb.append("Use list_entities and describe_entity to learn the model, query_entities with a structured "
                 + "filter to find rows, and page with nextCursor. When you need related rows for many items, ask for "

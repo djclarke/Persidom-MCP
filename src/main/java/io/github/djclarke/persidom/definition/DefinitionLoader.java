@@ -222,7 +222,7 @@ public final class DefinitionLoader {
     }
 
     private static final Set<String> BUILT_IN_TOOLS = Set.of("list_entities", "describe_entity", "find_entity",
-            "query_entities", "entity_history");
+            "query_entities", "entity_history", "entity_changes");
 
     private List<WriteDefinition> loadWrites(Path modelFolder) {
         List<WriteDefinition> writes = new ArrayList<>();

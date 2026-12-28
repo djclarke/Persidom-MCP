@@ -15,6 +15,7 @@ Reads are always on. They return only what the model maps and what the server's 
 | `find_entity` | Read one row by key, with related entities if asked |
 | `query_entities` | Search one entity with filters, sorting and paging |
 | `entity_history` | Read every version of a row. Offered only when an entity keeps [row history](history-and-as-of.md) |
+| `entity_changes` | See which rows were created, updated or deleted in a period. Offered like `entity_history` |
 | `query_<name>`, `report_<name>` | Use-case tools the definition adds ([Named queries and reports](queries-and-reports.md)) |
 
 A definition can switch any built-in tool off in its descriptor, and the named queries and reports as a group.

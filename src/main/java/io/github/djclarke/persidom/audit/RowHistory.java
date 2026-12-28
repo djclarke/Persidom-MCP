@@ -21,11 +21,13 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.WeakHashMap;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -39,6 +41,7 @@ import org.eclipse.persistence.internal.helper.DatabaseField;
 import org.eclipse.persistence.internal.helper.DatabaseTable;
 import org.eclipse.persistence.internal.sessions.AbstractRecord;
 import org.eclipse.persistence.internal.sessions.AbstractSession;
+import org.eclipse.persistence.internal.sessions.UnitOfWorkImpl;
 import org.eclipse.persistence.jpa.JpaHelper;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 import org.eclipse.persistence.mappings.DatabaseMapping.WriteType;
@@ -47,6 +50,8 @@ import org.eclipse.persistence.queries.ObjectLevelModifyQuery;
 import org.eclipse.persistence.queries.ValueReadQuery;
 import org.eclipse.persistence.sessions.Session;
 import org.eclipse.persistence.sessions.SessionCustomizer;
+import org.eclipse.persistence.sessions.SessionEvent;
+import org.eclipse.persistence.sessions.SessionEventAdapter;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.write.Lock;
@@ -63,7 +68,7 @@ import io.github.djclarke.persidom.write.Lock;
  * attributes marked {@code confidential} (whoever reads history applies the data protection policies), plus
  * {@value #START} (when the version became current) and {@value #END}
  * (when it was replaced or deleted; null for the current version). Both times are the database's clock, read once
- * on the write's connection, so several server instances agree on the order of changes.
+ * per unit of work on the write's connection, so several server instances agree on the order of changes.
  *
  * <p>Closing a version is an {@code UPDATE} of {@value #END} on its open row, so the server's account needs
  * {@code UPDATE} on that column only (a column grant on PostgreSQL), plus {@code SELECT} and {@code INSERT}.
@@ -78,6 +83,9 @@ public final class RowHistory {
     private static final Pattern NAME = Pattern.compile(
             "((\"[^\".]+\"|[A-Za-z_][A-Za-z0-9_$]*)\\.)?[A-Za-z_][A-Za-z0-9_$]*");
 
+    /** The history time of each transaction that has written history, by the session that runs it. */
+    private static final Map<Session, Timestamp> TIMES = Collections.synchronizedMap(new WeakHashMap<>());
+
     private RowHistory() {
     }
 
@@ -87,6 +95,12 @@ public final class RowHistory {
     }
 
     static void apply(Session session) {
+        session.getEventManager().addListener(new SessionEventAdapter() {
+            @Override
+            public void postBeginTransaction(SessionEvent event) {
+                TIMES.remove(event.getSession()); // the last transaction's time
+            }
+        });
         for (ClassDescriptor d : session.getDescriptors().values()) {
             String table = tableOf(d);
             if (table == null) {
@@ -256,35 +270,60 @@ public final class RowHistory {
     static final class Policy extends HistoryPolicy {
 
         /**
-         * The database's current time, as HistoryPolicy's database time but read and converted here: H2 returns
-         * {@code CURRENT_TIMESTAMP} as an {@code OffsetDateTime}, which EclipseLink 5.0 cannot convert to the
-         * {@code java.sql.Timestamp} the policy needs. The query runs on the write's connection, so on PostgreSQL
-         * every row of one write call gets the transaction's time. In a definition test, {@link HistoryClock} gives
-         * each step its own.
+         * The one time of every version this unit of work starts or ends. It is read from the database when the unit of
+         * work writes its first history row, which is after the change itself: any wait for another caller's lock is
+         * over, so the time is later than the version being replaced and close to the commit. HistoryPolicy would ask
+         * once per row.
          */
         @Override
         public Object getCurrentTime(AbstractSession session) {
-            ValueReadQuery query = session.getDatasourcePlatform().getTimestampQuery();
+            AbstractSession transaction = session;
+            while (transaction instanceof UnitOfWorkImpl unitOfWork) {
+                transaction = unitOfWork.getParent();
+            }
+            Timestamp time = TIMES.get(transaction);
+            if (time == null) {
+                time = databaseTime(session);
+                TIMES.put(transaction, time);
+            }
+            return HistoryClock.adjust((Timestamp) time.clone());
+        }
+
+        /**
+         * The database's current time, as HistoryPolicy's database time but read and converted here: H2 returns
+         * {@code CURRENT_TIMESTAMP} as an {@code OffsetDateTime}, which EclipseLink 5.0 cannot convert to the
+         * {@code java.sql.Timestamp} the policy needs. PostgreSQL's {@code NOW()} is when the transaction began, so
+         * its clock is read instead.
+         */
+        private Timestamp databaseTime(AbstractSession session) {
+            ValueReadQuery query = session.getPlatform().isPostgreSQL() ? postgresClock()
+                    : session.getDatasourcePlatform().getTimestampQuery();
             if (query == null) {
-                return super.getCurrentTime(session);
+                return (Timestamp) super.getCurrentTime(session);
             }
             Object now = session.executeQuery((ValueReadQuery) query.clone());
             if (now instanceof Timestamp t) {
-                return HistoryClock.adjust(t);
+                return t;
             }
             if (now instanceof OffsetDateTime o) {
-                return HistoryClock.adjust(Timestamp.from(o.toInstant()));
+                return Timestamp.from(o.toInstant());
             }
             if (now instanceof Instant i) {
-                return HistoryClock.adjust(Timestamp.from(i));
+                return Timestamp.from(i);
             }
             if (now instanceof LocalDateTime l) {
-                return HistoryClock.adjust(Timestamp.valueOf(l));
+                return Timestamp.valueOf(l);
             }
             if (now instanceof java.util.Date d) {
-                return HistoryClock.adjust(new Timestamp(d.getTime()));
+                return new Timestamp(d.getTime());
             }
             throw new IllegalStateException("The database time came back as " + now);
+        }
+
+        private static ValueReadQuery postgresClock() {
+            ValueReadQuery query = new ValueReadQuery("SELECT clock_timestamp()");
+            query.setAllowNativeSQLQuery(true);
+            return query;
         }
 
         /**

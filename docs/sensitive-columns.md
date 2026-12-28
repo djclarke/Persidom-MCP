@@ -219,7 +219,7 @@ If a pattern's mask doesn't suit a column it matches, such as `email` for a numb
 | `select` | "No such attribute" | The masked value |
 | Filter | "No such attribute" | Only `isNull` and `isNotNull` |
 | `orderBy` | "No such attribute" | Refused, because an order gives values away |
-| `entity_history` and `asOf` reads | Not there | The masked value |
+| `entity_history`, `entity_changes` and `asOf` reads | Not there | The masked value |
 | Named queries and reports | [See below](#in-named-queries-and-reports) | [See below](#in-named-queries-and-reports) |
 
 The same holds for related entities, write results and interactive results.

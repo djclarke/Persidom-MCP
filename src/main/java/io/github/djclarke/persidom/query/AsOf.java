@@ -54,17 +54,23 @@ public final class AsOf implements EntityJson.View {
 
     /** The {@code asOf} argument, or null when the call has none. */
     public static AsOf parse(Object arg) {
+        OffsetDateTime time = time(arg, "asOf");
+        return time == null ? null : new AsOf(time);
+    }
+
+    /** A time argument, which needs an offset so that it can't be misread, or null when the call has none. */
+    static OffsetDateTime time(Object arg, String name) {
         if (arg == null) {
             return null;
         }
         if (!(arg instanceof String text) || text.isBlank()) {
-            throw invalid("'asOf' must be a date and time with an offset, such as 2026-12-10T14:30:00Z or "
+            throw invalid("'" + name + "' must be a date and time with an offset, such as 2026-12-10T14:30:00Z or "
                     + "2026-12-10T09:30:00-05:00");
         }
         try {
-            return new AsOf(OffsetDateTime.parse(text.strip()));
+            return OffsetDateTime.parse(text.strip());
         } catch (DateTimeParseException e) {
-            throw invalid("'asOf' must be a date and time with an offset (Z or +hh:mm), such as "
+            throw invalid("'" + name + "' must be a date and time with an offset (Z or +hh:mm), such as "
                     + "2026-12-10T14:30:00Z; found '" + text + "'");
         }
     }
