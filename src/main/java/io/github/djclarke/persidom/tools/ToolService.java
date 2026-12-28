@@ -383,7 +383,10 @@ public final class ToolService {
         boolean any = !entities().isEmpty();
         if (any && enabled.list_entities() && offered("list_entities")) {
             add(new Tool("list_entities", "List entities",
-                    "List the entities (tables) this server exposes, with descriptions, keys and relationships. "
+                    "List the entities (tables) this server exposes, with descriptions, keys and relationships"
+                            + (RowHistory.tables(entities().values()).isEmpty() ? ". "
+                                    : ", and which keep history (\"history\": true), so you can read them as they were "
+                                            + "and see what changed. ")
                             + "Start here.",
                     schema(Map.of(), List.of()), listEntitiesOutput(), this::listEntities));
         }
@@ -439,7 +442,7 @@ public final class ToolService {
         if (offered("entity_history") && enabled.find_entity() && !history.isEmpty()) {
             // Row history is part of reading a row: offered with find_entity, for entities that keep it (spec 2.10).
             add(new Tool("entity_history", "History of an entity",
-                    "Every version of one row, oldest first: each with rowStart (when it became current), rowEnd "
+                    "Every version of one row, or those current at some time in a period, oldest first: each with rowStart (when it became current), rowEnd "
                             + "(when it was replaced or deleted; null for the current version) and the item as it was "
                             + "then. Use it to answer who changed what and what it was before; join the version to "
                             + "find out which write made it. Entities with history: "
@@ -448,10 +451,31 @@ public final class ToolService {
                             "entity", Map.of("type", "string", "enum", List.copyOf(history.keySet()),
                                     "description", "Entity name; only entities that keep row history"),
                             "id", Map.of("description", "Primary key value, or an object of key attributes"),
+                            "from", timeParam("Leave out versions that ended at or before this time"),
+                            "to", timeParam("Leave out versions that began after this time"),
                             "pageSize", Map.of("type", "integer", "minimum", 1, "maximum", limits.maxPageSize()),
                             "cursor", Map.of("type", "string", "description", "nextCursor from a previous page")),
                             List.of("entity", "id")),
                     entityHistoryOutput(), this::entityHistory));
+        }
+        if (offered("entity_changes") && enabled.query_entities() && !history.isEmpty()) {
+            // It reads many rows, as query_entities does, so it is offered with it.
+            add(new Tool("entity_changes", "What changed in a period",
+                    "Which rows of an entity were created, updated or deleted in a period, oldest change first: each "
+                            + "with when, the row's id, and the old and new values of what an update changed, or the "
+                            + "item created or deleted. It is the difference between reading asOf 'from' and asOf "
+                            + "'to'. Only changes made through this server are known. Rows that were there when "
+                            + "history was turned on show as created at that time. Entities with history: "
+                            + String.join(", ", history.keySet()) + ".",
+                    schema(ordered(
+                            "entity", Map.of("type", "string", "enum", List.copyOf(history.keySet()),
+                                    "description", "Entity name; only entities that keep row history"),
+                            "from", timeParam("Changes after this time"),
+                            "to", timeParam("Changes up to and including this time (default: until now)"),
+                            "pageSize", Map.of("type", "integer", "minimum", 1, "maximum", limits.maxPageSize()),
+                            "cursor", Map.of("type", "string", "description", "nextCursor from a previous page")),
+                            List.of("entity", "from")),
+                    entityChangesOutput(), this::entityChanges));
         }
         if (enabled.reports()) {
             for (NamedReport r : reports()) {
@@ -1053,7 +1077,8 @@ public final class ToolService {
 
     /** The read tools every server has. Named queries, reports and writes check their own arguments. */
     private static final Set<String> BUILT_IN =
-            Set.of("list_entities", "describe_entity", "find_entity", "query_entities", "entity_history");
+            Set.of("list_entities", "describe_entity", "find_entity", "query_entities", "entity_history",
+                    "entity_changes");
 
     /**
      * Refuses an argument the tool does not have, and a flag that is not true or false. The MCP SDK checks a client's
@@ -1208,6 +1233,9 @@ public final class ToolService {
             e.put("name", d.getAlias());
             putIfNotNull(e, "description", ModelRuntime.description(d));
             e.put("key", Mappings.keyAttributes(d));
+            if (RowHistory.tableOf(d) != null) {
+                e.put("history", true);
+            }
             e.put("relationships", Mappings.of(d).stream()
                     .filter(m -> m.isForeignReferenceMapping() && json.reach().shows(d, m))
                     .map(DatabaseMapping::getAttributeName).toList());
@@ -1232,6 +1260,9 @@ public final class ToolService {
         Lock lock = locks.get(d.getAlias());
         if (lock != null && (lock.through() == null || json.reach().shows(d, lock.through()))) {
             out.put("lock", lock.describe());
+        }
+        if (RowHistory.tableOf(d) != null) {
+            out.put("history", true);
         }
         String versionAttribute = Mappings.versionAttribute(d);
         List<Object> attributes = new ArrayList<>();
@@ -1364,11 +1395,26 @@ public final class ToolService {
 
     private Map<String, Object> entityHistory(Map<String, Object> args) {
         ClassDescriptor d = entityArg(args);
+        EntityHistory.Period period = EntityHistory.Period.parse(args);
         int pageSize = intArg(args, "pageSize", limits.defaultPageSize(), 1, limits.maxPageSize());
         int offset = Cursors.decode(args.get("cursor"));
         EntityManager em = entityManager();
         try {
-            return checkSize(EntityHistory.read(em, d, args.get("id"), offset, pageSize, json.reach()));
+            return checkSize(EntityHistory.read(em, d, args.get("id"), period, offset, pageSize, json.reach()));
+        } finally {
+            em.close();
+        }
+    }
+
+    private Map<String, Object> entityChanges(Map<String, Object> args) {
+        ClassDescriptor d = entityArg(args);
+        EntityHistory.Period period = EntityHistory.Period.parse(args);
+        int pageSize = intArg(args, "pageSize", limits.defaultPageSize(), 1, limits.maxPageSize());
+        int offset = Cursors.decode(args.get("cursor"));
+        EntityManager em = entityManager();
+        try {
+            return checkSize(EntityHistory.changes(em, d, period, offset, pageSize, limits.queryTimeoutSeconds(),
+                    json.reach()));
         } finally {
             em.close();
         }
@@ -1616,7 +1662,12 @@ public final class ToolService {
     private static Map<String, Object> listEntitiesOutput() {
         Map<String, Object> text = OutputSchemas.type("string");
         return OutputSchemas.object("entities", OutputSchemas.list(OutputSchemas.object("name", text,
-                "description?", text, "key", OutputSchemas.list(text), "relationships", OutputSchemas.list(text))));
+                "description?", text, "key", OutputSchemas.list(text), "history?", historyFlag(), "relationships", OutputSchemas.list(text))));
+    }
+
+    private static Map<String, Object> historyFlag() {
+        return OutputSchemas.described("boolean", "true when every version of a row is kept, so asOf, entity_history "
+                + "and entity_changes work");
     }
 
     private static Map<String, Object> describeEntityOutput() {
@@ -1624,7 +1675,7 @@ public final class ToolService {
         Map<String, Object> flag = OutputSchemas.type("boolean");
         return OutputSchemas.object("name", text, "description?", text, "kind", text,
                 "key", OutputSchemas.list(text), "keyGeneration", OutputSchemas.type("object"),
-                "lock?", OutputSchemas.type("object"),
+                "lock?", OutputSchemas.type("object"), "history?", historyFlag(),
                 "attributes", OutputSchemas.list(OutputSchemas.object("name", text, "type", text, "key", flag,
                         "version?", flag, "masked?", text, "nullable", flag, "description?", text)),
                 "relationships", OutputSchemas.list(OutputSchemas.object("name", text, "target", text,
@@ -1652,6 +1703,21 @@ public final class ToolService {
                         OutputSchemas.nullable(OutputSchemas.described("string", "null for the current version")),
                         "item", anyItem())),
                 "nextCursor?", OutputSchemas.nextCursor());
+    }
+
+    private static Map<String, Object> entityChangesOutput() {
+        return OutputSchemas.object("entity", OutputSchemas.type("string"),
+                "changes", OutputSchemas.list(OutputSchemas.object(
+                        "change", OutputSchemas.described("string", "created, updated or deleted"),
+                        "at", OutputSchemas.type("string"), "id", Map.of(),
+                        "changed?", OutputSchemas.described("object", "For an update: {\"old\", \"new\"} by attribute"),
+                        "item?", OutputSchemas.described("object", "The row created, or as it was when deleted"))),
+                "nextCursor?", OutputSchemas.nextCursor());
+    }
+
+    private static Map<String, Object> timeParam(String description) {
+        return Map.of("type", "string", "format", "date-time",
+                "description", description + ". ISO-8601 with an offset, such as 2026-12-10T14:30:00Z");
     }
 
     private static Map<String, Object> schema(Map<String, Object> properties, List<String> required) {

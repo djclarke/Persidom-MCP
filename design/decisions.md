@@ -82,6 +82,22 @@ requests and matching versions. Nor a runtime library, a design library and one 
 download, but that JAR would be the only one that can run a server, so images and bundles would still carry the design
 commands.
 
+### S68. One history time per unit of work
+
+*Decided 2026-12-28 (Doug asked for a single timestamp based on the unit of work's commit; built,
+[#343](https://github.com/djclarke/Persidom-MCP/issues/343)).* Every version that a unit of work ends or begins gets one time from the
+database's clock. It is read when the unit of work writes its first history row, after the change itself, and on
+PostgreSQL with `clock_timestamp()`.
+
+Why: EclipseLink's `HistoryPolicy` asks for the time once per row, and on PostgreSQL it asks for `NOW()`, which is when the
+transaction began. That gave one time, but too early: when a write waited for a lock, an `asOf` read of a moment during the
+wait changed its answer after the commit. Reading the clock after the change shortens that window from the whole transaction to
+the time between the first history row and the commit. The commit's own time can't be used, because it isn't known until the
+rows are written. A database whose current time is per statement now also gives one time.
+
+Not chosen: PostgreSQL's `track_commit_timestamp`. It records the real commit time, but it is a server setting, exists on
+one database, and is not a column that `AsOfClause` can compare.
+
 ### S3. JDBC drivers shipped with the runtime
 
 *Decided 2026-11-23.* H2 only; other drivers come from a drivers directory

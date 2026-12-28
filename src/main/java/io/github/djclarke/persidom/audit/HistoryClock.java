@@ -18,10 +18,9 @@ import java.util.function.Supplier;
 /**
  * The time row history gives each step of a definition test ({@code --test}).
  *
- * <p>Row history starts a version at the database's current time, which on PostgreSQL (and H2) is the time the
- * transaction began. A served tool call is its own transaction, so two changes to one row always get two times. A
- * test runs all its steps in one transaction that is rolled back, so without this every step would get the same
- * time, and a row changed twice in one test (a playlist created and then given a track) would start two versions at
+ * <p>Row history has one time per transaction. A served tool call is its own transaction, so two changes to one row
+ * always get two times. A test runs all its steps in one transaction that is rolled back, so without this every step
+ * would get the same time, and a row changed twice in one test (a playlist created and then given a track) would start two versions at
  * the same instant, which the history table's key refuses. While a test step runs, each step instead gets the
  * database's time or, when that is not later than the previous step's, one millisecond after it. All the rows of one
  * step still share one time, as they do in one served call.

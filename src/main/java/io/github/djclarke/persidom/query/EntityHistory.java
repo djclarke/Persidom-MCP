@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import jakarta.persistence.EntityManager;
 
@@ -50,8 +51,25 @@ public final class EntityHistory {
     private EntityHistory() {
     }
 
-    public static Map<String, Object> read(EntityManager em, ClassDescriptor d, Object id, int offset, int pageSize,
-                                           EntityJson.View view) {
+    /** A period of history: after {@code from}, up to and including {@code to}. Either may be null, for no limit. */
+    public record Period(OffsetDateTime from, OffsetDateTime to) {
+
+        /** The {@code from} and {@code to} arguments. */
+        public static Period parse(Map<String, Object> args) {
+            Period period = new Period(AsOf.time(args.get("from"), "from"), AsOf.time(args.get("to"), "to"));
+            if (period.from != null && period.to != null && period.to.isBefore(period.from)) {
+                throw new ToolException(ToolException.Code.INVALID_PARAMETER, "'to' is before 'from'");
+            }
+            return period;
+        }
+
+        boolean isOpen() {
+            return from == null && to == null;
+        }
+    }
+
+    public static Map<String, Object> read(EntityManager em, ClassDescriptor d, Object id, Period period, int offset,
+                                           int pageSize, EntityJson.View view) {
         String table = RowHistory.tableOf(d);
         if (table == null) {
             throw new ToolException(ToolException.Code.INVALID_PARAMETER, d.getAlias() + " keeps no row history");
@@ -69,6 +87,15 @@ public final class EntityHistory {
             Object raw = id instanceof Map<?, ?> composite ? composite.get(k) : id;
             where.add(m.getField().getNameDelimited(platform) + " = ?");
             values.add(Mappings.convert(raw, Mappings.attributeType(m), k));
+        }
+        // The versions current at some time in the period: 'asOf' its start, and every one that began in it.
+        if (period.to() != null) {
+            where.add(RowHistory.START + " <= ?");
+            values.add(period.to());
+        }
+        if (period.from() != null) {
+            where.add("(" + RowHistory.END + " IS NULL OR " + RowHistory.END + " > ?)");
+            values.add(period.from());
         }
         List<String> kept = RowHistory.columns(d);
         String sql = "SELECT " + String.join(", ", RowHistory.columnsSql(d, platform)) + ", " + RowHistory.START + ", "
@@ -98,7 +125,7 @@ public final class EntityHistory {
                         Map<String, Object> version = new LinkedHashMap<>();
                         version.put("rowStart", EntityJson.value(rs.getObject(RowHistory.START, OffsetDateTime.class)));
                         version.put("rowEnd", EntityJson.value(rs.getObject(RowHistory.END, OffsetDateTime.class)));
-                        version.put("item", item(rs, d, kept, view));
+                        version.put("item", item(rs, d, kept, 0, view));
                         versions.add(version);
                     }
                 }
@@ -108,12 +135,13 @@ public final class EntityHistory {
                 throw DatabaseException.sqlException(e); // about the database, not the history table
             }
             throw new ToolException(ToolException.Code.DATABASE_ERROR, "Could not read the history of " + d.getAlias()
-                    + " (" + String.valueOf(e.getMessage()).lines().findFirst().orElse("") + ")");
+                    + " (" + firstLine(e) + ")");
         } finally {
             em.getTransaction().rollback();
         }
         if (versions.isEmpty() && offset == 0) {
-            throw new ToolException(ToolException.Code.NOT_FOUND, d.getAlias() + " " + id + " has no history");
+            throw new ToolException(ToolException.Code.NOT_FOUND, d.getAlias() + " " + id + " has no history"
+                    + (period.isOpen() ? "" : " in that period"));
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("entity", d.getAlias());
@@ -126,11 +154,145 @@ public final class EntityHistory {
     }
 
     /**
-     * One version in find_entity's depth-0 shape: basic attributes, and to-one references as the value the foreign key
-     * held: the target's key, or its unique attribute that the foreign key refers to.
+     * The {@code entity_changes} read tool (spec 4.3): what happened to an entity's rows in a period, oldest change
+     * first. The period leaves out {@code from} and includes {@code to}, so the changes are exactly the difference
+     * between a read {@code asOf} each, and two periods that meet share none. A version that began where another
+     * ended is an update, one that began on its own a create, and one that ended with none after it a delete.
      */
-    private static Map<String, Object> item(ResultSet rs, ClassDescriptor d, List<String> kept, EntityJson.View view)
+    public static Map<String, Object> changes(EntityManager em, ClassDescriptor d, Period period, int offset,
+                                              int pageSize, int timeoutSeconds, EntityJson.View view) {
+        String table = RowHistory.tableOf(d);
+        if (table == null) {
+            throw new ToolException(ToolException.Code.INVALID_PARAMETER, d.getAlias() + " keeps no row history");
+        }
+        if (period.from() == null) {
+            throw new ToolException(ToolException.Code.INVALID_PARAMETER, "'from' is required");
+        }
+        DatabasePlatform platform = JpaHelper.getServerSession(em.getEntityManagerFactory()).getPlatform();
+        List<String> kept = RowHistory.columns(d);
+        List<Object> values = new ArrayList<>();
+        String sql = changesSql(d, platform, table, period, values);
+
+        List<Object> changes = new ArrayList<>();
+        boolean more = false;
+        em.getTransaction().begin();
+        try {
+            Connection c = em.unwrap(Connection.class);
+            try (PreparedStatement ps = c.prepareStatement(sql)) {
+                for (int i = 0; i < values.size(); i++) {
+                    ps.setObject(i + 1, values.get(i));
+                }
+                ps.setMaxRows(offset + pageSize + 1);
+                ps.setQueryTimeout(timeoutSeconds);
+                try (ResultSet rs = ps.executeQuery()) {
+                    int row = 0;
+                    while (rs.next()) {
+                        if (row++ < offset) {
+                            continue;
+                        }
+                        if (changes.size() == pageSize) {
+                            more = true;
+                            break;
+                        }
+                        changes.add(change(rs, d, kept, view));
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            if (DatabaseFailure.of(e) != null) {
+                throw DatabaseException.sqlException(e);
+            }
+            throw new ToolException(ToolException.Code.DATABASE_ERROR, "Could not read the changes of " + d.getAlias()
+                    + " (" + firstLine(e) + ")");
+        } finally {
+            em.getTransaction().rollback();
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("entity", d.getAlias());
+        out.put("changes", changes);
+        if (more) {
+            out.put("nextCursor", Cursors.encode(offset + pageSize));
+        }
+        return out;
+    }
+
+    private static String changesSql(ClassDescriptor d, DatabasePlatform platform, String table, Period period,
+                                     List<Object> values) {
+        List<String> columns = RowHistory.columnsSql(d, platform);
+        List<String> keys = d.getPrimaryKeyFields().stream().map(f -> f.getNameDelimited(platform)).toList();
+        List<String> now = new ArrayList<>();
+        List<String> before = new ArrayList<>();
+        List<String> last = new ArrayList<>();
+        for (int i = 0; i < columns.size(); i++) {
+            now.add("h." + columns.get(i) + " AS c" + i);
+            before.add("p." + columns.get(i) + " AS p" + i);
+            last.add("h." + columns.get(i)); // a delete has no version after it: its last one, twice
+        }
+        String started = "h." + RowHistory.START;
+        String ended = "h." + RowHistory.END;
+        String sql = "SELECT " + String.join(", ", now) + ", " + String.join(", ", before) + ", " + started
+                + " AS changed_at, CASE WHEN p." + RowHistory.START + " IS NULL THEN 'created' ELSE 'updated' END"
+                + " AS change_kind FROM " + table + " h LEFT JOIN " + table + " p ON " + sameKey(keys, "p") + " AND p."
+                + RowHistory.END + " = " + started + " WHERE " + within(started, period, values)
+                + " UNION ALL SELECT " + String.join(", ", last) + ", " + String.join(", ", last) + ", " + ended
+                + ", 'deleted' FROM " + table + " h WHERE " + within(ended, period, values)
+                + " AND NOT EXISTS (SELECT 1 FROM " + table + " n WHERE " + sameKey(keys, "n") + " AND n."
+                + RowHistory.START + " = " + ended + ") ORDER BY changed_at";
+        return sql + String.join("", keys.stream().map(k -> ", c" + columns.indexOf(k)).toList());
+    }
+
+    private static String sameKey(List<String> keys, String other) {
+        return String.join(" AND ", keys.stream().map(k -> other + "." + k + " = h." + k).toList());
+    }
+
+    private static String within(String column, Period period, List<Object> values) {
+        values.add(period.from());
+        if (period.to() == null) {
+            return column + " > ?";
+        }
+        values.add(period.to());
+        return column + " > ? AND " + column + " <= ?";
+    }
+
+    private static Map<String, Object> change(ResultSet rs, ClassDescriptor d, List<String> kept, EntityJson.View view)
             throws SQLException {
+        Map<String, Object> item = item(rs, d, kept, 0, view);
+        String kind = rs.getString("change_kind").strip();
+        Map<String, Object> change = new LinkedHashMap<>();
+        change.put("change", kind);
+        change.put("at", EntityJson.value(rs.getObject("changed_at", OffsetDateTime.class)));
+        List<String> keys = Mappings.keyAttributes(d);
+        Map<String, Object> id = new LinkedHashMap<>();
+        keys.forEach(k -> id.put(k, item.get(k)));
+        change.put("id", keys.size() == 1 ? id.get(keys.get(0)) : id);
+        if (kind.equals("updated")) {
+            Map<String, Object> before = item(rs, d, kept, kept.size(), view);
+            Map<String, Object> changed = new LinkedHashMap<>();
+            item.forEach((name, value) -> {
+                if (!Objects.equals(before.get(name), value)) {
+                    Map<String, Object> values = new LinkedHashMap<>();
+                    values.put("old", before.get(name));
+                    values.put("new", value);
+                    changed.put(name, values);
+                }
+            });
+            change.put("changed", changed);
+        } else {
+            change.put("item", item);
+        }
+        return change;
+    }
+
+    private static String firstLine(SQLException e) {
+        return String.valueOf(e.getMessage()).lines().findFirst().orElse("");
+    }
+
+    /**
+     * One version in find_entity's depth-0 shape, from the columns after the first {@code skip}: basic attributes, and
+     * to-one references as the value the foreign key held: the target's key, or its unique attribute that the foreign key refers to.
+     */
+    private static Map<String, Object> item(ResultSet rs, ClassDescriptor d, List<String> kept, int skip,
+                                            EntityJson.View view) throws SQLException {
         Map<String, Object> item = new LinkedHashMap<>();
         for (DatabaseMapping m : Mappings.of(d)) {
             if (Visibility.of(m).isHidden() || !view.shows(d, m)) {
@@ -140,7 +302,7 @@ public final class EntityHistory {
                 String col = m.getField().getName();
                 if (kept.contains(col)) {
                     item.put(m.getAttributeName(),
-                            Visibility.json(m, read(rs, kept.indexOf(col) + 1, Mappings.attributeType(m))));
+                            Visibility.json(m, read(rs, skip + kept.indexOf(col) + 1, Mappings.attributeType(m))));
                 }
             } else if (m instanceof OneToOneMapping o && o.isForeignKeyRelationship()) {
                 Map<String, Object> ref = new LinkedHashMap<>();
@@ -154,7 +316,7 @@ public final class EntityHistory {
                         available = false;
                         break;
                     }
-                    Object v = read(rs, kept.indexOf(e.getKey().getName()) + 1, Mappings.attributeType(key));
+                    Object v = read(rs, skip + kept.indexOf(e.getKey().getName()) + 1, Mappings.attributeType(key));
                     allNull &= v == null;
                     ref.put(key.getAttributeName(), Visibility.json(key, v));
                 }

@@ -46,7 +46,7 @@ locking all apply. A step with no `expect` must simply succeed.
 | Key | Checks |
 |---|---|
 | `error` | The call fails with this code: `CONFLICT`, `PRECONDITION_FAILED`, `NOT_FOUND`, `INVALID_PARAMETER` and the other codes in [Reading data](reading-data.md) and [Writes](writes-and-locking.md). Without it, any error fails the step |
-| `count`, `minCount`, `maxCount` | The number of items: `items` of a query, `rows` of a report, `versions` of `entity_history`, `entities` of `list_entities`, or 1 for `find_entity`'s `item` |
+| `count`, `minCount`, `maxCount` | The number of items: `items` of a query, `rows` of a report, `versions` of `entity_history`, `changes` of `entity_changes`, `entities` of `list_entities`, or 1 for `find_entity`'s `item` |
 | `fields` | Values at paths into the result (below) |
 | `shape` | The attribute names every object at a path has, and no others |
 

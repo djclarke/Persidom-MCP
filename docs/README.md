@@ -40,7 +40,7 @@ to know what an agent can and cannot do with it. The precise rules for implement
 | [Entity kinds](entity-kinds.md) | Reference, external and writable entities: what the server caches and what agents may change |
 | [Multitenancy](multitenancy.md) | Data that belongs to tenants: a tenant column or a table per tenant, shared entities, and where the tenant comes from |
 | [Writes and optimistic locking](writes-and-locking.md) | Opt-in named write tools, the lock choices, and what to do on a `CONFLICT` |
-| [Row history and as-of reads](history-and-as-of.md) | Keeping every version of a row, `entity_history`, and reading data as it was at a time |
+| [Row history and as-of reads](history-and-as-of.md) | Keeping every version of a row, reading data as it was at a time, and asking what changed |
 | [Audit log and change records](audit.md) | The JSON audit line per call, masking with `edit audit`, and change records in the database |
 
 ## Running a server for others
