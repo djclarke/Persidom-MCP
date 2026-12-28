@@ -1018,9 +1018,9 @@ steps:
 
 ### 3.8 Modules and JARs (*proposed 2026-12-28*, roadmap P15)
 
-*For 0.3.0, [#341](https://github.com/djclarke/Persidom-MCP/issues/341). That the code is split, in one repository with three root folders, is
-[decision S67](decisions.md#s67-one-repository-three-modules). Which three JARs, and the other choices here, are still to confirm
-([S67](open-questions.md#s67-the-three-jars)).*
+*For 0.3.0, [#341](https://github.com/djclarke/Persidom-MCP/issues/341). The three modules, in
+one repository, are [decision S67](decisions.md#s67-one-repository-three-modules). The names and what goes to Maven Central are still
+to confirm ([S67](open-questions.md#s67-details-of-the-module-split)).*
 
 Up to 0.2.0 the design commands are compiled into the server's JAR, so every production server and every Spring Boot
 application that uses the starter carries them. They are about 40% of the code, and a server never runs them.

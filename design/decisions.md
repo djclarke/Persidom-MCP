@@ -67,16 +67,20 @@ stays easy.
 
 *Decided 2026-12-28 (Doug), for 0.3.0, [#341](https://github.com/djclarke/Persidom-MCP/issues/341), roadmap P15.* The code is split into three Maven
 modules in this repository. Each is a root folder with its own source and test trees and builds one JAR, and each JAR has
-its own use ([spec 3.8](server-definition.md#38-modules-and-jars-proposed-2026-12-28-roadmap-p15)). Which three is still to
-confirm ([S67](open-questions.md#s67-the-three-jars)).
+its own use ([spec 3.8](server-definition.md#38-modules-and-jars-proposed-2026-12-28-roadmap-p15)): `runtime/`, a library for
+applications that embed a server; `server/`, which runs a definition and goes into every package; and `tools/`, the design
+commands. Designing needs two files side by side, the tools JAR and the server JAR. Names and Maven Central are
+still to confirm ([S67](open-questions.md#s67-details-of-the-module-split)).
 
 Why: production servers and Spring Boot applications carry the design commands today, about 40% of the code, and never run
 them. Less code there is less to scan and review, applications get a plain Maven artifact to embed, and the build stops the
 runtime from depending on the generator. It waits for 0.3.0 because it changes the build, the release and the Maven Central
 artifacts, which 0.2.0-rc.1 has just proved.
 
-Not chosen: three repositories. All three share the definition format, so most features would need paired pull requests
-and matching versions.
+Not chosen: three repositories, because all three modules share the definition format, so most features would need paired pull
+requests and matching versions. Nor a runtime library, a design library and one command line JAR with both: it keeps a single
+download, but that JAR would be the only one that can run a server, so images and bundles would still carry the design
+commands.
 
 ### S3. JDBC drivers shipped with the runtime
 
