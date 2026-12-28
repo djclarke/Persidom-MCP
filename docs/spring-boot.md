@@ -53,7 +53,7 @@ folder. Then add the starter to `pom.xml`:
 <dependency>
   <groupId>io.github.djclarke</groupId>
   <artifactId>persidom-spring-boot-starter</artifactId>
-  <version>0.2.0-SNAPSHOT</version>
+  <version>0.2.0-rc.1</version>
 </dependency>
 ```
 
@@ -64,8 +64,9 @@ persidom:
   definition: classpath:mcp/orders
 ```
 
-The application now answers MCP clients at `/mcp`. Release candidates and final releases
-of the starter, from 0.2.0 on, come from Maven Central. For any other version,
+The application now answers MCP clients at `/mcp`. The starter comes from
+[Maven Central](https://central.sonatype.com/artifact/io.github.djclarke/persidom-spring-boot-starter), which lists its
+versions: release candidates and final releases, from 0.2.0 on. For any other version,
 [build it first](https://github.com/djclarke/persidom-spring-boot#build).
 
 ## What the application provides
@@ -99,4 +100,4 @@ definition's mapping files describe the tables separately. For tables the applic
   of the definition.
 
 The [orders sample](https://github.com/djclarke/persidom-spring-boot/tree/main/samples/orders-app) shows Hibernate and
-an agent changing the same order on PostgreSQL.
+an agent changing the same order on PostgreSQL, with sign-in through Keycloak, and has a script that runs all of it.

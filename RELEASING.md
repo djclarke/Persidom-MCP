@@ -231,7 +231,8 @@ etc/release/central.sh 0.2.0-rc.1 -DskipUpload=true
 
 The Spring Boot starter has its own release workflow in
 [its repository](https://github.com/djclarke/persidom-spring-boot). Publish the runtime on Maven Central first: the
-starter depends on it.
+starter depends on it. After the starter's release, move the version in
+[the guide's Spring Boot page](docs/spring-boot.md#add-it-by-hand) to it.
 
 ### Setting it up, once
 
