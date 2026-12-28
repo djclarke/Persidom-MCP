@@ -1435,6 +1435,10 @@ change.</p>
 <p>To <em>call</em> a Persidom server from a Spring application, see <a href="../connecting-clients/#spring-ai">Spring AI</a> instead. For
 other Java applications, see <a href="../embedding/">Embedding a server</a>, which the starter is built on. That page also helps
 you <a href="../embedding/#which-one-to-use">choose between a standalone and an embedded server</a>.</p>
+<p>The application can be one you already have, or a new one that only serves the definition, for teams that deploy, secure
+and monitor their services as Spring Boot applications. The
+<a href="https://github.com/djclarke/persidom-spring-boot/tree/main/samples/orders-app">orders sample</a> is the second kind: the
+starter, a database connection, sign-in through Keycloak and a definition, with a script that runs all of it.</p>
 <h2 id="what-you-need">What you need<a class="headerlink" href="#what-you-need" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Spring Boot 4.2 and Java 21, in a servlet application (Spring MVC, not WebFlux). Eclipse Jetty is the documented
@@ -1528,8 +1532,6 @@ definition's mapping files describe the tables separately. For tables the applic
 <li>The validation and business logic in your services don't run on an agent's writes. If they must, leave the write out
   of the definition.</li>
 </ul>
-<p>The <a href="https://github.com/djclarke/persidom-spring-boot/tree/main/samples/orders-app">orders sample</a> shows Hibernate and
-an agent changing the same order on PostgreSQL, with sign-in through Keycloak, and has a script that runs all of it.</p>
 
 
 
