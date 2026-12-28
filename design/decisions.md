@@ -61,6 +61,23 @@ interface) and use EclipseLink's `SEPersistenceUnitInfo`, which suits both. Road
 *As built for the POC.* One Maven module, with model building, JSON, query and tools in separate packages so a split
 stays easy.
 
+*Superseded for 0.3.0* by [S67](#s67-one-repository-three-modules).
+
+### S67. One repository, three modules
+
+*Decided 2026-12-28 (Doug), for 0.3.0, [#341](https://github.com/djclarke/Persidom-MCP/issues/341), roadmap P15.* The code is split into three Maven
+modules in this repository. Each is a root folder with its own source and test trees and builds one JAR, and each JAR has
+its own use ([spec 3.8](server-definition.md#38-modules-and-jars-proposed-2026-12-28-roadmap-p15)). Which three is still to
+confirm ([S67](open-questions.md#s67-the-three-jars)).
+
+Why: production servers and Spring Boot applications carry the design commands today, about 40% of the code, and never run
+them. Less code there is less to scan and review, applications get a plain Maven artifact to embed, and the build stops the
+runtime from depending on the generator. It waits for 0.3.0 because it changes the build, the release and the Maven Central
+artifacts, which 0.2.0-rc.1 has just proved.
+
+Not chosen: three repositories. All three share the definition format, so most features would need paired pull requests
+and matching versions.
+
 ### S3. JDBC drivers shipped with the runtime
 
 *Decided 2026-11-23.* H2 only; other drivers come from a drivers directory
