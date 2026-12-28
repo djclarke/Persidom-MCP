@@ -961,6 +961,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#entity_changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        entity_changes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#asof-on-find_entity-and-query_entities" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1447,6 +1458,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#entity_changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        entity_changes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#asof-on-find_entity-and-query_entities" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1528,8 +1550,8 @@
 
 <h1 id="row-history-and-as-of-reads">Row history and as-of reads<a class="headerlink" href="#row-history-and-as-of-reads" title="Permanent link">&para;</a></h1>
 <p>Row history keeps every version of a row that agents change, in a history table in the same database. With it,
-agents and auditors can see how a row changed over time (<code>entity_history</code>) and read data as it was at any moment
-(<code>asOf</code>). The precise rules are in <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#210-change-history-and-change-records">server definition 2.10</a>,
+agents and auditors can read data as it was at any moment (<code>asOf</code>), see what changed over a period (<code>entity_changes</code>),
+and see the versions of one row (<code>entity_history</code>). The precise rules are in <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/server-definition.md#210-change-history-and-change-records">server definition 2.10</a>,
 and the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/chinook/README.md">Chinook sample</a> walks through turning it on.</p>
 <p>History is off until you turn it on for an entity. The design-time skill recommends it for every
 <a href="../entity-kinds/">writable</a> entity, together with <a href="../audit/#change-records">change records</a>.</p>
@@ -1556,6 +1578,10 @@ and the <a href="https://github.com/djclarke/Persidom-MCP/blob/main/samples/chin
 <p>EclipseLink's <code>HistoryPolicy</code> writes it. An update closes the open version and inserts the new one with the same
 time, and a delete closes it. Both happen in the write's own transaction, so a rolled-back change leaves no history.
 The times come from the database's clock, so several server instances agree on the order of changes.</p>
+<p>Everything one call writes gets <strong>one time</strong>: an order and its lines begin at the same moment, and an old version ends
+exactly when the new one begins. On PostgreSQL the time is read when the first history row is written, after any wait for
+another caller's lock, so it is close to the commit. It is not the commit itself, which no database can write into
+the rows it is committing: for the short time between the two, an <code>asOf</code> read of that moment still gives the old version.</p>
 <p>Row history records changes made <strong>through this server</strong>. If other applications also write the table, a complete
 history needs the database's own mechanism, such as triggers or temporal tables.</p>
 <h2 id="turning-it-on">Turning it on<a class="headerlink" href="#turning-it-on" title="Permanent link">&para;</a></h2>
@@ -1573,7 +1599,31 @@ and column each time it starts.</p>
 <p>An entity locked through a parent (an order line through its order) needs history on the parent too, so an order
 and its lines can be read as of the same time. <code>edit history Track none</code> turns history off again.</p>
 <h2 id="what-agents-get">What agents get<a class="headerlink" href="#what-agents-get" title="Permanent link">&para;</a></h2>
-<p>Once any entity keeps history, the server adds a tool and a parameter.</p>
+<p>Once any entity keeps history, the server adds two tools and a parameter. <code>list_entities</code> and <code>describe_entity</code> mark
+each entity that keeps history with <code>"history": true</code>, and the server's instructions name them, so an agent knows
+where it can ask about the past.</p>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>How an agent asks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How did things look at a time?</td>
+<td><code>asOf</code> on <code>find_entity</code> and <code>query_entities</code></td>
+</tr>
+<tr>
+<td>What changed in a period?</td>
+<td><code>entity_changes</code></td>
+</tr>
+<tr>
+<td>Which versions of this row were there, ever or in a period?</td>
+<td><code>entity_history</code></td>
+</tr>
+</tbody>
+</table>
 <h3 id="entity_history"><code>entity_history</code><a class="headerlink" href="#entity_history" title="Permanent link">&para;</a></h3>
 <p>Every version of one row, oldest first:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"entity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Customer"</span><span class="p">,</span><span class="w"> </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
@@ -1585,6 +1635,28 @@ and its lines can be read as of the same time. <code>edit history Track none</co
 </code></pre></div>
 <p>Items have <code>find_entity</code>'s shape and value formats. <code>rowEnd</code> is null for the current version, and set on the last
 version of a deleted row. Who made each change isn't returned: that is in the change records, for auditors.</p>
+<p>Add <code>from</code>, <code>to</code> or both for a period. The answer is then every version that was current at some time in it: the one
+current at <code>from</code>, and those that began after it, up to and including <code>to</code>.</p>
+<h3 id="entity_changes"><code>entity_changes</code><a class="headerlink" href="#entity_changes" title="Permanent link">&para;</a></h3>
+<p>What happened to an entity's rows in a period, oldest change first:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"entity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Track"</span><span class="p">,</span><span class="w"> </span><span class="nt">"from"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-10T00:00:00Z"</span><span class="p">,</span><span class="w"> </span><span class="nt">"to"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-11T00:00:00Z"</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"entity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Track"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"changes"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"change"</span><span class="p">:</span><span class="w"> </span><span class="s2">"updated"</span><span class="p">,</span><span class="w"> </span><span class="nt">"at"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-10T19:38:32.118204Z"</span><span class="p">,</span><span class="w"> </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"changed"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"unitPrice"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"old"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0.99"</span><span class="p">,</span><span class="w"> </span><span class="nt">"new"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1.29"</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nt">"version"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"old"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"new"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"change"</span><span class="p">:</span><span class="w"> </span><span class="s2">"created"</span><span class="p">,</span><span class="w"> </span><span class="nt">"at"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-10T19:41:07.530118Z"</span><span class="p">,</span><span class="w"> </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="mi">3504</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"item"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="mi">3504</span><span class="p">,</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Night Drive"</span><span class="p">,</span><span class="w"> </span><span class="nt">"unitPrice"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0.99"</span><span class="p">,</span><span class="w"> </span><span class="nt">"version"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"..."</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li>An update lists only the attributes that changed. A create has the new row, and a delete the row as it last was, so
+  this is also how to find deleted rows.</li>
+<li>The changes are the difference between reading <code>asOf</code> the two times. <code>from</code> itself is left out and <code>to</code> is included,
+  so periods that follow each other never repeat a change. Without <code>to</code>, the period runs until now.</li>
+<li>Rows that were there when history was turned on show as <code>created</code> at that time.</li>
+<li>It is offered together with <code>query_entities</code>, since it reads many rows. Results are paged, and times need an offset.</li>
+<li>On a large history table, an index on <code>row_start</code> and one on <code>row_end</code> keep it fast.</li>
+</ul>
 <h3 id="asof-on-find_entity-and-query_entities"><code>asOf</code> on <code>find_entity</code> and <code>query_entities</code><a class="headerlink" href="#asof-on-find_entity-and-query_entities" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="w"> </span><span class="nt">"entity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Track"</span><span class="p">,</span><span class="w"> </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"select"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"name"</span><span class="p">,</span><span class="w"> </span><span class="s2">"unitPrice"</span><span class="p">,</span><span class="w"> </span><span class="s2">"album.title"</span><span class="p">],</span><span class="w"> </span><span class="nt">"asOf"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-10T14:30:00Z"</span><span class="w"> </span><span class="p">}</span>
 </code></pre></div>
@@ -1603,7 +1675,7 @@ version of a deleted row. Who made each change isn't returned: that is in the ch
 <a href="../audit/#what-an-audit-line-may-show"><code>edit audit</code></a>. History is evidence of what a row was, so whoever reads it
 (auditors, <code>entity_history</code>, <code>asOf</code> reads) is expected to apply the data protection policies that govern that data.
 <code>confidential</code> still keeps values out of audit lines and change records. An attribute that agents see
-<a href="../sensitive-columns/">hidden or masked</a> is hidden or masked in <code>entity_history</code> and <code>asOf</code> reads too. See the decision,
+<a href="../sensitive-columns/">hidden or masked</a> is hidden or masked in <code>entity_history</code>, <code>entity_changes</code> and <code>asOf</code> reads too. A change that a mask hides is not listed. See the decision,
 <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/decisions.md#s13b-row-history-keeps-every-attribute">S13b</a>.</p>
 <h2 id="protecting-the-history">Protecting the history<a class="headerlink" href="#protecting-the-history" title="Permanent link">&para;</a></h2>
 <p>History tables should belong to a role other than the server's account. The account needs only <code>SELECT</code> and
