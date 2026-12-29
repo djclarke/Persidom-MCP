@@ -41,6 +41,7 @@ import org.eclipse.persistence.queries.DatabaseQuery;
 import org.eclipse.persistence.queries.ReadAllQuery;
 import org.eclipse.persistence.queries.ReadObjectQuery;
 import org.eclipse.persistence.queries.ReportQuery;
+import org.eclipse.persistence.sessions.server.Server;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.NamedQueryDefinition;
@@ -116,7 +117,7 @@ public final class JpqlQuery {
             throw new DefinitionException(where + nativeSql.group(1).toUpperCase() + "(...) is not allowed: it "
                     + "passes SQL to the database");
         }
-        AbstractSession session = (AbstractSession) JpaHelper.getServerSession(model.entityManagerFactory());
+        AbstractSession session = (AbstractSession) model.entityManagerFactory().unwrap(Server.class);
         DatabaseQuery parsed = session.getQuery(def.name());
         if (parsed == null) {
             throw new DefinitionException(where + "EclipseLink did not load it; check that it is inside "

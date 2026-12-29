@@ -36,12 +36,12 @@ import org.eclipse.persistence.descriptors.TablePerMultitenantPolicy;
 import org.eclipse.persistence.internal.databaseaccess.DatabasePlatform;
 import org.eclipse.persistence.internal.helper.DatabaseField;
 import org.eclipse.persistence.internal.helper.DatabaseTable;
-import org.eclipse.persistence.jpa.JpaHelper;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 import org.eclipse.persistence.mappings.DirectToFieldMapping;
 import org.eclipse.persistence.mappings.ForeignReferenceMapping;
 import org.eclipse.persistence.mappings.ManyToManyMapping;
 import org.eclipse.persistence.mappings.OneToManyMapping;
+import org.eclipse.persistence.sessions.server.Server;
 
 import io.github.djclarke.persidom.generate.DefinitionGenerator;
 import io.github.djclarke.persidom.generate.SchemaModel;
@@ -90,7 +90,7 @@ public final class SchemaCheck {
     private SchemaCheck(Connection connection, ModelRuntime model) throws SQLException {
         this.connection = connection;
         this.entities = model.entities().values();
-        this.platform = JpaHelper.getServerSession(model.entityManagerFactory()).getPlatform();
+        this.platform = model.entityManagerFactory().unwrap(Server.class).getPlatform();
         this.timeoutSeconds = model.definition().descriptor().limits().queryTimeoutSeconds();
         String user = connection.getMetaData().getUserName();
         this.account = user == null || user.isBlank() ? "the server's account" : user;

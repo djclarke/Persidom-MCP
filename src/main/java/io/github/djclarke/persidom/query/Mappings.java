@@ -25,10 +25,12 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Predicate;
+
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.descriptors.VersionLockingPolicy;
-import org.eclipse.persistence.expressions.Expression;
-import org.eclipse.persistence.expressions.ExpressionBuilder;
 import org.eclipse.persistence.internal.helper.ConversionManager;
 import org.eclipse.persistence.internal.helper.DatabaseField;
 import org.eclipse.persistence.mappings.DatabaseMapping;
@@ -86,10 +88,13 @@ public final class Mappings {
         return null;
     }
 
-    /** {@code key = id}: a scalar for a single key, or an object of key attributes. */
-    public static Expression keyExpression(ClassDescriptor d, ExpressionBuilder eb, Object id) {
+    /**
+     * An {@code id} argument as the entity's key attributes and their values, checked and converted: a scalar for a
+     * single key, or an object of key attributes.
+     */
+    public static Map<String, Object> keyOf(ClassDescriptor d, Object id) {
         List<String> keys = keyAttributes(d);
-        Expression where = null;
+        Map<String, Object> key = new LinkedHashMap<>();
         if (id instanceof Map<?, ?> composite) {
             for (String k : keys) {
                 if (!composite.containsKey(k)) {
@@ -99,9 +104,7 @@ public final class Mappings {
                                     + (isNumber(attributeType(d.getMappingForAttributeName(k))) ? "100" : "\"A1\"")
                             : "'id' must contain key attribute '" + k + "'");
                 }
-                Expression e = eb.get(k).equal(convert(composite.get(k),
-                        attributeType(d.getMappingForAttributeName(k)), k));
-                where = where == null ? e : where.and(e);
+                key.put(k, convert(composite.get(k), attributeType(d.getMappingForAttributeName(k)), k));
             }
         } else {
             if (keys.size() != 1) {
@@ -109,9 +112,15 @@ public final class Mappings {
                         d.getAlias() + " has a composite key " + keys + "; pass 'id' as an object");
             }
             String k = keys.get(0);
-            where = eb.get(k).equal(convert(id, attributeType(d.getMappingForAttributeName(k)), k));
+            key.put(k, convert(id, attributeType(d.getMappingForAttributeName(k)), k));
         }
-        return where;
+        return key;
+    }
+
+    /** {@code key = id}, for a query whose root is {@code from}. */
+    public static Predicate keyPredicate(ClassDescriptor d, CriteriaBuilder cb, From<?, ?> from, Object id) {
+        return cb.and(keyOf(d, id).entrySet().stream().map(e -> cb.equal(from.get(e.getKey()), e.getValue()))
+                .toArray(Predicate[]::new));
     }
 
     private static boolean isNumber(Class<?> c) {

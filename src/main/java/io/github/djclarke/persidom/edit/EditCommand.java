@@ -31,8 +31,8 @@ import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.internal.databaseaccess.DatabasePlatform;
 import org.eclipse.persistence.internal.helper.DatabaseField;
 import org.eclipse.persistence.internal.helper.DatabaseTable;
-import org.eclipse.persistence.jpa.JpaHelper;
 import org.eclipse.persistence.mappings.DatabaseMapping;
+import org.eclipse.persistence.sessions.server.Server;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
@@ -428,7 +428,7 @@ public final class EditCommand {
 
     private static String checkRequired(ModelRuntime model, ClassDescriptor d, DatabaseField field, String target,
                                         boolean required) {
-        DatabasePlatform platform = (DatabasePlatform) JpaHelper.getServerSession(model.entityManagerFactory())
+        DatabasePlatform platform = (DatabasePlatform) model.entityManagerFactory().unwrap(Server.class)
                 .getDatasourcePlatform();
         return KeyGeneration.withConnection(model, c -> {
             KeyGeneration.Column col = KeyGeneration.column(c, field.getTable(), field.getName());

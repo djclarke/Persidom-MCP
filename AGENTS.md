@@ -45,6 +45,8 @@ stay the full reference. Settled design decisions and their reasons are in
 ## Technology choices
 
 - Default to Eclipse technologies where there is a choice (for example Jetty, Eclipse Temurin).
+- Code that uses EclipseLink relies on the standard Jakarta Persistence API wherever it can: Criteria, JPQL, `TypedQuery`,
+  `unwrap`. Use EclipseLink's own classes only for what the standard lacks, and say why in the code. See decision S70.
 - Samples use free database servers only (PostgreSQL); no commercial databases.
 - Oracle-specific features (such as VPD) are "not yet", not "never": list them on the roadmap and have docs invite
   requests for them.

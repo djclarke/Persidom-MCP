@@ -27,13 +27,12 @@ import jakarta.persistence.EntityManager;
 
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.exceptions.DatabaseException;
-import org.eclipse.persistence.expressions.ExpressionBuilder;
 import org.eclipse.persistence.internal.databaseaccess.DatabasePlatform;
 import org.eclipse.persistence.internal.helper.ConversionManager;
 import org.eclipse.persistence.internal.helper.DatabaseField;
-import org.eclipse.persistence.jpa.JpaHelper;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 import org.eclipse.persistence.mappings.OneToOneMapping;
+import org.eclipse.persistence.sessions.server.Server;
 
 import io.github.djclarke.persidom.audit.RowHistory;
 import io.github.djclarke.persidom.json.EntityJson;
@@ -77,17 +76,14 @@ public final class EntityHistory {
         if (id == null) {
             throw new ToolException(ToolException.Code.INVALID_PARAMETER, "'id' is required");
         }
-        Mappings.keyExpression(d, new ExpressionBuilder(), id); // validates the id as find_entity does
-        DatabasePlatform platform = JpaHelper.getServerSession(em.getEntityManagerFactory()).getPlatform();
-        List<String> keys = Mappings.keyAttributes(d);
+        Map<String, Object> key = Mappings.keyOf(d, id);
+        DatabasePlatform platform = em.getEntityManagerFactory().unwrap(Server.class).getPlatform();
         List<String> where = new ArrayList<>();
         List<Object> values = new ArrayList<>();
-        for (String k : keys) {
-            DatabaseMapping m = d.getMappingForAttributeName(k);
-            Object raw = id instanceof Map<?, ?> composite ? composite.get(k) : id;
-            where.add(m.getField().getNameDelimited(platform) + " = ?");
-            values.add(Mappings.convert(raw, Mappings.attributeType(m), k));
-        }
+        key.forEach((k, v) -> {
+            where.add(d.getMappingForAttributeName(k).getField().getNameDelimited(platform) + " = ?");
+            values.add(v);
+        });
         // The versions current at some time in the period: 'asOf' its start, and every one that began in it.
         if (period.to() != null) {
             where.add(RowHistory.START + " <= ?");
@@ -168,7 +164,7 @@ public final class EntityHistory {
         if (period.from() == null) {
             throw new ToolException(ToolException.Code.INVALID_PARAMETER, "'from' is required");
         }
-        DatabasePlatform platform = JpaHelper.getServerSession(em.getEntityManagerFactory()).getPlatform();
+        DatabasePlatform platform = em.getEntityManagerFactory().unwrap(Server.class).getPlatform();
         List<String> kept = RowHistory.columns(d);
         List<Object> values = new ArrayList<>();
         String sql = changesSql(d, platform, table, period, values);
