@@ -1846,6 +1846,11 @@ set to the values it has just read.</p>
 <td>Tell the user, who can try later or ask the DBA which it is</td>
 </tr>
 <tr>
+<td><code>UNAVAILABLE</code>, <code>reason: log_stalled</code></td>
+<td>The server can't write its <a href="../audit/#when-nothing-reads-the-log">audit log</a>, so it takes no calls. Nothing was changed</td>
+<td>Tell the user. Retry at most once, after <code>retryAfterSeconds</code></td>
+</tr>
+<tr>
 <td><code>UNAVAILABLE</code>, <code>outcome: unknown</code></td>
 <td>The connection was lost while the change was being saved</td>
 <td>Don't repeat the call. Read first (below)</td>

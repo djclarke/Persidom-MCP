@@ -1875,7 +1875,7 @@ engine such as Open Policy Agent is on the <a href="https://github.com/djclarke/
 </tr>
 <tr>
 <td><code>GET /health/ready</code></td>
-<td>The definition is loaded and a database connection works. The body includes the pool's state</td>
+<td>The definition is loaded and a database connection works. The body includes the pool's state. Also <code>503</code> while the server can't write its <a href="../audit/#when-nothing-reads-the-log">audit log</a></td>
 </tr>
 </tbody>
 </table>

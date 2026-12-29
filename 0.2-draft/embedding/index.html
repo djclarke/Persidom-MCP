@@ -1209,6 +1209,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The log
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#your-applications-own-jpa-code" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1451,6 +1462,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The log
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#your-applications-own-jpa-code" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1598,6 +1620,11 @@ size limit, allowed origins, per-caller <a href="../remote-http-oauth/#request-l
 and metrics come from the definition, and so does what a call
 <a href="../audit/#following-a-call-into-the-database">writes into its PostgreSQL session</a>. The address, TLS, and limits per source address or on failed sign-ins are your
 application's to set.</p>
+<h2 id="the-log">The log<a class="headerlink" href="#the-log" title="Permanent link">&para;</a></h2>
+<p>Audit lines and security events go to your application's stderr, written by the thread that serves the request. The
+standalone server's <a href="../audit/#when-nothing-reads-the-log">protection against a log that nobody reads</a> isn't part of an
+embedded server, because stderr is your application's: if its reader stalls, requests wait. Where that can happen, use a
+log driver that doesn't block, such as Docker's <code>mode=non-blocking</code>, which can lose lines instead.</p>
 <h2 id="your-applications-own-jpa-code">Your application's own JPA code<a class="headerlink" href="#your-applications-own-jpa-code" title="Permanent link">&para;</a></h2>
 <p>Persidom keeps its own EclipseLink session and mappings, apart from any persistence unit in your application, whether
 that uses Hibernate or EclipseLink. Each side sees the other's committed changes in the database. So for tables your

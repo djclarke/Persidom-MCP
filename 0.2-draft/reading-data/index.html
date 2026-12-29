@@ -1823,7 +1823,7 @@ schema.</p>
 </tr>
 <tr>
 <td><code>UNAVAILABLE</code></td>
-<td>The database is down or doesn't answer. The call isn't at fault: tell the user, and retry at most once, after <code>details.retryAfterSeconds</code> (<a href="../connections-and-monitoring/#database-outages">Database outages</a>)</td>
+<td>The database is down or doesn't answer. The call isn't at fault: tell the user, and retry at most once, after <code>details.retryAfterSeconds</code> (<a href="../connections-and-monitoring/#database-outages">Database outages</a>). With <code>reason: log_stalled</code>, the server can't write its <a href="../audit/#when-nothing-reads-the-log">audit log</a></td>
 </tr>
 <tr>
 <td><code>DATABASE_ERROR</code></td>

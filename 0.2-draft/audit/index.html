@@ -952,6 +952,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Audit lines">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-nothing-reads-the-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When nothing reads the log
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1399,6 +1416,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Audit lines">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-nothing-reads-the-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When nothing reads the log
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1609,6 +1643,28 @@ are <a href="#security-events">security events</a>. The token itself is never lo
 events with them, set <code>logging.audit: false</code> in the descriptor.</p>
 <p>Lines go to stderr, because stdout carries MCP messages on stdio. A container platform, or the MCP client's own log,
 collects them. Other sinks are an <a href="https://github.com/djclarke/Persidom-MCP/blob/main/design/open-questions.md#q12-audit-sink">open question</a>.</p>
+<p>A line is about 400 bytes, so a server that answers 100 calls a second around the clock writes about 3.5 GB a day. Rotate
+the log, or have your collector do it.</p>
+<h3 id="when-nothing-reads-the-log">When nothing reads the log<a class="headerlink" href="#when-nothing-reads-the-log" title="Permanent link">&para;</a></h3>
+<p>A log pipe that nobody reads fills up, for example when the container platform's log service hangs. The server writes its
+log from a separate thread, so calls don't wait for it, and holds up to 4 MB of lines in memory, about 10,000 calls. When
+that is full, or when one write has been stuck for 10 seconds, the log counts as stalled, and the server prefers no answer
+to a call without its audit line:</p>
+<ul>
+<li>New calls fail at once with <code>UNAVAILABLE</code> and <code>reason: log_stalled</code>, before they reach the database. Calls already
+  running finish, and their lines are kept.</li>
+<li>Over HTTP, <code>/health/ready</code> answers <code>503</code> with <code>"reason": "log_stalled"</code>, so a load balancer uses another instance.</li>
+<li>Security events and other log lines are dropped once 2 MB is waiting, so that a flood of refused requests can't stop
+  the calls.</li>
+</ul>
+<p>When the log moves again, the server takes calls again by itself, writes the waiting lines, and adds one that says what is
+missing:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"time"</span><span class="p">:</span><span class="s2">"2026-12-29T14:20:41.310Z"</span><span class="p">,</span><span class="nt">"event"</span><span class="p">:</span><span class="s2">"log_stalled"</span><span class="p">,</span><span class="nt">"since"</span><span class="p">:</span><span class="s2">"2026-12-29T14:20:12.873Z"</span><span class="p">,</span><span class="nt">"refusedCalls"</span><span class="p">:</span><span class="mi">118</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"droppedLines"</span><span class="p">:</span><span class="mi">0</span><span class="p">}</span>
+</code></pre></div>
+<p>Alert on that event, and on an instance that isn't ready. Lines still in memory are lost if the process is killed
+meanwhile. A server that stops normally waits up to 2 seconds for its last lines. With <code>logging.audit: false</code> a stalled log
+refuses no calls. An <a href="../embedding/#the-log">embedded server</a> writes to its application's stderr, without any of this.</p>
 <h2 id="security-events">Security events<a class="headerlink" href="#security-events" title="Permanent link">&para;</a></h2>
 <p>Over HTTP, every request the server refuses before a tool runs is one line on the same stream, so whatever collects
 your audit lines also sees attacks: token guessing, tokens meant for another service, or a signed-in caller probing
@@ -1774,7 +1830,7 @@ on.</p>
 <p><strong>Getting them to a SIEM.</strong> The server doesn't send events to any particular security product. Your platform's log
 collector, or an <a href="https://opentelemetry.io/docs/collector/">OpenTelemetry Collector</a>, reads stderr and forwards the
 lines to Splunk, Microsoft Sentinel, Elastic, OpenSearch, Wazuh or any other SIEM, usually within seconds. Match on
-<code>event</code> being <code>auth_failure</code>, <code>access_denied</code>, <code>rate_limited</code> or <code>refusal_summary</code>.</p>
+<code>event</code> being <code>auth_failure</code>, <code>access_denied</code>, <code>rate_limited</code>, <code>refusal_summary</code> or <code>log_stalled</code>.</p>
 <h3 id="flood-control">Flood control<a class="headerlink" href="#flood-control" title="Permanent link">&para;</a></h3>
 <p>A brute-force run could otherwise write as many lines as it sends requests. So, per source address, the first 10
 refusals in a minute are written in full, and the rest of that minute becomes one summary line, written when the
