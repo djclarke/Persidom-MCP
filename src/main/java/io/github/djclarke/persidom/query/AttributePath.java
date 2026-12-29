@@ -14,10 +14,11 @@ package io.github.djclarke.persidom.query;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
+
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Path;
 
 import org.eclipse.persistence.descriptors.ClassDescriptor;
-import org.eclipse.persistence.expressions.Expression;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 
 import io.github.djclarke.persidom.json.EntityJson;
@@ -91,27 +92,15 @@ public record AttributePath(String text, List<DatabaseMapping> mappings) {
     }
 
     /**
-     * Builds the EclipseLink expression for this path.
-     *
-     * @param outerJoins relationship paths (prefixes of this path, e.g. {@code customer}) to join with an outer join
+     * The Criteria path for this attribute path, starting at {@code from}. Conditions on one to-one relationship share
+     * its join; each condition through a collection has a join of its own, so it can be met by another row.
      */
-    public Expression toExpression(Expression base, Set<String> outerJoins) {
-        Expression e = base;
-        StringBuilder prefix = new StringBuilder();
+    public Path<?> in(From<?, ?> from) {
+        Path<?> path = from;
         for (DatabaseMapping m : mappings) {
-            if (!prefix.isEmpty()) {
-                prefix.append('.');
-            }
-            prefix.append(m.getAttributeName());
-            boolean outer = outerJoins.contains(prefix.toString());
-            if (m.isCollectionMapping()) {
-                e = outer ? e.anyOfAllowingNone(m.getAttributeName()) : e.anyOf(m.getAttributeName());
-            } else if (m.isForeignReferenceMapping()) {
-                e = outer ? e.getAllowingNull(m.getAttributeName()) : e.get(m.getAttributeName());
-            } else {
-                e = e.get(m.getAttributeName());
-            }
+            path = m.isCollectionMapping() ? ((From<?, ?>) path).join(m.getAttributeName())
+                    : path.get(m.getAttributeName());
         }
-        return e;
+        return path;
     }
 }

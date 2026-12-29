@@ -42,7 +42,6 @@ import org.eclipse.persistence.internal.helper.DatabaseTable;
 import org.eclipse.persistence.internal.sessions.AbstractRecord;
 import org.eclipse.persistence.internal.sessions.AbstractSession;
 import org.eclipse.persistence.internal.sessions.UnitOfWorkImpl;
-import org.eclipse.persistence.jpa.JpaHelper;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 import org.eclipse.persistence.mappings.DatabaseMapping.WriteType;
 import org.eclipse.persistence.queries.DataModifyQuery;
@@ -52,6 +51,7 @@ import org.eclipse.persistence.sessions.Session;
 import org.eclipse.persistence.sessions.SessionCustomizer;
 import org.eclipse.persistence.sessions.SessionEvent;
 import org.eclipse.persistence.sessions.SessionEventAdapter;
+import org.eclipse.persistence.sessions.server.Server;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.write.Lock;
@@ -166,7 +166,7 @@ public final class RowHistory {
             if (em == null) {
                 continue; // checked without the database (package): the table is checked at startup
             }
-            DatabasePlatform platform = JpaHelper.getServerSession(em.getEntityManagerFactory()).getPlatform();
+            DatabasePlatform platform = em.getEntityManagerFactory().unwrap(Server.class).getPlatform();
             List<String> columns = new ArrayList<>(columnsSql(d, platform));
             columns.add(START);
             columns.add(END);

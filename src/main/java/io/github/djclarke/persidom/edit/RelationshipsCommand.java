@@ -23,17 +23,16 @@ import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
+import jakarta.persistence.EntityManager;
+
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.internal.databaseaccess.DatasourcePlatform;
 import org.eclipse.persistence.internal.helper.DatabaseField;
 import org.eclipse.persistence.internal.helper.DatabaseTable;
-import org.eclipse.persistence.internal.sessions.AbstractRecord;
-import org.eclipse.persistence.internal.sessions.AbstractSession;
-import org.eclipse.persistence.jpa.JpaHelper;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 import org.eclipse.persistence.mappings.OneToManyMapping;
 import org.eclipse.persistence.mappings.OneToOneMapping;
-import org.eclipse.persistence.queries.SQLCall;
+import org.eclipse.persistence.sessions.server.Server;
 
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
@@ -315,8 +314,6 @@ public final class RelationshipsCommand {
     /** The owning to-one relationships of the model, sorted by entity, optionally only those named. */
     public static List<Relationship> list(ModelRuntime model, List<String> only, boolean withCounts) {
         Collection<ClassDescriptor> all = model.entities().values();
-        AbstractSession session = withCounts ? (AbstractSession) JpaHelper.getServerSession(model.entityManagerFactory())
-                : null;
         List<Relationship> out = new ArrayList<>();
         for (Map.Entry<String, ClassDescriptor> e : new TreeMap<>(model.entities()).entrySet()) {
             ClassDescriptor d = e.getValue();
@@ -329,7 +326,7 @@ public final class RelationshipsCommand {
                 boolean oneToOne = !o.isManyToOneMapping();
                 String inverse = oneToOne ? null : inverse(o, d);
                 boolean owned = inverse != null && Ownership.isOwned(target.getMappingForAttributeName(inverse));
-                Counts counts = withCounts && !oneToOne ? counts(session, d, o) : null;
+                Counts counts = withCounts && !oneToOne ? counts(model, d, o) : null;
                 out.add(new Relationship(e.getKey(), m.getAttributeName(), target.getAlias(), oneToOne, inverse,
                         owned, notAllowed(d, target, all), counts));
             }
@@ -369,11 +366,12 @@ public final class RelationshipsCommand {
      * {@code SELECT COUNT(*), MAX(n), SUM(n) FROM (SELECT COUNT(*) n FROM child WHERE fk IS NOT NULL GROUP BY fk)}.
      * Null for a table per tenant, whose rows are in each tenant's own table.
      */
-    private static Counts counts(AbstractSession session, ClassDescriptor d, OneToOneMapping o) {
+    private static Counts counts(ModelRuntime model, ClassDescriptor d, OneToOneMapping o) {
         if (Multitenancy.isTenant(d) && Multitenancy.mechanism(d).tablePerTenant()) {
             return null;
         }
-        DatasourcePlatform platform = (DatasourcePlatform) session.getDatasourcePlatform();
+        DatasourcePlatform platform = (DatasourcePlatform) model.entityManagerFactory().unwrap(Server.class)
+                .getDatasourcePlatform();
         List<String> columns = new ArrayList<>();
         DatabaseTable table = null;
         for (DatabaseField f : o.getForeignKeyFields()) {
@@ -389,13 +387,10 @@ public final class RelationshipsCommand {
         String group = String.join(", ", columns);
         String sql = "SELECT COUNT(*), MAX(n), SUM(n) FROM (SELECT COUNT(*) n FROM "
                 + table.getQualifiedNameDelimited(platform) + " WHERE " + notNull + " GROUP BY " + group + ") x";
-        @SuppressWarnings("unchecked")
-        List<AbstractRecord> rows = (List<AbstractRecord>) session.executeSelectingCall(new SQLCall(sql));
-        if (rows.isEmpty()) {
-            return new Counts(0, 0, 0);
+        try (EntityManager em = model.createEntityManager()) {
+            Object[] row = (Object[]) em.createNativeQuery(sql).getSingleResult();
+            return new Counts(number(row[0]), number(row[1]), number(row[2]));
         }
-        List<Object> values = rows.get(0).getValues();
-        return new Counts(number(values.get(0)), number(values.get(1)), number(values.get(2)));
     }
 
     private static long number(Object v) {

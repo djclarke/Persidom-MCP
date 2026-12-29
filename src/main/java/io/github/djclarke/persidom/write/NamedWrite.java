@@ -26,15 +26,26 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import jakarta.persistence.CacheStoreMode;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.FlushModeType;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PersistenceException;
+import jakarta.persistence.TypedQuery;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+
+import org.eclipse.persistence.config.CascadePolicy;
+import org.eclipse.persistence.config.QueryHints;
 
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.dynamic.DynamicEntity;
 import org.eclipse.persistence.exceptions.DatabaseException;
-import org.eclipse.persistence.exceptions.OptimisticLockException;
-import org.eclipse.persistence.expressions.Expression;
 import org.eclipse.persistence.expressions.ExpressionBuilder;
 import org.eclipse.persistence.internal.helper.DatabaseField;
 import org.eclipse.persistence.internal.helper.DatabaseTable;
@@ -46,7 +57,6 @@ import org.eclipse.persistence.mappings.ManyToManyMapping;
 import org.eclipse.persistence.mappings.OneToManyMapping;
 import org.eclipse.persistence.mappings.OneToOneMapping;
 import org.eclipse.persistence.queries.ReadAllQuery;
-import org.eclipse.persistence.queries.ReportQuery;
 import org.eclipse.persistence.sessions.DatabaseRecord;
 
 import io.github.djclarke.persidom.audit.AttributeAudit;
@@ -454,7 +464,8 @@ public final class NamedWrite {
                         + lock.through().getAttributeName() + "', so a create must set it");
             }
             if (def.condition() != null) {
-                Filters.toExpression(def.condition(), root, new ExpressionBuilder(), Set.of(), null,
+                CriteriaBuilder cb = model.criteria();
+                Filters.toPredicate(def.condition(), root, cb, cb.createQuery().from(root.getJavaClass()), null,
                         new ArrayList<>());
             }
             List<String> keyInputs = action == Action.CREATE && !root.usesSequenceNumbers()
@@ -1084,19 +1095,16 @@ public final class NamedWrite {
      */
     private void recompute(EntityManager em, DynamicEntity entity, DynamicEntity holder) {
         for (Recompute r : recompute) {
-            ExpressionBuilder eb = new ExpressionBuilder();
-            Expression product = null;
+            CriteriaBuilder cb = em.getCriteriaBuilder();
+            CriteriaQuery<Object> q = cb.createQuery();
+            Root<?> rows = q.from(root.getJavaClass());
+            Expression<Number> product = null;
             for (DatabaseMapping f : r.factors()) {
-                Expression x = eb.get(f.getAttributeName());
-                product = product == null ? x : org.eclipse.persistence.expressions.ExpressionMath.multiply(product, x);
+                Expression<Number> x = rows.get(f.getAttributeName());
+                product = product == null ? x : cb.prod(product, x);
             }
-            ReportQuery q = new ReportQuery(
-                    root.getJavaClass(), eb);
-            q.setSelectionCriteria(eb.get(lock.through().getAttributeName()).equal(holder));
-            q.addSum("sum", product);
-            q.setShouldReturnSingleValue(true);
-            Object existing = JpaHelper.createQuery(q, em).setFlushMode(jakarta.persistence.FlushModeType.COMMIT)
-                    .getSingleResult();
+            q.select(sum(cb, product)).where(cb.equal(rows.get(lock.through().getAttributeName()), holder));
+            Object existing = em.createQuery(q).setFlushMode(FlushModeType.COMMIT).getSingleResult();
             BigDecimal total = existing == null ? BigDecimal.ZERO : new BigDecimal(existing.toString());
             BigDecimal mine = BigDecimal.ONE;
             for (DatabaseMapping f : r.factors()) {
@@ -1106,6 +1114,16 @@ public final class NamedWrite {
             String name = r.target().getAttributeName();
             holder.set(name, Mappings.convert(total.add(mine), Mappings.attributeType(r.target()), name));
         }
+    }
+
+    /** The sum in a type that holds it: that of small whole numbers can be larger than any of them. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Expression<? extends Number> sum(CriteriaBuilder cb, Expression<Number> x) {
+        Class<?> type = wrapper(x.getJavaType());
+        if (type == Integer.class || type == Short.class || type == Byte.class) {
+            return cb.sumAsLong((Expression) x);
+        }
+        return type == Float.class ? cb.sumAsDouble((Expression) x) : cb.sum(x);
     }
 
     /** Tool description: the definition's own, then what the call needs and does. */
@@ -1421,7 +1439,7 @@ public final class NamedWrite {
                 em.getTransaction().commit();
             }
             return out;
-        } catch (PersistenceException | DatabaseException | OptimisticLockException e) {
+        } catch (PersistenceException | DatabaseException e) {
             DatabaseFailure why = DatabaseFailure.of(e);
             if (committing && why != null && why.isOutage()) {
                 throw unknownOutcome(why, change, holder, reads).causedBy(e);
@@ -1643,8 +1661,9 @@ public final class NamedWrite {
         Map<String, Object> id = new LinkedHashMap<>();
         if (!Mappings.keyInForeignKey(o)) {
             // The foreign key refers to other unique columns: find the row by them, then read it by its key.
+            // One of those columns may not be mapped, so EclipseLink finds it by column: Criteria knows only attributes.
             ExpressionBuilder eb = new ExpressionBuilder();
-            Expression where = null;
+            org.eclipse.persistence.expressions.Expression where = null;
             for (var e : o.getSourceToTargetKeyFields().entrySet()) {
                 DatabaseMapping source = root.getObjectBuilder().getMappingForField(e.getKey());
                 if (source == null || !source.isDirectToFieldMapping()) {
@@ -1653,7 +1672,7 @@ public final class NamedWrite {
                 }
                 Object value = entity.get(source.getAttributeName());
                 id.put(source.getAttributeName(), value);
-                Expression same = eb.getField(e.getValue()).equal(value);
+                org.eclipse.persistence.expressions.Expression same = eb.getField(e.getValue()).equal(value);
                 where = where == null ? same : where.and(same);
             }
             ReadAllQuery q = new ReadAllQuery(target.getJavaClass(), eb);
@@ -2034,12 +2053,10 @@ public final class NamedWrite {
      */
     private DynamicEntity findLocked(EntityManager em, Map<String, Object> args, boolean forUpdate) {
         Object id = args.get("id");
-        ReadAllQuery q = byKey(em, root, id);
         List<?> found;
         if (forUpdate) {
             // By key, so at most one row: no row limit, which some platforms cannot combine with FOR UPDATE.
-            q.acquireLocks();
-            found = JpaHelper.createQuery(q, em).getResultList();
+            found = byKey(em, root, id, Map.of()).setLockMode(LockModeType.PESSIMISTIC_WRITE).getResultList();
         } else {
             Set<DatabaseMapping> joined = new LinkedHashSet<>();
             if (lock != null && lock.through() != null) {
@@ -2050,23 +2067,23 @@ public final class NamedWrite {
                     joined.add(f.mapping());
                 }
             });
+            Map<String, JoinType> fetches = new LinkedHashMap<>();
             for (DatabaseMapping m : joined) {
                 ClassDescriptor target = m.getReferenceDescriptor();
                 // A shared target is usually cached already.
                 if (!target.isSharedIsolation() && !target.hasInheritance()) {
                     boolean always = Mappings.alwaysPresent((ForeignReferenceMapping) m)
                             && !Mappings.mayBeHidden(target);
-                    q.addJoinedAttribute(always ? q.getExpressionBuilder().get(m.getAttributeName())
-                            : q.getExpressionBuilder().getAllowingNull(m.getAttributeName()));
+                    fetches.put(m.getAttributeName(), always ? JoinType.INNER : JoinType.LEFT);
                 }
             }
-            found = JpaHelper.createQuery(q, em).setMaxResults(1).getResultList();
+            found = byKey(em, root, id, fetches).setMaxResults(1).getResultList();
         }
         return only(found, root, id, "id");
     }
 
     private static DynamicEntity find(EntityManager em, ClassDescriptor d, Object id, String what) {
-        return only(JpaHelper.createQuery(byKey(em, d, id), em).setMaxResults(1).getResultList(), d, id, what);
+        return only(byKey(em, d, id, Map.of()).setMaxResults(1).getResultList(), d, id, what);
     }
 
     private static DynamicEntity only(List<?> found, ClassDescriptor d, Object id, String what) {
@@ -2106,11 +2123,11 @@ public final class NamedWrite {
             List<Object> all = new ArrayList<>(values);
             for (int from = 0; from < all.size(); from += LoadGraph.BATCH_SIZE) {
                 List<Object> some = all.subList(from, Math.min(all.size(), from + LoadGraph.BATCH_SIZE));
-                ExpressionBuilder eb = new ExpressionBuilder();
-                ReadAllQuery q = new ReadAllQuery(d.getJavaClass(), eb);
-                q.setSelectionCriteria(eb.get(keys.get(0)).in(some));
+                CriteriaQuery<Object> c = em.getCriteriaBuilder().createQuery();
+                Root<?> row = c.from(d.getJavaClass());
+                TypedQuery<Object> q = em.createQuery(c.select(row).where(row.get(keys.get(0)).in(some)));
                 refreshCached(q, some.stream().anyMatch(id -> cached(em, d, id)));
-                for (Object o : JpaHelper.createQuery(q, em).getResultList()) {
+                for (Object o : q.getResultList()) {
                     DynamicEntity e = (DynamicEntity) o;
                     found.computeIfAbsent(d, x -> new LinkedHashMap<>()).put(e.get(keys.get(0)), e);
                 }
@@ -2155,22 +2172,25 @@ public final class NamedWrite {
 
     /** Whether the row exists and, with a condition, meets it. Reads its key only. */
     private static boolean exists(EntityManager em, ClassDescriptor d, Object id, Object condition) {
-        ExpressionBuilder eb = new ExpressionBuilder();
-        Expression where = Mappings.keyExpression(d, eb, id);
+        CriteriaBuilder cb = em.getCriteriaBuilder();
+        CriteriaQuery<Object> q = cb.createQuery();
+        Root<?> row = q.from(d.getJavaClass());
+        Predicate where = Mappings.keyPredicate(d, cb, row, id);
         if (condition != null) {
-            where = where.and(Filters.toExpression(condition, d, eb, Set.of(), null, new ArrayList<>()));
+            where = cb.and(where, Filters.toPredicate(condition, d, cb, row, null, new ArrayList<>()));
         }
-        ReportQuery q = new ReportQuery(
-                d.getJavaClass(), eb);
-        q.setSelectionCriteria(where);
-        q.addAttribute("key", eb.get(Mappings.keyAttributes(d).get(0)));
-        return !JpaHelper.createQuery(q, em).setMaxResults(1).getResultList().isEmpty();
+        q.select(row.get(Mappings.keyAttributes(d).get(0))).where(where);
+        return !em.createQuery(q).setMaxResults(1).getResultList().isEmpty();
     }
 
-    private static ReadAllQuery byKey(EntityManager em, ClassDescriptor d, Object id) {
-        ExpressionBuilder eb = new ExpressionBuilder();
-        ReadAllQuery q = new ReadAllQuery(d.getJavaClass(), eb);
-        q.setSelectionCriteria(Mappings.keyExpression(d, eb, id));
+    /** @param fetches the to-one relationships to read in the same statement, and how each is joined */
+    private static TypedQuery<Object> byKey(EntityManager em, ClassDescriptor d, Object id,
+                                            Map<String, JoinType> fetches) {
+        CriteriaBuilder cb = em.getCriteriaBuilder();
+        CriteriaQuery<Object> c = cb.createQuery();
+        Root<?> row = c.from(d.getJavaClass());
+        fetches.forEach(row::fetch);
+        TypedQuery<Object> q = em.createQuery(c.select(row).where(Mappings.keyPredicate(d, cb, row, id)));
         refreshCached(q, cached(em, d, id));
         return q;
     }
@@ -2183,11 +2203,11 @@ public final class NamedWrite {
      * and is not refreshed: EclipseLink would then load each of its relationships, such as all of a customer's
      * invoices.
      */
-    private static void refreshCached(ReadAllQuery q, boolean cached) {
+    private static void refreshCached(TypedQuery<Object> q, boolean cached) {
         if (cached) {
-            q.refreshIdentityMapResult();
+            q.setCacheStoreMode(CacheStoreMode.REFRESH);
         }
-        q.dontCascadeParts();
+        q.setHint(QueryHints.REFRESH_CASCADE, CascadePolicy.NoCascading);
     }
 
     /** Whether this transaction or the shared cache already holds the entity. */
@@ -2250,7 +2270,7 @@ public final class NamedWrite {
      */
     private RuntimeException translate(RuntimeException e, DynamicEntity holder, Reader reads) {
         for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
-            if (t instanceof OptimisticLockException || t instanceof jakarta.persistence.OptimisticLockException) {
+            if (t instanceof OptimisticLockException) {
                 ClassDescriptor d = lock == null ? root : lock.holder();
                 String entity = d.getAlias();
                 Object id = holder == null ? null : Mappings.keyValue(d, holder);

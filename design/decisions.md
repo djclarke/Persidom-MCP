@@ -52,6 +52,33 @@ milestone. The only change 6.0 needed was to stop implementing `PersistenceUnitI
 interface) and use EclipseLink's `SEPersistenceUnitInfo`, which suits both. Roadmap
 [E1 to E4](roadmap.md#eclipselink-versions).
 
+### S70. Jakarta Persistence first, EclipseLink where the standard ends
+
+*Decided 2026-12-29 (Doug).* The runtime relies on the Jakarta Persistence API as much as possible. Reads, filters, sorting,
+counts and the lookups that writes make are built with the Criteria API and run as a `TypedQuery`, with the standard cache
+store mode, lock mode, flush mode and fetch joins. EclipseLink's session is reached with the standard `unwrap`. The SQL
+stays the same, apart from table aliases and `NOT (x IN (...))` for `x NOT IN (...)`.
+
+EclipseLink's own API stays where the standard has no equivalent:
+
+- **The mapped model.** Columns, foreign keys, nullability, tenants, history and the `mcp.*` properties are read from
+  EclipseLink's descriptors. The standard metamodel has only attributes and their types.
+- **Dynamic entities.** There are no entity classes, so attributes are read and set through `DynamicEntity`.
+- **Batch reads, and joins shared with a filter.** The standard has no batch read, and a Criteria `fetch` adds a second join
+  for a relationship that the filter already joins ([S49](#s49-to-one-targets-are-joined-by-the-foreign-keys-nullability)).
+- **Reads as of a time,** on a historical session.
+- **Checking JPQL.** Parameters, report columns, masked attributes and optional conditions come from the parsed query, which
+  the standard doesn't expose.
+- **Refresh cascade and read-only queries,** set with EclipseLink's hints through the standard `setHint`.
+- **The connection pool, its events and the profiler.**
+
+Not chosen: `PersistenceConfiguration`, the standard way since 3.2 to start without a `persistence.xml`. EclipseLink 5.0.2
+keeps each one for the life of the process by its name and gives a second one of that name the first one's settings, so
+two servers in one application would mix. The unit is still made from EclipseLink's `SEPersistenceUnitInfo`.
+
+Why: the standard API is stable between EclipseLink 5.0 and 6.0, where internal classes change, and more developers know
+it. `PersistenceApiTest` lists the classes that use EclipseLink's query API, so a new use is a choice someone makes.
+
 ### Q4. Transport for milestone 1
 
 *Decided 2026-11-23.* stdio first; streamable HTTP and OAuth in a later milestone. That milestone is now built (see S11).

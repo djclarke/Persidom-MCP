@@ -19,6 +19,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.persistence.Query;
+
 import org.eclipse.persistence.annotations.BatchFetchType;
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.expressions.Expression;
@@ -193,8 +195,18 @@ public final class LoadGraph {
         return reads.isEmpty();
     }
 
+    /**
+     * Adds the joins and batch reads to a JPA query for the graph's root. They are not {@code from.fetch}: a Criteria
+     * fetch adds a second join for a relationship that a filter or order already joins, and Jakarta Persistence has no
+     * batch reads.
+     */
+    public void applyTo(Query query) {
+        ObjectLevelReadQuery read = query.unwrap(ObjectLevelReadQuery.class);
+        applyTo(read, read.getExpressionBuilder());
+    }
+
     /** Adds the joins and batch reads to a query whose base is {@code builder}. */
-    public void applyTo(ObjectLevelReadQuery query, ExpressionBuilder builder) {
+    void applyTo(ObjectLevelReadQuery query, ExpressionBuilder builder) {
         query.setProperty(PLANNED, Boolean.TRUE);
         if (reads.isEmpty()) {
             return;

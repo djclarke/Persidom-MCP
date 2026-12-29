@@ -18,8 +18,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Predicate;
+
 import org.eclipse.persistence.descriptors.ClassDescriptor;
-import org.eclipse.persistence.expressions.Expression;
 
 import io.github.djclarke.persidom.json.EntityJson;
 import io.github.djclarke.persidom.tools.ToolException;
@@ -33,7 +37,7 @@ import io.github.djclarke.persidom.tools.ToolException;
  * leaf := { "path": "customer.region", "op": "eq", "value": ... }    (or "param": "name" in reports)
  * </pre>
  *
- * Filters become EclipseLink expressions; values are always bound as query parameters, never concatenated
+ * Filters become Jakarta Persistence Criteria predicates; values are always bound as query parameters, never concatenated
  * into SQL.
  */
 public final class Filters {
@@ -56,12 +60,13 @@ public final class Filters {
     }
 
     /**
+     * @param from the query's root, of the entity {@code root}
      * @param params null when {@code param} leaves are not allowed (ad hoc queries)
      * @param pathsUsed collects every resolved path, so callers can check e.g. collection traversal
-     * @return the expression, or null when the filter is empty
+     * @return the predicate, or null when the filter is empty
      */
-    public static Expression toExpression(Object node, ClassDescriptor root, Expression base, Set<String> outerJoins,
-                                          ParameterValues params, List<AttributePath> pathsUsed) {
+    public static Predicate toPredicate(Object node, ClassDescriptor root, CriteriaBuilder cb, From<?, ?> from,
+                                        ParameterValues params, List<AttributePath> pathsUsed) {
         if (node == null) {
             return null;
         }
@@ -74,11 +79,11 @@ public final class Filters {
             if (map.size() != 1 || !(children instanceof Collection<?> list)) {
                 throw invalid("'" + (and ? "and" : "or") + "' must be the only key and hold a list");
             }
-            Expression result = null;
+            Predicate result = null;
             for (Object child : list) {
-                Expression e = toExpression(child, root, base, outerJoins, params, pathsUsed);
+                Predicate e = toPredicate(child, root, cb, from, params, pathsUsed);
                 if (e != null) {
-                    result = result == null ? e : (and ? result.and(e) : result.or(e));
+                    result = result == null ? e : (and ? cb.and(result, e) : cb.or(result, e));
                 }
             }
             return result;
@@ -87,16 +92,16 @@ public final class Filters {
             if (map.size() != 1) {
                 throw invalid("'not' must be the only key");
             }
-            Expression e = toExpression(map.get("not"), root, base, outerJoins, params, pathsUsed);
-            return e == null ? null : e.not();
+            Predicate e = toPredicate(map.get("not"), root, cb, from, params, pathsUsed);
+            return e == null ? null : cb.not(e);
         }
-        return leaf(map, root, base, outerJoins, params, pathsUsed);
+        return leaf(map, root, cb, from, params, pathsUsed);
     }
 
     /**
      * Refuses a filter an agent sent on an attribute it does not see: a hidden one is unknown, and a masked one can
      * only be tested for null, since any other test would let its value be found by guessing. Call it before
-     * {@link #toExpression}, which reports a malformed filter and names types in its messages.
+     * {@link #toPredicate}, which reports a malformed filter and names types in its messages.
      */
     public static void checkVisible(Object node, ClassDescriptor root, EntityJson.View view) {
         if (node instanceof Collection<?> list) {
@@ -114,8 +119,9 @@ public final class Filters {
         }
     }
 
-    private static Expression leaf(Map<?, ?> leaf, ClassDescriptor root, Expression base, Set<String> outerJoins,
-                                   ParameterValues params, List<AttributePath> pathsUsed) {
+    @SuppressWarnings("unchecked") // the path is checked against the mapping, and each value is converted to its type
+    private static Predicate leaf(Map<?, ?> leaf, ClassDescriptor root, CriteriaBuilder cb, From<?, ?> from,
+                                  ParameterValues params, List<AttributePath> pathsUsed) {
         for (Object key : leaf.keySet()) {
             if (!Set.of("path", "op", "value", "param").contains(key)) {
                 throw invalid("Unknown filter key '" + key + "'; use path, op and value");
@@ -151,35 +157,41 @@ public final class Filters {
             raw = leaf.get("value");
         }
 
-        Expression attr = path.toExpression(base, outerJoins);
+        Expression<?> attr = path.in(from);
+        Expression<Comparable<Object>> ordered = (Expression<Comparable<Object>>) attr;
         Class<?> type = path.type();
         String p = path.text();
         return switch (op) {
-            case "eq" -> attr.equal(Mappings.convert(required(raw, p, op), type, p));
-            case "ne" -> attr.notEqual(Mappings.convert(required(raw, p, op), type, p));
-            case "lt" -> attr.lessThan(Mappings.convert(required(raw, p, op), type, p));
-            case "le" -> attr.lessThanEqual(Mappings.convert(required(raw, p, op), type, p));
-            case "gt" -> attr.greaterThan(Mappings.convert(required(raw, p, op), type, p));
-            case "ge" -> attr.greaterThanEqual(Mappings.convert(required(raw, p, op), type, p));
+            case "eq" -> cb.equal(attr, Mappings.convert(required(raw, p, op), type, p));
+            case "ne" -> cb.notEqual(attr, Mappings.convert(required(raw, p, op), type, p));
+            case "lt" -> cb.lessThan(ordered, comparable(raw, type, p, op));
+            case "le" -> cb.lessThanOrEqualTo(ordered, comparable(raw, type, p, op));
+            case "gt" -> cb.greaterThan(ordered, comparable(raw, type, p, op));
+            case "ge" -> cb.greaterThanOrEqualTo(ordered, comparable(raw, type, p, op));
             case "like" -> {
                 if (type == java.util.UUID.class) {
                     throw invalid("'like' needs text, and '" + p + "' is a uuid; use eq or in with whole values");
                 }
-                yield attr.like(String.valueOf(required(raw, p, op)));
+                yield cb.like((Expression<String>) attr, String.valueOf(required(raw, p, op)));
             }
-            case "isNull" -> attr.isNull();
-            case "isNotNull" -> attr.notNull();
+            case "isNull" -> cb.isNull(attr);
+            case "isNotNull" -> cb.isNotNull(attr);
             case "in" -> attr.in(convertList(raw, type, p, op));
-            case "notIn" -> attr.notIn(convertList(raw, type, p, op));
+            case "notIn" -> cb.not(attr.in(convertList(raw, type, p, op)));
             case "between" -> {
                 List<Object> v = convertList(raw, type, p, op);
                 if (v.size() != 2) {
                     throw invalid("'between' on '" + p + "' needs a list of two values");
                 }
-                yield attr.between(v.get(0), v.get(1));
+                yield cb.between(ordered, (Comparable<Object>) v.get(0), (Comparable<Object>) v.get(1));
             }
             default -> throw invalid("Unknown operator '" + op + "'");
         };
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Comparable<Object> comparable(Object raw, Class<?> type, String path, String op) {
+        return (Comparable<Object>) Mappings.convert(required(raw, path, op), type, path);
     }
 
     private static Object required(Object raw, String path, String op) {

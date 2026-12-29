@@ -30,6 +30,7 @@ import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.PersistenceException;
 import jakarta.persistence.SharedCacheMode;
 import jakarta.persistence.ValidationMode;
+import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.spi.PersistenceUnitInfo;
 
 import org.eclipse.persistence.config.PersistenceUnitProperties;
@@ -41,7 +42,6 @@ import org.eclipse.persistence.descriptors.TablePerMultitenantPolicy;
 import org.eclipse.persistence.dynamic.DynamicClassLoader;
 import org.eclipse.persistence.dynamic.DynamicClassWriter;
 import org.eclipse.persistence.internal.jpa.metadata.MetadataDynamicClassWriter;
-import org.eclipse.persistence.jpa.JpaHelper;
 import org.eclipse.persistence.jpa.PersistenceProvider;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 import org.eclipse.persistence.mappings.OneToOneMapping;
@@ -368,7 +368,7 @@ public final class ModelRuntime implements AutoCloseable {
                     .orElseGet(() -> startupFailure(url, mappingFile, e)), e);
         }
 
-        Server session = JpaHelper.getServerSession(emf);
+        Server session = emf.unwrap(Server.class);
         LoadGraph.joinInBatches(session);
         ReadLimits limits = new ReadLimits();
         session.getEventManager().addListener(limits);
@@ -605,6 +605,11 @@ public final class ModelRuntime implements AutoCloseable {
 
     public EntityManagerFactory entityManagerFactory() {
         return emf;
+    }
+
+    /** Builds queries over the model without an EntityManager, so a call's arguments are checked before it has one. */
+    public CriteriaBuilder criteria() {
+        return emf.getCriteriaBuilder();
     }
 
     public static String description(ClassDescriptor descriptor) {

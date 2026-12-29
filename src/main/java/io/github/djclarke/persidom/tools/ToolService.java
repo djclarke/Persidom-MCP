@@ -23,19 +23,26 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
+import jakarta.persistence.CacheStoreMode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
+import jakarta.persistence.TypedQuery;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 
+import org.eclipse.persistence.config.CascadePolicy;
+import org.eclipse.persistence.config.HintValues;
+import org.eclipse.persistence.config.QueryHints;
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.dynamic.DynamicEntity;
 import org.eclipse.persistence.exceptions.DatabaseException;
-import org.eclipse.persistence.expressions.Expression;
-import org.eclipse.persistence.expressions.ExpressionBuilder;
-import org.eclipse.persistence.jpa.JpaHelper;
 import org.eclipse.persistence.mappings.DatabaseMapping;
 import org.eclipse.persistence.queries.ReadAllQuery;
 import org.eclipse.persistence.queries.ReportQuery;
-import org.eclipse.persistence.queries.ReportQueryResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -1397,23 +1404,23 @@ public final class ToolService {
             checkPaths(asOf, d, selection);
         }
 
-        ExpressionBuilder eb = new ExpressionBuilder();
-        Expression where = Mappings.keyExpression(d, eb, id);
-        ReadAllQuery q = new ReadAllQuery(d.getJavaClass(), eb);
-        q.setSelectionCriteria(where);
-        q.setIsReadOnly(true);
+        CriteriaBuilder cb = model.criteria();
+        CriteriaQuery<Object> q = cb.createQuery();
+        Root<?> root = q.from(d.getJavaClass());
+        q.select(root).where(Mappings.keyPredicate(d, cb, root, id));
         // An as-of read always reads the database, on a session of its own, so 'refresh' has nothing to add.
-        if (asOf == null && Boolean.TRUE.equals(args.get("refresh"))) {
-            // After a CONFLICT the agent must see the database's state: refresh the entity and, through the
-            // cascade, the related entities the load graph brings in, whatever caching is configured.
-            q.refreshIdentityMapResult();
-            q.cascadeAllParts();
-        }
+        boolean refresh = asOf == null && Boolean.TRUE.equals(args.get("refresh"));
         LoadGraph graph = selection != null ? LoadGraph.of(d, selection, view) : LoadGraph.ofDepth(d, depth, view);
-        graph.applyTo(q, eb);
         EntityManager em = entityManager();
         try {
-            List<?> found = read(em, q, asOf, 0, 1);
+            TypedQuery<Object> query = em.createQuery(q);
+            if (refresh) {
+                // After a CONFLICT the agent must see the database's state: refresh the entity and, through the
+                // cascade, the related entities the load graph brings in, whatever caching is configured.
+                query.setCacheStoreMode(CacheStoreMode.REFRESH);
+                query.setHint(QueryHints.REFRESH_CASCADE, CascadePolicy.CascadeAllParts);
+            }
+            List<?> found = read(em, query, graph, asOf, 0, 1);
             if (found.isEmpty()) {
                 throw new ToolException(ToolException.Code.NOT_FOUND, d.getAlias() + " " + id
                         + (asOf == null ? " not found" : " did not exist at " + asOf.text()));
@@ -1470,21 +1477,22 @@ public final class ToolService {
             checkPaths(asOf, d, selection);
         }
 
-        ExpressionBuilder eb = new ExpressionBuilder();
+        CriteriaBuilder cb = model.criteria();
+        CriteriaQuery<Object> q = cb.createQuery();
+        Root<?> root = q.from(d.getJavaClass());
+        q.select(root);
         List<AttributePath> used = new ArrayList<>();
         Filters.checkVisible(args.get("filter"), d, json.reach());
-        Expression where = Filters.toExpression(args.get("filter"), d, eb, Set.of(), null, used);
+        Predicate where = Filters.toPredicate(args.get("filter"), d, cb, root, null, used);
         if (asOf != null) {
             used.forEach(p -> asOf.checkPath(d, p));
         }
 
-        ReadAllQuery q = new ReadAllQuery(d.getJavaClass(), eb);
         if (where != null) {
-            q.setSelectionCriteria(where);
+            q.where(where);
         }
-        if (used.stream().anyMatch(AttributePath::traversesCollection)) {
-            q.useDistinct();
-        }
+        q.distinct(used.stream().anyMatch(AttributePath::traversesCollection));
+        List<Order> order = new ArrayList<>();
         Object orderBy = args.get("orderBy");
         if (orderBy != null) {
             if (!(orderBy instanceof List<?> list)) {
@@ -1518,19 +1526,18 @@ public final class ToolService {
                 if (asOf != null) {
                     asOf.checkPath(d, p);
                 }
-                Expression e = p.toExpression(eb, Set.of());
-                q.addOrdering("desc".equals(dir) ? e.descending() : e.ascending());
+                order.add("desc".equals(dir) ? cb.desc(p.in(root)) : cb.asc(p.in(root)));
             }
         }
         for (String key : Mappings.keyAttributes(d)) {
-            q.addOrdering(eb.get(key).ascending()); // stable paging
+            order.add(cb.asc(root.get(key))); // stable paging
         }
-        q.setIsReadOnly(true);
-        LoadGraph.of(d, selection, view).applyTo(q, eb);
+        q.orderBy(order);
+        LoadGraph graph = LoadGraph.of(d, selection, view);
 
         EntityManager em = entityManager();
         try {
-            List<?> found = read(em, q, asOf, offset, pageSize + 1);
+            List<?> found = read(em, em.createQuery(q), graph, asOf, offset, pageSize + 1);
             List<Object> items = new ArrayList<>();
             for (int i = 0; i < Math.min(pageSize, found.size()); i++) {
                 items.add(json.render((DynamicEntity) found.get(i), d, selection, 0, view));
@@ -1554,12 +1561,17 @@ public final class ToolService {
     }
 
     /**
-     * Runs an entity read: through JPA for the current state, or on a historical session for an as-of read.
+     * Runs an entity read and what its result's shape needs: through JPA for the current state, or on a historical
+     * session, which only EclipseLink has, for an as-of read.
      */
-    private static List<?> read(EntityManager em, ReadAllQuery q, AsOf asOf, int offset, int max) {
+    private static List<?> read(EntityManager em, TypedQuery<Object> query, LoadGraph graph, AsOf asOf, int offset,
+                                int max) {
+        query.setHint(QueryHints.READ_ONLY, HintValues.TRUE);
+        graph.applyTo(query);
         if (asOf == null) {
-            return JpaHelper.createQuery(q, em).setFirstResult(offset).setMaxResults(max).getResultList();
+            return query.setFirstResult(offset).setMaxResults(max).getResultList();
         }
+        ReadAllQuery q = query.unwrap(ReadAllQuery.class);
         q.setFirstResult(offset);
         q.setMaxRows(offset + max);
         return (List<?>) asOf.execute(em, q);
@@ -1574,25 +1586,23 @@ public final class ToolService {
     }
 
     private Object count(ClassDescriptor d, Object filter, EntityManager em, AsOf asOf) {
-        ExpressionBuilder cb = new ExpressionBuilder();
+        CriteriaBuilder cb = model.criteria();
+        CriteriaQuery<Long> q = cb.createQuery(Long.class);
+        Root<?> root = q.from(d.getJavaClass());
         List<AttributePath> used = new ArrayList<>();
-        Expression where = Filters.toExpression(filter, d, cb, Set.of(), null, used);
-        ReportQuery count = new ReportQuery(d.getJavaClass(), cb);
-        Expression key = cb.get(Mappings.keyAttributes(d).get(0));
-        boolean distinct = used.stream().anyMatch(AttributePath::traversesCollection);
-        count.addAttribute("count", (distinct ? key.distinct() : key).count(), Long.class);
+        Predicate where = Filters.toPredicate(filter, d, cb, root, null, used);
+        Path<?> key = root.get(Mappings.keyAttributes(d).get(0));
+        q.select(used.stream().anyMatch(AttributePath::traversesCollection) ? cb.countDistinct(key) : cb.count(key));
         if (where != null) {
-            count.setSelectionCriteria(where);
+            q.where(where);
         }
-        Object total;
+        TypedQuery<Long> count = em.createQuery(q);
         if (asOf == null) {
-            total = JpaHelper.createQuery(count, em).getSingleResult();
-        } else {
-            count.setShouldReturnSingleValue(true);
-            total = asOf.execute(em, count);
+            return count.getSingleResult();
         }
-        return total instanceof ReportQueryResult r ? r.getResults().get(0)
-                : total instanceof Object[] a ? a[0] : total;
+        ReportQuery historical = count.unwrap(ReportQuery.class);
+        historical.setShouldReturnSingleValue(true);
+        return asOf.execute(em, historical);
     }
 
     private Map<String, Object> runReport(NamedReport report, Map<String, Object> args) {
