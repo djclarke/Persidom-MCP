@@ -98,6 +98,20 @@ rows are written. A database whose current time is per statement now also gives 
 Not chosen: PostgreSQL's `track_commit_timestamp`. It records the real commit time, but it is a server setting, exists on
 one database, and is not a column that `AsOfClause` can compare.
 
+### S69. A stalled log refuses calls
+
+*Decided 2026-12-29 (Doug; built).* The log is written from a thread of its own with a limited buffer. When the buffer is full, or one
+write is stuck for 10 seconds, new calls are refused with `UNAVAILABLE` before they reach the database and `/health/ready`
+answers `503` ([spec 5.5](server-definition.md#55-health-logging-and-monitoring)). Audit lines are never dropped for this
+reason; security events and other lines are, and are counted.
+
+Why: every line was written to stderr by the request's own thread. When a log reader stalled, all calls hung without an
+answer while the health check still said `UP`. A buffer alone only postpones that.
+
+Not chosen: dropping audit lines so that calls go on, because a call with no evidence is worse than a refused one for those
+who need the log. Someone who doesn't can set `logging.audit: false`. Nor writing to a file or a collector directly: other
+sinks are still [open](open-questions.md#q12-audit-sink), and each can stall too.
+
 ### S3. JDBC drivers shipped with the runtime
 
 *Decided 2026-11-23.* H2 only; other drivers come from a drivers directory

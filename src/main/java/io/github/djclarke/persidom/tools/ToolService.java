@@ -154,6 +154,7 @@ public final class ToolService {
     private final ModelRuntime model;
     private final Descriptor.Limits limits;
     private final boolean audit;
+    private static final int LOG_RETRY_SECONDS = 30;
     private AuditLog auditLog = AuditLog.stderr();
     private final String fingerprint;
     private final String configuredCaller;
@@ -722,8 +723,13 @@ public final class ToolService {
      */
     public void audit(Map<String, Object> record) {
         if (audit) {
-            whole.auditLog.write(record);
+            whole.auditLog.event(record);
         }
+    }
+
+    /** Whether the log takes the audit line of another call; true when audit lines are off. */
+    public boolean canAudit() {
+        return !audit || whole.auditLog.accepting();
     }
 
     /** The definition's fingerprint, as audit records carry it. */
@@ -924,7 +930,12 @@ public final class ToolService {
         String outcome = "ok";
         Map<String, Object> result = null;
         ConnectionGate.Permit permit = null;
+        boolean auditable = true;
         try {
+            if (outer == null && !canAudit()) {
+                auditable = false;
+                throw logStalled(call);
+            }
             Tool tool = tools.get(name);
             if (tool == null && allowed == null && writes.containsKey(name)) {
                 throw new ToolException(ToolException.Code.INVALID_PARAMETER, "Write operation '" + name
@@ -986,7 +997,9 @@ public final class ToolService {
                 model.telemetry().toolCall(name, t == null ? null : t.kind().name().toLowerCase(java.util.Locale.ROOT),
                         outcome, System.nanoTime() - start);
             }
-            if (audit) {
+            if (!auditable) {
+                whole.auditLog.refused();
+            } else if (audit) {
                 whole.auditLog.write(record(name, safeArgs, c, outcome, (System.nanoTime() - start) / 1_000_000, result,
                         call));
             }
@@ -1050,6 +1063,18 @@ public final class ToolService {
                 : "The database can't be reached") + ". Nothing was read or changed, and nothing is wrong with your "
                 + "call. Tell the user that the database is unavailable. Retry the same call at most once, after "
                 + wait + " seconds or when the user asks", details);
+    }
+
+    /** The log is stalled, so this call's audit line could not be written (spec 5.5): it must not run. */
+    private static ToolException logStalled(Call call) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("reason", "log_stalled");
+        details.put("retryAfterSeconds", LOG_RETRY_SECONDS);
+        details.put("requestId", call.context.requestId());
+        return new ToolException(ToolException.Code.UNAVAILABLE, "The server can't write its audit log, so it takes no "
+                + "calls for now. Nothing was read or changed, and nothing is wrong with your call. Tell the user that "
+                + "the server's administrator must look at its log collection. Retry the same call at most once, after "
+                + LOG_RETRY_SECONDS + " seconds or when the user asks", details);
     }
 
     /** The database's own code for the failure, such as 57014 for a cancelled query; null when it gave none. */

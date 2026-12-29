@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import io.github.djclarke.persidom.access.Allowed;
 import io.github.djclarke.persidom.access.GrantPolicy;
 import io.github.djclarke.persidom.audit.AccountPrivileges;
+import io.github.djclarke.persidom.audit.LogWriter;
 import io.github.djclarke.persidom.definition.DefinitionException;
 import io.github.djclarke.persidom.definition.DefinitionLoader;
 import io.github.djclarke.persidom.definition.Descriptor;
@@ -218,6 +219,7 @@ public final class Main {
         try {
             definition = new DefinitionLoader().load(definitionDir);
             configureLogging(definition.descriptor().logging().level());
+            LogWriter log = validate ? null : LogWriter.install();
             if (transportType == null) {
                 transportType = definition.descriptor().transport().type();
             }
@@ -233,6 +235,9 @@ public final class Main {
                     : ServerStartup.start(definition, driversDir, transportType, writes);
             model = startup.model();
             tools = startup.tools();
+            if (log != null) {
+                tools.auditTo(log);
+            }
             List<String> differences = validate ? tools.validate() : List.of();
             tools.warnings().forEach(w -> System.err.println("WARNING: " + w));
             differences.forEach(w -> System.err.println("WARNING: " + w));

@@ -19,6 +19,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
@@ -39,7 +40,8 @@ class StdioExitTest {
                 "--definition", TestDatabase.SAMPLE_DEFINITION.toString(), "--transport", "stdio");
         pb.environment().putAll(java.util.Map.of("SALES_DB_URL", TestDatabase.URL,
                 "SALES_DB_USER", TestDatabase.READER_USER, "SALES_DB_PASSWORD", TestDatabase.READER_PASSWORD));
-        pb.redirectError(ProcessBuilder.Redirect.DISCARD);
+        Path log = Files.createTempFile("persidom", ".log");
+        pb.redirectError(log.toFile());
         Process p = pb.start();
         try {
             OutputStream in = p.getOutputStream();
@@ -54,8 +56,10 @@ class StdioExitTest {
             in.close();
             assertTrue(p.waitFor(30, TimeUnit.SECONDS), "server still running 30 s after its input closed");
             assertEquals(0, p.exitValue());
+            assertTrue(Files.readString(log).contains("Input closed; stopping"), "the log's last line is missing");
         } finally {
             p.destroyForcibly();
+            Files.deleteIfExists(log);
         }
     }
 }

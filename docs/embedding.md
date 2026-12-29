@@ -110,6 +110,13 @@ and metrics come from the definition, and so does what a call
 [writes into its PostgreSQL session](audit.md#following-a-call-into-the-database). The address, TLS, and limits per source address or on failed sign-ins are your
 application's to set.
 
+## The log
+
+Audit lines and security events go to your application's stderr, written by the thread that serves the request. The
+standalone server's [protection against a log that nobody reads](audit.md#when-nothing-reads-the-log) isn't part of an
+embedded server, because stderr is your application's: if its reader stalls, requests wait. Where that can happen, use a
+log driver that doesn't block, such as Docker's `mode=non-blocking`, which can lose lines instead.
+
 ## Your application's own JPA code
 
 Persidom keeps its own EclipseLink session and mappings, apart from any persistence unit in your application, whether

@@ -216,6 +216,7 @@ set to the values it has just read.
 | `TIMEOUT` | The database gave up on the change, for example while it waited for a row another user is changing. Nothing was changed | Retry once, then tell the user |
 | `UNAVAILABLE`, `reason: unreachable` or `timeout` | The database is down or doesn't answer. Nothing was changed, unless `outcome` is `unknown` (below) | Tell the user. Retry at most once, after `retryAfterSeconds` |
 | `UNAVAILABLE`, `reason: read_only` | The database accepts no changes: it is read-only for now, as during maintenance or on a standby after a failover, or the server's account is read-only. Nothing was changed, and reads work | Tell the user, who can try later or ask the DBA which it is |
+| `UNAVAILABLE`, `reason: log_stalled` | The server can't write its [audit log](audit.md#when-nothing-reads-the-log), so it takes no calls. Nothing was changed | Tell the user. Retry at most once, after `retryAfterSeconds` |
 | `UNAVAILABLE`, `outcome: unknown` | The connection was lost while the change was being saved | Don't repeat the call. Read first (below) |
 
 ### When a write's outcome is unknown

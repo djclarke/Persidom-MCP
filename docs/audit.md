@@ -45,6 +45,34 @@ events with them, set `logging.audit: false` in the descriptor.
 Lines go to stderr, because stdout carries MCP messages on stdio. A container platform, or the MCP client's own log,
 collects them. Other sinks are an [open question](../design/open-questions.md#q12-audit-sink).
 
+A line is about 400 bytes, so a server that answers 100 calls a second around the clock writes about 3.5 GB a day. Rotate
+the log, or have your collector do it.
+
+### When nothing reads the log
+
+A log pipe that nobody reads fills up, for example when the container platform's log service hangs. The server writes its
+log from a separate thread, so calls don't wait for it, and holds up to 4 MB of lines in memory, about 10,000 calls. When
+that is full, or when one write has been stuck for 10 seconds, the log counts as stalled, and the server prefers no answer
+to a call without its audit line:
+
+- New calls fail at once with `UNAVAILABLE` and `reason: log_stalled`, before they reach the database. Calls already
+  running finish, and their lines are kept.
+- Over HTTP, `/health/ready` answers `503` with `"reason": "log_stalled"`, so a load balancer uses another instance.
+- Security events and other log lines are dropped once 2 MB is waiting, so that a flood of refused requests can't stop
+  the calls.
+
+When the log moves again, the server takes calls again by itself, writes the waiting lines, and adds one that says what is
+missing:
+
+```json
+{"time":"2026-12-29T14:20:41.310Z","event":"log_stalled","since":"2026-12-29T14:20:12.873Z","refusedCalls":118,
+ "droppedLines":0}
+```
+
+Alert on that event, and on an instance that isn't ready. Lines still in memory are lost if the process is killed
+meanwhile. A server that stops normally waits up to 2 seconds for its last lines. With `logging.audit: false` a stalled log
+refuses no calls. An [embedded server](embedding.md#the-log) writes to its application's stderr, without any of this.
+
 ## Security events
 
 Over HTTP, every request the server refuses before a tool runs is one line on the same stream, so whatever collects
@@ -101,7 +129,7 @@ on.
 **Getting them to a SIEM.** The server doesn't send events to any particular security product. Your platform's log
 collector, or an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/), reads stderr and forwards the
 lines to Splunk, Microsoft Sentinel, Elastic, OpenSearch, Wazuh or any other SIEM, usually within seconds. Match on
-`event` being `auth_failure`, `access_denied`, `rate_limited` or `refusal_summary`.
+`event` being `auth_failure`, `access_denied`, `rate_limited`, `refusal_summary` or `log_stalled`.
 
 ### Flood control
 
