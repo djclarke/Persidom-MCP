@@ -259,7 +259,7 @@ engine such as Open Policy Agent is on the [roadmap](../design/roadmap.md#enterp
 | Endpoint | Answers |
 |---|---|
 | `GET /health/live` | The process is up |
-| `GET /health/ready` | The definition is loaded and a database connection works. The body includes the pool's state |
+| `GET /health/ready` | The definition is loaded and a database connection works. The body includes the pool's state. Also `503` while the server can't write its [audit log](audit.md#when-nothing-reads-the-log) |
 
 When every connection is busy with tool calls and none has found the database down, readiness still answers `200`, with `"busy": true`, so a load
 balancer doesn't drop a busy instance and push its load onto the others. It answers at once: it never waits for a

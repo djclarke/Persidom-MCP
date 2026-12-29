@@ -248,7 +248,7 @@ public final class McpHttpServer implements AutoCloseable {
                 tools.accessPolicy() instanceof GrantPolicy g ? g.scopes() : List.of()));
         context.addServlet(metadata, METADATA_PATH);
         context.addServlet(metadata, METADATA_PATH + "/*");
-        context.addServlet(new ServletHolder("health", new HealthServlet(new Health(model))), "/health/*");
+        context.addServlet(new ServletHolder("health", new HealthServlet(new Health(model, tools))), "/health/*");
         // Counts running requests, so that stopping waits for them.
         jetty.setHandler(new GracefulHandler(settings.perSource() == null ? context
                 : perSourceLimit(context, settings.perSource(), events)));

@@ -26,6 +26,20 @@ public interface AuditLog {
 
     void write(Map<String, Object> record);
 
+    /** Writes a record that is not a tool call's, such as a security event. It may be dropped when the log is stalled. */
+    default void event(Map<String, Object> record) {
+        write(record);
+    }
+
+    /** Whether the log takes the record of another call. While it doesn't, calls are refused before they run. */
+    default boolean accepting() {
+        return true;
+    }
+
+    /** Counts a call refused because the log is not {@link #accepting}: it gets no record of its own. */
+    default void refused() {
+    }
+
     /** One JSON line per record on standard error. */
     static AuditLog stderr() {
         return to(System.err);

@@ -18,21 +18,25 @@ import java.util.Map;
 import io.github.djclarke.persidom.model.ConnectionGate;
 import io.github.djclarke.persidom.model.DatabaseCheck;
 import io.github.djclarke.persidom.model.ModelRuntime;
+import io.github.djclarke.persidom.tools.ToolService;
 
 /** The readiness check (design/server-definition.md 5.5), for {@code /health/ready} and for an embedding host. */
 public final class Health {
 
     /**
      * @param up      whether the server can answer calls
-     * @param details {@code status}, {@code busy} when every connection is in use, and the {@code pool}'s usage
+     * @param details {@code status}, {@code reason} when the log is stalled, {@code busy} when every connection is in use, and the {@code pool}'s usage
      */
     public record Status(boolean up, Map<String, Object> details) {
     }
 
     private final ModelRuntime model;
 
-    public Health(ModelRuntime model) {
+    private final ToolService tools;
+
+    public Health(ModelRuntime model, ToolService tools) {
         this.model = model;
+        this.tools = tools;
     }
 
     /**
@@ -40,15 +44,20 @@ public final class Health {
      * calls prove the database answers); it says so at once, without waiting for a connection or joining the calls'
      * line, so an orchestrator's probe gets its answer however loaded the server is. A database that is down or hangs
      * is {@code DOWN} within {@link DatabaseCheck#LIMIT_MILLIS}, with no exception and no error text.
+     * So is a server that can't write its audit lines, since it refuses every call.
      */
     public Status ready() {
         ConnectionGate gate = model.connections();
         DatabaseCheck.State database = model.databaseCheck().check();
         // Busy with calls that hang is not ready: one of them already found the database down.
-        boolean up = database != DatabaseCheck.State.DOWN
+        boolean logs = tools.canAudit();
+        boolean up = logs && database != DatabaseCheck.State.DOWN
                 && !(database == DatabaseCheck.State.BUSY && model.outage().isDown());
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("status", up ? "UP" : "DOWN");
+        if (!logs) {
+            details.put("reason", "log_stalled");
+        }
         if (up && database == DatabaseCheck.State.BUSY) {
             details.put("busy", true);
         }

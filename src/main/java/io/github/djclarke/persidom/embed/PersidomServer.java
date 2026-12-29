@@ -67,7 +67,7 @@ public final class PersidomServer implements AutoCloseable {
         this.model = model;
         this.tools = tools;
         this.endpoint = endpoint;
-        this.health = new Health(model);
+        this.health = new Health(model, tools);
         this.path = path;
     }
 
