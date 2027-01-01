@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Doug Clarke.
+# Copyright (c) 2026-2027 Doug Clarke.
 #
 # This program and the accompanying materials are made available under the
 # terms of the Eclipse Public License v. 2.0 which is available at
@@ -244,7 +244,7 @@ edit set-kind SalesOrderHeader,SalesOrderDetail,EmailAddress,Address writable
 
 # The committed model carries the repository's license header after the XML declaration.
 HEADER='<!--
-  Copyright (c) 2026 Doug Clarke.
+  Copyright (c) 2026-2027 Doug Clarke.
 
   This program and the accompanying materials are made available under the
   terms of the Eclipse Public License v. 2.0 which is available at
