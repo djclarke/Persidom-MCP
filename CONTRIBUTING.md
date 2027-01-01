@@ -23,7 +23,7 @@ Every source and config file starts with the project header. The template is
 
 ```java
 /*
- * Copyright (c) 2026 Doug Clarke.
+ * Copyright (c) 2026-2027 Doug Clarke.
  *
  * This program and the accompanying materials are made available under the
  * terms of the Eclipse Public License v. 2.0 which is available at
